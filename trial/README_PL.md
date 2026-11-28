@@ -1,18 +1,57 @@
-# R30 – pierwsza próba modelu PLA/PLA
+# R30 – PRINT_START i pierwsza warstwa
 
-MCU R30-Z-UART-R2, host bazowy 604c410, Orange Pi, InventureBoot 1.7. Ta wersja obsługuje próbkę dwóch materiałów o wymiarach nominalnych 24 × 24 × 1,2 mm. Sześć warstw po 0,20 mm, trzy obrysy, 15 mm/s, 210 °C dla obu załadowanych PLA. Kolejność warstw T0, T0, T1, T1, T0, T0. Gotowy plik trafia do Fluidd podczas instalacji.
+MCU R30-Z-UART-R2, host bazowy 604c410, Orange Pi i InventureBoot 1.7.
+Instalator dodaje `Inventure_R30_Pierwsza_Warstwa_T0.gcode` do Fluidd. Plik wywołuje to samo `PRINT_START`, którego używa profil Orca. Próba wykorzystuje podany przez operatora PLA, przyjęte 210°C i dwie linie 24 mm przy 10 mm/s. Linia `Y56` ma Z0,35 mm, a `Y61` Z0,25 mm. Wydruk kończy się po dwóch liniach. Z=0 pochodzi z aktualnego kontaktowego Home R30.
+
+## Machine G-code w Orca
+
+W profilu z dwoma filamentami przypisz pierwszy do fizycznej T0, drugi do T1. Makro otrzymuje indeks pierwszego filamentu i temperatury pierwszej warstwy dla używanych filamentów. Wymagana jest zgodność tej kolejności z komendami `T0` i `T1` w pliku. [Zmienne OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer_WIKI/blob/main/developer_reference/built_in_placeholders_variables.md)
+
+W polu **Machine start G-code** użyj poniższego wywołania.
+
+```gcode
+PRINT_START TOOL={initial_tool}{if is_extruder_used[0]} T0_TEMP={first_layer_temperature[0]}{endif}{if is_extruder_used[1]} T1_TEMP={first_layer_temperature[1]}{endif} LOAD=1
+```
+
+Profil z jednym filamentem T0 używa krótszego wywołania.
+
+```gcode
+PRINT_START TOOL=0 T0_TEMP={first_layer_temperature[0]} LOAD=1
+```
+
+W **Machine end G-code** wpisz `PRINT_END`. Wyeksportuj plik tekstowy dla Klippera. Trasę i przypisanie filamentu rozpoznaje host na podstawie poleceń `T0` i `T1` w pliku. Zmianę narzędzia na początku i automatyczne polecenia grzania Orca przed znacznikiem przejmuje `PRINT_START`. Pozostałe fizyczne czynności przygotowania oraz wcześniejsze własne polecenia `G28` usuń ze startu profilu. Aktualny profil ma płytę bez grzałki.
+
+| Dane z pliku | Wykonanie |
+| --- | --- |
+| Tylko T0 | Ładowanie lub kontrola obecności T0 i purge T0. |
+| Tylko T1 | Ładowanie lub kontrola obecności T1 i purge T1. T0 służy do kontaktowego Home Z. |
+| T0 i T1 | Obsługa obu torów kolejno, a powrót przed pierwszą warstwą na narzędzie podane jako `TOOL`. Zmiany w modelu wykonują późniejsze komendy `T0` i `T1`. |
+
+`LOAD=1` uruchamia istniejące `INVENTURE_LOAD … INTERACTIVE=0` dla używanych kaset. Każda procedura serwisowa ma własne bazowanie, a robocza referencja XYZ jest pobierana po zakończeniu ładowania. `LOAD=0` służy do już załadowanych torów i tak ustawiono plik próbny. Dla szpuli zewnętrznej filament trzeba fizycznie doprowadzić do dyszy przed startem. Host sprawdza źródło, obecność i używa purge nad koszem. Pojedyncze źródła pozostają wybierane poleceniem `INVENTURE_JAM_SOURCE`.
+
+Po przygotowaniu i Home Klipper uruchamia plik. Makro parkuje nad koszem, nagrzewa używane dysze, wykonuje ich przygotowanie i ustawia wybraną pierwszą dyszę z właściwą kolejką E. Dopiero wtedy wykonywane są ruchy modelu. Błąd kasety, brak filamentu lub nieudane Home kończy przygotowanie. Bieżące etapy są widoczne w konsoli Fluidd. Podczas przygotowania z `LOAD=1` można przerwać pracę przyciskiem anulowania albo `INVENTURE_STOP`.
+
+## Pierwsza próba na płycie w Fluidd
+
+Po aktualizacji uruchom `Inventure_R30_Pierwsza_Warstwa_T0.gcode` z listy plików. Plik automatycznie wykona Home i rozgrzeje T0. Do próby użyj tego samego załadowanego PLA i źródła ustawionego dla T0. Zapisz, przy którym Y zostaje ciągła linia. Wynik `INVENTURE_MODEL_FEED_STATUS` rozróżnia kroki E od startów podajnika i impulsów czujnika. Dziennik zapisuje również wysokość pierwszego zaplanowanego ruchu z dodatnim E.
+
+W ostatnim logu próbki dual Klipper doszedł do `T1` i wrócił na `T0`. Zatrzymanie nastąpiło po podaniu Z1,00 w piątej warstwie ze stanem `EXTRUDER_JAM`. T0 miał sześć uruchomień doładowania, jeden dodatkowy impuls czujnika i ostatni budżet `-109` kroków przy `fault=0`. To jest potwierdzenie wysłanych kroków E oraz zarejestrowanego zapotrzebowania, bez pomiaru ilości PLA wypływającego z dyszy nad płytą. Przerwanie po wyczerpaniu budżetu pozostaje aktywne.
+
+Zapis poziomowania podaje 138,310 mm od zwolnionej krańcówki PE12. Najnowsze Home podaje 139,277 mm od jej zadziałania. Zapisany odstęp pomiędzy tymi odniesieniami to 829 kroków, czyli około 1,034 mm. Po zrównaniu odniesień różnica wynosi około 0,067 mm. Ta arytmetyka nie jest pomiarem szczeliny na ścieżce druku.
 
 ## Orange Pi
 
-Po zatrzymaniu poprzedniej próby wykonaj `FIRMWARE_RESTART` w Fluidd i poczekaj na `Ready`. Instalację uruchom przy bezczynnej drukarce, z wyłączonymi celami grzania. W pobranej wersji repozytorium uruchom:
+Po zatrzymaniu poprzedniej próby wykonaj `FIRMWARE_RESTART` w Fluidd i poczekaj na `Ready`. Instalację uruchom przy bezczynnej drukarce, z wyłączonymi celami grzania. W pobranej wersji repozytorium wykonaj poniższe polecenie.
 
     python3 trial/install.py --apply
 
-Instalator przyjmuje bazowy host R30 lub pierwszą zainstalowaną próbę z commitu `f90bc077f313`. Uruchamia walidację na kopii aktywnej konfiguracji. Używa osobnego katalogu Klippera, osobnego głównego pliku konfiguracji i tych samych plików stanu drukarki. W razie błędu aktywacji przywraca poprzednie ustawienia usługi. Oczekiwany komunikat końcowy zawiera `Ready` i `inventure_model_trial.cfg`. Aby wrócić do bazowego hosta R30, przy bezczynnej drukarce uruchom:
+Instalator przyjmuje bazowy host R30 lub zainstalowaną próbę dual z commitu `f90bc077f313` albo `3dc399b87859`. Uruchamia walidację na kopii aktywnej konfiguracji. Używa osobnego katalogu Klippera, osobnego głównego pliku konfiguracji i tych samych plików stanu drukarki. W razie błędu aktywacji przywraca poprzednie ustawienia usługi. Oczekiwany komunikat końcowy zawiera `Ready` i `inventure_model_trial.cfg`. Do powrotu do bazowego hosta R30 użyj poniższego polecenia na bezczynnej drukarce.
 
     python3 trial/install.py --restore --apply
 
-## Fluidd
+## Poprzednia próba dual w Fluidd
+
+`Inventure_R30_PLA_Dual.gcode` zawiera próbkę 24 × 24 × 1,2 mm. Sześć warstw po 0,20 mm, trzy obrysy i 15 mm/s przy 210°C dla obu PLA. Kolejność warstw to T0, T0, T1, T1, T0, T0. Poniższa procedura dotyczy tego starszego pliku.
 
 1. Upewnij się, że oba tory mają załadowany PLA, a kosz na odpady jest pusty i osadzony.
 2. Dla każdej dyszy ustaw rzeczywiste źródło materiału w dotychczasowym menu. Przykład dla dwóch kaset:
@@ -45,7 +84,7 @@ Klipper zatrzymał próbę po ogólnym `MONITOR_ERROR` i zlecił MCU zatrzymanie
 
 Oryginalna sekwencja DUAL opisana w dokumentacji projektu obejmuje przygotowanie nad koszem, nagrzanie dysz, wybór narzędzia, odniesienie Z, odstęp serwisowy około 20 mm, purge i szybkie czyszczenie. Próba R30 rozdziela zatwierdzony Home wykonywany na bezczynnej drukarce od części wykonywanej z pliku. Pięciopunktowe poziomowanie zachowuje dotychczasowy oddzielny przebieg.
 
-Host używa istniejącego generatora FactoryProgram dla pozycji kosza, dźwigni, purge, czyszczenia i powrotu. Ruch serwisowy jest ograniczony do 20 mm/s, purge i czyszczenie do 15 mm/s, a nacisk dźwigni do prędkości OEM. Przy przełączeniu silnik E jest odłączany po opróżnieniu kolejki, a odtworzenie ruchu z offsetem następuje po zakończeniu przejazdu dźwigni. Pozycja dźwigni jest wnioskowana z ukończenia trasy. Drukowy E i Z obsługuje Klipper. Nadzór źródła i obsługa sygnału doładowania aktywnej kasety korzystają z JamMonitor i MCU. Podczas tej próby błąd monitora przerywa wydruk. Ogólne PRINT_START i procedura wznowienia po zacięciu pozostają poza zakresem tej próby.
+Host używa istniejącego generatora FactoryProgram dla pozycji kosza, dźwigni, purge, czyszczenia i powrotu. Ruch serwisowy jest ograniczony do 20 mm/s, purge i czyszczenie do 15 mm/s, a nacisk dźwigni do prędkości OEM. Przy przełączeniu silnik E jest odłączany po opróżnieniu kolejki, a odtworzenie ruchu z offsetem następuje po zakończeniu przejazdu dźwigni. Pozycja dźwigni jest wnioskowana z ukończenia trasy. Drukowy E i Z obsługuje Klipper. Nadzór źródła i obsługa sygnału doładowania aktywnej kasety korzystają z JamMonitor i MCU. Błąd monitora zatrzymuje próbę.
 
 Offset zastosowany do ruchu karetki i stołu przy T1 wynosi X −10,950, Y +0,451562 i Z +1,635287 mm. Host sprawdza identyfikację pliku kalibracji. Rutynowa kalibracja przy uruchamianiu pliku nie jest wymagana.
 
@@ -54,3 +93,5 @@ Offset zastosowany do ruchu karetki i stołu przy T1 wynosi X −10,950, Y +0,45
 Na konfiguracji użytkownika sprawdzono odczyt obu grzałek i powiązania wszystkich trzech wentylatorów termicznych z T1. Klippy w trybie file-output wczytał słownik R30, skonfigurował MCU i doszedł do INVENTURE_UI_READY. Odtworzenie pliku przez interpreter R30 z modelowanymi czujnikami, temperaturami, odpowiedziami kaset i ruchem przeszło przez 72 odcinki odkładania materiału. Test stosował rzeczywisty kod wyboru kolejki E, zmiany polaryzacji, limitów kinematyki i przeliczania offsetu. Sprawdzono brak Home, przerwanie nacisku na T1 i utratę filamentu. Sprawdzono operacje instalatora na kopii plików, także przywrócenie po symulowanym błędzie startu i ręczny powrót do bazowego hosta. Rzeczywiste podanie filamentu, trafienie dźwigni i wysokość wydruku wymagają obserwacji na drukarce.
 
 Powtórzony test pliku używa rzeczywistego monitora kaset i modelu odpowiedzi MCU. Wycieranie T0 przechodzi po utracie pojedynczej odpowiedzi, pełny plik wykonuje oba przełączenia i raportuje modelowane doładowanie T0 oraz T1. Brak wszystkich odpowiedzi w oknie oraz zgłoszenie zacięcia zatrzymują próbę przed pierwszą warstwą z osobnym komunikatem. Testy kodu C na modelu rejestrów MCU przeszły także dla warunków zapotrzebowania obu kaset. Instalator sprawdzono przy aktualizacji pierwszej próby i przywróceniu bazowego hosta.
+
+`PRINT_START` sprawdzono od polecenia `SDCARD_PRINT_FILE` do ostatniej linii `PRINT_END` w przypiętym Klipperze z modelowanymi czujnikami, ładowaniem i ruchem. Scenariusze obejmują T0, start fizycznie z T1, obie kasety, przerwany start, brak filamentu, błąd procedury ładowania i zwykłe ruchy retrakcji z Orca. Limit pojedynczej retrakcji w profilu próbnym wynosi 5 mm. Ograniczenie E do 10 mm/s odpowiada 9600 impulsom na sekundę przy 960 krokach/mm. Ostatecznej oceny linii dokonuje operator na płycie.

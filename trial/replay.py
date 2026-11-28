@@ -1,11 +1,13 @@
 """Dispatch the coupon in R30 Klippy with modeled Home/IO. No hardware connection."""
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import sys
 runtime, config = map(Path, sys.argv[1:3])
 sys.path.insert(0,str(runtime/'klippy'))
 import klippy, reactor
 from toolhead import Move
+from extras.inventure_print_start import prepare_file
 
 
 class CassetteIO:
@@ -84,7 +86,7 @@ class CassetteIO:
         self.first_purge_seen |= before_first_wipe
 
 
-def replay(failure=None, source='EXTERNAL'):
+def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=()):
     loop = reactor.Reactor()
     printer = klippy.Printer(loop,None,dict(config_file=str(config),debuginput=True,start_reason='startup',
                                             software_version='offline-model-replay'))
@@ -114,7 +116,12 @@ def replay(failure=None, source='EXTERNAL'):
     printer.invoke_shutdown = shutdown.append
     printer.is_shutdown = lambda: bool(shutdown)
     # The accepted Home, serial IO and physical heater are modeled.
-    gc.gcode_handlers['G28'] = lambda cmd: setattr(t.home,'last_result',dict(coordinate_saved=True,terminal='done'))
+    stages = []
+    def home(cmd):
+        assert not t.sd.is_active()
+        stages.append('home')
+        t.home.last_result = dict(coordinate_saved=True,terminal='done')
+    gc.gcode_handlers['G28'] = home
     job = Path(__file__).with_name('Inventure_R30_PLA_Dual.gcode')
     positions = []
     pending = io.now
@@ -141,14 +148,34 @@ def replay(failure=None, source='EXTERNAL'):
     head.move = move
     gm._handle_ready()
     mon = t.jam.monitor
-    mon.source = lambda name:source
+    mon.source = lambda name: (source if name in ('T%d' % i for i in expected_tools)
+                               or print_file is None else 'UNKNOWN')
     stats = printer.lookup_object('print_stats')
     busy = False
     next_poll = io.now
+    load_request = None
+    def service_load(gcmd, operation, enter_service=False, **kwargs):
+        nonlocal load_request
+        assert operation == 'AUTO' and enter_service and not t.sd.is_active()
+        assert gcmd.get('INTERACTIVE') == '0'
+        tool = int(gcmd.get('TOOL')[-1])
+        stages.append(('load', tool))
+        load_request = io.now + .3
+        b.load_test_context = dict(tool=tool, factory=dict(operation=operation,
+                                   total_deadline=io.now + 10., selection_commanded=True))
+        return b.load_test_context
+    b._factory_start = service_load
     def tick(waketime):
-        nonlocal busy, next_poll
+        nonlocal busy, next_poll, load_request
         io.now = max(io.now, waketime)
         refresh()
+        if load_request is not None and io.now >= load_request:
+            factory = b.load_test_context['factory']
+            success = failure != 'load_refused'
+            factory['result'] = dict(success=success, terminal='L1' if success else 'failed')
+            b.load_test_last = dict(phase='done' if success else 'failed', reason='load witness')
+            b.load_test_context = None
+            load_request = None
         if mon.owned_tool is not None and mon.lease_time is not None and io.now-mon.lease_time >= .1:
             mon._renew(io.now)
         if not busy and io.now >= next_poll and not shutdown:
@@ -170,11 +197,53 @@ def replay(failure=None, source='EXTERNAL'):
             tick(min(pending, io.now + .05))
     head.wait_moves = drain
     def heat(heater,temp,wait=False):
+        if temp > 0 and print_file is not None:
+            stages.append(('heat', heater.get_name()))
         heater.can_extrude = bool(temp)
     printer.lookup_object('heaters').set_temperature = heat
     gc.gcode_handlers['M400'] = lambda cmd: drain()
     gc.gcode_handlers['TURN_OFF_HEATERS'] = lambda cmd: [heat(ex.heater,0) for ex in t.tools]
     try:
+        if print_file is not None:
+            with TemporaryDirectory(prefix='inventure-start-replay-') as temp:
+                test_file = Path(temp)/'model.gcode'
+                test_file.write_text(print_file)
+                t.sd.sdcard_dirname = temp
+                t.sd.executor = SimpleNamespace(submit=lambda func, *args, **kw: func(*args, **kw),
+                                                wrap_obj=lambda stream: stream)
+                background = []
+                loop.register_callback = lambda cb, **kw: background.append(cb)
+                if failure == 'missing_filament':
+                    raw['t%d_a' % expected_tools[0]] = 0
+                gc.run_script_from_command('SDCARD_PRINT_FILE FILENAME=model.gcode')
+                assert t.print_start.pending and not t.sd.is_active() and not stages
+                if failure == 'cancelled':
+                    t.sd.do_cancel()
+                    background.pop()(io.now)
+                    assert not t.sd.is_active() and not t.print_start.pending and not stages
+                    print('PASS PRINT_START cancelled before movement')
+                    return
+                background.pop()(io.now)
+                if failure:
+                    assert not t.sd.is_active() and stats.state == 'error' and not positions
+                    expected = [('load', expected_load[0])] if failure == 'load_refused' else []
+                    assert stages == expected
+                    print('PASS PRINT_START refuses', failure)
+                    return
+                before_print = [('load', tool) for tool in expected_load] + ['home']
+                assert stages == before_print and t.sd.is_active()
+                t.sd.work_handler(io.now)
+                assert not shutdown and stats.state == 'complete'
+                assert t.bound_tool is None and t.shared.motion_queue is None and kin.limits == limits
+                assert all(not ex.heater.can_extrude for ex in t.tools)
+                assert {x[1] for x in stages[len(before_print):]} == {t.tools[i].heater.get_name()
+                                                                    for i in expected_tools}
+                emitted = {tool for tool, pos, _, e in positions if pos[1] < 100 and e > 0}
+                assert emitted == set(expected_tools)
+                assert t.first_path == emitted
+                print('PASS PRINT_START Fluidd file, selected tools %s, full cassette load %s' %
+                      (expected_tools, expected_load))
+            return
         gc.run_script_from_command('INVENTURE_MODEL_PREPARE')
         t.sd.current_file = SimpleNamespace(name=str(job))
         t.sd.work_timer, t.sd.cmd_from_sd = True, True
@@ -235,3 +304,26 @@ replay('lost_reports', source='CASSETTE')
 replay('cassette_fault', source='CASSETTE')
 for fault in (None,'press','missing_home','supply'):
     replay(fault)
+
+first_layer = Path(__file__).with_name('Inventure_R30_Pierwsza_Warstwa_T0.gcode').read_text()
+replay(print_file=first_layer, expected_tools=(0,))
+replay('missing_filament', print_file=first_layer, expected_tools=(0,))
+replay('cancelled', print_file=first_layer, expected_tools=(0,))
+test_pass = ('G90\nM83\nG1 Z5 F240\nG1 X56 Y56 F1200\nG1 Z0.35 F180\n'
+             'G92 E0\nG1 X80 E1.57 F600\nG1 E-0.8 F1200\nG1 E0.8 F1200\n')
+replay(print_file='T1\nM104 T1 S201\nM107\nPRINT_START TOOL=1 T1_TEMP=210\n'+test_pass+'PRINT_END\n',
+       expected_tools=(1,))
+dual = ('PRINT_START TOOL=1 T0_TEMP=215 T1_TEMP=210 LOAD=1\n'+test_pass+'T0\n'
+        +test_pass+'PRINT_END\n')
+replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
+replay('load_refused', source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
+
+for invalid in ('G1 X50\n'+first_layer, first_layer.replace('G90', 'T1\nG90'),
+                first_layer.replace('G90', 'M104 T1 S210\nG90'),
+                first_layer.replace('G90', 'G92 Z5\nG90'), first_layer.replace('PRINT_END','M400')):
+    try:
+        prepare_file(invalid.encode('utf-8'))
+    except ValueError:
+        continue
+    raise AssertionError('PRINT_START accepted an invalid job')
+print('PASS PRINT_START rejects leading motion, undeclared tool, changed origin and missing end')

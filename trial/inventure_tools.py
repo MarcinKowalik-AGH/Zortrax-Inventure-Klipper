@@ -5,6 +5,7 @@ import logging
 from pathlib import Path
 from hashlib import sha256
 from .inventure_factory_core import FactoryProgram, delta32, parameters
+from .inventure_print_start import PrintStart
 from .inventure_tools_core import LOGICAL_EXTRUDERS, e_inverted
 
 PAD = '23e7455115071b3f8500d94f658a8c87e40c25aee8abd6dff0b4ac6848b1d157'
@@ -24,6 +25,8 @@ class ModelTools:
         self.origin = list(OFFSETS[0])
         self.phase = 'idle'
         self.feed = {}
+        self.first_path = set()
+        self.print_start = PrintStart(self)
         self.printer.register_event_handler('klippy:connect', self.connect)
         self.printer.register_event_handler('inventure:print_transport_report', self.feed_report)
         self.gcode.register_command('INVENTURE_MODEL_FEED_STATUS', self.cmd_feed_status,
@@ -54,6 +57,7 @@ class ModelTools:
         self.gm = obj('gcode_move')
         self.shared = obj('extruder_stepper shared_e').extruder_stepper
         self.tools = [obj(name) for name in LOGICAL_EXTRUDERS]
+        self.print_start.connect()
         for tool, ex in enumerate(self.tools):
             original = ex.check_move
             def guarded(move, idx, original=original, tool=tool):
@@ -74,7 +78,15 @@ class ModelTools:
                 self.check(self.jam.monitor.print_tool == 'T%d' % tool
                            and not self.jam.active and not self.jam.monitor.latched,
                            'Filament supervision is unavailable')
-                return original(move, idx)
+                original(move, idx)
+                # Limit E to the 9600 step/s of this R30 configuration,
+                # including when Orca combines E with a faster XY move.
+                move.limit_speed(10. / abs(move.axes_r[idx]), move.accel)
+                if (tool not in self.first_path and move.axes_d[idx] > 0
+                        and self.phase == 'T%d printing' % tool and any(move.axes_d[:2])):
+                    self.first_path.add(tool)
+                    logging.info('Inventure T%d first depositing move: XYZ=%s E=%.5f, feed=%s',
+                                 tool, move.end_pos[:3], move.axes_d[idx], self.feed_status()['tools']['T%d' % tool])
             ex.check_move = guarded
 
     def feed_report(self, tool, row):
@@ -153,7 +165,22 @@ class ModelTools:
     def input_sources(self):
         return {t:self.jam.monitor.source(t) for t in ('T0','T1')}
 
+    def validate_sources(self, required):
+        if 1 in required:
+            pad = Path(self.printer.get_start_args()['config_file']).with_name('inventure_nozzle_pad.json')
+            self.check(sha256(pad.read_bytes()).hexdigest() == PAD, 'Model and measured pad revision differ')
+        sources = self.input_sources()
+        for tool in required:
+            name = 'T%d' % tool
+            self.check(sources[name] in ('CASSETTE', 'EXTERNAL'),
+                       'Set INVENTURE_JAM_SOURCE TOOL=%s SOURCE=CASSETTE or EXTERNAL' % name)
+
     def prepare(self, gcmd):
+        self.validate_sources((0, 1))
+        self.home_for_print()
+        gcmd.respond_info('Home confirmed T0. Start the dual PLA coupon in Fluidd.')
+
+    def home_for_print(self):
         from .inventure_fluidd import require_idle
         require_idle(self.board)
         self.check(self.gm.move_transform is None, 'Model requires the native coordinate frame')
@@ -166,11 +193,6 @@ class ModelTools:
             self.file = self.bound_tool = self.reference = None
             self.origin = list(OFFSETS[0])
         self.check(all(v == 0 for v in self.gm.homing_position[:3]), 'Reset tool offsets before Home')
-        pad = Path(self.printer.get_start_args()['config_file']).with_name('inventure_nozzle_pad.json')
-        self.check(sha256(pad.read_bytes()).hexdigest() == PAD, 'Model and measured pad revision differ')
-        for t, source in self.input_sources().items():
-            self.check(source in ('CASSETTE', 'EXTERNAL'),
-                       'Set INVENTURE_JAM_SOURCE TOOL=%s SOURCE=CASSETTE or EXTERNAL' % t)
         self.bound_tool = self.reference = None
         self.shared.sync_to_extruder(None)
         self.gcode.run_script_from_command('G28')
@@ -180,8 +202,8 @@ class ModelTools:
         self.home._require_native()
         self.origin = list(OFFSETS[0])
         self.feed.clear()
+        self.first_path.clear()
         self.phase = 'prepared'
-        gcmd.respond_info('Home confirmed T0. Start the dual PLA coupon in Fluidd.')
 
     def bind(self, t):
         status = self.gm.get_status(self.printer.get_reactor().monotonic())
@@ -275,26 +297,33 @@ class ModelTools:
                    'Unexpected model file')
         self.check(sha256(Path(job.name).read_bytes()).hexdigest() == MODEL_SHA256,
                    'Expected the released PLA coupon')
-        self.file = job
         try:
-            self.phase = 'position_bin'
-            self.live()
-            self.entry = self.head.get_position()[:3]
-            self.check(self.gm.base_position[:3] == self.origin == self.gm.homing_position[:3],
-                       'Unexpected XYZ origin')
-            p = self.geometry(0)
-            self.move((None,None,max(20.,self.entry[2])),4.)
-            self.move((p['center_x'],p['center_y']),20.,service=True)
+            self.begin_at_bin(job)
         except Exception as exc:
             self.abort(str(exc))
             raise gcmd.error(str(exc)) from exc
+
+    def begin_at_bin(self, job):
+        self.check(self.file is None, 'Another model already owns the toolhead')
+        self.file = job
+        self.phase = 'position_bin'
+        self.live()
+        self.entry = self.head.get_position()[:3]
+        self.check(self.gm.base_position[:3] == self.origin == self.gm.homing_position[:3],
+                   'Unexpected XYZ origin')
+        p = self.geometry(0)
+        self.move((None,None,max(20.,self.entry[2])),4.)
+        self.move((p['center_x'],p['center_y']),20.,service=True)
 
     def change(self, gcmd, t):
         self.check(self.sd.is_cmd_from_sd() and self.sd.current_file is not None,
                    'Start the model from Fluidd')
         self.check(self.reference_valid(), 'Run INVENTURE_MODEL_PREPARE first')
-        self.check(self.file is self.sd.current_file and (self.bound_tool is not None or t == 0),
-                   'Start with the model bin and T0')
+        self.check(self.file is self.sd.current_file, 'Start with PRINT_START or the model bin')
+        if self.print_start.file is self.file and self.print_start.plan is not None:
+            self.check(t in self.print_start.plan.tools, 'T%d was not declared by PRINT_START' % t)
+        else:
+            self.check(self.bound_tool is not None or t == 0, 'Start the dual coupon with T0')
         try:
             self.live()
             self.head.wait_moves()
@@ -315,7 +344,7 @@ class ModelTools:
             dest = [v + n - o for v,n,o in zip(current, OFFSETS[t], self.origin)]
             limits = self.home.kin.limits
             self.check(all(lo <= v <= hi for v,(lo,hi) in zip(dest, limits)), 'Return outside print area')
-            self.check(self.tools[t].get_heater().can_extrude, 'Heat both PLA nozzles first')
+            self.check(self.tools[t].get_heater().can_extrude, 'Heat T%d before tool change' % t)
             self.move((None,None,max(20., current[2]+3.,dest[2]+3.)), 4.)
             self.jam.monitor.stop_recovery()
             self.phase = 'T%d select' % t
@@ -323,7 +352,7 @@ class ModelTools:
             self.bound_tool = None
             self.shared.sync_to_extruder(None)
             program = FactoryProgram(p, 'CLEAN')
-            if last is None:
+            if last is None and t == 0:
                 self.follow(self.route(program.position_bin()),20.,False)
             else:
                 self.follow(self.route(program.select_tool()),20.,False)
