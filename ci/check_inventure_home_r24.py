@@ -324,6 +324,7 @@ def inspect(klipper,config,preview=None,transport_r26=False):
                                     rig.menu.view.selected,rig.menu.view.released=0,True
                                     rig.run(rig.menu.panel_select_command(acknowledged=True))
                             start=len(model.calls);action_start=len(rig.actions)
+                            packet_start=len(board.device.packets)
                             ui_start=len(rendered)
                             rig.lines.clear()
                             before=set(native.xy_references)
@@ -447,6 +448,17 @@ def inspect(klipper,config,preview=None,transport_r26=False):
                             require(not any(a['kind'] in ('home','home_release','z_contact_move') for a in actions),
                                     'Retained T0 preparation repeated SERVICE homing/clearance')
                             if name in ('Z','ALL'):
+                                if hasattr(native,'home_retract_mm'):
+                                    retract=[i for i,a in enumerate(actions) if a.get('leg')=='home_t0_retract']
+                                    wipe=[i for i,a in enumerate(actions) if a.get('name')=='clean']
+                                    require(retract and wipe and max(retract)<min(wipe)
+                                            and all(actions[i]['e']==-1. for i in retract),
+                                            'Expected T0 retraction before wiping')
+                                    packets=board.device.packets[packet_start:]
+                                    extrusion=[p for p in packets if p[0]=='motion' and p[1]==1 and p[6]]
+                                    require(len(extrusion)==1 and extrusion[0][2:8]==(8,0,0,0,960,1536)
+                                            and extrusion[0][10:12]==(24,16),
+                                            'Incorrect stationary guarded T0 retraction packet: '+str(extrusion))
                                 require(native.last_result and native.last_result.get('coordinate_saved'),'Z not certified')
                                 require(model.position[2]==native.park_z,'Z did not park at its existing setting')
                                 require(model.physical_tool==0,'T0 was not physically selected')

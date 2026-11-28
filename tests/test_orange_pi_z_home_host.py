@@ -201,6 +201,17 @@ class ZDevice(factory_support.FactoryDevice):
                 run=self.run, direction=direction, planned=z, sent=distance, rate=rate,
                 max_ms=ms, mask=mask, value=value, hit=hit,
                 contact_at_start=self.contact, contact_at_end=contact_at_end))
+        elif e and not (a or b) and mask == (self.CONTACT | self.TRAY):
+            unguarded = list(args)
+            unguarded[9:11] = [0, 0]
+            super().move(unguarded)
+            self.packets[-1] = ('motion', *args)
+            hit = mask & ~(self._raw_z(self.z, self.contact) ^ value)
+            if hit:
+                self.motion.update(hit=hit, fraction=0., until=self.now())
+            query = list(args)
+            query[0] = 0
+            return super().move(query)
         else:
             return super().move(args)
         row = self.motion

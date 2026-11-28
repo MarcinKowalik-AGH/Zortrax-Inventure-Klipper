@@ -162,7 +162,7 @@ def _plan(repo, *, restore_oled=True, restore_native_z=True,
           restore_leveling_ui=None, restore_leveling_stages=None, restore_operator_menu=None, restore_configuration_audit=None,
           restore_accepted_home=None, procedure_profile=None, oem_service_entry=True,
           operator_home_revision='current', information_revision='current',
-          use_xy_step_timers=None, r30_quiet_z=True):
+          use_xy_step_timers=None, r30_quiet_z=True, r30_home_preparation=True):
     if restore_motion_owner is None:
         restore_motion_owner = restore_oled and restore_native_z
     if restore_service_excursion is None:
@@ -396,6 +396,15 @@ def _plan(repo, *, restore_oled=True, restore_native_z=True,
                     metadata['files'][target] = dict(sha256=digest, mode=mode)
                     metadata['runtime_restorations']['r30_quiet_z'] = dict(
                         release='RC8-R30-Z-UART-R1', files={target: digest})
+                if revision == 'r30' and r30_home_preparation:
+                    updates = _r30_home_preparation(files)
+                    files.update(updates)
+                    for name, (content, mode) in updates.items():
+                        metadata['files'][name] = dict(sha256=sha256(content).hexdigest(), mode=mode)
+                    metadata['runtime_restorations']['r30_home_preparation'] = dict(
+                        release='RC8-R30-HOME-PREP-OLED-R1',
+                        files={name: sha256(content).hexdigest()
+                               for name, (content, _) in updates.items()})
     return source, files, metadata
 
 
@@ -436,6 +445,81 @@ def _r30_quiet_z_guard(data):
     source = source.replace(before, after, 1)
     compile(source, 'inventure_communication_guard.py', 'exec')
     return source.encode()
+
+
+def _r30_home_preparation(files):
+    """Add T0 preparation and OLED pacing to the authenticated R30 runtime."""
+    extras = 'klippy/extras/'
+    updates = {}
+
+    def edit(name, before, after):
+        path = extras + name + '.py'
+        data, mode = updates.get(path, files[path])
+        source = data.decode()
+        _require(source.count(before) == 1, 'Unexpected R30 anchor in ' + name)
+        updates[path] = (source.replace(before, after, 1).encode(), mode)
+
+    edit('inventure_operator_home',
+         '        self._g28_installed = False\n',
+         '        self._g28_installed = False\n'
+         "        self.home_retract_mm = config.getfloat('home_retract_mm', 1., minval=0., maxval=3.)\n")
+    edit('inventure_operator_home',
+         'pad_speed=self.pad_speed if pad_speed is None else pad_speed,held_xy=frame))',
+         'pad_speed=self.pad_speed if pad_speed is None else pad_speed, held_xy=frame,\n'
+         '                retract_mm=self.home_retract_mm))')
+    edit('inventure_mcu',
+         "                        prepared_xy=bool(native_homing.get('held_xy')))",
+         "                        prepared_xy=bool(native_homing.get('held_xy')),\n"
+         "                        retract_mm=native_homing.get('retract_mm', 0.))")
+    edit('inventure_mcu',
+         "            if not f['reference_valid'] and not xy_ready:\n",
+         """            if action.get('leg') == 'home_t0_retract':
+                home_plan = f.get('native_homing', {})
+                if (not home_plan.get('held_xy') or f['operation'] != 'CLEAN'
+                        or context['tool'] != 0 or not context['ready_latched']
+                        or not f['selection_commanded'] or not {'X', 'Y'}.issubset(f['homed'])
+                        or not 0. < -e <= 3. or -e != home_plan.get('retract_mm')
+                        or action['speed'] != 1.6
+                        or any(abs(a-b) > 0.002 for a, b in zip((x, y), pos[:2]))
+                        or (x, y) != (p['center_x'], p['center_y'])):
+                    raise ValueError('Home Z retraction requires heated selected T0 at the waste bin')
+                self._z_home_inputs({'nozzle_contact': 1})
+                if self.load_test_context is not context:
+                    raise ValueError('Home Z preparation was stopped')
+                x, y = pos[:2]
+                xy_ready = True
+            if not f['reference_valid'] and not xy_ready:
+""")
+    edit('inventure_mcu',
+         "            stop_value=0\n            if 'platform_level_run' in f:",
+         "            stop_value=0\n"
+         "            if action.get('leg') == 'home_t0_retract':\n"
+         "                mask, stop_value = 24, 16\n"
+         "            if 'platform_level_run' in f:")
+    edit('inventure_z_home',
+         '    def prepare_native_home(self, pad_xy, pad_speed, prepared_xy=False):',
+         '    def prepare_native_home(self, pad_xy, pad_speed, prepared_xy=False, retract_mm=0.):')
+    edit('inventure_z_home',
+         "        yield from self.select_tool()\n        yield from self.clean()\n"
+         "        yield from self.return_to_bin()\n        frame = yield dict(kind='native_home_frame')",
+         """        yield from self.select_tool()
+        if retract_mm:
+            yield from self._phase('HOME_T0_RETRACT')
+            yield from self._move(*self.xy, e=-retract_mm, speed=1.6, leg='home_t0_retract')
+        yield from self.clean()
+        yield from self.return_to_bin()
+        frame = yield dict(kind='native_home_frame')""")
+
+    edit('inventure_home_ui',
+         '        self.busy = False\n        self.generation += 1\n',
+         '        self.busy = False\n        self.generation += 1\n'
+         "        oled = self.menu.printer.lookup_object('inventure_oled', None)\n"
+         '        if oled is not None and oled.fast:\n'
+         '            oled._work_at = 0.\n'
+         '            oled.stream.next_interactive = self.menu.reactor.monotonic()\n')
+    for name, (content, _) in updates.items():
+        compile(content, name, 'exec')
+    return updates
 
 
 def _write_files(root, files):
@@ -623,8 +707,10 @@ def _predecessor_plans(repo, recorded_xy_timers=False):
     # Matching and verifying the complete authenticated manifest is unchanged.
     if _procedure_profile.get() == 'operator-home-r24':
         if recorded_xy_timers == 'r30':
-            yield _plan(repo, procedure_profile='operator-home-r24',
-                        use_xy_step_timers='r30', r30_quiet_z=False)
+            for quiet in (True, False):
+                yield _plan(repo, procedure_profile='operator-home-r24',
+                            use_xy_step_timers='r30', r30_quiet_z=quiet,
+                            r30_home_preparation=False)
         if _xy_step_timers.get() != recorded_xy_timers:
             yield _plan(repo, procedure_profile='operator-home-r24',
                         use_xy_step_timers=recorded_xy_timers)
