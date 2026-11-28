@@ -41,34 +41,49 @@ def config_files(config):
 def install(apply, restore):
     live = base.discover()
     host, config = live['host'], live['config']
+    base_host = Path.home()/'klipper-inventure-r38.6'
+    installations = Path.home()/'inventure-installations'
+    trial_active = (config.name == 'inventure_model_trial.cfg' and host.name == 'model-runtime'
+                    and host.parent.parent == installations)
     detected = base.idle_mcu()
     mcu = base.require_mcu(detected)
     if str(detected['mcu_constants'].get('INVENTURE_NATIVE_Z_UART_WINDOW_ABI')) != '1':
         raise ValueError('R30-Z-UART-R2 is required')
     if mcu['mcu_release'] != base.MCU_XY_STEP_R30_RELEASE:
         raise ValueError('Matched R30 MCU required')
-    directory = Path.home()/'inventure-installations'/datetime.now(timezone.utc).strftime('model-%Y%m%dT%H%M%S%f')
+    if trial_active:
+        check_trial_heaters()
+        saved = base.regular_bytes(host.parent/'base-service.conf')
+        if saved is None:  # First public trial saved the original directly.
+            saved = base.regular_bytes(host.parent/'previous-service.conf')
+    else:
+        if config.name != 'printer.cfg' or host != base_host:
+            raise ValueError('Expected the accepted R30 runtime or an installed model trial')
+        saved = base.regular_bytes(base.DROPIN)
+    if not saved or not saved.startswith(base.UNIT_MARKER.encode()):
+        raise ValueError('Expected the accepted R30 service override')
+
+    directory = installations/datetime.now(timezone.utc).strftime('model-%Y%m%dT%H%M%S%f')
     directory.mkdir(parents=True)
     updates = {}
     if restore:
-        if config.name != 'inventure_model_trial.cfg' or host.name != 'model-runtime':
+        if not trial_active:
             raise ValueError('The trial is not active')
-        target = Path.home()/'klipper-inventure-r38.6'
+        target = base_host
         main = config.with_name('printer.cfg')
-        unit = (host.parent/'previous-service.conf').read_bytes()
+        unit = saved
     else:
-        if config.name != 'printer.cfg' or host != Path.home()/'klipper-inventure-r38.6':
-            raise ValueError('Expected the accepted R30 runtime and printer.cfg')
-        base.bootstrap.verify_host(host)
-        if base.regular_bytes(base.DROPIN) is None:
-            raise ValueError('Expected the accepted R30 service override')
+        base.bootstrap.verify_host(base_host)
+        (directory/'base-service.conf').write_bytes(saved)
         target = directory/'model-runtime'
-        shutil.copytree(host, target, symlinks=True)
-        shutil.copyfile(HERE/'inventure_tools.py',target/'klippy/extras/inventure_tools.py')
+        shutil.copytree(base_host, target, symlinks=True)
+        shutil.copyfile(HERE/'inventure_tools.py', target/'klippy/extras/inventure_tools.py')
+        subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all',
+                        str(HERE/'transport.patch')], cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')
         from inventure_bootstrap_config import _read_tree, _copy_includes
-        _, originals = _read_tree(base.updater.klipper_config_module(host),config)
-        cfg = config_files(config)
+        _, originals = _read_tree(base.updater.klipper_config_module(base_host), config)
+        cfg = {} if trial_active else config_files(config)
         for name, value in cfg.items():
             path = config.with_name(name)
             before = base.regular_bytes(path)
@@ -107,21 +122,28 @@ def install(apply, restore):
         raise ValueError('Klipper restarted while staging')
     if not restore and any(base.regular_bytes(p) != data for p,data in originals.items()):
         raise ValueError('Original configuration changed during preparation')
-    if restore and base.api('/printer/objects/query?extruder1').get('status',{}).get('extruder1',{}).get('target',0):
-        raise ValueError('Turn off T1 before changing runtime')
+    if trial_active:
+        check_trial_heaters()
     try:
         transaction.activate_files()
         result = base.wait_ready(target,main)
         if result.get('firmware_restart_required'):
             raise ValueError('MCU did not reach Ready')
-        if not restore and 'inventure_tools' not in base.api('/printer/objects/list')['objects']:
-            raise ValueError('Ready host did not load model tools')
+        if not restore:
+            help_data = base.api('/printer/gcode/help')
+            if 'INVENTURE_MODEL_FEED_STATUS' not in help_data.get('help', help_data):
+                raise ValueError('Ready host did not load the updated model tools')
     except BaseException:
         errors = transaction.rollback()
         if errors:
             raise RuntimeError('Rollback needs attention: '+str(errors))
         raise
     print('Ready:',main)
+
+def check_trial_heaters():
+    t1 = base.api('/printer/objects/query?extruder1')['status']['extruder1']
+    if t1['target'] != 0:
+        raise ValueError('Turn off T1 before changing runtime')
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)

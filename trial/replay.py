@@ -7,6 +7,83 @@ sys.path.insert(0,str(runtime/'klippy'))
 import klippy, reactor
 from toolhead import Move
 
+
+class CassetteIO:
+    """Model the MCU end of the established request, reply and AUTO protocol."""
+    def __init__(self, loop, inputs, failure):
+        self.loop, self.inputs, self.failure = loop, inputs, failure
+        self.selected = None
+        self.lease = 0.
+        self.now = 8318.
+        self.dropped = False
+        self.first_purge_seen = False
+        self.rows = [dict(mode=0, budget=0, starts=0, pulses=0, forward=0, reverse=0)
+                     for _ in range(2)]
+        self.actions = dict(select=self.select, mode=self.mode, profile=self.profile,
+                            lease=self.renew, query=self.query)
+
+    def connect(self, monitor):
+        self.monitor = monitor
+        self.commands = {key: SimpleNamespace(send=handler, send_wait_ack=handler)
+                         for key, handler in self.actions.items()}
+        monitor.commands = self.commands
+        monitor.clock_hz = 120_000_000
+        self.loop.register_async_callback = lambda cb: cb(self.now - .001)
+
+    def select(self, args):
+        self.selected = args[0]
+
+    def mode(self, args):
+        tool, mode, _ = args
+        self.rows[tool]['mode'] = mode
+
+    def profile(self, args):
+        tool, _, _, budget = args
+        self.rows[tool]['budget'] = budget
+
+    def renew(self, args):
+        assert args == [0x5031334c]
+        self.lease = self.now + .5
+
+    def extrude(self, delta):
+        if self.selected is None:
+            return
+        row = self.rows[self.selected]
+        steps = round(delta * 960.)
+        row['budget'] -= steps
+        if steps >= 0:
+            row['forward'] += steps
+        else:
+            row['reverse'] -= steps
+
+    def query(self, _):
+        selected = self.rows[self.selected]
+        before_first_wipe = self.selected == 0 and selected['forward'] >= 19693 and not selected['starts']
+        if (before_first_wipe and self.first_purge_seen
+                and (not self.dropped or self.failure == 'lost_reports')):
+            # The first query during T0 wipe loses both replies. For the
+            # recovered case the next query delivers while the reactor still
+            # carries the previous eventtime. The sustained case never replies.
+            self.dropped = True
+            return
+        for tool, row in enumerate(self.rows):
+            a = self.inputs['t%d_a' % tool]
+            auto = row['mode'] == 1 and self.now < self.lease
+            first_demand = self.dropped if tool == 0 else row['forward'] >= 5000
+            demand = bool(auto and (first_demand if not row['starts'] else row['budget'] < 3000))
+            if a and demand:
+                row['starts'] += 1
+                row['pulses'] += 3
+                row['budget'] = 20160
+            clock = int(self.now * self.monitor.clock_hz) & 0xffffffff
+            fault = 3 if self.failure == 'cassette_fault' and tool == 0 and before_first_wipe else 0
+            self.monitor._receive(dict(row, channel=tool, clock=clock, live=int(self.now < self.lease),
+                                       a=a, b=int(demand), running=int(demand and a), fault=fault,
+                                       last_pulse_clock=clock if row['pulses'] else 0,
+                                       **{'#receive_time':self.now}))
+        self.first_purge_seen |= before_first_wipe
+
+
 def replay(failure=None, source='EXTERNAL'):
     loop = reactor.Reactor()
     printer = klippy.Printer(loop,None,dict(config_file=str(config),debuginput=True,start_reason='startup',
@@ -17,7 +94,9 @@ def replay(failure=None, source='EXTERNAL'):
     head, kin, gm, gc = t.head, t.head.get_kinematics(), t.gm, t.gcode
     gc._handle_ready()
     b = t.board
-    raw = dict(tray=0,bin=0,nozzle_contact=1,t0_a=1,t1_a=1)
+    raw = dict(tray=0,bin=0,nozzle_contact=1,t0_a=1,t0_b=0,t1_a=1,t1_b=0)
+    io = CassetteIO(loop, raw, failure)
+    loop.monotonic = lambda: io.now
     b.inputs, b.connected, b.status = {'raw':raw}, True, {'armed':1,'fault':0}
     b.procedure_profiles = ({},{},{})
     def refresh():
@@ -25,6 +104,7 @@ def replay(failure=None, source='EXTERNAL'):
         return b.inputs
     refresh()
     b._fresh_inputs = refresh
+    b._control_query = lambda: dict(mode='NATIVE', armed=1, fault=0, latched=0)
     t.home._require_native = lambda: None
     t.home.kin = kin
     kin.limits = [(-2.,136.),(-3.,135.),(-.7,139.35)]
@@ -32,14 +112,16 @@ def replay(failure=None, source='EXTERNAL'):
     t.home.xy_references = dict(X={},Y={})
     shutdown = []
     printer.invoke_shutdown = shutdown.append
+    printer.is_shutdown = lambda: bool(shutdown)
     # The accepted Home, serial IO and physical heater are modeled.
     gc.gcode_handlers['G28'] = lambda cmd: setattr(t.home,'last_result',dict(coordinate_saved=True,terminal='done'))
     job = Path(__file__).with_name('Inventure_R30_PLA_Dual.gcode')
     positions = []
+    pending = io.now
     head.commanded_pos[:] = [80.,65.,5.,0.]
-    head.wait_moves = lambda: None
     head.flush_step_generation = lambda: None
     def move(pos,speed):
+        nonlocal pending
         m = Move(head, head.get_position(), pos, speed)
         if m.move_d:
             kin.check_move(m)
@@ -47,40 +129,66 @@ def replay(failure=None, source='EXTERNAL'):
                 head.get_extruder().check_move(m,3)
                 head.get_extruder().last_position = pos[3]
                 positions.append((t.bound_tool, list(pos), t.shared.stepper.get_dir_inverted()[0], m.axes_d[3]))
+                if source == 'CASSETTE':
+                    io.extrude(m.axes_d[3])
         if failure == 'supply' and pos[1] < 100 and t.bound_tool == 1:
             raw['t1_a'] = 0
         if failure == 'press' and pos[:2] == [0.,154.5]:
             raise ValueError('Injected failure during T1 press')
         head.commanded_pos[:] = pos
         refresh()
+        pending = max(io.now, pending) + m.min_move_t
     head.move = move
     gm._handle_ready()
     mon = t.jam.monitor
     mon.source = lambda name:source
-    def tick(_):
+    stats = printer.lookup_object('print_stats')
+    busy = False
+    next_poll = io.now
+    def tick(waketime):
+        nonlocal busy, next_poll
+        io.now = max(io.now, waketime)
         refresh()
-        mon.print_tool = mon.active_tool()
-        if source=='CASSETTE' and mon.print_tool:
-            tnum = int(mon.print_tool[-1])
-            mon.owned_tool = mon.print_tool
-            mon.reports[tnum] = dict(mode=1, live=1, fault=0, received=loop.monotonic())
-        return loop.monotonic()
+        if mon.owned_tool is not None and mon.lease_time is not None and io.now-mon.lease_time >= .1:
+            mon._renew(io.now)
+        if not busy and io.now >= next_poll and not shutdown:
+            next_poll = io.now + .25
+            busy = True
+            try:
+                event = mon.poll(io.now)
+                if event:
+                    t.jam._start(event)
+            finally:
+                busy = False
+        return io.now
     if source=='CASSETTE':
-        # Model the independent MCU lease and periodic channel readback.
-        mon.commands = {'mode':SimpleNamespace(send=lambda args: None)}
+        io.connect(mon)
     loop.pause = tick
+
+    def drain():
+        while io.now < pending and not shutdown:
+            tick(min(pending, io.now + .05))
+    head.wait_moves = drain
     def heat(heater,temp,wait=False):
         heater.can_extrude = bool(temp)
     printer.lookup_object('heaters').set_temperature = heat
-    gc.gcode_handlers['M400'] = lambda cmd: None
+    gc.gcode_handlers['M400'] = lambda cmd: drain()
     gc.gcode_handlers['TURN_OFF_HEATERS'] = lambda cmd: [heat(ex.heater,0) for ex in t.tools]
     try:
         gc.run_script_from_command('INVENTURE_MODEL_PREPARE')
         t.sd.current_file = SimpleNamespace(name=str(job))
         t.sd.work_timer, t.sd.cmd_from_sd = True, True
+        stats.state = 'printing'
         for line in job.read_text().splitlines():
             if failure == 'missing_home' and line=='INVENTURE_MODEL_BIN':
                 t.home.last_result = None
+            if source == 'CASSETTE' and not failure and line == 'INVENTURE_MODEL_FINISH':
+                # Cancel the old channel with a read outstanding. A normal
+                # ownership handoff must not abort the file or latch a fault.
+                query = mon.commands['query']
+                mon.commands['query'] = SimpleNamespace(send=lambda _: mon.stop_recovery())
+                assert mon.poll(loop.monotonic()) is None and not mon.latched and mon.owned_tool is None
+                mon.commands['query'] = query
             gc.run_script_from_command(line)
         assert failure is None
         assert not shutdown and t.bound_tool is None and t.shared.motion_queue is None
@@ -91,6 +199,14 @@ def replay(failure=None, source='EXTERNAL'):
         assert all(round(pos[2]-(1.635287 if tool else 0),3) in (.2,.4,.6,.8,1.,1.2) for tool,pos in deposited)
         assert all(not ex.heater.can_extrude for ex in t.tools)
         print(source, 'PASS 6 layers, 72 depositing moves, T0/T1/T0, direction, heights, heaters off')
+        if source == 'CASSETTE':
+            assert io.dropped and not mon.latched
+            reports = t.feed_status()['tools']
+            for report in reports.values():
+                assert report['seen_auto'] and report['demand_seen'] and report['starts'] > 0
+                assert report['pulses'] == 3 * report['starts']
+                assert report['forward'] >= 19693 and not report['fault']
+            print('PASS real JamMonitor with a lost query during T0 wipe and modeled AUTO top-up on both cassettes')
     except printer.command_error:
         if failure=='press':
             assert shutdown and t.bound_tool is None and t.shared.motion_queue is None and kin.limits==limits
@@ -98,6 +214,15 @@ def replay(failure=None, source='EXTERNAL'):
             assert raw['t1_a'] == 0
         elif failure=='missing_home':
             assert not positions and not any(ex.heater.can_extrude for ex in t.tools)
+        elif failure=='lost_reports':
+            assert io.dropped and len(shutdown)==1
+            assert 'T0 purge and wipe: Filament monitor T0 MONITOR_ERROR' in shutdown[0]
+            assert 'after 3 queries in 400 ms' in shutdown[0]
+            assert all(pos[1] > 100 for _,pos,_,_ in positions)
+        elif failure=='cassette_fault':
+            assert len(shutdown) == 1 and 'Filament monitor T0 CASSETTE_JAM' in shutdown[0]
+            assert t.feed_status()['tools']['T0']['fault'] == 3
+            assert all(pos[1] > 100 for _,pos,_,_ in positions)
         else:
             raise
         print('PASS injected',failure)
@@ -106,5 +231,7 @@ def replay(failure=None, source='EXTERNAL'):
         loop.finalize()
 
 replay(source='CASSETTE')
+replay('lost_reports', source='CASSETTE')
+replay('cassette_fault', source='CASSETTE')
 for fault in (None,'press','missing_home','supply'):
     replay(fault)

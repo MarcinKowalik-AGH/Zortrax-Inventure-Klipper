@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """One-model R30 trial. Retain the operator Home and the native E planner."""
+import json
+import logging
 from pathlib import Path
 from hashlib import sha256
-from .inventure_factory_core import FactoryProgram, parameters
+from .inventure_factory_core import FactoryProgram, delta32, parameters
 from .inventure_tools_core import LOGICAL_EXTRUDERS, e_inverted
 
 PAD = '23e7455115071b3f8500d94f658a8c87e40c25aee8abd6dff0b4ac6848b1d157'
@@ -20,7 +22,12 @@ class ModelTools:
         self.running = False
         self.xy_reference = ()
         self.origin = list(OFFSETS[0])
+        self.phase = 'idle'
+        self.feed = {}
         self.printer.register_event_handler('klippy:connect', self.connect)
+        self.printer.register_event_handler('inventure:print_transport_report', self.feed_report)
+        self.gcode.register_command('INVENTURE_MODEL_FEED_STATUS', self.cmd_feed_status,
+                                    when_not_ready=True, desc='Show PLA model cassette top-up results')
         for name, func in [('INVENTURE_MODEL_PREPARE', self.prepare),
                            ('INVENTURE_MODEL_BIN', self.bin), ('INVENTURE_MODEL_FINISH', self.finish),
                            ('T0', self.t0), ('T1', self.t1)]:
@@ -36,8 +43,9 @@ class ModelTools:
         previous_start = self.jam._start
         def on_filament_event(event):
             if self.file is not None and self.sd.current_file is self.file:
-                self.jam.monitor.stop_recovery()
-                self.abort('Filament monitor: '+str(event.get('reason')))
+                detail = event.get('detail') or event.get('evidence') or event.get('trigger')
+                self.abort('Filament monitor %s %s %s' %
+                           (event['tool'], event['reason'], detail or ''))
                 return
             return previous_start(event)
         self.jam._start = on_filament_event
@@ -68,6 +76,49 @@ class ModelTools:
                            'Filament supervision is unavailable')
                 return original(move, idx)
             ex.check_move = guarded
+
+    def feed_report(self, tool, row):
+        if (self.file is None or self.sd.current_file is not self.file
+                or self.bound_tool != tool or self.jam.monitor.owned_tool != 'T%d' % tool
+                or not row['live'] or row['mode'] not in (0, 1)):
+            return
+        counters = ('starts', 'pulses', 'forward', 'reverse')
+        sample = self.feed.setdefault(tool, dict(
+            baseline={key: row[key] for key in counters}, seen_auto=False, demand_seen=False))
+        try:
+            counts = {key: delta32(row[key], sample['baseline'][key]) for key in counters}
+        except ValueError:
+            # The monitor owns validation of the running job. A discontinuous
+            # diagnostic counter must never be reported as successful feeding.
+            sample['counter_error'] = True
+            return
+        previous_starts = sample.get('starts', 0)
+        sample.update(counts, a=row['a'], b=row['b'], mode=row['mode'],
+                      running=row['running'], fault=row['fault'], received=row['received'])
+        if row['mode'] == 1:
+            sample['seen_auto'] = True
+            sample['demand_seen'] |= bool(row['b'] or counts['starts'])
+        if counts['starts'] > previous_starts:
+            logging.info('Inventure model cassette T%d top-up: starts=%d B=%d pulses=%d E_steps=%d fault=%d',
+                         tool, counts['starts'], row['b'], counts['pulses'], counts['forward'], row['fault'])
+
+    def feed_status(self):
+        now = self.printer.get_reactor().monotonic()
+        result = {}
+        for tool in (0, 1):
+            name = 'T%d' % tool
+            source = self.jam.monitor.source(name) if hasattr(self, 'jam') else None
+            sample = self.feed.get(tool, {})
+            report = {key: sample[key] for key in ('a', 'b', 'mode', 'running', 'fault',
+                      'seen_auto', 'demand_seen', 'starts', 'pulses', 'forward', 'reverse',
+                      'counter_error') if key in sample}
+            if 'received' in sample:
+                report['age_s'] = round(now - sample['received'], 3)
+            result[name] = dict(report, source=source)
+        return dict(phase=self.phase, tools=result)
+
+    def cmd_feed_status(self, gcmd):
+        gcmd.respond_info('INVENTURE_MODEL_FEED ' + json.dumps(self.feed_status(), sort_keys=True))
 
     def check(self, ok, reason):
         if not ok:
@@ -128,6 +179,8 @@ class ModelTools:
         self.check(self.reference_valid(), 'Operator Home did not finish T0 and XYZ')
         self.home._require_native()
         self.origin = list(OFFSETS[0])
+        self.feed.clear()
+        self.phase = 'prepared'
         gcmd.respond_info('Home confirmed T0. Start the dual PLA coupon in Fluidd.')
 
     def bind(self, t):
@@ -224,6 +277,7 @@ class ModelTools:
                    'Expected the released PLA coupon')
         self.file = job
         try:
+            self.phase = 'position_bin'
             self.live()
             self.entry = self.head.get_position()[:3]
             self.check(self.gm.base_position[:3] == self.origin == self.gm.homing_position[:3],
@@ -264,6 +318,7 @@ class ModelTools:
             self.check(self.tools[t].get_heater().can_extrude, 'Heat both PLA nozzles first')
             self.move((None,None,max(20., current[2]+3.,dest[2]+3.)), 4.)
             self.jam.monitor.stop_recovery()
+            self.phase = 'T%d select' % t
             self.running = True
             self.bound_tool = None
             self.shared.sync_to_extruder(None)
@@ -277,6 +332,7 @@ class ModelTools:
             self.bind(t)
             logical_e = self.gm.get_status(self.printer.get_reactor().monotonic())['gcode_position'][3]
             self.running = False
+            self.phase = 'T%d cassette supervision' % t
             # Wait for the existing R30 print supervisor to select the MCU channel.
             reactor = self.printer.get_reactor()
             deadline = reactor.monotonic() + 4.
@@ -288,19 +344,25 @@ class ModelTools:
                 self.live()
                 self.check(reactor.monotonic() < deadline, 'Filament supervision did not start')
                 reactor.pause(reactor.monotonic()+.05)
+            self.phase = 'T%d purge and wipe' % t
             self.follow(self.route(program.purge(20,clean=True)),15.,True)
             self.follow(self.route(program.return_to_bin()),20.,False)
             self.move(dest[:2],20.)
             self.move((None,None,dest[2]),4.)
             self.gm.base_position[3] = self.head.get_position()[3] - logical_e * self.gm.extrude_factor
+            self.phase = 'T%d printing' % t
         except Exception as exc:
             self.abort(str(exc))
             raise gcmd.error(str(exc)) from exc
 
     def abort(self, reason):
+        if self.printer.is_shutdown():
+            return
+        logging.error('Inventure model stopped at %s: %s; filament data %s',
+                      self.phase, reason, self.feed_status())
         self.bound_tool = self.reference = None
         self.running = False
-        self.printer.invoke_shutdown('Inventure model aborted: '+reason)
+        self.printer.invoke_shutdown('Inventure model aborted at %s: %s' % (self.phase, reason))
 
     def t0(self, gcmd):
         self.change(gcmd, 0)
@@ -317,10 +379,13 @@ class ModelTools:
         self.bound_tool = self.reference = self.file = None
         self.gcode.run_script_from_command('SET_GCODE_OFFSET X=0 Y=0 Z=0 MOVE=0\nTURN_OFF_HEATERS')
         self.origin = list(OFFSETS[0])
+        self.phase = 'finished'
+        self.cmd_feed_status(gcmd)
 
     def get_status(self, now):
         return dict(bound_tool=self.bound_tool, running=self.running, prepared=self.reference_valid()
-                    if self.reference is not None else False)
+                    if self.reference is not None else False, phase=self.phase,
+                    cassette_feed=self.feed_status()['tools'])
 
 def load_config(config):
     return ModelTools(config)

@@ -1,0 +1,166 @@
+--- a/klippy/extras/inventure_jam_monitor.py
++++ b/klippy/extras/inventure_jam_monitor.py
+@@ -18,6 +18,13 @@
+ SOURCE_NAMES = {'cartridge': 'CASSETTE', 'spool': 'EXTERNAL'}
+ UINT32 = 0xffffffff
+ INITIAL_E_STEPS = 96000  # r0323 0x0801A350, per channel at print start
++REPORT_TIMEOUT = .4
++REPORT_RETRY = .12
++REPORT_MAX_QUERIES = 3
++
++
++class TransportSuperseded(ValueError):
++    """The old tool's pending query no longer owns the cassette."""
+
+
+ def _index(tool):
+@@ -175,6 +182,8 @@
+         state = self.board._control_query()
+         if state['mode'] != 'NATIVE' or not state['armed'] or state['fault'] or state['latched']:
+             raise ValueError('Cassette transport requires an armed native print')
++        if self.active_tool() != tool:
++            raise TransportSuperseded('Native tool changed during the control readback')
+
+     def _commands(self):
+         if self.commands:
+@@ -189,8 +198,13 @@
+
+     def _receive(self, params):
+         row = dict(params)
+-        received = self.reactor.monotonic()
+-        self.reactor.register_async_callback(lambda now: self._deliver(row, received, now))
++        received = row.get('#receive_time')
++        if received is None:
++            received = self.reactor.monotonic()
++        # The callback's eventtime is shared by a dispatch pass and may
++        # predate a reply queued by the UART thread during that pass.
++        self.reactor.register_async_callback(
++            lambda _: self._deliver(row, received, self.reactor.monotonic()))
+
+     def _deliver(self, row, received, now):
+         idx = row.get('channel')
+@@ -213,6 +227,7 @@
+             age = (((row['clock'] - row['last_pulse_clock']) & UINT32) * 1000. / self.clock_hz
+                    if row['pulses'] or row['last_pulse_clock'] else UINT32)
+         self.reports[idx] = dict(row, received=received, pulse_age_ms=age)
++        self.printer.send_event('inventure:print_transport_report', idx, self.reports[idx])
+
+     def _print_sample(self, tool, row, *, before_auto=False):
+         # R13 loads the portion allowance when a profile is installed. Stock
+@@ -269,11 +284,9 @@
+         try:
+             if not legacy:
+                 cmds['select'].send_wait_ack([idx])
+-                if epoch != self.epoch:
+-                    raise ValueError('Native transport session changed')
++                self._check_session(tool, epoch)
+                 cmds['lease'].send_wait_ack([0x5031334c])
+-                if epoch != self.epoch:
+-                    raise ValueError('Native transport session changed')
++                self._check_session(tool, epoch)
+                 self.lease_time = self.reactor.monotonic()
+                 self.reactor.update_timer(self.timer, self.lease_time + .1)
+                 if (not recover and self.allowance_file is self._obj('virtual_sdcard').current_file
+@@ -282,8 +295,7 @@
+                     # reinstalled R13 profile overwrites its wire budget.
+                     self._print_sample(tool, self.sample(tool))
+             cmds['profile'].send_wait_ack([idx, 1, duration, budget])
+-            if epoch != self.epoch:
+-                raise ValueError('Native transport session changed')
++            self._check_session(tool, epoch)
+             if legacy:
+                 legacy.modes[idx] = (0, 0)
+             self.lease_error = None
+@@ -291,7 +303,8 @@
+             # or a manual repair can start its first portion.
+             self._print_sample(tool, self.sample(tool), before_auto=True)
+         except Exception:
+-            self.stop_recovery()
++            if epoch == self.epoch:
++                self.stop_recovery()
+             raise
+
+     def _renew(self, now):
+@@ -384,6 +397,10 @@
+             self.latched = False
+             self.lease_error = None
+
++    def _check_session(self, tool, epoch):
++        if self.epoch != epoch or self.owned_tool != tool:
++            raise TransportSuperseded('Native transport session changed')
++
+     def sample(self, tool):
+         idx = _index(tool)
+         if self.source(tool) == 'EXTERNAL':
+@@ -398,18 +415,35 @@
+         rows = legacy.reports if legacy else self.reports
+         old = rows[idx]
+         commands = legacy.commands if legacy else self.commands
+-        commands['query'].send([])
+-        while rows[idx] is old and self.owned_tool == tool and self.reactor.monotonic() < started + .4:
+-            self.reactor.pause(self.reactor.monotonic() + .01)
+-        row = rows[idx]
+-        if legacy and row is not None and row is not old:
+-            row = dict(row, received=legacy.received[idx], pulse_age_ms=legacy.pulse_ages[idx]*1000.)
+-        if (self.epoch != epoch or self.owned_tool != tool or row is None or row is old
+-                or not started <= row['received'] <= self.reactor.monotonic() or not row['live']):
+-            raise ValueError('No fresh live MCU filament transport report')
+-        if self.recovery and row['fault']:
+-            raise ValueError('MCU recovery transport fault %d' % row['fault'])
+-        return dict(row)
++        deadline = started + REPORT_TIMEOUT
++        next_query = started
++        queries = 0
++        while True:
++            self._check_session(tool, epoch)
++            now = self.reactor.monotonic()
++            if now >= deadline:
++                break
++            row = rows[idx]
++            if row is not None and row is not old:
++                received = legacy.received[idx] if legacy else row['received']
++                if received is not None and started <= received <= now:
++                    if not row['live']:
++                        raise ValueError('MCU filament transport lease inactive for ' + tool)
++                    if self.recovery and row['fault']:
++                        raise ValueError('MCU recovery transport fault %d' % row['fault'])
++                    if legacy:
++                        return dict(row, received=received, pulse_age_ms=legacy.pulse_ages[idx]*1000.)
++                    return dict(row)
++            # Reissue a read-only query within the original deadline. Never
++            # retry mode/profile changes or renew a hardware lease here.
++            limit = 1 if legacy else REPORT_MAX_QUERIES
++            if queries < limit and now >= next_query:
++                commands['query'].send([])
++                queries += 1
++                next_query = now + REPORT_RETRY
++            self.reactor.pause(min(deadline, now + .01))
++        raise ValueError('No fresh live MCU filament transport report for %s after %d queries in %d ms'
++                         % (tool, queries, round(REPORT_TIMEOUT * 1000)))
+
+     def set_mode(self, tool, mode, monitor=0):
+         if (self.owned_tool != tool or mode not in range(5) or monitor not in (0, 1)
+@@ -418,10 +452,12 @@
+         if self.lease_error:
+             raise ValueError(self.lease_error)
+         idx = _index(tool)
++        epoch = self.epoch
+         if self.borrowed:
+             self.borrowed._mode(mode, idx, monitor)
+         else:
+             self.commands['mode'].send_wait_ack([idx, mode, int(monitor)])
++        self._check_session(tool, epoch)
+         row = self.sample(tool)
+         if row['mode'] != mode:
+             raise ValueError('MCU did not apply the requested native feeder mode')
+@@ -529,6 +565,10 @@
+             if not reason:
+                 return None
+             event = transport_event(tool, source, reason, row)
++        except TransportSuperseded:
++            # A tool change or cancellation ended this read. The next poll
++            # starts from the new owner instead of latching an old error.
++            return None
+         except Exception as exc:
+             event = dict(tool=tool, source=source, reason='MONITOR_ERROR', detail=str(exc))
+         self.latched = True
