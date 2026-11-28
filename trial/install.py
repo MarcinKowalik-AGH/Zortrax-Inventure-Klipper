@@ -50,6 +50,31 @@ def config_files(config):
             'inventure_model_heaters.cfg':one(heaters,'[heater_generic inventure_t1]','[extruder1]'),
             'inventure_model_cooling.cfg':cooling.replace('inventure_t1','extruder1')}
 
+
+def validate_offline(python, target, config, directory):
+    checks = (
+        ('validate.py', 'R30 configuration and tool bindings'),
+        ('replay.py', 'Print start, cassette transport and fault handling (simulation)'),
+        ('replay_spool.py', 'Spool loading, OLED and interlocks (simulation)'),
+    )
+    log_path = directory/'offline-validation.log'
+    print('Validating the staged R30 configuration offline.', flush=True)
+    with log_path.open('w', encoding='utf-8') as log:
+        for script, label in checks:
+            log.write('\n=== %s ===\n' % label)
+            result = subprocess.run([python, '-u', str(HERE/script), str(target), str(config)],
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    encoding='utf-8', errors='replace', check=False)
+            log.write(result.stdout)
+            if result.returncode:
+                print('FAIL %s (exit %d)' % (label, result.returncode), file=sys.stderr, flush=True)
+                if result.stdout:
+                    print(result.stdout.rstrip(), file=sys.stderr, flush=True)
+                raise RuntimeError('Offline validation failed. Full log in '+str(log_path))
+            print('PASS '+label, flush=True)
+    print('Offline validation log '+str(log_path), flush=True)
+
+
 def install(apply, restore):
     live = base.discover()
     host, config = live['host'], live['config']
@@ -117,8 +142,7 @@ def install(apply, restore):
         if originals[pad] is None:
             raise ValueError('Missing pad record')
         (stage/pad.name).write_bytes(originals[pad])
-        for test in ('validate.py', 'replay.py', 'replay_spool.py'):
-            subprocess.run([live['argv'][0],str(HERE/test),str(target),str(stage/main.name)],check=True)
+        validate_offline(live['argv'][0], target, stage/main.name, directory)
         gcodes = config.parent.parent/'gcodes'
         for name in ('Inventure_R30_Pierwsza_Warstwa_T0.gcode', 'Inventure_R30_PLA_Dual.gcode'):
             gfile = gcodes/name

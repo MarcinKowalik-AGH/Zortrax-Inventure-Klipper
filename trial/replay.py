@@ -228,6 +228,9 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     assert not t.sd.is_active() and stats.state == 'error' and not positions
                     expected = [('load', expected_load[0])] if failure == 'load_refused' else []
                     assert stages == expected
+                    message = ('T%d cassette load failed: load witness' % expected_load[0] if expected
+                               else 'Insert filament into T%d' % expected_tools[0])
+                    assert stats.error_message == message, stats.error_message
                     print('PASS PRINT_START refuses', failure)
                     return
                 before_print = [('load', tool) for tool in expected_load] + ['home']
@@ -276,13 +279,15 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 assert report['pulses'] == 3 * report['starts']
                 assert report['forward'] >= 19693 and not report['fault']
             print('PASS real JamMonitor with a lost query during T0 wipe and modeled AUTO top-up on both cassettes')
-    except printer.command_error:
+    except printer.command_error as error:
         if failure=='press':
             assert shutdown and t.bound_tool is None and t.shared.motion_queue is None and kin.limits==limits
+            assert 'Injected failure during T1 press' in shutdown[0], shutdown
         elif failure=='supply':
-            assert raw['t1_a'] == 0
+            assert raw['t1_a'] == 0 and shutdown and 'Filament monitor T1 RUNOUT' in shutdown[0], shutdown
         elif failure=='missing_home':
             assert not positions and not any(ex.heater.can_extrude for ex in t.tools)
+            assert 'Run INVENTURE_MODEL_PREPARE' in str(error), str(error)
         elif failure=='lost_reports':
             assert io.dropped and len(shutdown)==1
             assert 'T0 purge and wipe: Filament monitor T0 MONITOR_ERROR' in shutdown[0]

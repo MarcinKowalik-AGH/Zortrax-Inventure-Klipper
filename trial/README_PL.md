@@ -63,6 +63,8 @@ Instalator przyjmuje bazowy host R30 lub zainstalowaną próbę dual, w tym wers
 
     python3 trial/install.py --restore --apply
 
+Podczas walidacji konsola podaje wyniki `PASS` dla konfiguracji, symulacji druku i symulacji ładowania ręcznego. Ślady symulowanych awarii trafiają do `offline-validation.log` w katalogu danej próby pod `~/inventure-installations/`. Jeśli test zakończy się błędem, instalator wypisze `FAIL` i wynik tego testu, a następnie przerwie instalację przed aktywacją. Polecenie `python3 trial/install.py` wykonuje samą walidację.
+
 ## Poprzednia próba dual w Fluidd
 
 `Inventure_R30_PLA_Dual.gcode` zawiera próbkę 24 × 24 × 1,2 mm. Sześć warstw po 0,20 mm, trzy obrysy i 15 mm/s przy 210°C dla obu PLA. Kolejność warstw to T0, T0, T1, T1, T0, T0. Poniższa procedura dotyczy tego starszego pliku.

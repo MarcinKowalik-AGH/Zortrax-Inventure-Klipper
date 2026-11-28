@@ -192,7 +192,14 @@ class SpoolReplay:
             self.enabled = 0
         print('PASS spool T0 Fluidd and T1 OLED, front points, hot E polarity, both confirmations and bin return')
 
-        for failure in ('cancel_fluidd', 'cancel_oled', 'budget', 'cleanup_timeout', 'thermal'):
+        expected_reasons = {
+            'cancel_fluidd': 'operator_stop',
+            'cancel_oled': 'operator_stop',
+            'budget': 'Spool feed reached 250 mm without confirmed flow',
+            'cleanup_timeout': 'Spool cleanup was not confirmed in time',
+            'thermal': 'MCU heater guard: temperature_or_sensor_guard',
+        }
+        for failure, reason in expected_reasons.items():
             self.sources.set('T0', 'CASSETTE')
             self.board.temperatures[0] = 25.
             self.run('INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210')
@@ -210,6 +217,7 @@ class SpoolReplay:
                 self.device.outputs[6].update(duty=0, reason=4)
             result = self.until(None)
             assert result['phase'] == ('stopped' if failure.startswith('cancel_') else 'failed'), result
+            assert result['reason'] == reason, result
             assert not result['source_saved'] and self.sources.values['T0'] == 'CASSETTE'
             self.idle()
         assert all(query == (0, 1) for query in self.door_queries.calls)
