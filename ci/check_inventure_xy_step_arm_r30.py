@@ -2,7 +2,7 @@
 import json
 from itertools import pairwise
 
-from check_inventure_xy_step_arm_r28 import arm_tool
+from check_inventure_xy_step_arm_r28 import arm_tool, build
 from check_inventure_xy_step_arm_r29 import R29Machine, GPIOE, TIM13, TIM14, symbols
 
 
@@ -14,6 +14,33 @@ class R30Machine(R29Machine):
         waveform = self.trace[pin]
         for (rise, _), (fall, _) in zip(waveform[::2], waveform[1::2]):
             assert fall - rise == 294, (pin, rise, fall)
+
+
+def check_one_shot_shutdowns():
+    messages = json.loads((build / 'klipper.dict').read_text())['enumerations']['static_string_id']
+    late = 'Inventure XY one-shot deadline overrun'
+    busy = 'Inventure XY previous one-shot still active'
+    if late not in messages:
+        return []
+    for reason in (late, busy):
+        machine = R30Machine(200000)
+        stepper = 0x20008000
+        # Configure the two absolute clocks and timer pointer used by the
+        # linked ARM function. Leave STEP disconnected for this fault test.
+        machine.write(stepper + 24, machine.t - (120100 if reason == late else 0))
+        machine.write(stepper + 76, machine.t)
+        machine.write(stepper + 80, TIM14)
+        if reason == busy:
+            machine.write(TIM14 + 0x2c, 4000)
+            machine.write(TIM14, 9)
+        try:
+            machine.call('stepper_xy_one_step', stepper)
+        except RuntimeError as exc:
+            assert str(exc).startswith(f'Real linked firmware shutdown {messages[reason]} '), exc
+        else:
+            raise AssertionError('Missing shutdown: ' + reason)
+        assert not any(machine.trace.values()), machine.trace
+    return [late, busy]
 
 
 def replay(a_blocks, b_blocks, *, wrap=False, sampler=False):
@@ -127,6 +154,7 @@ def check():
     check_homing_and_abort()
     return dict(actual_arm=True, fast_high_ticks=294, required_low_floor_ticks=90,
                 modeled_dma_variation_ticks=60, cases=cases, simulated_sampler_stalls=stalls,
+                separate_one_shot_shutdowns=check_one_shot_shutdowns(),
                 preserves_homing_pulse=True, aborts_both_motion_modes=True, physical_printer=False)
 
 

@@ -63,10 +63,10 @@ stepper_xy_one_emit(volatile uint32_t *timer, uint32_t due, uint32_t host_clock)
         "bmi 1b\n\t"
         "subs %[scratch], %[now], %[host_clock]\n\t"
         "cmp %[scratch], %[late_limit]\n\t"
-        "bgt %l[missed]\n\t"
+        "bgt %l[late]\n\t"
         "ldr %[scratch], [%[timer]]\n\t"
         "tst %[scratch], %[running]\n\t"
-        "bne %l[missed]\n\t"
+        "bne %l[busy]\n\t"
         "str %[start], [%[timer]]\n\t"
         "ldr %[scratch], [%[timer]]\n\t"
         "ldr %[now], [%[clock]]"
@@ -75,8 +75,10 @@ stepper_xy_one_emit(volatile uint32_t *timer, uint32_t due, uint32_t host_clock)
           [due] "r" (due), [host_clock] "r" (host_clock), [running] "I" (TIM_CR1_CEN),
           [start] "r" (INVENTURE_XY_ONESHOT_START), [late_limit] "r" (timer_from_us(1000))
         : "cc", "memory"
-        : missed);
+        : late, busy);
     return now;
-missed:
-    shutdown("Inventure XY one-shot missed its deadline");
+late:
+    shutdown("Inventure XY one-shot deadline overrun");
+busy:
+    shutdown("Inventure XY previous one-shot still active");
 }
