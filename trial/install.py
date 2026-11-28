@@ -11,6 +11,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+DISPLAY_CFG = 'inventure_display.cfg'
 spec = importlib.util.spec_from_file_location('r30_installer', ROOT/'install-new-host.py')
 base = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
@@ -51,12 +52,25 @@ def config_files(config):
             'inventure_model_cooling.cfg':cooling.replace('inventure_t1','extruder1')}
 
 
+def stock_display_update(config, originals):
+    path = config.with_name(DISPLAY_CFG)
+    data = originals.get(path)
+    for template in (ROOT/'tests/fixtures/field_config_20261125'/DISPLAY_CFG,
+                     ROOT/'config'/DISPLAY_CFG):
+        if data == template.read_bytes():
+            text = data.decode('utf-8')
+            return text.replace('timer_policy = inventure', 'timer_policy = minutes').replace(
+                'timer_policy: inventure', 'timer_policy: minutes')
+    return None
+
+
 def validate_offline(python, target, config, directory):
     checks = (
         ('validate.py', 'R30 configuration and tool bindings'),
         ('replay.py', 'Print start, cassette transport and fault handling (simulation)'),
         ('replay_spool.py', 'Spool loading, OLED and interlocks (simulation)'),
         ('replay_oled.py', 'OLED menu, UART budget, sleep and Fluidd preview (simulation)'),
+        ('replay_panel.py', 'M300 display and chamber light controls (simulation)'),
     )
     log_path = directory/'offline-validation.log'
     print('Validating the staged R30 configuration offline.', flush=True)
@@ -115,9 +129,11 @@ def install(apply, restore):
         (directory/'base-service.conf').write_bytes(saved)
         target = directory/'model-runtime'
         shutil.copytree(base_host, target, symlinks=True)
-        for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_spool_load.py'):
+        for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_spool_load.py',
+                       'inventure_lighting.py'):
             shutil.copyfile(HERE/module, target/'klippy/extras'/module)
-        for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch'):
+        for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
+                      'panel-controls.patch'):
             subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                            cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')
@@ -125,13 +141,16 @@ def install(apply, restore):
         _, originals = _read_tree(base.updater.klipper_config_module(base_host), config)
         cfg = (trial_config_files(main.name, originals[main].decode('utf-8'))
                if trial_active else config_files(config))
+        display = stock_display_update(config, originals)
+        if display is not None:
+            cfg[DISPLAY_CFG] = display
         for name, value in cfg.items():
             path = config.with_name(name)
             before = base.regular_bytes(path)
             after = value.encode()
             if before == after:
                 continue
-            if before is not None and (not trial_active or path != main):
+            if before is not None and name != DISPLAY_CFG and (not trial_active or path != main):
                 raise ValueError('Existing trial config differs: '+str(path))
             updates[path] = (before, after)
         stage = directory/'config'
@@ -179,8 +198,9 @@ def install(apply, restore):
             help_data = base.api('/printer/gcode/help')
             commands = help_data.get('help', help_data)
             if not {'PRINT_START', 'PRINT_END', 'INVENTURE_MODEL_FEED_STATUS',
-                    'INVENTURE_LOAD_SPOOL', 'INVENTURE_SPOOL_LOAD'} <= commands.keys():
-                raise ValueError('Ready host did not register the Inventure print and spool macros')
+                    'INVENTURE_LOAD_SPOOL', 'INVENTURE_SPOOL_LOAD',
+                    'INVENTURE_LED_BRIGHTNESS', 'INVENTURE_LIGHT_STATUS'} <= commands.keys():
+                raise ValueError('Ready host did not register the Inventure print, spool and lighting controls')
     except BaseException:
         errors = transaction.rollback()
         if errors:

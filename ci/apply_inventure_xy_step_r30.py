@@ -7,7 +7,7 @@ from apply_inventure_xy_step_r29 import RELEASE as PREVIOUS, overlay as parent_o
 RELEASE = 'RC8-CONTROL-R7-HOME-R30-XY-STEP-224'
 
 
-def overlay(destination, *, native_z_uart=False):
+def overlay(destination, *, native_z_uart=False, panel_controls=False):
     source = parent_overlay(destination)
     for path in source.iterdir():
         if path.suffix in ('.c', '.inc', '.h', '.py'):
@@ -102,7 +102,23 @@ _Static_assert(INVENTURE_XY_SETUP <= INVENTURE_XY_MIN_PERIOD - INVENTURE_XY_FAST
     script.write_text(text)
     if native_z_uart:
         install_native_z_uart(source)
+    if panel_controls:
+        install_panel_controls(source)
     return source
+
+
+def install_panel_controls(source):
+    panel = source/'inventure_panel.c'
+    text = replace(panel.read_text(), 'static uint8_t sleep_light_active, sleep_light_saved;',
+                   'static uint8_t sleep_light_active;')
+    start = text.index('static void rgb_raw(unsigned mask)')
+    tail = 'DECL_COMMAND(command_inventure_rgb,"inventure_rgb mask=%c");'
+    end = text.index(tail, start) + len(tail)
+    panel.write_text(text[:start]+'#include "inventure_rgb_pwm.inc"'+text[end:])
+    shutil.copy2(ROOT/'restored/panel_r30/inventure_rgb_pwm.inc', source)
+    script = source/'build_thermal_test.py'
+    script.write_text(replace(script.read_text(), "'inventure_panel.c',",
+                              "'inventure_panel.c', 'inventure_rgb_pwm.inc',"))
 
 
 def install_native_z_uart(source):

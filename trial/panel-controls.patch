@@ -1,0 +1,402 @@
+--- a/klippy/extras/inventure_display.py
++++ b/klippy/extras/inventure_display.py
+@@ -1,6 +1,8 @@
+ # SPDX-License-Identifier: GPL-3.0-or-later
+ """Inventure screen preferences. The OLED transport owns the single panel."""
+ import math
++
++from .inventure_lighting import InventureLighting
+
+
+ class InventureDisplay:
+@@ -34,6 +36,7 @@
+         panel.configured_policy = config.getchoice('timer_policy',
+             {s:s for s in ('inventure','minutes')}, panel.configured_policy)
+         panel.sleep_timeout, panel.sleep_notice = panel.configured_sleep, panel.configured_notice
++        panel.lighting = self.lighting = InventureLighting(panel)
+
+     def get_status(self, eventtime):
+         panel = self.panel
+@@ -43,7 +46,7 @@
+                     normal_contrast=panel.configured_normal, dim_contrast=panel.configured_dim,
+                     brightness=panel.stream.awake_level + 1, sleep_light=panel.sleep_light,
+                     active_timeout_s=panel.sleep_timeout, active_notice_s=panel.sleep_notice,
+-                    phase=panel.sleep_phase)
++                    phase=panel.sleep_phase, lighting=self.lighting.get_status())
+
+
+ def load_config(config):
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -1877,7 +1877,12 @@
+         gcmd.respond_info(json.dumps(self.uart_status, sort_keys=True))
+     def cmd_rgb(self, gcmd):
+         if not self.connected: raise gcmd.error('V9 MCU not ready')
+-        self.commands['rgb'].send([gcmd.get_int('MASK',minval=0,maxval=7)])
++        mask = gcmd.get_int('MASK', minval=0, maxval=7)
++        lighting = getattr(self, 'operator_lighting', None)
++        if lighting is not None and lighting.command is not None:
++            lighting.manual(mask)
++        else:
++            self.commands['rgb'].send([mask])
+
+     def cmd_status(self, gcmd):
+         gcmd.respond_info(json.dumps(self.get_status(self.reactor.monotonic()), sort_keys=True))
+@@ -1936,6 +1941,7 @@
+                                    else 'unrecognized'),
+             'local_oled':dict(self.local_oled_state),
+             'local_oled_diag':dict(getattr(self, 'local_oled_diag', {})),
++            'rgb_pwm_abi':int(getattr(getattr(self, 'operator_lighting', None), 'command', None) is not None),
+             'connected':self.connected,
+         },sort_keys=True))
+     def setup_pin(self,pin_type,pin_params):
+--- a/klippy/extras/inventure_menu_core.py
++++ b/klippy/extras/inventure_menu_core.py
+@@ -37,7 +37,7 @@
+ CHOICE_ACTIONS = frozenset(('sd_browser','spool_catalog_model','spool_catalog_support',
+     'heat','maintenance_t0','maintenance_t1','move_platform','fan_test','filament_jam'))
+ DISPLAY_ACTIONS = frozenset(('oled_brightness','oled_timers','oled_idle','oled_notice',
+-    'oled_dim','oled_sleep','oled_sleep_mode','oled_sleep_light'))
++    'oled_dim','oled_sleep','oled_sleep_mode','oled_sleep_light','led_brightness'))
+ HOME_ACTIONS = {'home_' + axes.lower(): axes for axes in ('X','Y','Z','XY','XYZ')}
+ SETTING_ACTIONS = {'light','heaters_off'} | DISPLAY_ACTIONS | frozenset(('sort_desc','sort_asc','sort_name','sort_size',
+     'language_en','door_lock','door_unlock'))
+@@ -102,7 +102,7 @@
+             if hashlib.sha256(self._bytes(value)).hexdigest()!=envelope.get('sha256'):
+                 raise MenuError('Menu settings checksum differs')
+             # Verify the original settings before migrating a legacy language preference.
+-            self.value=dict(value, language='en')
++            self.value = dict(value, language='en') if 'language' in value else value
+
+     @staticmethod
+     def _bytes(value):return json.dumps(value,sort_keys=True,separators=(',',':')).encode()
+@@ -126,7 +126,8 @@
+
+     def set(self, **updates):
+         value=dict(self.value,**updates);self._validate(value)
+-        value['language']='en'
++        if 'language' in value:
++            value['language']='en'
+         if value==self.value:return False
+         if self.path is not None:
+             self.path.parent.mkdir(parents=True,exist_ok=True)
+--- a/klippy/extras/inventure_menu_presentation.py
++++ b/klippy/extras/inventure_menu_presentation.py
+@@ -20,6 +20,7 @@
+     'move_platform': 'home:home_z', 'platform_up': 'home:home_z', 'platform_down': 'home:home_z',
+     'fan_test': 'project:fan_upper', 'fans_info': 'project:fan_upper',
+     'light': 'project:led_brightness', 'oled_sleep_light': 'project:led_brightness',
++    'led_brightness': 'project:led_brightness',
+     'oled_sleep_mode': 'activity:sleep', 'oled_icons': 'project:oled_brightness',
+     'oled_brightness': 'project:oled_brightness', 'oled_dim': 'project:oled_brightness',
+     'oled_sleep': 'project:oled_brightness', 'oled_timers': 'project:oled_brightness',
+@@ -91,7 +92,8 @@
+             name = self.board.FAN_NAMES[args['channel']]
+             return 'project:fan_lower' if 'model' in name or 'bottom' in name else 'project:fan_upper'
+         if verb in ('set_light', 'display_save'):
+-            return 'project:led_brightness' if verb == 'set_light' else 'project:oled_brightness'
++            led = verb == 'set_light' or 'LIGHT' in args or 'LED_LEVEL' in args
++            return 'project:led_brightness' if led else 'project:oled_brightness'
+         if verb in ('browse', 'preview'):
+             return 'project:sd_read'
+         if verb in ('jam_command', 'jam_report', 'jam_test', 'jam_source_menu', 'exchange_steps'):
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -252,8 +252,11 @@
+             return ' '.join(value.splitlines()).replace('|', '¦')
+         emit('// action:prompt_begin '+prompt_label(view.title))
+         if 'oled_setting' in view.data:
++            # Fluidd already has a 1..16 slider. The token binds the actual
++            # setting, including an LED level, on the host.
++            control = view.data['oled_setting']
+             emit('// action:prompt_text INVENTURE_OLED_EDITOR %s %d %s' %
+-                 (view.data['oled_setting'], view.data['value'], view.token))
++                 ('LEVEL' if control == 'LED_LEVEL' else control, view.data['value'], view.token))
+         for index, (label, action) in enumerate(view.options):
+             label = prompt_label(label)
+             if action is None:
+@@ -437,6 +440,9 @@
+                         reason=None if ready else 'The MCU lighting command is unavailable')
+         if action in DISPLAY_ACTIONS:
+             available = self._obj('inventure_oled') is not None
++            if action == 'led_brightness':
++                lighting = getattr(self.board, 'operator_lighting', None)
++                available = available and lighting is not None and lighting.command is not None
+             if action == 'oled_sleep_light':
+                 available = available and 'oled_sleep_light' in getattr(self.board,'commands',{})
+             return dict(available=available, backend='display' if available else None,
+@@ -508,6 +514,8 @@
+     def _display_editor(self, action, draft=None):
+         oled = self._obj('inventure_oled')
+         values = self.settings.value
++        if action == 'led_brightness' and not self.capability(action)['available']:
++            return self._info('LED brightness', 'Requires the R30 panel MCU')
+         if action == 'oled_sleep_light':
+             return self._set_view('choice', 'Sleep lighting', [('Back', ('close', {}))] +
+                 [(label, ('display_save', {'SLEEP_LIGHT': value})) for value, label in
+@@ -520,19 +528,27 @@
+                 ('Disable', ('display_save', {'ENABLED': 0}))])
+         dim, sleep = oled.timer_preferences(values)
+         settings = {'oled_brightness': ('OLED brightness', 'LEVEL', 'oled_level', oled.configured_brightness, 16, ''),
++                    'led_brightness': ('LED brightness', 'LED_LEVEL', 'led_level', 16, 16, ''),
+                     'oled_idle': ('Idle timeout', 'IDLE', 'idle_s', oled.configured_sleep or 300, 86400, ' s'),
+                     'oled_notice': ('Wake notice', 'NOTICE', 'notice_s', oled.configured_notice, 3600, ' s'),
+                     'oled_dim': ('OLED dim time', 'DIM', 'dim_min', dim, 60, ' min'),
+                     'oled_sleep': ('OLED sleep time', 'SLEEP', 'sleep_min', sleep, 60, ' min')}
+         title, option, key, default, high, unit = settings[action]
++        if action == 'led_brightness':
++            values = self.board.operator_lighting.settings.value
+         value = int(values.get(key, default) if draft is None else draft)
+         step = 10 if action == 'oled_idle' else 1
+-        return self._set_view('choice', title, [('Back', ('close', {})),
++        view = self._set_view('choice', title, [('Back', ('close', {})),
+             ('%d%s' % (value, unit), None),
+             ('Decrease', ('display_edit', {'action': action, 'draft': max(1, value-step)})),
+             ('Increase', ('display_edit', {'action': action, 'draft': min(high, value+step)})),
+             ('Save', ('display_save', {option: value}))],
+-            data={'oled_setting': option, 'value': value, 'max': high}, icon='activity:oled_brightness')
++            data={'oled_setting': option, 'value': value, 'max': high},
++            icon='project:led_brightness' if action == 'led_brightness' else 'activity:oled_brightness')
++        if option in ('LEVEL', 'LED_LEVEL', 'DIM', 'SLEEP'):
++            view.data['panel_setting'] = action
++            view.selected = 4
++        return view
+
+     def open(self,action,**params):
+         if self.stopped:raise MenuError('Menu lifecycle ended; reconnect first')
+@@ -567,6 +583,12 @@
+             cap = self.capability(action)
+             if not cap['available']:
+                 return self._info('Light', cap['reason'])
++            lighting = getattr(self.board, 'operator_lighting', None)
++            if lighting is not None and lighting.command is not None:
++                return self._set_view('choice', 'Light', [('Back', ('close', {}))] + [
++                    (label, ('display_save', {'LIGHT': mode})) for mode, label
++                    in (('DYNAMIC', 'Dynamic'), ('WHITE', 'White'), ('DISABLED', 'Disabled'))],
++                    icon='project:led_brightness')
+             return self._set_view('choice', 'Light', [('Back', ('close', {})),
+                 ('White', ('set_light', {'mask': 7})), ('Off', ('set_light', {'mask': 0})),
+                 ('Sleep lighting', ('request', {'action': 'oled_sleep_light'}))])
+@@ -574,10 +596,10 @@
+             return self._display_editor(action)
+         if action == 'oled_timers':
+             return self._set_view('choice', 'OLED timers', [('Back', ('close', {})),
++                ('OLED dim time', ('request', {'action': 'oled_dim'})),
++                ('OLED sleep time', ('request', {'action': 'oled_sleep'})),
+                 ('Idle timeout (Inventure)', ('request', {'action': 'oled_idle'})),
+-                ('Wake notice (Inventure)', ('request', {'action': 'oled_notice'})),
+-                ('Timed dim (minutes)', ('request', {'action': 'oled_dim'})),
+-                ('Timed off (minutes)', ('request', {'action': 'oled_sleep'}))])
++                ('Wake notice (Inventure)', ('request', {'action': 'oled_notice'}))])
+         if action=='job_info':return self._job_view()
+         if action == 'oled_icons':
+             from .inventure_oled_graphics import project_symbols
+@@ -1176,7 +1198,7 @@
+         if verb == 'display_save':
+             oled = self._obj('inventure_oled')
+             self._call(oled, 'cmd_display_control', **args)
+-            return self._info('OLED settings', 'Saved')
++            return self._info('Light' if {'LIGHT', 'LED_LEVEL'} & args.keys() else 'OLED settings', 'Saved')
+         if verb=='close':
+             if self.active is not None:self.last_native_key=None;return self._running_view()
+             if self.fan_session is not None:return self._fan_page(self.fan_session['channel'])
+@@ -1381,8 +1403,21 @@
+         view.released=False
+         return 'INVENTURE_ZORTRAX OP=CHOOSE TOKEN=%s INDEX=%d'%(view.token,view.selected)
+     def panel_move(self,direction):
+-        if self.view is not None:
+-            self.view.move(direction);self.view.released=not bool(self.last_buttons&4);self._wake()
++        view = self.view
++        if view is None:
++            return
++        setting = view.data.get('panel_setting')
++        if setting is not None:
++            if view.used or self.reactor.monotonic() >= view.deadline:
++                return
++            current = view.data['value']
++            candidate = max(1, min(view.data['max'], current - direction))
++            if candidate != current:
++                view = self._display_editor(setting, draft=candidate)
++        else:
++            view.move(direction)
++        view.released = not bool(self.last_buttons & 4)
++        self._wake()
+     def panel_back(self):
+         if self.active is not None:return self._dispatch_choice('cancel_request',{})
+         if self.operator_page_open:
+@@ -1401,6 +1436,8 @@
+         if self.view is None:
+             return None
+         rendered = self.view.render()
++        if self.view.data.get('panel_setting') is not None:
++            rendered['display_editor'] = (self.view.data['value'], self.view.data['max'])
+         if self.view.data.get('leveling') is not None:
+             rendered['leveling'] = self.view.data['leveling']
+             rendered['icon'] = rendered['leveling']['icon']
+--- a/klippy/extras/inventure_oem_menu.py
++++ b/klippy/extras/inventure_oem_menu.py
+@@ -42,6 +42,7 @@
+     Item('Light',action='light'),
+     Item('Sleep mode',action='oled_sleep_mode'),
+     Item('OLED brightness',action='oled_brightness'),
++    Item('LED brightness',action='led_brightness'),
+     Item('OLED timers',action='oled_timers'),
+     Item('Configuration: Fluidd',action='settings_info'),
+     Item('Panel and OLED',action='oled_info')]),
+@@ -181,11 +182,13 @@
+     leveling, alignment, hotends, heat, _, fans = MENU['maintenance'][2]
+     homes = [Item('Home ' + axes, action='home_' + axes.lower()) for axes in ('X', 'Y', 'Z', 'XY', 'XYZ')]
+     return {
+-        'settings': [language, sorting, *native_settings,
+-                     Item('Light', action='light'), Item('Sleep mode', action='oled_sleep_mode'),
++        'settings': [Item('Light', action='light'), Item('Sleep mode', action='oled_sleep_mode'),
++                     language, sorting,
+                      Item('OLED brightness', action='oled_brightness'),
++                     Item('LED brightness', action='led_brightness'),
+                      Item('OLED dim time', action='oled_dim'), Item('OLED sleep time', action='oled_sleep'),
+                      Item('OLED timers', action='oled_timers'),
++                     *native_settings,
+                      Item('Sleep lighting', action='oled_sleep_light'), Item('OLED icons', action='oled_icons')],
+         'maintenance': [leveling, alignment, hotends, *homes, heat,
+                         Item('Move the platform',action='move_platform'), fans,
+--- a/klippy/extras/inventure_oled.py
++++ b/klippy/extras/inventure_oled.py
+@@ -9,7 +9,7 @@
+ import math
+ import secrets
+ from .inventure_mcu import HOST_REVISION
+-from .inventure_oled_render import Frame
++from .inventure_oled_render import Frame, sleep_wire as m300_sleep_wire
+ from .inventure_oled_graphics import (KlipperStatus, activity_index, menu_wire, sleep_wire,
+                                     LEVELING_RENDERER_RELEASE)
+ from .inventure_oem_menu import MENU, OEMMenu
+@@ -400,7 +400,7 @@
+         endpoints=getattr(webhooks,'_endpoints',{})
+         original=endpoints.get('gcode/script')
+         if original is None:return
+-        passive={'INVENTURE_OLED_STATUS','INVENTURE_MENU_STATUS',
++        passive={'INVENTURE_OLED_STATUS','INVENTURE_MENU_STATUS','INVENTURE_LIGHT_STATUS',
+                  'INVENTURE_PANEL_IO_STATUS','INVENTURE_STATUS','INVENTURE_VERSION',
+                  'INVENTURE_BENCH_STATUS','ZORTRAX_FANS','ZORTRAX_TEMPERATURES',
+                  'TEST_INVENTURE_STATUS'}
+@@ -462,6 +462,9 @@
+             self._display_phase('awake')
+             self._wake()
+
++    def _sleep_frame(self):
++        return m300_sleep_wire() if self.minute_timers else sleep_wire()
++
+     def _service_display(self,now):
+         if self.wake_wait and self.stream.display_mode=='awake' and (
+                 self._rendered_screen!='sleep_notice' and self.stream.ready
+@@ -477,7 +480,7 @@
+                 self._display_phase('off')
+             elif remaining <= notice:
+                 self._display_phase('notice')
+-                if self.stream.previous != sleep_wire():
++                if self.stream.previous != self._sleep_frame():
+                     self.notice_at = None
+                 elif self.notice_at is None and self.stream.display_mode == 'dim' and self.stream.operations is None:
+                     self.notice_at = now
+@@ -502,7 +505,7 @@
+         elif self.display_work:
+             self._display_phase('dim')
+         elif self.sleep_phase=='notice':
+-            confirmed=(self.stream.display_mode=='dim' and self.stream.previous==sleep_wire()
++            confirmed=(self.stream.display_mode=='dim' and self.stream.previous==self._sleep_frame()
+                        and self.stream.operations is None and self.stream.pending is None)
+             if not confirmed:self.notice_at=None
+             elif self.notice_at is None:self.notice_at=now
+@@ -647,13 +650,15 @@
+         panel_visible = self.sleep_phase in ('awake', 'dim')
+         # The sleep notice belongs to the physical panel. Fluidd receives the
+         # normal view from the compositor, even when the panel is powered off.
+-        if self.sleep_phase == 'notice' and self.stream.latest != sleep_wire():
+-            self._render_wire = sleep_wire()
+-            self.stream.request(self._render_wire, urgent=True)
+-            self._rendered_screen='sleep_notice'
+-            self._rendered_menu_page=None
+-            self._frame_receipt = self._zortrax_frame = None
+-            self._rendered_frames+=1
++        if self.sleep_phase == 'notice':
++            notice = self._sleep_frame()
++            if self.stream.latest != notice:
++                self._render_wire = notice
++                self.stream.request(notice, urgent=True)
++                self._rendered_screen = 'sleep_notice'
++                self._rendered_menu_page = None
++                self._frame_receipt = self._zortrax_frame = None
++                self._rendered_frames += 1
+         if not panel_visible:
+             self._user_refresh_pending=False
+         # The RC7.2 static OEM screen was recomposed every .25s even when
+@@ -1096,6 +1101,21 @@
+             updates['sleep_light'] = light
+         if gcmd.get('LEVEL', None) is not None:
+             updates['oled_level'] = gcmd.get_int('LEVEL', minval=1, maxval=16)
++        led_updates = {}
++        lighting = getattr(self, 'lighting', None)
++        light_mode = gcmd.get('LIGHT', None)
++        led_level = gcmd.get('LED_LEVEL', None)
++        if light_mode is not None or led_level is not None:
++            if lighting is None or lighting.command is None:
++                raise gcmd.error('Chamber light settings require the R30 panel MCU')
++            if light_mode is not None:
++                from .inventure_lighting import MODES
++                light_mode = light_mode.upper()
++                if light_mode not in MODES:
++                    raise gcmd.error('Use LIGHT=DYNAMIC, WHITE, DISABLED or MANUAL')
++                led_updates['light_mode'] = light_mode
++            if led_level is not None:
++                led_updates['led_level'] = gcmd.get_int('LED_LEVEL', minval=1, maxval=16)
+         if gcmd.get('ENABLED', None) is not None:
+             updates['sleep_enabled'] = bool(gcmd.get_int('ENABLED', minval=0, maxval=1))
+         for option, key, high in (('IDLE', 'idle_s', 86400), ('NOTICE', 'notice_s', 3600)):
+@@ -1117,7 +1137,10 @@
+             menu.settings.set(**updates)
+             self._apply_display_settings()
+             self._observe_external_activity()
+-        if updates or page or gcmd.get_int('WAKE', 0, minval=0, maxval=1):
++        if led_updates:
++            lighting.settings.set(**led_updates)
++            lighting.wake()
++        if updates or led_updates or page or gcmd.get_int('WAKE', 0, minval=0, maxval=1):
+             self._display_activity(self.reactor.monotonic())
+             self.render_at = 0.
+             self._user_refresh_pending = True
+--- a/klippy/extras/inventure_oled_graphics.py
++++ b/klippy/extras/inventure_oled_graphics.py
+@@ -498,7 +498,33 @@
+     return frame.wire_bytes()
+
+
++@lru_cache(maxsize=24)
++def _display_editor_wire(atlas, title, value, maximum, icon, index):
++    frame = native.Frame()
++    frame.oem_text(16, 0, title, atlas, right=197)
++    label = '%d min' % value if maximum == 60 else '%d / 16' % value
++    frame.oem_text(16, 14, label, atlas, right=197)
++    frame.oem_text(16, 27, 'Up +    Down -', atlas, right=197)
++    frame.oem_text(16, 40, 'OK: save  Power: back', atlas, right=197)
++    filled = (16 * value + maximum - 1) // maximum
++    for segment in range(16):
++        left = 16 + segment * 10
++        for x in range(left, left + 8):
++            for y in range(55, 63):
++                if segment < filled or x in (left, left + 7) or y in (55, 62):
++                    frame.pixel(x, y, 15 if segment < filled else 5)
++    wire = bytearray(frame.wire_bytes())
++    if icon and _symbol(icon):
++        for y, row in enumerate(_activity_rows(icon, index), 7):
++            start = y * STRIDE + 101
++            wire[start:start + len(row)] = row
++    return bytes(wire)
++
++
+ def menu_wire(view, atlas=None, index=0):
++    if view.get('display_editor') is not None:
++        return _display_editor_wire(atlas or native.get_oem_assets(), view['title'],
++                                    *view['display_editor'], view.get('icon'), index)
+     if view.get('leveling') is not None:
+         return leveling_wire(view['leveling'], view['labels'], view['selected'], index)
+     if (view.get('page') == 'maintenance' and view.get('labels')

@@ -11,6 +11,7 @@ from extras.inventure_oem_menu import MENU, OEMMenu
 from extras.inventure_oled import InventureOLED
 from extras.inventure_oled_graphics import menu_wire, sleep_wire
 from extras.inventure_oled_preview import encode_frame
+from extras.inventure_oled_render import sleep_wire as m300_sleep_wire
 from extras.inventure_oled_uifast_transport import FastOledStream
 from test_orange_pi_oled_fast import Config, Panel, Printer, decode, run_frame
 
@@ -144,6 +145,7 @@ def verify_sleep_preview(policy):
     oled.oem_display_mode = 'menu'
     oled.configured_policy = policy
     oled._apply_display_settings()
+    moon = m300_sleep_wire() if oled.minute_timers else sleep_wire()
     oled.wire_state = dict(configured=1, active=1, latched=0, fault=0, reset=1,
                            generation_hi=stream.generation>>32, generation_lo=stream.generation&0xffffffff)
 
@@ -166,7 +168,7 @@ def verify_sleep_preview(policy):
     printer.board.motion_last = {}
     start = oled.sleep_timeout - oled.sleep_notice if oled.minute_timers else dim + .5
     confirmed, panel, _ = present(start)
-    assert oled.sleep_phase == 'notice' and bytes(panel.ram) == sleep_wire()
+    assert oled.sleep_phase == 'notice' and bytes(panel.ram) == moon
     assert oled.preview.get_status(start) == normal
     oled._service_display(confirmed)
     assert oled.notice_at is not None
@@ -196,7 +198,7 @@ def verify_sleep_preview(policy):
     assert updated['image_base64'] == encode_frame(current_wire) != normal['image_base64']
     assert updated['navigation_revision'] > normal['navigation_revision']
     assert oled.last_activity == 0. and oled.sleep_phase == stream.display_mode == 'off'
-    assert len(printer.mcu.calls) == traffic and stream.previous == stream.latest == sleep_wire()
+    assert len(printer.mcu.calls) == traffic and stream.previous == stream.latest == moon
 
     offline = oled.preview.get_status(now + 1.)
     assert offline['display'] == 'offline' and not offline['online'] and not offline['image_base64']

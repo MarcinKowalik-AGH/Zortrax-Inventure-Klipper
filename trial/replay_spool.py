@@ -252,13 +252,14 @@ class SpoolReplay:
         print('PASS OLED keeps the physical cursor and rejects stale selection while updating status')
 
 
-with TemporaryDirectory() as temp:
-    replay = SpoolReplay(Path(temp)/'inventure_jam_sources.json')
-    try:
-        replay.exercise()
-        replay.verify_menu_telemetry()
-    finally:
-        executor = replay.printer.lookup_object('aio_executor', None)
-        if executor is not None:
-            executor._handle_disconnect()
-        replay.loop.finalize()
+if __name__ == '__main__':
+    with TemporaryDirectory() as temp:
+        replay = SpoolReplay(Path(temp)/'inventure_jam_sources.json')
+        try:
+            replay.exercise()
+            replay.verify_menu_telemetry()
+        finally:
+            executor = replay.printer.lookup_object('aio_executor', None)
+            if executor is not None:
+                executor._handle_disconnect()
+            replay.loop.finalize()
