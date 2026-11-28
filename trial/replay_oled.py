@@ -9,9 +9,10 @@ sys.path.insert(0, str(runtime/'klippy'))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tests'))
 from extras.inventure_oem_menu import MENU, OEMMenu
 from extras.inventure_oled import InventureOLED
-from extras.inventure_oled_graphics import menu_wire
+from extras.inventure_oled_graphics import menu_wire, sleep_wire
+from extras.inventure_oled_preview import encode_frame
 from extras.inventure_oled_uifast_transport import FastOledStream
-from test_orange_pi_oled_fast import Config, Panel, Printer
+from test_orange_pi_oled_fast import Config, Panel, Printer, decode, run_frame
 
 
 def ready_stream(wire):
@@ -130,6 +131,101 @@ def verify_controls_and_ack_clock():
     assert not oled._home_pixels_paused()
 
 
+def verify_sleep_preview(policy):
+    printer = Printer()
+    oled = InventureOLED(Config(printer))
+    oled._build_config()
+    oled.connected = True
+    oled.recovery_state = 'ready'
+    oled.stream = stream = ready_stream(bytes(8192))
+    oled.oem_menu = OEMMenu('en', root_page='launcher', operational=True)
+    oled.oem_menu.open_page('root')
+    oled.oem_menu.move(1)  # The Models row has a static icon.
+    oled.oem_display_mode = 'menu'
+    oled.configured_policy = policy
+    oled._apply_display_settings()
+    oled.wire_state = dict(configured=1, active=1, latched=0, fault=0, reset=1,
+                           generation_hi=stream.generation>>32, generation_lo=stream.generation&0xffffffff)
+
+    def present(now):
+        oled.state_received = printer.reactor.now = now
+        oled._service_display(now)
+        oled._render(now)
+        stream.set_display_mode('dim' if oled.sleep_phase == 'notice' else oled.sleep_phase)
+        return run_frame(stream, now)
+
+    present(1.)
+    normal = oled.preview.get_status(1.)
+    assert normal['online'] and normal['image_base64'] == encode_frame(menu_wire(oled.oem_menu.view()))
+    dim = oled.dim_timeout if oled.minute_timers else oled.sleep_timeout
+    printer.board.motion_last = {'active': True}
+    present(dim)
+    assert oled.sleep_phase == stream.display_mode == 'dim'
+    assert oled.preview.get_status(dim)['image_base64'] == normal['image_base64']
+
+    printer.board.motion_last = {}
+    start = oled.sleep_timeout - oled.sleep_notice if oled.minute_timers else dim + .5
+    confirmed, panel, _ = present(start)
+    assert oled.sleep_phase == 'notice' and bytes(panel.ram) == sleep_wire()
+    assert oled.preview.get_status(start) == normal
+    oled._service_display(confirmed)
+    assert oled.notice_at is not None
+    if oled.minute_timers:
+        _, _, fade = present(start + oled.sleep_notice/2)
+        assert stream.fade_step < 16
+        assert all(decode(args) != b'\x5c' for _, _, args in fade if not args[0])
+    off = oled.sleep_timeout if oled.minute_timers else oled.notice_at + oled.sleep_notice + .001
+    _, _, operations = present(off)
+    assert oled.sleep_phase == stream.display_mode == 'off'
+    assert any(not args[0] and decode(args) == b'\xae' for _, _, args in operations)
+    assert oled.preview.get_status(off) == normal
+
+    # The sleeping panel and its ACKs keep their own frame. A passive
+    # application change updates Fluidd on the normal render timer.
+    oled.next_query = off + 10.
+    traffic = len(printer.mcu.calls)
+    oled._tick(off)
+    oled.oem_menu.move(1)
+    now = oled.render_at
+    assert off < now <= off + stream.refresh_interval
+    oled.state_received = printer.reactor.now = now
+    oled._tick(now)
+    updated = oled.preview.get_status(now)
+    current_wire = menu_wire(oled.oem_menu.view())
+    assert updated['display'] == 'awake' and updated['online']
+    assert updated['image_base64'] == encode_frame(current_wire) != normal['image_base64']
+    assert updated['navigation_revision'] > normal['navigation_revision']
+    assert oled.last_activity == 0. and oled.sleep_phase == stream.display_mode == 'off'
+    assert len(printer.mcu.calls) == traffic and stream.previous == stream.latest == sleep_wire()
+
+    offline = oled.preview.get_status(now + 1.)
+    assert offline['display'] == 'offline' and not offline['online'] and not offline['image_base64']
+    now += 1.1
+    oled.state_received = printer.reactor.now = now
+    oled.preview.reset()
+    oled._render(now)
+    assert oled.preview.get_status(now)['image_base64'] == updated['image_base64']
+
+    selections = []
+    oled._select = selections.append
+    receipt = printer.board._oled_input_receipt
+    assert not receipt[4]
+    oled._buttons(now, 4, 1, now, receipt)
+    assert oled.wake_wait and oled.wake_gesture
+    now, panel, writes = present(now + .01)
+    now, panel, mode = run_frame(stream, now + .01, panel)
+    commands = [decode(args) for _, _, args in writes + mode if not args[0]]
+    assert commands.index(b'\x5c') < commands.index(b'\xaf')
+    assert bytes(panel.ram) == current_wire and stream.display_mode == 'awake'
+    oled._service_display(now)
+    assert not oled.wake_wait
+    oled._buttons(now, 0, 2, now, receipt)
+    assert not selections and not oled.wake_gesture
+    oled._publish_input_receipt()
+    oled._buttons(now + .25, 4, 3, now + .25, printer.board._oled_input_receipt)
+    assert selections == [now + .25]
+
+
 def spool_screen(labels, icon, select=0):
     return menu_wire(dict(page='spool-replay', labels=labels, icon=icon, selected=select, window=0))
 
@@ -146,6 +242,9 @@ def main():
     assert transfer(front, front, True, interrupted=loading) < .30
     assert transfer(loading, result, True, interrupted=cleanup) < .40
     verify_controls_and_ack_clock()
+    for policy in ('inventure', 'minutes'):
+        verify_sleep_preview(policy)
+    print('PASS OLED sleep under both timer policies, live Fluidd preview, wake and link loss')
     print('PASS OLED panel model, %d pages, %d positions, %d transitions, frame replacement and ACK fencing' %
           (pages, rows, count))
 

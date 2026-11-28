@@ -27,3 +27,11 @@ Model SSD1322 wykonał 223 przejścia dla 41 stron i 192 pozycji. Uwzględnia ra
 Ostatni wiersz liczy od rozpoczęcia starej klatki. Nowy widok jest renderowany w 60. ms. Czasy nie obejmują poprzedniego oczekiwania do 250 ms na odczyt etapu procedury. Model potwierdza zgodność końcowych 8192 bajtów po wymianie klatki oraz limit UART i okno DMA. Na zainstalowanym Klipperze odtworzono także oba potwierdzenia ręcznego ładowania, blokadę drzwi, nieważny token, polecenie z Fluidd i fizyczną ścieżkę przycisków.
 
 Po aktualizacji `INVENTURE_OLED_STATUS` pokazuje `procedure_event_refresh`, `work_window_optimization`, `superseded_frames`, `button_to_host_frame_ms` i `button_to_mcu_frame_ack_ms` w `ui_transport`. Dane przycisków obejmują ruch kursora z raportu MCU, a ACK potwierdza zakończenie transmisji SPI. `INVENTURE_TRANSPORT_STATUS` pokazuje liczniki UART, współpracę z DMA i stan rezerwacji magistrali w pomiarze Z.
+
+## Uśpienie panelu i podgląd Fluidd
+
+W R30 podgląd Fluidd pobierał obraz fizycznego panelu z hosta. W fazie zasypiania był to księżyc, a po wyłączeniu panelu Fluidd otrzymywał pustą klatkę ze stanem `off`. M300 wysyła komunikat o usypianiu tylko na panel, a podgląd pobiera normalną klatkę z renderera Klippera. R30 korzysta teraz z tego samego podziału.
+
+Klipper na Orange Pi usypia panel zgodnie z aktywną polityką i zapisanymi ustawieniami. Podgląd aktualizuje się również przy wyłączonym panelu. Odczyt podglądu jest pasywny. Gdy panel jest wyłączony, zmiany obrazu obsługuje lokalnie Orange Pi. Pole `display_sleep` w `INVENTURE_OLED_STATUS` pokazuje fizyczny stan OLED.
+
+Model SSD1322 w `trial/replay_oled.py` sprawdza obie polityki timerów, kontrast i polecenie wyłączenia panelu, aktualizację podglądu przy zgaszonym panelu, utratę połączenia i ponowne wyświetlenie klatki przed `DISPLAY ON`. Naciśnięcie OK służy przy wybudzaniu wyłącznie do pokazania ekranu. Na drukarce można sprawdzić wynik po upływie własnego timera bezczynności, z otwartym podglądem w Fluidd.

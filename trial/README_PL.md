@@ -63,7 +63,7 @@ Instalator przyjmuje bazowy host R30 lub zainstalowaną próbę dual, w tym wers
 
     python3 trial/install.py --restore --apply
 
-Podczas walidacji konsola podaje wyniki `PASS` dla konfiguracji, symulacji druku, ładowania ręcznego i przejść OLED. Ślady symulowanych awarii trafiają do `offline-validation.log` w katalogu danej próby pod `~/inventure-installations/`. Jeśli test zakończy się błędem, instalator wypisze `FAIL` i wynik tego testu, a następnie przerwie instalację przed aktywacją. Polecenie `python3 trial/install.py` wykonuje samą walidację. [Audyt OLED R30](../docs/INVENTURE_OLED_MENU_R30.md)
+Podczas walidacji konsola podaje wyniki `PASS` dla konfiguracji, symulacji druku, ładowania ręcznego, menu OLED i podglądu w Fluidd podczas uśpienia panelu. Ślady symulowanych awarii trafiają do `offline-validation.log` w katalogu danej próby pod `~/inventure-installations/`. Jeśli test zakończy się błędem, instalator wypisze `FAIL` i wynik tego testu, a następnie przerwie instalację przed aktywacją. Polecenie `python3 trial/install.py` wykonuje samą walidację. [Audyt OLED R30](../docs/INVENTURE_OLED_MENU_R30.md)
 
 ## Poprzednia próba dual w Fluidd
 
