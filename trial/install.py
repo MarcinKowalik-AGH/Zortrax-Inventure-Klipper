@@ -56,6 +56,7 @@ def validate_offline(python, target, config, directory):
         ('validate.py', 'R30 configuration and tool bindings'),
         ('replay.py', 'Print start, cassette transport and fault handling (simulation)'),
         ('replay_spool.py', 'Spool loading, OLED and interlocks (simulation)'),
+        ('replay_oled.py', 'OLED menu transitions, UART budget and input acknowledgements (simulation)'),
     )
     log_path = directory/'offline-validation.log'
     print('Validating the staged R30 configuration offline.', flush=True)
@@ -116,8 +117,9 @@ def install(apply, restore):
         shutil.copytree(base_host, target, symlinks=True)
         for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_spool_load.py'):
             shutil.copyfile(HERE/module, target/'klippy/extras'/module)
-        subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all',
-                        str(HERE/'transport.patch'), str(HERE/'spool-load.patch')], cwd=target, check=True)
+        for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch'):
+            subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
+                           cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')
         from inventure_bootstrap_config import _read_tree, _copy_includes
         _, originals = _read_tree(base.updater.klipper_config_module(base_host), config)

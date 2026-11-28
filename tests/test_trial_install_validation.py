@@ -28,6 +28,7 @@ class OfflineValidationTests(unittest.TestCase):
         self.enterContext(redirect_stderr(self.stderr))
         (self.directory/'validate.py').write_text("print('configuration loaded')\n")
         (self.directory/'replay_spool.py').write_text("print('spool replay executed')\n")
+        (self.directory/'replay_oled.py').write_text("print('OLED replay executed')\n")
 
     def run_validation(self):
         installer.validate_offline(sys.executable, self.directory/'runtime',
@@ -37,7 +38,7 @@ class OfflineValidationTests(unittest.TestCase):
         (self.directory/'replay.py').write_text(
             "import logging\nlogging.error('injected cassette fault')\nprint('PASS injected fault')\n")
         self.run_validation()
-        self.assertEqual(self.stdout.getvalue().count('PASS '), 3)
+        self.assertEqual(self.stdout.getvalue().count('PASS '), 4)
         self.assertNotIn('injected cassette fault', self.stdout.getvalue())
         self.assertEqual(self.stderr.getvalue(), '')
         self.assertIn(str(self.log), self.stdout.getvalue())

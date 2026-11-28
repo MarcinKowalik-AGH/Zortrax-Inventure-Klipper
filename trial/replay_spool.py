@@ -132,7 +132,10 @@ class SpoolReplay:
             name = 'T%d' % tool
             self.board.temperatures[:2] = [25., 25.]
             if tool == 0:
+                self.menu._ready()
+                assert self.menu.timer.waketime > self.now
                 self.run('INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210')
+                assert self.menu.timer.waketime == self.loop.NOW
             else:
                 self.run('INVENTURE_MATERIAL_MENU')
                 for label in ('Support', 'Load the support material', 'Load from spool',
@@ -161,7 +164,9 @@ class SpoolReplay:
                 self.tick()
             previous_flow = self.button('Filament is flowing')
             if tool == 0:
+                self.menu._ready()
                 self.run(previous_flow)
+                assert self.menu.timer.waketime == self.loop.NOW
             else:
                 self.press('Filament is flowing')
             self.until('FINISH')
@@ -223,11 +228,35 @@ class SpoolReplay:
         assert all(query == (0, 1) for query in self.door_queries.calls)
         print('PASS spool interlocks, stale prompt, cancel, no flow at limit, cleanup timeout, thermal fault')
 
+    def verify_menu_telemetry(self):
+        self.board.temperatures[0] = 25.
+        self.run('INVENTURE_LOAD_TEST ACTION=HEAT TOOL=T0 TARGET=210')
+        self.tick()
+        view = self.menu.view
+        token, labels = view.token, view.options
+        self.board.temperatures[0] = 27.
+        self.menu._tick(self.now)
+        assert self.menu.view is view and view.token == token and view.options != labels
+        self.run('INVENTURE_STOP')
+        self.menu._tick(self.now)
+        self.idle()
+
+        self.run('INVENTURE_MATERIAL_MENU')
+        view = self.menu.view
+        old_token = view.token
+        self.menu.panel_move(1)
+        assert self.menu.view is view and view.token != old_token
+        self.reject('INVENTURE_ZORTRAX OP=CHOOSE TOKEN='+old_token+' INDEX=1', 'Menu view expired')
+        self.press('Model')
+        assert self.oled.oem_menu.page == 'model_material'
+        print('PASS OLED keeps the physical cursor and rejects stale selection while updating status')
+
 
 with TemporaryDirectory() as temp:
     replay = SpoolReplay(Path(temp)/'inventure_jam_sources.json')
     try:
         replay.exercise()
+        replay.verify_menu_telemetry()
     finally:
         executor = replay.printer.lookup_object('aio_executor', None)
         if executor is not None:

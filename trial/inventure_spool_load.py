@@ -131,6 +131,7 @@ class SpoolLoad:
                 if board.load_test_context is not context or run['prompt'] != 'FINISH':
                     raise FactoryError('This spool loading prompt expired')
                 run.update(finish=True, prompt=None)
+            self.printer.send_event('inventure:procedure_display')
         except (ValueError, OSError) as exc:
             raise gcmd.error(str(exc)) from exc
 
@@ -163,6 +164,7 @@ class SpoolLoad:
             if f['move'] is None:
                 raise FactoryError('The MCU did not start the bounded extruder move')
             run['prompt'] = 'FLOW'
+            self.printer.send_event('inventure:procedure_display')
             board.gcode.respond_info('%s  RUN=%s' % (PROMPTS['FLOW'][0], run['id']))
             return None
         now = board.reactor.monotonic()
@@ -184,6 +186,7 @@ class SpoolLoad:
                 context['output_token'] = None
                 run['paused'] = True
             run.update(until=min(now + WAIT_SECONDS, f['total_deadline']), prompt='FINISH')
+            self.printer.send_event('inventure:procedure_display')
             board.gcode.respond_info('%s  RUN=%s' % (PROMPTS['FINISH'][0], run['id']))
         if now >= run['until']:
             raise FactoryError('Spool cleanup was not confirmed in time')
