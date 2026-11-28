@@ -1,0 +1,326 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""One-model R30 trial. Retain the operator Home and the native E planner."""
+from pathlib import Path
+from hashlib import sha256
+from .inventure_factory_core import FactoryProgram, parameters
+from .inventure_tools_core import LOGICAL_EXTRUDERS, e_inverted
+
+PAD = '23e7455115071b3f8500d94f658a8c87e40c25aee8abd6dff0b4ac6848b1d157'
+MODEL_SHA256 = '2a1abdfb72a5aaf5190f5e7565eaef7b80d0c5ef7346832c36f28284953852f1'
+OFFSETS = ((0., 0., 0.), (-10.95, .451562, 1.635287))
+
+
+class ModelTools:
+    enabled = True
+
+    def __init__(self, config):
+        self.printer = config.get_printer()
+        self.gcode = self.printer.lookup_object('gcode')
+        self.reference = self.bound_tool = self.file = None
+        self.running = False
+        self.xy_reference = ()
+        self.origin = list(OFFSETS[0])
+        self.printer.register_event_handler('klippy:connect', self.connect)
+        for name, func in [('INVENTURE_MODEL_PREPARE', self.prepare),
+                           ('INVENTURE_MODEL_BIN', self.bin), ('INVENTURE_MODEL_FINISH', self.finish),
+                           ('T0', self.t0), ('T1', self.t1)]:
+            self.gcode.register_command(name, func, desc='Inventure dual PLA model trial')
+
+    def connect(self):
+        obj = self.printer.lookup_object
+        self.home = obj('inventure_native_z')
+        self.board = obj('inventure_mcu')
+        self.jam = self.board.filament_jam
+        # Legacy automatic jam parking uses the P04 frame. This trial owns
+        # the R30 frame; a runout/jam terminates it without a service move.
+        previous_start = self.jam._start
+        def on_filament_event(event):
+            if self.file is not None and self.sd.current_file is self.file:
+                self.jam.monitor.stop_recovery()
+                self.abort('Filament monitor: '+str(event.get('reason')))
+                return
+            return previous_start(event)
+        self.jam._start = on_filament_event
+        self.sd = obj('virtual_sdcard')
+        self.head = obj('toolhead')
+        self.gm = obj('gcode_move')
+        self.shared = obj('extruder_stepper shared_e').extruder_stepper
+        self.tools = [obj(name) for name in LOGICAL_EXTRUDERS]
+        for tool, ex in enumerate(self.tools):
+            original = ex.check_move
+            def guarded(move, idx, original=original, tool=tool):
+                self.require_binding()
+                self.check(self.bound_tool == tool and self.sd.is_cmd_from_sd()
+                           and self.sd.is_active() and not self.sd.must_pause_work
+                           and self.sd.current_file is self.file, 'E outside the selected model')
+                raw = self.inputs()
+                name = 'T%d' % tool
+                self.check(raw.get(name.lower()+'_a') == 1 and self.jam.monitor.source(name)
+                           in ('EXTERNAL','CASSETTE'), 'Filament source or presence lost')
+                if self.jam.monitor.source(name) == 'CASSETTE':
+                    row = self.jam.monitor.reports[tool]
+                    self.check(self.jam.monitor.owned_tool == name and row and row['mode'] == 1
+                               and row['live'] and not row['fault'] and
+                               0 <= self.printer.get_reactor().monotonic()-row['received'] < .75,
+                               'Cassette demand feed unavailable')
+                self.check(self.jam.monitor.print_tool == 'T%d' % tool
+                           and not self.jam.active and not self.jam.monitor.latched,
+                           'Filament supervision is unavailable')
+                return original(move, idx)
+            ex.check_move = guarded
+
+    def check(self, ok, reason):
+        if not ok:
+            raise self.printer.command_error(reason)
+
+    def inputs(self):
+        now = self.printer.get_reactor().monotonic()
+        b = self.board
+        self.check(b.connected and b.inputs_received is not None and 0 <= now-b.inputs_received < .75
+                   and b.status_received is not None and 0 <= now-b.status_received < .75
+                   and b.status.get('armed') and not b.status.get('fault'), 'Stale or unarmed MCU')
+        raw = b.inputs['raw']
+        self.check(raw.get('tray') == raw.get('bin') == 0 and raw.get('nozzle_contact') == 1,
+                   'Check tray, waste bin and nozzle contact')
+        return raw
+
+    def reference_valid(self):
+        return (self.reference is not None and self.home.last_result is self.reference
+                and self.reference.get('coordinate_saved') and self.reference.get('terminal') == 'done'
+                and len(self.xy_reference) == 2 and all(self.home.xy_references.get(a) is ref
+                    for a,ref in zip('XY',self.xy_reference))
+                and self.head.get_kinematics().get_status(0.)['homed_axes'] == 'xyz'
+                and self.gm.move_transform is None and not self.printer.is_shutdown())
+
+    def require_binding(self):
+        t = self.bound_tool
+        self.check(t in (0, 1) and self.reference_valid() and self.head.get_extruder() is self.tools[t]
+                   and self.shared.motion_queue == LOGICAL_EXTRUDERS[t]
+                   and self.shared.stepper.get_dir_inverted()[0] == e_inverted(t)
+                   and list(self.gm.homing_position[:3]) == self.origin, 'Home or tool binding lost')
+
+    def input_sources(self):
+        return {t:self.jam.monitor.source(t) for t in ('T0','T1')}
+
+    def prepare(self, gcmd):
+        from .inventure_fluidd import require_idle
+        require_idle(self.board)
+        self.check(self.gm.move_transform is None, 'Model requires the native coordinate frame')
+        if self.file is not None:
+            self.head.wait_moves()
+            self.shared.sync_to_extruder(None)
+            self.jam.monitor.reset()
+            self.check(self.gm.homing_position[:3] == self.origin, 'Unexpected tool offset after cancel')
+            self.gcode.run_script_from_command('SET_GCODE_OFFSET X=0 Y=0 Z=0 MOVE=0')
+            self.file = self.bound_tool = self.reference = None
+            self.origin = list(OFFSETS[0])
+        self.check(all(v == 0 for v in self.gm.homing_position[:3]), 'Reset tool offsets before Home')
+        pad = Path(self.printer.get_start_args()['config_file']).with_name('inventure_nozzle_pad.json')
+        self.check(sha256(pad.read_bytes()).hexdigest() == PAD, 'Model and measured pad revision differ')
+        for t, source in self.input_sources().items():
+            self.check(source in ('CASSETTE', 'EXTERNAL'),
+                       'Set INVENTURE_JAM_SOURCE TOOL=%s SOURCE=CASSETTE or EXTERNAL' % t)
+        self.bound_tool = self.reference = None
+        self.shared.sync_to_extruder(None)
+        self.gcode.run_script_from_command('G28')
+        self.reference = self.home.last_result
+        self.xy_reference = tuple(self.home.xy_references[a] for a in 'XY' if a in self.home.xy_references)
+        self.check(self.reference_valid(), 'Operator Home did not finish T0 and XYZ')
+        self.home._require_native()
+        self.origin = list(OFFSETS[0])
+        gcmd.respond_info('Home confirmed T0. Start the dual PLA coupon in Fluidd.')
+
+    def bind(self, t):
+        status = self.gm.get_status(self.printer.get_reactor().monotonic())
+        logical_e, factor = status['gcode_position'][3], status['extrude_factor']
+        self.shared.stepper.set_dir_inverted(e_inverted(t))
+        self.head.set_extruder(self.tools[t], self.tools[t].last_position)
+        self.printer.send_event('extruder:activate_extruder')
+        self.shared.sync_to_extruder(LOGICAL_EXTRUDERS[t])
+        self.gm.extrude_factor = factor
+        self.gm.reset_last_position()
+        self.gm.base_position[3] = self.head.get_position()[3] - logical_e * factor
+        self.bound_tool = t
+
+    def live(self):
+        self.check(self.reference_valid() and self.sd.current_file is self.file and self.sd.is_active()
+                   and not self.sd.must_pause_work and not self.jam.active, 'Model interrupted')
+        self.inputs()
+
+    def move(self, xyz, speed, extra=0., service=False):
+        self.live()
+        kin = self.head.get_kinematics()
+        pos = self.head.get_position()
+        for i, val in enumerate(xyz):
+            if val is not None:
+                pos[i] = val
+        pos[3] += extra
+        if service:
+            self.check(0 <= pos[0] <= 155 and 0 <= pos[1] <= 155 and pos[2] >= 19.,
+                       'Outside selector service path')
+            # Change limits only inside the synchronous kinematic check. The
+            # planner may yield after that check with ordinary limits restored.
+            original = kin.check_move
+            def check_leg(move):
+                if tuple(pos) != move.end_pos:
+                    return original(move)
+                kin.check_move = original
+                low_x, low_y = kin.limits[:2]
+                self.check(all(lo <= hi for lo,hi in (low_x,low_y)), 'Lost XY reference')
+                try:
+                    for i,(lo,hi) in enumerate((low_x,low_y)):
+                        kin.limits[i] = min(lo,pos[i]), max(hi,pos[i])
+                    return original(move)
+                finally:
+                    kin.limits[:2] = [low_x,low_y]
+            kin.check_move = check_leg
+            try:
+                self.head.move(pos,speed)
+            finally:
+                kin.check_move = original
+        else:
+            self.head.move(pos,speed)
+        self.head.wait_moves()
+        self.gm.reset_last_position()
+        self.live()
+
+    def geometry(self, t):
+        return parameters({'TOOL':'T%d' % t, 'SPEED_PROFILE':'OEM'},
+                          self.board.procedure_profiles, 'CLEAN', max_target=310.)
+
+    def route(self, actions):
+        # Interpret the existing factory subprogram solely as a route builder.
+        # These placeholders are for geometry calculation, never hardware evidence.
+        # Only unconditional selector and purge/clean programs are supported.
+        unused_snapshot = dict(a=0,b=0,pulses=0,starts=0,pulse_age_ms=0,fault=0)
+        reply = None
+        moves = []
+        while True:
+            try:
+                action = actions.send(reply)
+            except StopIteration:
+                return moves
+            kind = action['kind']
+            if kind == 'move':
+                moves.append(action)
+            elif kind == 'mode':
+                self.check(action['mode'] == 0, 'Unexpected selector feeder demand')
+            elif kind not in ('module','phase'):
+                raise self.printer.command_error('Unsupported factory action '+kind)
+            reply = unused_snapshot
+
+    def follow(self, legs, max_speed, allow_e):
+        for leg in legs:
+            self.check(not leg['e'] or allow_e, 'Unexpected extrusion during selection')
+            self.move((leg['x'],leg['y']),min(max_speed,leg['speed']),leg['e'],service=True)
+
+    def bin(self, gcmd):
+        self.check(self.reference_valid() and self.file is None and self.sd.is_cmd_from_sd(),
+                   'Run INVENTURE_MODEL_PREPARE before starting the coupon')
+        job = self.sd.current_file
+        self.check(job is not None and Path(job.name).name == 'Inventure_R30_PLA_Dual.gcode',
+                   'Unexpected model file')
+        self.check(sha256(Path(job.name).read_bytes()).hexdigest() == MODEL_SHA256,
+                   'Expected the released PLA coupon')
+        self.file = job
+        try:
+            self.live()
+            self.entry = self.head.get_position()[:3]
+            self.check(self.gm.base_position[:3] == self.origin == self.gm.homing_position[:3],
+                       'Unexpected XYZ origin')
+            p = self.geometry(0)
+            self.move((None,None,max(20.,self.entry[2])),4.)
+            self.move((p['center_x'],p['center_y']),20.,service=True)
+        except Exception as exc:
+            self.abort(str(exc))
+            raise gcmd.error(str(exc)) from exc
+
+    def change(self, gcmd, t):
+        self.check(self.sd.is_cmd_from_sd() and self.sd.current_file is not None,
+                   'Start the model from Fluidd')
+        self.check(self.reference_valid(), 'Run INVENTURE_MODEL_PREPARE first')
+        self.check(self.file is self.sd.current_file and (self.bound_tool is not None or t == 0),
+                   'Start with the model bin and T0')
+        try:
+            self.live()
+            self.head.wait_moves()
+            self.home._require_native()
+            self.board._fresh_inputs()
+            self.live()
+            self.check(self.gm.homing_position[:3] == self.origin and self.gm.base_position[:3] == self.origin,
+                       'Trial requires the original work coordinate system')
+            p = self.geometry(t)
+            self.check(all(abs(r.get_homing_info().position_endstop) < 1e-6
+                           for r in self.home.kin.rails[:2]), 'Unexpected R30 XY endstop frame')
+            last = self.bound_tool
+            if last is not None:
+                self.require_binding()
+                if last == t:
+                    return
+            current = self.entry if last is None else self.head.get_position()[:3]
+            dest = [v + n - o for v,n,o in zip(current, OFFSETS[t], self.origin)]
+            limits = self.home.kin.limits
+            self.check(all(lo <= v <= hi for v,(lo,hi) in zip(dest, limits)), 'Return outside print area')
+            self.check(self.tools[t].get_heater().can_extrude, 'Heat both PLA nozzles first')
+            self.move((None,None,max(20., current[2]+3.,dest[2]+3.)), 4.)
+            self.jam.monitor.stop_recovery()
+            self.running = True
+            self.bound_tool = None
+            self.shared.sync_to_extruder(None)
+            program = FactoryProgram(p, 'CLEAN')
+            if last is None:
+                self.follow(self.route(program.position_bin()),20.,False)
+            else:
+                self.follow(self.route(program.select_tool()),20.,False)
+            self.origin = list(OFFSETS[t])
+            self.gcode.run_script_from_command('SET_GCODE_OFFSET X=%s Y=%s Z=%s MOVE=0' % tuple(self.origin))
+            self.bind(t)
+            logical_e = self.gm.get_status(self.printer.get_reactor().monotonic())['gcode_position'][3]
+            self.running = False
+            # Wait for the existing R30 print supervisor to select the MCU channel.
+            reactor = self.printer.get_reactor()
+            deadline = reactor.monotonic() + 4.
+            name = 'T%d' % t
+            while (self.jam.monitor.print_tool != name or
+                   (self.jam.monitor.source(name)=='CASSETTE' and
+                    (self.jam.monitor.owned_tool != name or not self.jam.monitor.reports[t]
+                     or self.jam.monitor.reports[t]['mode'] != 1))):
+                self.live()
+                self.check(reactor.monotonic() < deadline, 'Filament supervision did not start')
+                reactor.pause(reactor.monotonic()+.05)
+            self.follow(self.route(program.purge(20,clean=True)),15.,True)
+            self.follow(self.route(program.return_to_bin()),20.,False)
+            self.move(dest[:2],20.)
+            self.move((None,None,dest[2]),4.)
+            self.gm.base_position[3] = self.head.get_position()[3] - logical_e * self.gm.extrude_factor
+        except Exception as exc:
+            self.abort(str(exc))
+            raise gcmd.error(str(exc)) from exc
+
+    def abort(self, reason):
+        self.bound_tool = self.reference = None
+        self.running = False
+        self.printer.invoke_shutdown('Inventure model aborted: '+reason)
+
+    def t0(self, gcmd):
+        self.change(gcmd, 0)
+
+    def t1(self, gcmd):
+        self.change(gcmd, 1)
+
+    def finish(self, gcmd):
+        self.require_binding()
+        self.check(self.sd.current_file is self.file and self.sd.is_cmd_from_sd(), 'No active trial')
+        self.head.wait_moves()
+        self.jam.monitor.reset()
+        self.shared.sync_to_extruder(None)
+        self.bound_tool = self.reference = self.file = None
+        self.gcode.run_script_from_command('SET_GCODE_OFFSET X=0 Y=0 Z=0 MOVE=0\nTURN_OFF_HEATERS')
+        self.origin = list(OFFSETS[0])
+
+    def get_status(self, now):
+        return dict(bound_tool=self.bound_tool, running=self.running, prepared=self.reference_valid()
+                    if self.reference is not None else False)
+
+def load_config(config):
+    return ModelTools(config)
