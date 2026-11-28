@@ -39,13 +39,27 @@ W ostatnim logu próbki dual Klipper doszedł do `T1` i wrócił na `T0`. Zatrzy
 
 Zapis poziomowania podaje 138,310 mm od zwolnionej krańcówki PE12. Najnowsze Home podaje 139,277 mm od jej zadziałania. Zapisany odstęp pomiędzy tymi odniesieniami to 829 kroków, czyli około 1,034 mm. Po zrównaniu odniesień różnica wynosi około 0,067 mm. Ta arytmetyka nie jest pomiarem szczeliny na ścieżce druku.
 
+## Ręczne ładowanie ze szpuli
+
+Wybierz **Material → Model/Support → Load the model/support material → Load from spool → Select material** na OLED. W Fluidd to samo menu otwiera `INVENTURE_MATERIAL_MENU`. Dla PLA ze szpuli wybierz **External** dla T0 lub **External Support** dla T1 i ustaw 210°C. Menu pokazuje temperaturę zapisaną dla danego toru albo 210°C dla materiału dowolnego. **Set temperature** pozwala ustawić temperaturę konkretnego filamentu. Makro konsoli przyjmuje ją wprost.
+
+```gcode
+INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210
+```
+
+Dla drugiego toru wykonaj `INVENTURE_LOAD_SPOOL TOOL=T1 TEMP=210` po zakończeniu T0. Gdy pojawi się **Loading material**, poprowadź filament przez prowadnicę do ekstrudera. Po zobaczeniu wypływu naciśnij środkowy przycisk OLED na **Filament is flowing** albo wybierz ten przycisk w Fluidd. Po zatrzymaniu E pojawia się **Hot nozzle**. Usuń wytłoczony materiał, zamknij drzwi i pokrywę i potwierdź **Material removed**. Po powrocie głowicy nad kosz host zapamiętuje źródło `EXTERNAL` dla wybranego toru. `INVENTURE_SPOOL_LOAD ACTION=STATUS` pokazuje bieżącą fazę, identyfikator sesji i wysłane kroki E przeliczone na nominalną długość. Przycisk **Cancel** zatrzymuje procedurę i wyłącza grzanie.
+
+Sekwencję oparto na r0323 `0x08014800` i `0x080149B0`. Po przygotowaniu pozycji, wyborze dyszy i nagrzaniu używa punktu przedniego 12 dla T0 lub 13 dla T1, przeliczonego do istniejącej ramy SERVICE. W trakcie podania pracuje tylko E z prędkością około 3 mm/s i limitem 250 mm. Wyczerpanie limitu bez potwierdzenia wypływu kończy sesję błędem. Trasa powrotna prowadzi przez punkt boczny 10 dla T0 lub 9 dla T1, a potem nad kosz. Przy włączonej globalnej blokadzie drzwi dostęp do usunięcia resztki następuje po potwierdzonym wyłączeniu grzania i napędów oraz zwolnieniu zamków. Po zamknięciu drukarka ponownie bazuje osie przed przejazdem nad kosz. [Instrukcja montażu szpuli](https://support.zortrax.com/spool-holder-installation/)
+
+Model odpowiedzi MCU w `replay_spool.py` sprawdza oba tory przez zainstalowany Klipper. Odtwarza komendy z Fluidd i wybór na wyrenderowanym OLED, oba przyciski potwierdzenia, kierunek E, wyłączone podajniki kaset, zapis źródła po ukończeniu i odmowę ruchu przy blokadzie drzwi. Wstrzyknięte scenariusze obejmują anulowanie, limit drogi, utratę grzania, upływ czasu oczekiwania i użycie przycisku ze starej sesji. Wypływ filamentu i dojazd do punktów z przodu wymagają próby na drukarce.
+
 ## Orange Pi
 
 Po zatrzymaniu poprzedniej próby wykonaj `FIRMWARE_RESTART` w Fluidd i poczekaj na `Ready`. Instalację uruchom przy bezczynnej drukarce, z wyłączonymi celami grzania. W pobranej wersji repozytorium wykonaj poniższe polecenie.
 
     python3 trial/install.py --apply
 
-Instalator przyjmuje bazowy host R30 lub zainstalowaną próbę dual z commitu `f90bc077f313` albo `3dc399b87859`. Uruchamia walidację na kopii aktywnej konfiguracji. Używa osobnego katalogu Klippera, osobnego głównego pliku konfiguracji i tych samych plików stanu drukarki. W razie błędu aktywacji przywraca poprzednie ustawienia usługi. Oczekiwany komunikat końcowy zawiera `Ready` i `inventure_model_trial.cfg`. Do powrotu do bazowego hosta R30 użyj poniższego polecenia na bezczynnej drukarce.
+Instalator przyjmuje bazowy host R30 lub zainstalowaną próbę dual, w tym wersję `9f792c7caa09` z `PRINT_START`. Uruchamia walidację na kopii aktywnej konfiguracji. Używa osobnego katalogu Klippera, osobnego głównego pliku konfiguracji i tych samych plików stanu drukarki. W razie błędu aktywacji przywraca poprzednie ustawienia usługi. Oczekiwany komunikat końcowy zawiera `Ready` i `inventure_model_trial.cfg`. Do powrotu do bazowego hosta R30 użyj poniższego polecenia na bezczynnej drukarce.
 
     python3 trial/install.py --restore --apply
 

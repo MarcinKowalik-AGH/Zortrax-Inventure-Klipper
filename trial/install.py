@@ -25,12 +25,14 @@ def before_save_block(text, fragment):
     idx = len(text) if idx < 0 else idx
     return text[:idx]+'\n'+fragment+'\n'+text[idx:]
 
-def print_start_files(main_name, body):
-    include = '[include inventure_model_start.cfg]'
-    if include not in body:
-        body = before_save_block(body, include)
-    return {main_name: body,
-            'inventure_model_start.cfg': (HERE/'inventure_model_start.cfg').read_text()}
+def trial_config_files(main_name, body):
+    files = {}
+    for name in ('inventure_model_start.cfg', 'inventure_spool_load.cfg'):
+        include = '[include %s]' % name
+        if include not in body:
+            body = before_save_block(body, include)
+        files[name] = (HERE/name).read_text()
+    return {main_name: body, **files}
 
 def config_files(config):
     heaters = (config.parent/'inventure_heaters.cfg').read_text()
@@ -44,7 +46,7 @@ def config_files(config):
     main = before_save_block(main, extra)
     if 'inventure_t1' not in cooling:
         raise ValueError('Unexpected field cooling config')
-    return {**print_start_files('inventure_model_trial.cfg', main),
+    return {**trial_config_files('inventure_model_trial.cfg', main),
             'inventure_model_heaters.cfg':one(heaters,'[heater_generic inventure_t1]','[extruder1]'),
             'inventure_model_cooling.cfg':cooling.replace('inventure_t1','extruder1')}
 
@@ -87,14 +89,14 @@ def install(apply, restore):
         (directory/'base-service.conf').write_bytes(saved)
         target = directory/'model-runtime'
         shutil.copytree(base_host, target, symlinks=True)
-        for module in ('inventure_tools.py', 'inventure_print_start.py'):
+        for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_spool_load.py'):
             shutil.copyfile(HERE/module, target/'klippy/extras'/module)
         subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all',
-                        str(HERE/'transport.patch')], cwd=target, check=True)
+                        str(HERE/'transport.patch'), str(HERE/'spool-load.patch')], cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')
         from inventure_bootstrap_config import _read_tree, _copy_includes
         _, originals = _read_tree(base.updater.klipper_config_module(base_host), config)
-        cfg = (print_start_files(main.name, originals[main].decode('utf-8'))
+        cfg = (trial_config_files(main.name, originals[main].decode('utf-8'))
                if trial_active else config_files(config))
         for name, value in cfg.items():
             path = config.with_name(name)
@@ -115,7 +117,7 @@ def install(apply, restore):
         if originals[pad] is None:
             raise ValueError('Missing pad record')
         (stage/pad.name).write_bytes(originals[pad])
-        for test in ('validate.py','replay.py'):
+        for test in ('validate.py', 'replay.py', 'replay_spool.py'):
             subprocess.run([live['argv'][0],str(HERE/test),str(target),str(stage/main.name)],check=True)
         gcodes = config.parent.parent/'gcodes'
         for name in ('Inventure_R30_Pierwsza_Warstwa_T0.gcode', 'Inventure_R30_PLA_Dual.gcode'):
@@ -150,8 +152,9 @@ def install(apply, restore):
         if not restore:
             help_data = base.api('/printer/gcode/help')
             commands = help_data.get('help', help_data)
-            if not {'PRINT_START', 'PRINT_END', 'INVENTURE_MODEL_FEED_STATUS'} <= commands.keys():
-                raise ValueError('Ready host did not register the Inventure print macros')
+            if not {'PRINT_START', 'PRINT_END', 'INVENTURE_MODEL_FEED_STATUS',
+                    'INVENTURE_LOAD_SPOOL', 'INVENTURE_SPOOL_LOAD'} <= commands.keys():
+                raise ValueError('Ready host did not register the Inventure print and spool macros')
     except BaseException:
         errors = transaction.rollback()
         if errors:

@@ -1,0 +1,227 @@
+"""Replay spool loading through the installed Klippy, macros, panel and factory transport."""
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+
+runtime, config = map(Path, sys.argv[1:])
+sys.path.insert(0, str(runtime/'klippy'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tests'))
+import klippy
+import reactor
+from test_orange_pi_door_policy import policy
+from test_orange_pi_factory_host import FactoryDevice, support
+
+
+class SpoolReplay:
+    def __init__(self, state_path):
+        self.loop = reactor.Reactor()
+        self.now = self.loop.monotonic()
+        self.loop.monotonic = lambda: self.now
+        self.printer = klippy.Printer(self.loop, None, dict(config_file=str(config), debuginput=True,
+            start_reason='startup', software_version='offline-spool-replay'))
+        self.printer._read_config()
+        self.board = board = self.printer.lookup_object('inventure_mcu')
+        self.oled = self.printer.lookup_object('inventure_oled')
+        self.menu = board.zortrax
+        self.run = board.gcode.run_script_from_command
+        self.messages = []
+        board.gcode.register_output_handler(self.messages.append)
+        board.gcode._handle_ready()
+        self.oled.connected = True
+        self.oled._script = self.run
+        self.sequence = 0
+        board.connected = board.door_policy_global = True
+        board.factory_motion_abi = 1
+        board.factory_motion_max_hz = 125000
+        board.factory_motion_tools = 3
+        board.nozzle_service_target_max = 310.
+        board.control_reply = dict(mode=0, armed=0, latched=0, fault=0, guard_mask=127, reject=0)
+        board.status = dict(p0=0, cable=0, fault=0)
+        board.inputs = dict(raw=dict(tray=0, bin=0, nozzle_contact=1, t0_a=1, t1_a=1))
+        board.temperatures = [25.]*8
+        board.raw_adc = [0]*8
+        board.panel_temperature = lambda index, _: (board.temperatures[index], 'valid')
+        board._fresh_inputs = self.refresh
+        board._cassette_gpio_snapshot = lambda: {}
+        self.refresh()
+        self.device = FactoryDevice(board)
+        self.enabled = 0
+        self.doors = 3
+        self.door_queries = support.Wire(self.read_doors)
+        board.commands.update(control=support.Wire(self.device.control), output=support.Wire(self.device.out),
+            motion=support.Wire(self.device.move), motion_driver=support.Wire(self.device.driver),
+            factory_session=support.Wire(self.device.query_factory), door_policy=self.door_queries)
+        self.sources = board.filament_jam.monitor.sources
+        self.sources.path = state_path
+        self.sources.set('T0', 'CASSETTE')
+        self.sources.set('T1', 'CASSETTE')
+
+    def read_doors(self, _):
+        return policy(enabled=self.enabled, disable_bit=1-self.enabled, closed_mask=self.doors,
+                      motor_busy=int(self.device.active_motion()))
+
+    def refresh(self):
+        self.board.inputs_received = self.board.status_received = self.now
+        self.board.status['p0'] += 1
+        return self.board.inputs
+
+    def tick(self):
+        self.now += .12
+        self.refresh()
+        context = self.board.load_test_context
+        if context:
+            self.device.refresh_heaters(context)
+            self.device.update()
+            self.board._load_test_tick(context, self.now)
+        self.menu._tick(self.now)
+
+    def until(self, prompt):
+        for _ in range(2000):
+            self.tick()
+            context = self.board.load_test_context
+            if context is None:
+                assert prompt is None, self.board.spool_load.last
+                return self.board.spool_load.last
+            if prompt is not None and context['factory']['spool_run']['prompt'] == prompt:
+                return context
+        raise AssertionError('Timed out waiting for '+str(prompt))
+
+    def button(self, caption):
+        return next(line.split('|', 1)[1] for line in reversed(self.messages)
+                    if line.startswith('// action:prompt_button '+caption+'|'))
+
+    def press(self, caption):
+        view = self.menu.view
+        labels = [row[0] for row in view.options]
+        assert caption in labels, (caption, labels)
+        view.selected = labels.index(caption)
+        self.oled._render(self.now)
+        assert self.oled._rendered_screen == 'oem_menu' and any(self.oled._render_wire)
+        # Permit OK only after acknowledging the composed frame and releasing the previous press.
+        stream = self.oled.stream
+        stream.enabled = True
+        stream.generation_frames = 1
+        stream.last_frame_bytes = self.oled._render_wire
+        self.now += .22
+        for mask in (4, 0):
+            self.sequence += 1
+            self.oled._buttons(self.now, mask, self.sequence)
+
+    def reject(self, command, reason):
+        try:
+            self.run(command)
+        except self.printer.command_error as error:
+            assert reason in str(error), str(error)
+        else:
+            raise AssertionError('Expected refusal for '+command)
+
+    def idle(self):
+        assert self.board.load_test_context is None and not self.device.active()
+
+    def exercise(self):
+        self.enabled = 1
+        self.doors = 1
+        self.reject('INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210', 'Close the front door')
+        self.doors = 3
+        self.board.inputs['raw']['bin'] = 1
+        self.reject('INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210', 'Seat the platform tray and waste bin')
+        self.board.inputs['raw']['bin'] = 0
+        assert not self.device.packets
+        previous_flow = None
+        for tool in (0, 1):
+            name = 'T%d' % tool
+            self.board.temperatures[:2] = [25., 25.]
+            if tool == 0:
+                self.run('INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210')
+            else:
+                self.run('INVENTURE_MATERIAL_MENU')
+                for label in ('Support', 'Load the support material', 'Load from spool',
+                              'Select material', 'External Support', 'Load at 210 C'):
+                    self.press(label)
+            packets_before = len(self.device.packets)
+            context = self.until('FLOW')
+            f = context['factory']
+            p = f['parameters']
+            assert p['tool'] == tool and p['target'] == 210
+            assert tuple(f['position'][:2]) == (p['service_x'], p['service_y'])
+            if not any(self.board.procedure_profiles):
+                assert tuple(f['position'][:2]) == ((150.3, 2.5) if tool == 0 else (4.5, 2.5))
+            assert f['homed'] == ['Z', 'Y', 'X'] and f['selection_commanded']
+            assert f['motion_legs']['selector_press']['reason'] == 'completed'
+            assert self.menu.view.title == 'Loading material'
+            self.run('INVENTURE_PROCEDURE ACTION=STATUS')
+            assert self.board.load_test_last['spool_load']['prompt'] == 'FLOW'
+            ext = [row for row in self.device.packets[packets_before:] if row[:2] == ('motion', 1) and row[6]]
+            assert len(ext) == 1 and ext[0][2:8] == (8*tool, 0, 0, 0, 240000, 2878), ext
+            assert self.device.session['mode'] == 0 and not self.device.running
+            assert {row[2] for row in self.device.packets[packets_before:] if row[:2] == ('output', 1)} == {6+tool}
+            if previous_flow:
+                self.reject(previous_flow, 'prompt expired')
+            for _ in range(8):
+                self.tick()
+            previous_flow = self.button('Filament is flowing')
+            if tool == 0:
+                self.run(previous_flow)
+            else:
+                self.press('Filament is flowing')
+            self.until('FINISH')
+            assert f['motion_legs']['spool_feed']['reason'] == 'operator_stop'
+            assert self.menu.view.title == 'Hot nozzle' and not self.device.output(6+tool)['duty']
+            finished_button = self.button('Material removed')
+            assert self.sources.values[name] == 'CASSETTE'
+            if self.enabled:
+                assert not self.device.active() and not f['reference_valid']
+                self.doors = 1
+                self.reject(finished_button, 'Close the front door')
+                last_packets = len(self.device.packets)
+                self.tick()
+                assert len(self.device.packets) == last_packets
+                self.doors = 3
+            if tool == 0:
+                self.run(finished_button)
+            else:
+                self.press('Material removed')
+            result = self.until(None)
+            assert result['phase'] == 'done' and result['source_saved'] and 0 < result['nominal_e_mm'] < 250
+            assert f['position'][:2] == [p['center_x'], p['center_y']]
+            assert f['motion_legs']['spool_return']['target'] == [
+                p['center_x']+(1 if tool == 0 else -1)*p['park_span']/2, p['center_y']]
+            assert f['history'].count('HOME') == 1+self.enabled
+            assert self.sources.values[name] == 'EXTERNAL'
+            self.idle()
+            self.enabled = 0
+        print('PASS spool T0 Fluidd and T1 OLED, front points, hot E polarity, both confirmations and bin return')
+
+        for failure in ('cancel_fluidd', 'cancel_oled', 'budget', 'cleanup_timeout', 'thermal'):
+            self.sources.set('T0', 'CASSETTE')
+            self.board.temperatures[0] = 25.
+            self.run('INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210')
+            self.until('FLOW')
+            if failure == 'cancel_fluidd':
+                self.run(self.button('Cancel'))
+            elif failure == 'cancel_oled':
+                self.press('Cancel')
+                self.press('Yes / stop')
+            elif failure == 'cleanup_timeout':
+                self.tick()
+                self.run(self.button('Filament is flowing'))
+                self.until('FINISH')
+            elif failure == 'thermal':
+                self.device.outputs[6].update(duty=0, reason=4)
+            result = self.until(None)
+            assert result['phase'] == ('stopped' if failure.startswith('cancel_') else 'failed'), result
+            assert not result['source_saved'] and self.sources.values['T0'] == 'CASSETTE'
+            self.idle()
+        assert all(query == (0, 1) for query in self.door_queries.calls)
+        print('PASS spool interlocks, stale prompt, cancel, no flow at limit, cleanup timeout, thermal fault')
+
+
+with TemporaryDirectory() as temp:
+    replay = SpoolReplay(Path(temp)/'inventure_jam_sources.json')
+    try:
+        replay.exercise()
+    finally:
+        executor = replay.printer.lookup_object('aio_executor', None)
+        if executor is not None:
+            executor._handle_disconnect()
+        replay.loop.finalize()
