@@ -10,6 +10,7 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks):
     print_tool = tools.bound_tool
     baseline = len(moves)
     runout = scenario.startswith('runout_')
+    quick_change = scenario in ('runout_inlet', 'runout_cassette')
 
     def work():
         assert len(callbacks) == 1
@@ -54,10 +55,16 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks):
             assert ctx.needs_flow == {print_tool}
             reject('RESUME', 'confirm flow')
             assert not ctx.retracted
-            choose('Back to print', oled=True)
-            assert menu.view.title == expected and 'Resume this print' not in dict(menu.view.options)
-            choose('Change material', oled=True)
-            choose('T%d' % print_tool, oled=True)
+            if not quick_change:
+                choose('Back to print', oled=True)
+                assert menu.view.title == expected and 'Resume this print' not in dict(menu.view.options)
+                choose('Change material', oled=True)
+                assert [row[0] for row in menu.view.options] == ['Back', 'Model', 'Support']
+                if scenario == 'runout_cancel':
+                    run('INVENTURE_ZORTRAX OP=BACK')
+                else:
+                    choose('Back', oled=True)
+                assert menu.view.title == expected
         else:
             assert menu.view.kind == 'job' and any(label == 'Change material' for label, _ in menu.view.options)
         assert ctx.expected[:2] == (ctx.params['center_x'], ctx.params['center_y'])
@@ -85,16 +92,18 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks):
         source = 'CASSETTE' if scenario in ('cassette', 'runout_cassette') else 'EXTERNAL'
         raw_key = name.lower()+'_a'
         oled = scenario not in ('external', 'runout_inlet')
-        label = 'Cassette' if source == 'CASSETTE' else 'Spool'
+        role = 'Support' if service_tool else 'Model'
         for action in ('UNLOAD', 'LOAD'):
-            if runout and action == 'UNLOAD':
-                choose(label+' unload', oled=oled)
+            if quick_change and action == 'UNLOAD':
+                choose('Cassette unload' if source == 'CASSETTE' else 'Spool unload', oled=oled)
             elif oled:
-                if action == 'LOAD':
-                    choose('Back to print', oled=True)
                 choose('Change material', oled=True)
-                choose(name, oled=True)
-                choose(label+' '+action.lower(), oled=True)
+                choose(role, oled=True)
+                choose('%s the %s material' % (action.title(), role.lower()), oled=True)
+                if action == 'LOAD':
+                    choose('Load from cartridge' if source == 'CASSETTE' else 'Load from spool', oled=True)
+                    if source == 'EXTERNAL':
+                        choose('External Support' if service_tool else 'External', oled=True)
             else:
                 run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=%s ACTION=%s' % (name, source, action))
             if action == 'LOAD':
@@ -113,6 +122,10 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks):
             choose('Filament removed' if action == 'UNLOAD' else 'Filament is flowing', oled=oled)
             work()
             assert ctx.material is None and not pause.monitor.owned_tool, pause.status()
+            assert menu.view.title == 'Done' and menu.view.render()['icon'] == 'oem:0x0802DC10'
+            assert menu.view.options[menu.view.selected][0] == 'OK'
+            choose('OK', oled=oled)
+            assert sd.current_file is job and not sd.is_active() and sd.file_position == cursor
             if action == 'UNLOAD' and service_tool == print_tool:
                 reject('RESUME', 'confirm flow')
             assert bool(raw[raw_key]) == (action == 'LOAD')
@@ -126,7 +139,6 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks):
     tools.board._door_policy_query = old_policy
     before_return = len(moves)
     if scenario == 'cassette':
-        choose('Back to print', oled=True)
         choose('Resume this print', oled=True)
         choose('Yes / Start', oled=True)
     else:

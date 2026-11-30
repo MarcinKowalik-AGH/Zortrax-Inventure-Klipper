@@ -167,7 +167,8 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
             shutil.copyfile(HERE/module, target/'klippy/extras'/module)
         for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
                       'panel-controls.patch', 'print-pause.patch', 'runout-sd.patch',
-                      'platform-down.patch', 'platform-keys.patch', 'platform-continuous.patch'):
+                      'platform-down.patch', 'platform-keys.patch', 'platform-continuous.patch',
+                      'material-menu.patch'):
             subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                            cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')

@@ -1,8 +1,10 @@
 """Replay Tool card and OLED filament service through installed Klippy."""
 from itertools import product
+import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 runtime, config = map(Path, sys.argv[1:])
 sys.path.insert(0, str(runtime/'klippy'))
@@ -129,6 +131,83 @@ class SpoolReplay:
     def idle(self):
         assert self.board.load_test_context is None and not self.device.active()
 
+    def result(self, title, tool, *, oled=False):
+        view = self.menu.view
+        assert view.title == title and view.options[0] == (title, None), view.status()
+        assert view.options[view.selected][0] == 'OK'
+        assert view.render()['icon'] == {'Done': 'oem:0x0802DC10', 'Cancelled': 'information',
+                                         'Failed': 'activity:error'}[title]
+        state = self.board.operator_lighting._indicator_state(self.now)
+        assert (state == 'error') == (title == 'Failed'), (title, state)
+        last_begin = next(line for line in reversed(self.messages) if line.startswith('// action:prompt_begin '))
+        last_action = next(line for line in reversed(self.messages) if line.startswith('// action:prompt_'))
+        assert (last_begin, last_action) == ('// action:prompt_begin '+title, '// action:prompt_show')
+        old = self.button('OK')
+        count = len(self.device.packets)
+        self.now += 180.
+        self.refresh()
+        self.menu._tick(self.now)
+        assert self.menu.view is view
+        if oled:
+            self.press('OK')
+        elif title == 'Cancelled':
+            self.run('INVENTURE_ZORTRAX OP=BACK')
+        else:
+            self.run(old)
+        assert self.menu.view.title == ('Support' if tool else 'Model')
+        self.reject(old, 'Menu view expired')
+        assert len(self.device.packets) == count
+
+    def verify_material_tree(self):
+        from extras.inventure_oled_graphics import _symbol
+        from extras.inventure_menu_core import MODEL_MATERIALS, SUPPORT_MATERIALS
+        symbol = _symbol('oem:0x0802DC10')
+        assert (symbol['width'], symbol['height'], len(symbol['frames'])) == (50, 50, 1)
+        assert symbol['frames'][0]['source_sha256'] == 'b73ab91e285acf0d6aca3c361542647c04a81d4864fa32e7f66d798b0fb34e94'
+        evidence = Path(__file__).resolve().parents[1]/'docs/validation/INVENTURE_OEM_MENU_R0323.json'
+        rom = {row['address']: row for row in json.loads(evidence.read_bytes())}
+        nav = self.oled.oem_menu
+
+        def matches(page, node):
+            nav.open_page(page)
+            labels = [rom[address]['label_en'] for address in node['children']]
+            assert [item.label for item in nav.items()[1:]] == labels
+
+        before = len(self.device.packets)
+        for root in ('0x200002c0', '0x200005b4'):
+            matches('material', rom[root])
+            for address in rom[root]['children']:
+                node = rom[address]
+                role = node['label_en'].lower()
+                matches(role+'_material', node)
+                matches('load_'+role, rom[node['children'][1]])
+        for tool, catalog in enumerate((MODEL_MATERIALS, SUPPORT_MATERIALS)):
+            role = 'support' if tool else 'model'
+            nav.open_page('spool_'+role)
+            assert [(item.material_id, item.label) for item in nav.items()[1:]] == list(catalog)
+            assert len(catalog) == (5 if tool else 17)
+            # Select from the physical tree before opening a shared Fluidd prompt.
+            self.menu.view = None
+            self.oled.message = None
+            self.oled.oem_display_mode = 'menu'
+            nav.selected = len(catalog)
+            self.oled._select(self.now)
+            assert self.menu.view.title == 'T%d Load from spool' % tool
+            self.sources.set('T%d' % tool, 'UNKNOWN')
+            for source in ('cartridge', 'spool'):
+                self.run('INVENTURE_MATERIAL_MENU')
+                for caption in (role.title(), 'Unload the '+role+' material'):
+                    self.press(caption)
+                assert [row[0] for row in self.menu.view.options] == [
+                    'Back', 'Unload from cartridge', 'Unload from spool']
+                self.press('Unload from '+source)
+                assert self.menu.view.kind == ('confirm' if source == 'cartridge' else 'choice')
+                self.press('No / Back' if source == 'cartridge' else 'Back')
+                self.idle()
+            self.sources.set('T%d' % tool, 'CASSETTE')
+        assert len(self.device.packets) == before
+        print('PASS r0323 idle and paused material trees, 17/5 spool presets, original Done icon and unknown sources')
+
     def exercise(self):
         self.enabled = 1
         for closed_mask in (1, 2):
@@ -161,7 +240,7 @@ class SpoolReplay:
                 self.run(self.button('Back'))
                 self.run('INVENTURE_MATERIAL_MENU')
                 for label in ('Support', 'Load the support material', 'Load from spool',
-                              'Select material', 'External Support', 'Load at 210 C'):
+                              'External Support', 'Load at 210 C'):
                     self.press(label)
             packets_before = len(self.device.packets)
             context = self.until('FLOW')
@@ -216,6 +295,7 @@ class SpoolReplay:
                 p['center_x']+(1 if tool == 0 else -1)*p['park_span']/2, p['center_y']]
             assert f['history'].count('HOME') == 1+self.enabled
             assert self.sources.values[name] == 'EXTERNAL'
+            self.result('Done', tool, oled=bool(tool))
             self.idle()
         print('PASS spool T0 Fluidd and T1 OLED, both door settings, hot E polarity and bin return')
 
@@ -246,6 +326,7 @@ class SpoolReplay:
             assert result['phase'] == ('stopped' if failure.startswith('cancel_') else 'failed'), result
             assert result['reason'] == reason, result
             assert not result['source_saved'] and self.sources.values['T0'] == 'CASSETTE'
+            self.result('Cancelled' if failure.startswith('cancel_') else 'Failed', 0)
             self.idle()
         assert all(query == (0, 1) for query in self.door_queries.calls)
         print('PASS spool interlocks, stale prompt, cancel, no flow at limit, cleanup timeout, thermal fault')
@@ -272,6 +353,14 @@ class SpoolReplay:
             for action, operation in (('LOAD', 'AUTO'), ('UNLOAD', 'UNLOAD')):
                 self.device.a = 1
                 self.board.temperatures[tool] = 25.
+                if action == 'UNLOAD':
+                    role = 'Support' if tool else 'Model'
+                    self.run('INVENTURE_MATERIAL_MENU')
+                    self.press(role)
+                    self.press('Unload the '+role.lower()+' material')
+                    assert self.menu.view.kind == 'confirm'
+                    self.press('No / Back')
+                    self.idle()
                 self.run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=CASSETTE ACTION=%s' % (name, action))
                 self.idle()
                 if tool == 0:
@@ -294,7 +383,10 @@ class SpoolReplay:
                     self.press('Finish / heaters off')
                 self.until(None)
                 assert self.board.load_test_last['phase'] == 'done'
+                if action == 'UNLOAD':
+                    assert not self.board.load_test_last['factory_transport_completed']
                 assert self.sources.values[name] == 'CASSETTE'
+                self.result('Done', tool, oled=bool(tool))
                 self.idle()
             self.reject('INVENTURE_UNLOAD_SPOOL TOOL=%s TEMP=210' % name, 'selected source is a cassette')
 
@@ -312,7 +404,7 @@ class SpoolReplay:
             else:
                 self.run(self.button('Back'))
                 self.run('INVENTURE_MATERIAL_MENU')
-                for label in ('Support', 'Unload from spool', 'Set temperature', '210 C'):
+                for label in ('Support', 'Unload the support material', 'Set temperature', '210 C'):
                     self.press(label)
             start = len(self.device.packets)
             context = self.until('RETRACTED')
@@ -341,8 +433,50 @@ class SpoolReplay:
             assert result['operation'] == 'UNLOAD' and self.sources.values[name] == 'EXTERNAL'
             assert -100. <= result['nominal_e_mm'] < 0.
             assert f['history'].count('HOME') == 1+self.enabled
+            self.result('Done', tool, oled=bool(tool))
             self.idle()
         print('PASS all eight Tool entries, cassettes with open doors and spool unload under both door settings')
+
+    def verify_cassette_refusal(self):
+        self.sources.set('T0', 'EXTERNAL')
+        self.run('INVENTURE_TOOL_MATERIAL TOOL=T0 SOURCE=CASSETTE ACTION=UNLOAD')
+        self.reject(self.button('Yes / Start'), 'selected source is an external spool')
+        self.idle()
+        self.sources.set('T0', 'CASSETTE')
+        self.device.scenario = 'unload_hold_a'
+        self.device.a = 1
+        self.run('INVENTURE_UNLOAD TOOL=T0 TEMP=210')
+        self.until(None)
+        report = self.board.load_test_last
+        assert report['phase'] == 'failed' and 'unload_sensor_still_present' in report['reason'], report
+        self.result('Failed', 0)
+        self.device.scenario = 'short'
+        self.idle()
+        print('PASS selected source and actual cassette unload failure with occupied inlet')
+
+    def verify_direct_cassette(self):
+        self.sources.set('T0', 'EXTERNAL')
+        self.device.a = 1
+        self.run('INVENTURE_LOAD TOOL=T0 TEMP=210')
+        context = self.board.load_test_context
+        for _ in range(2000):
+            self.tick()
+            if context['factory'].get('material_prompt') is not None:
+                break
+        else:
+            raise AssertionError('The cassette load macro did not reach the waste-bin prompt')
+        finish = self.button('Finish / heaters off')
+        self.press('Stop / cancel')
+        assert self.menu.view.kind == 'confirm'
+        self.run(finish)
+        with patch.object(self.menu, '_tick'):
+            self.until(None)
+        self.board.load_test_last = dict(phase='failed', reason='unrelated later readback')
+        self.menu._tick(self.now)
+        assert self.sources.values['T0'] == 'CASSETTE'
+        assert self.menu.last is context['material_result']
+        self.result('Done', 0)
+        print('PASS direct cassette macro saves the source and displays its own result after a late refresh')
 
     def verify_menu_telemetry(self):
         self.board.temperatures[0] = 25.
@@ -372,8 +506,11 @@ if __name__ == '__main__':
     with TemporaryDirectory() as temp:
         replay = SpoolReplay(Path(temp)/'inventure_jam_sources.json')
         try:
+            replay.verify_material_tree()
             replay.exercise()
             replay.verify_tool_buttons()
+            replay.verify_cassette_refusal()
+            replay.verify_direct_cassette()
             replay.verify_menu_telemetry()
         finally:
             executor = replay.printer.lookup_object('aio_executor', None)

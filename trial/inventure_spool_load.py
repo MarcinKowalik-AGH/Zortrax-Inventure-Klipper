@@ -2,11 +2,13 @@
 """r0323 external-spool service and Tool card entry points."""
 import json
 import secrets
+import textwrap
 
 from .inventure_factory_core import E_STEPS_PER_MM, FactoryError
 from .inventure_filament_core import SPOOL_SPEED
 from .inventure_fluidd import require_idle
 from .inventure_material_service import CommandOptions, WAIT_SECONDS
+from .inventure_menu_core import MODEL_MATERIALS, SUPPORT_MATERIALS
 from .inventure_materials_core import lookup
 
 
@@ -29,6 +31,33 @@ CLEANUP_PROMPT = ('The nozzle is hot. Remove the extruded material.',
                   ('Remove extruded material',), 'Material removed')
 REMOVE_PROMPT = ('Pull the filament out of the guide tube.',
                  ('Pull filament from the tube',), 'Filament removed')
+
+
+def material_result_view(menu, tool, action, phase, detail, *, pause=None, dialog=True):
+    title = {'done': 'Done', 'stopped': 'Cancelled', 'failed': 'Failed'}[phase]
+    role = 'Support' if tool else 'Model'
+    verb = 'loaded' if action == 'LOAD' else 'unloaded'
+    message = ('T%d %s material %s' % (tool, role, verb) if phase == 'done'
+               else 'T%d %s %s' % (tool, action.lower(), detail or title))
+    back = (('request', dict(action='job_info')) if pause is not None else
+            ('operator_page', dict(page=role.lower()+'_material')))
+    icon = {'done': 'oem:0x0802DC10', 'failed': 'activity:error', 'stopped': 'information'}[phase]
+    rows = [(title, None)] + [(line, None) for line in textwrap.wrap(message, 24)] + [('OK', back)]
+    data = dict(material_terminal=True,
+                result=dict(phase=phase, tool='T%d' % tool, operation=action, reason=detail))
+    if pause is not None:
+        data['print_pause'] = pause
+    view = menu._set_view('info', title, rows, data=data, icon=icon, binding=False)
+    # Acknowledging a result only navigates. Keep it readable after panel sleep
+    # while expiring it on the next job or a new service owner.
+    view.binding = menu.material_ack_binding()
+    view.deadline = menu.reactor.NEVER
+    view.selected = len(rows)-1
+    menu.operator_page_open = False
+    menu.menu_dialog_requested = dialog
+    menu.gcode.respond_info('%s | %s' % (title, message))
+    menu._sync_menu_dialog()
+    return view
 
 
 def program(plan, unload=False):
@@ -69,6 +98,9 @@ def program(plan, unload=False):
 
 
 class SpoolLoad:
+    terminals = {'AUTO': ('L1', 'L4'), 'UNLOAD': ('UNLOAD',),
+                 'SPOOL_LOAD': ('SPOOL_LOAD',), 'SPOOL_UNLOAD': ('SPOOL_UNLOAD',)}
+
     def __init__(self, config):
         self.printer = config.get_printer()
         self.board = self.printer.lookup_object('inventure_mcu')
@@ -110,7 +142,7 @@ class SpoolLoad:
             else:
                 entry = 'spool_unload_' + tool.lower()
             menu.operator_page_open = False
-            menu.open(entry)
+            menu.open(entry, **({'SOURCE': source} if source == 'CASSETTE' and action == 'UNLOAD' else {}))
             menu.menu_dialog_requested = True
             menu._sync_menu_dialog()
         except (ValueError, OSError) as exc:
@@ -285,11 +317,18 @@ class SpoolLoad:
         if not context['factory']['spool_run']['unload']:
             self.board.filament_jam.monitor.set_source('T%d' % context['tool'], 'EXTERNAL')
 
-    def menu_material(self, menu, tool, material):
-        name = 'T%d' % tool
+    def load_temperature(self, tool, material):
+        catalog = SUPPORT_MATERIALS if tool else MODEL_MATERIALS
+        if type(tool) is not int or tool not in (0, 1) or material not in dict(catalog):
+            raise FactoryError('Choose a material from the current spool catalogue')
         preset = lookup(material).load_unload_temperature_c
         if material in (127, 128):
-            preset = self.board.material_service.profiles[name].get('load_temp', 210.)
+            preset = self.board.material_service.profiles['T%d' % tool].get('load_temp', 210.)
+        return preset
+
+    def menu_material(self, menu, tool, material):
+        name = 'T%d' % tool
+        preset = self.load_temperature(tool, material)
         parent = 'spool_catalog_support' if tool else 'spool_catalog_model'
         options = [('Back', ('request', dict(action=parent)))]
         if 180. <= preset <= self.board.nozzle_service_target_max:
@@ -300,7 +339,8 @@ class SpoolLoad:
     def menu_unload(self, menu, tool):
         name = 'T%d' % tool
         preset = self.board.material_service.profiles[name].get('unload_temp')
-        options = [('Back', ('close', {}))]
+        page = 'support_material' if tool else 'model_material'
+        options = [('Back', ('operator_page', dict(page=page)))]
         if preset is not None and 180. <= preset <= self.board.nozzle_service_target_max:
             options.append(('Unload at %g C' % preset, ('spool_start', dict(TOOL=name, TEMP=preset, unload=True))))
         options.append(('Set temperature', ('spool_temperature', dict(TOOL=name, tool=tool, unload=True))))
@@ -317,17 +357,28 @@ class SpoolLoad:
         title = name+(' Unload temperature' if unload else ' Spool temperature')
         return menu._set_view('choice', title, options, data=dict(action='spool_unload' if unload else 'spool_load'))
 
-    def menu_view(self, menu, context, active):
-        if not active:
-            menu.active = None
-            if self.last.get('run') != context['factory']['spool_run']['id']:
-                return menu._info('Spool load ended', 'The previous session ended')
-            menu.last = self.last
-            if self.last['phase'] == 'done' and self.last['operation'] == 'UNLOAD':
-                return menu._info('Spool unloaded', self.last['tool']+' filament removed', result=self.last)
-            if self.last['phase'] == 'done':
-                return menu._info('Spool loaded', self.last['tool']+' external spool ready', result=self.last)
-            return menu._info('Spool service ended', self.last['reason'] or self.last['phase'], result=self.last)
+    def result_view(self, menu, context):
+        factory = context['factory']
+        operation = factory['operation']
+        report = context.get('material_result') or {}
+        terminal = (report.get('factory') or {}).get('result') or {}
+        phase = report.get('phase')
+        reason = report.get('reason')
+        if phase not in ('stopped', 'failed') and not (
+                phase == 'done' and terminal.get('success') is True
+                and terminal.get('terminal') in self.terminals[operation]):
+            phase, reason = 'failed', 'Missing confirmation of material operation'
+        menu.last = report
+        tools = self.printer.lookup_object('inventure_tools', None)
+        if getattr(getattr(tools, 'print_start', None), 'pending', False):
+            menu.view = None
+            menu._wake()
+            return
+        action = 'UNLOAD' if operation in ('UNLOAD', 'SPOOL_UNLOAD') else 'LOAD'
+        return material_result_view(menu, context['tool'], action, phase, reason,
+                                    dialog=bool(factory.get('interactive_material') or factory.get('spool_run')))
+
+    def menu_view(self, menu, context):
         run = self.status(context)
         stage, prompt = run['stage'], run['prompt']
         key = (run['run'], stage, prompt, menu._binding())

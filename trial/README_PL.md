@@ -49,6 +49,21 @@ Po aktualizacji wybierz w Fluidd folder **R30** i plik **Inventure_R30_Kostka20_
 
 Oba pliki przeszły kolejno w jednej sesji Klippera z modelowanymi czujnikami, grzaniem i ruchem. Walidacja potwierdziła 3586 ruchów odkładania materiału dla każdej dyszy, 100 wysokości warstw, kierunek E i wyłączenie grzałek przez `PRINT_END`. Przyczepność pierwszej warstwy sprawdza wydruk na drukarce.
 
+## Menu materiału na OLED i w Fluidd
+
+Na panelu wybierz **Zortrax Inventure → Material**. W Fluidd wpisz `INVENTURE_MATERIAL_MENU`. W obu miejscach **Model** oznacza T0, a **Support** oznacza T1. W trakcie zaparkowanej pauzy do tego menu prowadzi **Change material**.
+
+| Pozycja dla wybranej dyszy | Działanie |
+| --- | --- |
+| **Unload the model material** / **Unload the support material** | Otwiera wyładunek ze źródła zapamiętanego dla tej dyszy. Przy źródle `UNKNOWN` wybierz **Unload from cartridge** lub **Unload from spool**. |
+| **Load the model material** / **Load the support material** | **Load from cartridge** otwiera obsługę kasety. **Load from spool** od razu pokazuje materiały dla wybranej dyszy (17 dla T0, 5 dla T1). |
+
+Po potwierdzonym zakończeniu OLED i Fluidd pokazują **Done** z dyszą i wykonaną czynnością. **OK** wraca do menu danej dyszy, a podczas pauzy do ekranu wydruku. Wznowienie wymaga osobnego **Resume**. **Cancelled** oznacza zatrzymanie przez operatora. **Failed** pokazuje przyczynę, np. filament nadal obecny na czujniku po wyładunku kasety. Diagnostyka odzyskiwania filamentu jest pod **Klipper → Diagnostics → Filament recovery**.
+
+W oryginalnym firmware 1.6.1 r0323 drzewa materiału w gotowości i w pauzie zaczynają się pod `0x200002C0` i `0x200005B4`. Funkcje wyładunku T0 i T1 (`0x08016A50`, `0x08016ABC`) sprawdzają źródło przez `0x080148CC`. Funkcje wyboru szpuli przechodzą do katalogu przez `0x080175B0`. Cztery komunikaty poprawnego zakończenia używają tej samej ikony OLED 50 × 50 z deskryptora `0x0802DC10`. [Drzewo menu odczytane z r0323](../docs/validation/INVENTURE_OEM_MENU_R0323.json)
+
+W logu z drukarki wyładunek kasety T1 miał wynik `success=true`, `terminal=UNLOAD`, pusty czujnik i `fault=0`. Pole `factory_transport_completed` opisuje ładowanie kasety i przy poprawnym wyładunku ma wartość `false`. R30 wyświetla wynik danej sesji na podstawie fazy i potwierdzenia odpowiedniego dla operacji.
+
 ## Filament w karcie Tool
 
 Fluidd domyślnie tworzy przyciski `T0` i `T1` z poleceń zmiany dyszy. W wersji R30 karta **Tool** pokazuje dla każdej dyszy dwa wiersze, **Cassette** i **Manual spool**, z przyciskami **Load** i **Unload**. Z pliku Orca Klipper wykonuje `PRINT_START` i kolejne polecenia zmiany dyszy `T0` oraz `T1`.
@@ -71,7 +86,7 @@ Aby opuścić stół do dolnego położenia, na OLED przytrzymaj dolny przycisk,
 ## Pauza i wznowienie wydruku
 
 1. Wybierz **Pause** w Fluidd lub na OLED. Klipper zapisze pozycję oraz stan G-code, cofnie 1 mm filamentu w rozgrzanej dyszy i opuści stół o co najmniej 5 mm, do Z co najmniej 20 mm, jeśli pozwala zakres osi. Potem użyje trasy serwisowej nad kosz. Jeśli Z nie daje wymaganego prześwitu, wydruk pozostanie w pauzie, a obsługa filamentu będzie niedostępna.
-2. Po komunikacie **Parked over the waste bin** użyj przycisków **Tool** w Fluidd lub **Change material** na OLED. Wybierz T0 lub T1, **Cassette** lub **Spool**, następnie **Load** albo **Unload**. Szpulę obsługuj porcjami do 20 mm. Kaseta korzysta z sekwencji L1–L4 i U0–U3. Po załadowaniu potwierdź wypływ, a po wyładowaniu potwierdź wyjęcie filamentu. Klipper sprawdzi czujnik wejścia i po załadowaniu wyczyści dyszę.
+2. Po komunikacie **Parked over the waste bin** użyj przycisków **Tool** w Fluidd lub **Change material** na OLED. W **Change material** wybierz **Model** lub **Support**, następnie wyładunek lub ładowanie. Podczas ładowania wskaż kasetę albo szpulę. Szpulę obsługuj porcjami do 20 mm. Kaseta korzysta z sekwencji L1–L4 i U0–U3. Po załadowaniu potwierdź wypływ, a po wyładowaniu potwierdź wyjęcie filamentu. Klipper sprawdzi czujnik wejścia i po załadowaniu wyczyści dyszę.
 3. Wybierz **Resume**. Klipper przywróci drukującą dyszę i temperaturę, sprawdzi wejście filamentu oraz tryb AUTO przy druku z kasety, wróci najpierw w XY i dopiero potem w Z. Kontynuuje z zapisanego miejsca w tym samym pliku. Jeśli tor używany w pliku został wyładowany, przed wznowieniem załaduj filament i potwierdź wypływ.
 
 Podczas pauzy punkt odniesienia osi zostaje zachowany. Serwis wymaga osadzonej płyty i kosza. Drzwi i klapa są sprawdzane tylko przy **Door lock → Enabled**. Stan pauzy można odczytać poleceniem `INVENTURE_PAUSE_MATERIAL ACTION=STATUS`. `CANCEL_PRINT` kończy wydruk także w trakcie pauzy.
@@ -82,7 +97,7 @@ Odtwarzanie w Klipperze sprawdza pauzę bez wymiany, wymianę szpuli i kasety, o
 
 ## Ręczna obsługa szpuli
 
-Wybierz **Material → Model/Support → Load the model/support material → Load from spool → Select material** na OLED. W Fluidd to samo menu otwiera `INVENTURE_MATERIAL_MENU`. Dla PLA ze szpuli wybierz **External** dla T0 lub **External Support** dla T1 i ustaw 210°C. Menu pokazuje temperaturę zapisaną dla danego toru albo 210°C dla materiału dowolnego. **Set temperature** pozwala ustawić temperaturę konkretnego filamentu. Makro konsoli przyjmuje ją wprost.
+Wybierz **Material → Model/Support → Load the model/support material → Load from spool** na OLED. W Fluidd to samo menu otwiera `INVENTURE_MATERIAL_MENU`. Dla PLA ze szpuli wybierz **External** dla T0 lub **External Support** dla T1 i ustaw 210°C. Menu pokazuje temperaturę zapisaną dla danego toru albo 210°C dla materiału dowolnego. **Set temperature** pozwala ustawić temperaturę konkretnego filamentu. Makro konsoli przyjmuje ją wprost.
 
 ```gcode
 INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210
@@ -92,7 +107,7 @@ Dla drugiego toru wykonaj `INVENTURE_LOAD_SPOOL TOOL=T1 TEMP=210` po zakończeni
 
 Sekwencję oparto na r0323 `0x08014800` i `0x080149B0`. Po przygotowaniu pozycji, wyborze dyszy i nagrzaniu używa punktu przedniego 12 dla T0 lub 13 dla T1, przeliczonego do istniejącej ramy SERVICE. W trakcie podania pracuje tylko E z prędkością około 3 mm/s i limitem 250 mm. Wyczerpanie limitu bez potwierdzenia wypływu kończy sesję błędem. Trasa powrotna prowadzi przez punkt boczny 10 dla T0 lub 9 dla T1, a potem nad kosz. Przy włączonej globalnej blokadzie drzwi dostęp do usunięcia resztki następuje po potwierdzonym wyłączeniu grzania i napędów oraz zwolnieniu zamków. Po zamknięciu drukarka ponownie bazuje osie przed przejazdem nad kosz. [Instrukcja montażu szpuli](https://support.zortrax.com/spool-holder-installation/)
 
-Wyładunek korzysta z tej samej trasy serwisowej. Osobna ścieżka r0323 zaczyna się pod `0x080148DC` i używa cofania E z limitem 100 mm. W karcie Tool lub na OLED pod **Material → Model/Support → Unload from spool** wybierz temperaturę materiału. Gdy filament się cofnie, wybierz **Stop retracting** albo poczekaj na koniec odcinka. Następnie wyjmij filament i wybierz **Filament removed**. W konsoli polecenie `INVENTURE_UNLOAD_SPOOL TOOL=T0 TEMP=210` rozpoczyna tę samą sekwencję dla PLA przy 210°C.
+Wyładunek korzysta z tej samej trasy serwisowej. Osobna ścieżka r0323 zaczyna się pod `0x080148DC` i używa cofania E z limitem 100 mm. W karcie **Tool → Manual spool → Unload** albo na OLED pod **Material → Model/Support → Unload the model/support material** wybierz temperaturę materiału. Gdy filament się cofnie, wybierz **Stop retracting** albo poczekaj na koniec odcinka. Następnie wyjmij filament i wybierz **Filament removed**. W konsoli polecenie `INVENTURE_UNLOAD_SPOOL TOOL=T0 TEMP=210` rozpoczyna tę samą sekwencję dla PLA przy 210°C.
 
 Przy **Door lock → Enabled** OLED i Fluidd proszą o zamknięcie przednich drzwi i górnej klapy przed potwierdzeniem **Material removed** lub **Filament removed**. Przy **Disabled** obie procedury szpuli pomijają ten warunek od startu do powrotu głowicy nad kosz. Oba ustawienia wymagają prawidłowo osadzonej płyty i kosza.
 

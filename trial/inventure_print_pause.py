@@ -12,7 +12,7 @@ from greenlet import getcurrent
 from .inventure_factory_core import FactoryProgram, FactoryError
 from .inventure_filament_core import SPOOL_SPEED
 from .inventure_jam_motion import JamMotion
-from .inventure_spool_load import LOAD_MM, UNLOAD_MM
+from .inventure_spool_load import LOAD_MM, UNLOAD_MM, material_result_view
 
 
 @dataclass
@@ -261,12 +261,12 @@ class PrintPause(JamMotion):
                     action(ctx)
             except MaterialCancelled:
                 if self.context is ctx:
-                    self._end_material(ctx, 'Filament service cancelled', success=False)
+                    self._end_material(ctx, 'Filament service cancelled', 'stopped')
             except Exception as exc:
                 if self.context is ctx:
                     logging.exception('Inventure R30 pause')
                     if ctx.material is not None:
-                        self._end_material(ctx, str(exc), success=False)
+                        self._end_material(ctx, str(exc), 'failed')
                     else:
                         try:
                             self._stop_transport(None)
@@ -518,41 +518,41 @@ class PrintPause(JamMotion):
     def _option(label, ctx, operation, **args):
         return label, ('paused_material', dict(operation=operation, pause=ctx.token, **args))
 
-    def open_material(self, menu, tool=None, source=None, action=None):
+    def open_material(self, menu, tool=None, source=None, action=None, temperature=None):
         ctx = self._material_context()
         if ctx.material is not None:
             return self._material_view(ctx)
-        if tool is None:
-            rows = [('Back', ('close', {}))]
-            rows.extend(self._option('T%d' % t, ctx, 'MENU', tool=t) for t in (0, 1))
-            return self._view(menu, ctx, 'Paused filament service', rows)
-        if source is None:
-            rows = [self._option('Back', ctx, 'MENU')]
-            title = 'T%d filament service' % tool
-            if ctx.filament_message and tool == ctx.print_tool and tool in ctx.needs_flow:
-                title = ctx.filament_message
-                rows = [('Back to print', ('request', dict(action='job_info')))]
+        if (source is None and ctx.filament_message and tool == ctx.print_tool
+                and tool in ctx.needs_flow):
+            rows = [('Back to print', ('request', dict(action='job_info')))]
             for name, label in (('CASSETTE', 'Cassette'), ('EXTERNAL', 'Spool')):
                 for act in ('LOAD', 'UNLOAD'):
                     rows.append(self._option(label+' '+act.lower(), ctx, 'MENU', tool=tool, source=name, action=act))
-            return self._view(menu, ctx, title, rows)
+            return self._view(menu, ctx, ctx.filament_message, rows)
+        if source is None:
+            page = 'material' if tool is None else ('support_material' if tool else 'model_material')
+            menu._obj('inventure_oled').oem_menu.open_page(page)
+            return menu.open_operator_page()
         name = 'T%d' % tool
         settings = self.board.material_service.profiles[name]
         target = settings.get(action.lower()+'_temp', ctx.targets[tool] or ctx.targets[ctx.print_tool])
-        temp = min(max(target, 180.), self.heaters[tool].max_temp, self.board.nozzle_service_target_max)
+        limit = min(self.heaters[tool].max_temp, self.board.nozzle_service_target_max)
+        temp = min(max(target, 180.), limit) if temperature is None else temperature
         spec = dict(tool=tool, source=source, action=action)
         title = '%s %s %s' % (name, 'Cassette' if source == 'CASSETTE' else 'Spool', action.lower())
-        return self._view(menu, ctx, title, [self._option('Back', ctx, 'MENU', tool=tool),
-            self._option('Start at %g C' % temp, ctx, 'START', temp=temp, **spec),
-            self._option('Set temperature', ctx, 'TEMP', **spec)])
+        role = 'support' if tool else 'model'
+        page = role+'_material'
+        if action == 'LOAD':
+            page = ('load_' if temperature is None else 'spool_')+role
+        rows = [('Back', ('operator_page', dict(page=page)))]
+        if 180. <= temp <= limit:
+            rows.append(self._option('Start at %g C' % temp, ctx, 'START', temp=temp, **spec))
+        rows.append(self._option('Set temperature', ctx, 'TEMP', temperature=temperature, **spec))
+        return self._view(menu, ctx, title, rows)
 
     def _material_view(self, ctx, message=None):
         menu = self.board.zortrax
         m = ctx.material
-        if m is None:
-            rows = [(message or 'Filament service finished', None), self._option('Material', ctx, 'MENU'),
-                    ('Back to print', ('request', dict(action='job_info')))]
-            return self._view(menu, ctx, 'Print paused', rows)
         rows = []
         if m.prompt == 'working':
             rows.append((message or 'Heating or moving filament', None))
@@ -581,13 +581,14 @@ class PrintPause(JamMotion):
             if self.busy:
                 ctx.material.cancelled = True
             else:
-                self._end_material(ctx, 'Filament service cancelled', success=False)
+                self._end_material(ctx, 'Filament service cancelled', 'stopped')
             return
         if self.busy:
             raise FactoryError('Wait for the current filament movement')
         if operation == 'TEMP':
             limit = min(self.heaters[args['tool']].max_temp, self.board.nozzle_service_target_max)
             rows = [self._option('Back', ctx, 'MENU', **args)]
+            args.pop('temperature', None)
             rows.extend(self._option('%d C' % temp, ctx, 'START', temp=temp, **args)
                         for temp in range(180, int(limit)+1, 5))
             return self._view(menu, ctx, 'Filament temperature', rows)
@@ -681,7 +682,7 @@ class PrintPause(JamMotion):
                 # The original print retraction was removed with the filament.
                 self._move(ctx, e=-1., speed=5.)
                 ctx.retracted = 1.
-        self._end_material(ctx, 'Filament service finished')
+        self._end_material(ctx, 'Filament service finished', 'done')
 
     def _stop_transport(self, material):
         try:
@@ -691,9 +692,9 @@ class PrintPause(JamMotion):
                 self.monitor.set_source('T%d' % material.tool, material.previous_source)
                 material.previous_source = None
 
-    def _end_material(self, ctx, message, *, success=True):
+    def _end_material(self, ctx, message, phase):
         m = ctx.material
         ctx.material = None
-        self.heaters[m.tool].set_temp(ctx.targets[m.tool] if success else 0.)
+        self.heaters[m.tool].set_temp(ctx.targets[m.tool] if phase == 'done' else 0.)
         self._show_state(ctx, 'paused', message)
-        self._material_view(ctx, message)
+        material_result_view(self.board.zortrax, m.tool, m.action, phase, message, pause=ctx.token)

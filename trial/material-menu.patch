@@ -1,0 +1,306 @@
+--- a/klippy/extras/inventure_oem_menu.py
++++ b/klippy/extras/inventure_oem_menu.py
+@@ -10,6 +10,8 @@
+ from dataclasses import dataclass
+ from typing import Optional
+
++from .inventure_menu_core import MODEL_MATERIALS, SUPPORT_MATERIALS
++
+ @dataclass(frozen=True)
+ class Item:
+     label: str
+@@ -17,6 +19,7 @@
+     action: Optional[str] = None
+     icon: Optional[str] = None
+     oem_ram: Optional[str] = None
++    material_id: Optional[int] = None
+
+ # Exact OEM order for the five main branches; nested action labels follow
+ # the static r0323 audit. Discovered callbacks are NOT executed by this UI.
+@@ -56,7 +59,8 @@
+     Item('P4 UART',action='uart_info'),
+     Item('Fans',action='fans_info'),
+     Item('Inputs / ADC',action='adc_info'),
+-    Item('RFID / material',action='rfid_info')]),
++    Item('RFID / material',action='rfid_info'),
++    Item('Filament recovery',action='filament_jam')]),
+  'root': ('Zortrax Inventure', None, [
+    Item('Models','models',icon='models',oem_ram='0x20000448'),
+    Item('Maintenance','maintenance',icon='maintenance',oem_ram='0x20000A8C'),
+@@ -76,16 +80,13 @@
+    Item('Left hotend maintenance (model)',action='maintenance_t0',oem_ram='0x20000A44'),
+    Item('Right hotend maintenance (support)',action='maintenance_t1',oem_ram='0x20000A64')]),
+  'material':('Material','material',[
+-   Item('Model','model_material'),Item('Support','support_material'),
+-   Item('Filament recovery',action='filament_jam')]),
++   Item('Model','model_material'),Item('Support','support_material')]),
+  'model_material':('Model','material',[
+    Item('Unload the model material',action='unload_t0'),
+-   Item('Load the model material','load_model'),
+-   Item('Unload from spool',action='spool_unload_t0',icon='spool')]),
++   Item('Load the model material','load_model')]),
+  'support_material':('Support','material',[
+    Item('Unload the support material',action='unload_t1'),
+-   Item('Load the support material','load_support'),
+-   Item('Unload from spool',action='spool_unload_t1',icon='spool')]),
++   Item('Load the support material','load_support')]),
+  'load_model':('Load model material','material',[
+    Item('Load from cartridge',action='load_cartridge_t0'),
+    Item('Load from spool','spool_model',icon='spool')]),
+@@ -93,9 +94,9 @@
+    Item('Load from cartridge',action='load_cartridge_t1'),
+    Item('Load from spool','spool_support',icon='spool')]),
+  'spool_model':('Model spool','spool',[
+-   Item('Select material',action='spool_catalog_model')]),
++   Item(label,action='spool_load',material_id=mid) for mid,label in MODEL_MATERIALS]),
+  'spool_support':('Support spool','spool',[
+-   Item('Select material',action='spool_catalog_support')]),
++   Item(label,action='spool_load',material_id=mid) for mid,label in SUPPORT_MATERIALS]),
+  'settings':('Settings','settings',[
+    Item('Language','language',icon='language'),
+    Item('Models sorting','sorting',icon='sorting'),
+@@ -327,6 +328,12 @@
+         self.page,self.selected,self.window=self.stack.pop()
+         self.notice=None;self.generation+=1
+         return True
++
++    def action_parameters(self):
++        material = self.items()[self.selected].material_id
++        if material is None:
++            return {}
++        return dict(tool=int(self.page == 'spool_support'), material_id=material)
+
+     def select(self):
+         items=self.items()
+--- a/klippy/extras/inventure_oled.py
++++ b/klippy/extras/inventure_oled.py
+@@ -876,7 +876,7 @@
+                     self.render_at=0.
+                 elif selected in ('inert','language') and zortrax is not None:
+                     try:
+-                        zortrax.open(self.oem_menu.last_action)
++                        zortrax.open(self.oem_menu.last_action, **self.oem_menu.action_parameters())
+                         self.oem_menu.notice=None
+                     except ValueError as exc:self.message=('Operation unavailable',str(exc)[:40])
+                 elif selected == 'inert' and self.oem_menu.last_action in ('door_unlock','door_lock'):
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -332,6 +332,9 @@
+         sd=self._obj('virtual_sdcard');stats=self._status('print_stats')
+         f=getattr(sd,'current_file',None)
+         return (id(f) if f is not None else None,getattr(f,'name',None),stats.get('state'))
++    def material_ack_binding(self):
++        return self._native_job(), id(self.board.load_test_context)
++
+     def _binding(self):
+         navigation=getattr(self._obj('inventure_oled'),'oem_menu',None)
+         ctx=getattr(self.board,'load_test_context',None)
+@@ -487,8 +490,13 @@
+         page = navigation.view()
+         items = navigation.items()
+         options = [(node.label, ('operator_item', {'index': i})) for i, node in enumerate(items)]
+-        view = self._set_view('choice', page['title'], options,
+-            data=dict(operator_page=page['page'],navigation_generation=page['generation']))
++        data = dict(operator_page=page['page'], navigation_generation=page['generation'])
++        pause = self._print_pause()
++        if pause is not None and pause.context is not None and page['page'] in (
++                'material', 'model_material', 'support_material', 'load_model', 'load_support',
++                'spool_model', 'spool_support'):
++            data['print_pause'] = pause.context.token
++        view = self._set_view('choice', page['title'], options, data=data)
+         view.option_icons = tuple(navigation.item_icon(node) for node in items)
+         view.selected = navigation.selected
+         self.menu_dialog_requested = True
+@@ -499,6 +507,10 @@
+     def _choose_operator_item(self, index):
+         oled = self._obj('inventure_oled')
+         navigation = oled.oem_menu
++        pause = self._print_pause()
++        if (navigation.page == 'material' and navigation.items()[index].action == 'back'
++                and pause is not None and pause.context is not None):
++            return self.open('job_info')
+         navigation.selected = index
+         selected = navigation.select()
+         if selected in ('submenu', 'back'):
+@@ -512,7 +524,7 @@
+             return self.open_operator_page()
+         if selected in ('inert', 'language'):
+             navigation.notice = None
+-            return self.open(navigation.last_action)
++            return self.open(navigation.last_action, **navigation.action_parameters())
+         return self._info('Menu', 'Use the physical panel for this entry')
+
+     def _display_editor(self, action, draft=None):
+@@ -558,13 +570,34 @@
+         if self.stopped:raise MenuError('Menu lifecycle ended; reconnect first')
+         if not isinstance(action,str) or not action:raise MenuError('Specify a stable menu ACTION identifier')
+         pause = self._print_pause()
++        if action in ('unload_t0', 'unload_t1'):
++            if self.active is not None:
++                self._running_view()
++                if self.active is not None:
++                    raise MenuError('Finish the current material procedure first')
++            tool = int(action[-1])
++            source = params.pop('SOURCE', None)
++            if source is None:
++                source = self.board.filament_jam.monitor.source('T%d' % tool)
++            if source == 'EXTERNAL':
++                action = 'spool_unload_t%d' % tool
++            elif source == 'UNKNOWN':
++                page = 'support_material' if tool else 'model_material'
++                return self._set_view('choice', 'T%d filament source' % tool, [
++                    ('Back', ('operator_page', dict(page=page))),
++                    ('Unload from cartridge', ('request', dict(action=action, SOURCE='CASSETTE'))),
++                    ('Unload from spool', ('request', dict(action='spool_unload_t%d' % tool)))])
++            elif source != 'CASSETTE':
++                raise MenuError('Unknown filament source')
+         if pause is not None and pause.context is not None:
+             if action in ('load_cartridge_t0', 'load_cartridge_t1', 'unload_t0', 'unload_t1'):
+                 return pause.open_material(self, tool=int(action[-1]), source='CASSETTE',
+                                            action='LOAD' if action.startswith('load_') else 'UNLOAD')
+-            if action in ('spool_catalog_model', 'spool_catalog_support'):
+-                return pause.open_material(self, tool=int(action == 'spool_catalog_support'),
+-                                           source='EXTERNAL', action='LOAD')
++            if action == 'spool_load':
++                tool, material = params.get('tool'), params.get('material_id')
++                target = self.board.spool_load.load_temperature(tool, material)
++                return pause.open_material(self, tool=tool, source='EXTERNAL', action='LOAD',
++                                           temperature=target)
+             if action in ('spool_unload_t0', 'spool_unload_t1'):
+                 return pause.open_material(self, tool=int(action[-1]), source='EXTERNAL', action='UNLOAD')
+         if action == 'leveling':
+@@ -635,9 +668,9 @@
+         if action in READ_ACTIONS:return self._read(action)
+         if action=='sd_browser':return self._browse()
+         if action in ('spool_catalog_model','spool_catalog_support'):
+-            tool=int(action=='spool_catalog_support');catalog=SUPPORT_MATERIALS if tool else MODEL_MATERIALS
+-            return self._set_view('choice','Support spool' if tool else 'Model spool',
+-                [('Back',('close',{}))]+[(label,('request',dict(action='spool_load',tool=tool,material_id=i))) for i,label in catalog])
++            page = 'spool_support' if action == 'spool_catalog_support' else 'spool_model'
++            self._obj('inventure_oled').oem_menu.open_page(page)
++            return self.open_operator_page()
+         if action in ('spool_unload_t0', 'spool_unload_t1'):
+             return self.board.spool_load.menu_unload(self, int(action[-1]))
+         if action in ('maintenance_t0','maintenance_t1'):
+@@ -840,8 +873,6 @@
+         self._call(self.board,'cmd_procedure',**args)
+         context=self.board.load_test_context
+         if context is None:raise MenuError('Service did not establish a running owner')
+-        if operation == 'AUTO':
+-            context['factory']['menu_cassette_load'] = True
+         self.active=dict(backend='service',object=context,action=action)
+
+     def _execute(self,action,params):
+@@ -995,8 +1026,17 @@
+         options=[('Stop / cancel',('cancel_request',{}))];phase='running';detail={}
+         if backend=='service':
+             ctx=getattr(self.board,'load_test_context',None)
+-            if (obj.get('factory') or {}).get('spool_run'):
+-                return self.board.spool_load.menu_view(self, obj, ctx is obj)
++            spool = getattr(self.board, 'spool_load', None)
++            factory = obj.get('factory') or {}
++            if spool is not None and ctx is not obj and factory.get('operation') in spool.terminals:
++                self.active = None
++                if ctx is not None:
++                    self.active = dict(backend='service', object=ctx, action='external_service')
++                    self.last_native_key = None
++                    return self._running_view()
++                return spool.result_view(self, obj)
++            if factory.get('spool_run'):
++                return spool.menu_view(self, obj)
+             if ctx is not obj:
+                 self.active=None;self.last=self.board.load_test_last
+                 return self._info('Procedure ended',self.last.get('reason',self.last.get('phase','ended')),result=self.last)
+@@ -1191,6 +1231,9 @@
+                     self.gcode.run_script_from_command('INVENTURE_SPOOL_LOAD ACTION=CANCEL RUN='+run['id'])
+                 else:
+                     self._call(self.board,'cmd_load_test',ACTION='STOP')
++                if obj.get('material_result') is not None:
++                    self.board.spool_load.fluidd(self, self.board.load_test_context)
++                    return self.board.spool_load.result_view(self, obj)
+         elif backend=='jam':
+             detail = self._jam_status()
+             self._call(obj, 'cmd', ACTION='CANCEL', RUN_ID=active['run_id'], PROMPT_ID=detail['prompt_id'])
+@@ -1425,7 +1468,8 @@
+         if type(index) is not int or not 0<=index<len(view.options):raise MenuError('Menu choice is outside the current view')
+         choice=view.options[index][1]
+         if choice is None:return
+-        view.claim(token,self.reactor.monotonic(),self._binding())
++        binding = self.material_ack_binding() if view.data.get('material_terminal') else self._binding()
++        view.claim(token, self.reactor.monotonic(), binding)
+         self._close_menu_dialog()
+         self.executing=True
+         try:return self._dispatch_choice(*choice)
+@@ -1500,6 +1544,11 @@
+         self._wake()
+     def panel_back(self):
+         if self.active is not None:return self._dispatch_choice('cancel_request',{})
++        if self.view is not None and self.view.data.get('material_terminal'):
++            return self.choose(self.view.token, len(self.view.options)-1)
++        if (self.view is not None and self.view.data.get('operator_page') == 'material'
++                and self.view.data.get('print_pause')):
++            return self.open('job_info')
+         if self.operator_page_open:
+             oled=self._obj('inventure_oled')
+             if oled is not None and self.view is not None and self.view.data.get('operator_page'):
+@@ -1588,8 +1637,14 @@
+                 if (self.active['backend'] in ('platform_level','jam') and self.view is not None
+                         and self.view.kind == 'confirm' and self.view.binding != self._binding()):
+                     self.view=None;self.last_native_key=None
+-                if self.view is None or self.view.kind=='running':self._running_view()
+-            elif self.view is not None and self.reactor.monotonic()>=self.view.deadline:
++                owner = self.active['object']
++                material_ended = (self.active['backend'] == 'service' and owner is not ctx
++                                  and owner.get('material_result') is not None)
++                if self.view is None or self.view.kind == 'running' or material_ended:
++                    self._running_view()
++            elif self.view is not None and (
++                    self.reactor.monotonic() >= self.view.deadline or
++                    self.view.data.get('material_terminal') and self.view.binding != self.material_ack_binding()):
+                 self.view=None
+                 self._wake()
+             elif self.view is None:
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -2620,6 +2620,9 @@
+             result['heater_off_on_completion']=True
+             result['factory_transport_completed']=(f['operation']=='AUTO'
+                 and bool((f.get('result') or {}).get('success')))
++            if (phase in ('done', 'stopped', 'failed')
++                    and f['operation'] in ('AUTO', 'UNLOAD', 'SPOOL_LOAD', 'SPOOL_UNLOAD')):
++                context['material_result'] = result
+         self.load_test_last=result
+         return result
+
+@@ -4751,7 +4754,8 @@
+                     raise ValueError('MCU did not preserve the XY reference during native handoff')
+             if 'spool_run' in f:
+                 self.spool_load.complete(context)
+-            elif f.get('menu_cassette_load') and action.get('terminal') in ('L1', 'L4'):
++            elif (f['operation'] == 'AUTO' and action.get('success') is True
++                  and action.get('terminal') in ('L1', 'L4')):
+                 self.filament_jam.monitor.set_source('T%d' % context['tool'], 'CASSETTE')
+             f['result']=dict(action);f['cleaning_done']=bool(action.get('cleaning_done'))
+             self._load_test_cancel('factory_load_completed' if f['operation']=='AUTO'
+--- a/klippy/extras/inventure_oem_menu_sprites.json
++++ b/klippy/extras/inventure_oem_menu_sprites.json
+@@ -242,6 +242,19 @@
+         }
+       ],
+       "mirror_x": false
++    },
++    "0x0802DC10": {
++      "width": 50,
++      "height": 50,
++      "frame_ms": 0,
++      "frames": [
++        {
++          "sha256": "b73ab91e285acf0d6aca3c361542647c04a81d4864fa32e7f66d798b0fb34e94",
++          "zlib_b64": "eNpjYCAEzNe8+/dmuQG6MPO8m8mKjMqZ9yajirPsbYIwmHq3IIsz7U2As3M3IUnENSBx+gLgTM7LKNbdhDNXC6BYKL0AyuDagObEXVB6NrrbuSeAKdaL6BKMV8GUHoZvGewUQOQOzODhANnKcgFLwF0B2ZSARSIbiG1RhSBBxQu0dwZqaF6BWAJ08CMUCR6IjUwPGJhR7Y6F2niZgX0CisRZKD2dgQvFUaxHoYwsBh4Uf/MegDJsGPgUIK6BiOQ6QCX0GPggccFyGkzdhmmVY+CHRRYodtjhUckP08HAfRKkbgFCB9QOBoYzwATRB+MA7YC7SuYaA9NLuPNsEP5guhfAiQieLCSf6z3RQySv6UhhxfzuHCIZXUYOXb/riDT7ADk+WBEBDYoPW2yZBRSDOOMcZyrBma5wp0ScaRdnasedP3DmKNx5EGeuxZ3PcZYMuMsS3KUPCQAAibxeuQ==",
++          "source_sha256": "b73ab91e285acf0d6aca3c361542647c04a81d4864fa32e7f66d798b0fb34e94"
++        }
++      ],
++      "mirror_x": false
+     }
+   }
+ }
