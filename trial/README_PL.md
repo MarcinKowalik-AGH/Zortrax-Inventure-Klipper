@@ -62,6 +62,12 @@ Przy bezczynnej drukarce po zakończeniu automatycznej sekwencji kasetowej użyj
 
 Po pobraniu aktualnego commita gałęzi R30 uruchom na Orange Pi `python3 trial/install.py --apply --fluidd-github`. Instalator pobierze przypięte archiwa karty Tool z GitHuba i sprawdzi ich SHA-256 przed aktywacją. Aktualizuj przy bezczynnej drukarce i wyłączonym grzaniu. Gdy na hoście jest kilka witryn Fluidd, podaj właściwy katalog przez `--fluidd-root`. Po komunikacie **Ready** odśwież Fluidd. Aktualizacja korzysta z MCU R30 zgodnego z PANEL2. [Build Fluidd](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/tree/b51d914967c2a99318ac7037c808dabef8092094)
 
+## Opuszczenie stołu po restarcie lub po błędzie wydruku
+
+Gdy Klipper pokazuje **Ready**, w Fluidd wybierz makro **INVENTURE_PLATFORM_DOWN** lub wpisz `INVENTURE_PLATFORM_DOWN DISTANCE=20 SPEED=3`. Potwierdź **Yes / Start**. Na OLED wybierz **Maintenance → Move the platform → Down 20 mm**. Obie ścieżki opuszczają sam stół, również przed pierwszym bazowaniem. Podczas wydruku i pauzy ruchem zarządza procedura wydruku.
+
+Aby opuścić stół do dolnego położenia, na OLED wybierz **Down to Z max**, a w Fluidd podaj `DISTANCE=150 SPEED=3`. MCU obserwuje fizyczną krańcówkę **PE12** podczas ruchu. Gdy krańcówka jest już aktywna, ponowne potwierdzenie kończy się bez kroków. Przy zbazowanej osi Klipper dodatkowo respektuje skonfigurowane maksimum Z. Przy nieznanej pozycji przejazd do krańcówki ma limit 150 mm. Po takim ruchu Z zachowuje status niezbazowanej osi. W stanie **Shutdown** najpierw usuń przyczynę błędu i przywróć **Ready**.
+
 ## Pauza i wznowienie wydruku
 
 1. Wybierz **Pause** w Fluidd lub na OLED. Klipper zapisze pozycję oraz stan G-code, cofnie 1 mm filamentu w rozgrzanej dyszy i opuści stół o co najmniej 5 mm, do Z co najmniej 20 mm, jeśli pozwala zakres osi. Potem użyje trasy serwisowej nad kosz. Jeśli Z nie daje wymaganego prześwitu, wydruk pozostanie w pauzie, a obsługa filamentu będzie niedostępna.

@@ -70,6 +70,7 @@ def validate_offline(python, target, config, directory):
         ('replay.py', 'Print start, cassette transport and fault handling (simulation)'),
         ('replay_spool.py', 'Tool card, cassette/spool service and interlocks (simulation)'),
         ('replay_oled.py', 'OLED menu, UART budget, sleep and Fluidd preview (simulation)'),
+        ('replay_platform.py', 'Manual platform lowering and PE12 stop (simulation)'),
         ('replay_panel.py', 'M300 panel controls, procedure colors and LED errors (simulation)'),
     )
     log_path = directory/'offline-validation.log'
@@ -138,10 +139,10 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         target = directory/'model-runtime'
         shutil.copytree(base_host, target, symlinks=True)
         for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_print_pause.py', 'inventure_spool_load.py',
-                       'inventure_lighting.py'):
+                       'inventure_lighting.py', 'inventure_platform.py'):
             shutil.copyfile(HERE/module, target/'klippy/extras'/module)
         for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
-                      'panel-controls.patch', 'print-pause.patch'):
+                      'panel-controls.patch', 'print-pause.patch', 'platform-down.patch'):
             subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                            cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')

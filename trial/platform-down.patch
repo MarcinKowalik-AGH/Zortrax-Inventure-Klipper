@@ -1,0 +1,38 @@
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -412,8 +412,9 @@
+         elif action in ('platform_up', 'platform_down'):
+             distance = float((params or {}).get('DISTANCE', self.platform_step))
+             speed = float((params or {}).get('SPEED', self.platform_speed))
+-            if not (.1 <= distance <= 5. and .1 <= speed <= 5.):
+-                raise MenuError('Platform DISTANCE and SPEED must be 0.1..5 mm and mm/s')
++            max_distance = 150. if action == 'platform_down' else 5.
++            if not (.1 <= distance <= max_distance and .1 <= speed <= 5.):
++                raise MenuError('Use DISTANCE 0.1..%g mm and SPEED 0.1..5 mm/s' % max_distance)
+             title = 'Move platform '+action.split('_')[1]+'?'
+             reviews = ['%g mm at %g mm/s' % (distance, speed)]
+         elif action=='alignment':
+@@ -651,7 +652,9 @@
+         if action=='move_platform':
+             return self._set_view('choice','Move platform',[('Back',('close',{})),
+                 ('Up %gmm'%self.platform_step,('request',dict(action='platform_up'))),
+-                ('Down %gmm'%self.platform_step,('request',dict(action='platform_down')))])
++                ('Down %gmm'%self.platform_step,('request',dict(action='platform_down'))),
++                ('Down 20 mm', ('request', dict(action='platform_down', DISTANCE=20., SPEED=3.))),
++                ('Down to Z max', ('request', dict(action='platform_down', DISTANCE=150., SPEED=3.)))])
+         if action=='fan_test':
+             return self._set_view('choice','Fan test',[('Back',('close',{}))]+[
+                 ('F%d %s'%(i,name),('fan_page',dict(channel=i))) for i,name in enumerate(self.board.FAN_NAMES)])
+@@ -923,6 +926,12 @@
+             self.gcode.run_script_from_command(' '.join([macro,*options]))
+             self.last = dict(action=action, result='completed')
+             return self._info('Home '+axes+' complete', 'Homing procedure finished', action=action)
++        elif action == 'platform_down':
++            from .inventure_platform import lower_platform
++            message = lower_platform(self.board, float(params.get('DISTANCE', self.platform_step)),
++                                     float(params.get('SPEED', self.platform_speed)))
++            self.gcode.respond_info(message)
++            return self._info('Platform down', message, action=action)
+         elif action.startswith('platform_'):
+             from .inventure_fluidd import move_platform
+             move_platform(self.board, action.split('_')[1],
