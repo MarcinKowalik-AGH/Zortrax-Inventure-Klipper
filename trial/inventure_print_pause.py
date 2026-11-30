@@ -1,0 +1,621 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Pause the R30 virtual SD job without releasing its native XYZ reference."""
+from copy import deepcopy
+from dataclasses import dataclass, field
+import json
+import logging
+import math
+from uuid import uuid4
+
+from greenlet import getcurrent
+
+from .inventure_factory_core import FactoryProgram, FactoryError
+from .inventure_filament_core import SPOOL_SPEED
+from .inventure_jam_motion import JamMotion
+from .inventure_spool_load import LOAD_MM, UNLOAD_MM
+
+
+@dataclass
+class MaterialOperation:
+    tool: int
+    source: str
+    action: str
+    temperature: float
+    distance: float = 0.
+    prompt: str = 'working'
+    cancelled: bool = False
+    deadline: float = 0.
+    previous_source: str | None = None
+
+
+@dataclass
+class PausedPrint:
+    file: object
+    print_tool: int
+    targets: tuple
+    token: str = field(default_factory=lambda: uuid4().hex)
+    phase: str = 'parking'
+    message: str = 'Pausing and parking over the waste bin'
+    saved_state: dict = field(default_factory=dict)
+    file_position: int = 0
+    position: tuple = ()
+    expected: tuple = ()
+    limits: tuple = ()
+    tool: int = -1
+    params: dict = field(default_factory=dict)
+    entered: bool = False
+    retracted: float = 0.
+    needs_flow: set = field(default_factory=set)
+    material: MaterialOperation | None = None
+
+
+class MaterialCancelled(Exception):
+    pass
+
+
+class PrintPause(JamMotion):
+    # The R30 frame replaces P04's coordinate adapter. Cassette reload(),
+    # including its sensor windows and feeder modes, remains shared.
+    def __init__(self, tools):
+        super().__init__(tools.board)
+        self.tools = tools
+        self.sd, self.head, self.gm = tools.sd, tools.head, tools.gm
+        self.gcode = tools.gcode
+        self.klipper_pause = self._need('pause_resume')
+        self.monitor = tools.jam.monitor
+        self.heaters = tuple(extruder.get_heater() for extruder in tools.tools)
+        self.busy = False
+        self.worker = self.extrusion_caller = None
+        self.resuming_file = None
+        self.original_pause = self._replace('PAUSE', self.cmd_pause)
+        self.original_resume = self._replace('RESUME', self.cmd_resume)
+        self.original_cancel = self._replace('CANCEL_PRINT', self.cmd_cancel)
+        self.original_clear = self._replace('CLEAR_PAUSE', self.cmd_clear)
+        self.original_m25 = self._replace('M25', self.cmd_m25)
+        self.original_m24 = self._replace('M24', self.cmd_m24)
+        self._protect_motion()
+        self.gcode.register_command('INVENTURE_PAUSE_MATERIAL', self.cmd_material,
+                                    desc='Inspect paused print or open filament service')
+        previous_resume = self.sd.do_resume
+        previous_poll = self.monitor.poll
+
+        def resume():
+            if self.context is not None and self.resume_caller is not getcurrent():
+                raise self.gcode.error('Use RESUME to restore the parked print')
+            if self.context is None and self.busy:
+                raise self.gcode.error('Wait for the cancelled print service to stop')
+            return previous_resume()
+
+        def poll(eventtime):
+            if self.context is not None:
+                return None
+            if (self.resuming_file is self.sd.current_file and self.resuming_file is not None
+                    and self.sd.is_active() and self.sd.print_stats.state == 'paused'):
+                # do_resume has scheduled the SD worker. Only that worker may
+                # advance print_stats to printing. Keep the prepared AUTO lease.
+                return None
+            self.resuming_file = None
+            return previous_poll(eventtime)
+
+        self.sd.do_resume = resume
+        self.monitor.poll = poll
+        for event in ('virtual_sdcard:reset_file', 'klippy:shutdown', 'klippy:disconnect'):
+            self.printer.register_event_handler(event, self._clear)
+
+    def _replace(self, name, command):
+        previous = self.gcode.register_command(name, None)
+        if previous is not None:
+            def checked(gcmd):
+                try:
+                    return command(gcmd)
+                except (ValueError, OSError) as exc:
+                    raise gcmd.error(str(exc)) from exc
+            self.gcode.register_command(name, checked, desc='Inventure R30 ' + name)
+        return previous
+
+    def _protect_motion(self):
+        def protect(command):
+            def guarded(gcmd):
+                if self.context is not None and self.worker is not getcurrent():
+                    raise gcmd.error('Print parked. Use filament service, RESUME or CANCEL_PRINT')
+                return command(gcmd)
+            return guarded
+
+        for name in ('G0', 'G1', 'G28', 'G92', 'SET_GCODE_OFFSET', 'SET_KINEMATIC_POSITION',
+                     'FORCE_MOVE', 'SET_STEPPER_ENABLE', 'RESTORE_GCODE_STATE', 'SYNC_EXTRUDER_MOTION',
+                     'SET_EXTRUDER_ROTATION_DISTANCE', 'ACTIVATE_EXTRUDER',
+                     'M23', 'M26', 'SDCARD_PRINT_FILE', 'SDCARD_RESET_FILE'):
+            previous = self.gcode.register_command(name, None)
+            if previous is not None:
+                self.gcode.register_command(name, protect(previous))
+
+    def _show_state(self, ctx, phase, message):
+        ctx.phase, ctx.message = phase, message
+        self.gcode.respond_info('Inventure pause | ' + message)
+        menu = self.board.zortrax
+        if (menu.active is None and (menu.view is None or menu.view.kind == 'job')
+                and menu._native_job()[2] == 'paused'):
+            menu._job_view()
+        self.printer.send_event('inventure:procedure_display')
+
+    def _close_view(self, ctx):
+        menu = self.board.zortrax
+        if menu.view is not None and menu.view.data.get('print_pause') == ctx.token:
+            menu.view = None
+            menu._close_menu_dialog()
+            menu.menu_dialog_requested = False
+            menu._wake()
+
+    def _clear(self, *args):
+        self.resuming_file = None
+        ctx = self.context
+        if ctx is None:
+            return
+        self.context = None
+        try:
+            self._stop_transport(ctx.material)
+        except Exception:
+            logging.exception('Could not stop the paused print feeder')
+        self._close_view(ctx)
+        self.printer.send_event('inventure:procedure_display')
+
+    def _guard(self, ctx):
+        self.tools.check(self.context is ctx and self.sd.current_file is ctx.file
+                         and self.tools.file is ctx.file and not self.sd.is_active()
+                         and self.klipper_pause.is_paused and self.klipper_pause.sd_paused
+                         and self.sd.file_position == ctx.file_position
+                         and self.gm.saved_states.get('PAUSE_STATE') == ctx.saved_state
+                         and self.tools.reference_valid()
+                         and tuple(self.head.get_kinematics().limits) == ctx.limits,
+                         'The original paused file, position reference or G-code state changed')
+        if ctx.material is not None:
+            if ctx.material.cancelled:
+                raise MaterialCancelled()
+            self.tools.check(self.reactor.monotonic() < ctx.material.deadline,
+                             'Filament service timed out')
+
+    def validate(self, ctx):
+        self._guard(ctx)
+        if not self.tools.running:
+            self.tools.require_binding()
+        self.tools.check(tuple(self.head.get_position()) == ctx.expected,
+                         'The toolhead moved outside the paused print operation')
+        self.tools.home._require_native()
+        door = self.board._door_policy_query()
+        self.tools.check(not door['reject'] and (not door['enabled']
+                         or (door['front_door_closed'] and door['lid_closed'])),
+                         'Close the front door and top cover while Door lock is enabled')
+        self.board._fresh_inputs()
+        self._guard(ctx)
+        return self.tools.inputs()
+
+    def owns_extrusion(self, tool):
+        return (self.context is not None and self.tools.bound_tool == tool
+                and self.extrusion_caller is getcurrent())
+
+    def _point(self, ctx, identifier):
+        if identifier != 0:
+            raise ValueError('Use the R30 waste-bin service geometry')
+        return ctx.params['center_x'], ctx.params['center_y']
+
+    def _raw_xy(self, ctx, x, y):
+        return x, y
+
+    def _move(self, ctx, xy=None, z=None, e=0., speed=None, returning=False):
+        with self.gcode.get_mutex():
+            self._move_locked(ctx, xy, z, e, speed, returning)
+
+    def _move_locked(self, ctx, xy=None, z=None, e=0., speed=None, returning=False):
+        self.validate(ctx)
+        if e and not self.heaters[ctx.tool].can_extrude:
+            raise FactoryError('Heat the selected nozzle before moving filament')
+        x, y = xy if xy is not None else (None, None)
+        velocity = speed or 20.
+        if xy is not None:
+            velocity = min(20., velocity)
+        self.extrusion_caller = getcurrent() if e else None
+        try:
+            self.tools.move((x, y, z), velocity, e, service=xy is not None and not returning,
+                            guard=lambda: self._guard(ctx))
+        finally:
+            self.extrusion_caller = None
+        ctx.expected = tuple(self.head.get_position())
+
+    def _follow(self, ctx, legs, speed, allow_e=False, *, locked=False):
+        move = self._move_locked if locked else self._move
+        for leg in legs:
+            if leg['e'] and not allow_e:
+                raise FactoryError('Unexpected extrusion during tool selection')
+            move(ctx, xy=(leg['x'], leg['y']), e=leg['e'], speed=min(speed, leg['speed']))
+
+    def _select(self, ctx, tool, params):
+        if ctx.tool != tool:
+            with self.gcode.get_mutex():
+                self.validate(ctx)
+                program = FactoryProgram(params, 'CLEAN')
+                self.tools.select_tool(tool, program, follow=lambda legs, speed, allow_e:
+                                      self._follow(ctx, legs, speed, allow_e, locked=True))
+                ctx.expected = tuple(self.head.get_position())
+                ctx.tool = tool
+        ctx.params = params
+
+    def _park_at_bin(self, ctx):
+        program = FactoryProgram(ctx.params, 'CLEAN')
+        program.xy = ctx.expected[:2]
+        self._follow(ctx, self.tools.route(program.park()), 20.)
+
+    def _enqueue(self, ctx, action):
+        self.busy = True
+
+        def run(eventtime):
+            self.worker = getcurrent()
+            try:
+                if self.context is ctx:
+                    action(ctx)
+            except MaterialCancelled:
+                if self.context is ctx:
+                    self._end_material(ctx, 'Filament service cancelled', success=False)
+            except Exception as exc:
+                if self.context is ctx:
+                    logging.exception('Inventure R30 pause')
+                    if ctx.material is not None:
+                        self._end_material(ctx, str(exc), success=False)
+                    else:
+                        try:
+                            self._stop_transport(None)
+                        except Exception:
+                            logging.exception('Could not stop the paused print feeder')
+                        for heater in self.heaters:
+                            heater.set_temp(0.)
+                        self._show_state(ctx, 'failed', str(exc) + '. Cancel this print.')
+            finally:
+                self.worker = None
+                self.busy = False
+                self.printer.send_event('inventure:procedure_display')
+
+        self.reactor.register_callback(run)
+
+    def cmd_m25(self, gcmd):
+        if self.sd.current_file is not None and self.tools.file is self.sd.current_file:
+            return self.cmd_pause(gcmd)
+        return self.original_m25(gcmd)
+
+    def cmd_m24(self, gcmd):
+        if self.context is not None:
+            return self.cmd_resume(gcmd)
+        return self.original_m24(gcmd)
+
+    def cmd_pause(self, gcmd):
+        if self.context is not None:
+            gcmd.respond_info('The print is already paused')
+            return
+        if self.tools.file is None or self.tools.file is not self.sd.current_file:
+            if self.tools.print_start.pending:
+                raise gcmd.error('Wait for PRINT_START or cancel the file')
+            return self.original_pause(gcmd)
+        self.tools.live()
+        self.tools.require_binding()
+        ctx = PausedPrint(self.sd.current_file, self.tools.bound_tool,
+                          tuple(h.target_temp for h in self.heaters))
+        self.original_pause(gcmd)
+        ctx.saved_state = deepcopy(self.gm.saved_states['PAUSE_STATE'])
+        self.context = ctx
+        self._show_state(ctx, 'parking', ctx.message)
+        self._enqueue(ctx, self._park)
+
+    def _park(self, ctx):
+        if not self.klipper_pause.is_paused or not self.klipper_pause.sd_paused or self.sd.is_active():
+            raise FactoryError('Klipper did not settle at a paused SD file')
+        self.head.wait_moves()
+        ctx.position = ctx.expected = tuple(ctx.saved_state['last_position'])
+        ctx.file_position = self.sd.file_position
+        ctx.limits = tuple(self.head.get_kinematics().limits)
+        ctx.tool = ctx.print_tool
+        ctx.params = self.tools.geometry(ctx.tool)
+        self.validate(ctx)
+        self.monitor.stop_recovery()
+        z = min(ctx.limits[2][1], max(20., ctx.position[2] + 5.))
+        if z < 19. or z - ctx.position[2] < 5.:
+            self._show_state(ctx, 'paused', 'Z clearance is insufficient for filament service')
+            return
+        if self.heaters[ctx.tool].can_extrude:
+            self._move(ctx, e=-1., speed=5.)
+            ctx.retracted = 1.
+        self._move(ctx, z=z, speed=4.)
+        self._park_at_bin(ctx)
+        ctx.entered = True
+        self._show_state(ctx, 'paused', 'Parked over the waste bin')
+
+    def _wait_heat(self, ctx, tool, target):
+        heater = self.heaters[tool]
+        self.tools.check(math.isfinite(target) and heater.min_extrude_temp <= target <= heater.max_temp,
+                         'The saved or selected nozzle temperature is outside extrusion limits')
+        self.validate(ctx)
+        heater.set_temp(target)
+        deadline = self.reactor.monotonic() + 300.
+        while True:
+            self.validate(ctx)
+            now = self.reactor.monotonic()
+            actual, commanded = heater.get_temp(now)
+            self.tools.check(commanded == target and now < deadline,
+                             'Nozzle did not retain or reach the requested temperature')
+            if heater.can_extrude and math.isfinite(actual) and actual >= target - 2.:
+                return
+            self.reactor.pause(now + .25)
+
+    def cmd_resume(self, gcmd):
+        ctx = self.context
+        if ctx is None:
+            return self.original_resume(gcmd)
+        if self.busy or ctx.phase != 'paused' or ctx.material is not None:
+            raise gcmd.error('Wait for parking or finish the filament operation first')
+        plan = self.tools.print_start.plan
+        required = plan.tools if plan is not None else (0, 1)
+        if ctx.needs_flow.intersection(required):
+            raise gcmd.error('Load filament and confirm flow before resuming')
+        raw = self.validate(ctx)
+        for tool in required:
+            if raw.get('t%d_a' % tool) != 1:
+                raise gcmd.error('Insert filament into T%d before resuming' % tool)
+        self._show_state(ctx, 'returning', 'Restoring the print tool and temperature')
+        self._enqueue(ctx, lambda state: self._resume_print(state, gcmd))
+
+    def _resume_print(self, ctx, gcmd):
+        self._select(ctx, ctx.print_tool, self.tools.geometry(ctx.print_tool))
+        for tool, target in enumerate(ctx.targets):
+            if tool != ctx.print_tool:
+                self.heaters[tool].set_temp(target)
+        self._wait_heat(ctx, ctx.print_tool, ctx.targets[ctx.print_tool])
+        tool = 'T%d' % ctx.print_tool
+        # Admit cassette AUTO at the bin. Normal print polling stays suspended
+        # until the same SD stream takes ownership again.
+        self.monitor.prepare_resume(tool)
+        if ctx.entered:
+            self._move(ctx, xy=ctx.position[:2], returning=True)
+            self._move(ctx, z=ctx.position[2], speed=4.)
+        if ctx.retracted:
+            self._move(ctx, e=ctx.retracted, speed=5.)
+        with self.gcode.get_mutex():
+            raw = self.validate(ctx)
+            self.tools.check(raw.get(tool.lower()+'_a') == 1, 'Filament disappeared before resume')
+            self.tools.check(ctx.expected[:3] == ctx.position[:3], 'Failed to restore the saved XYZ')
+            if self.monitor.source(tool) == 'CASSETTE':
+                report = self.monitor.sample(tool)
+                self.tools.check(report['a'] and report['live'] and report['mode'] == 1
+                                 and not report['fault'] and report['budget'] >= 0,
+                                 'Cassette AUTO is not ready at the end of the return')
+            self.resume_caller = getcurrent()
+            try:
+                self.original_resume(gcmd)
+            finally:
+                self.resume_caller = None
+            if not self.sd.is_active() or self.klipper_pause.is_paused:
+                raise FactoryError('Klipper did not resume the same file')
+            self.monitor.complete_resume(tool)
+            self.tools.phase = tool+' printing'
+            self.resuming_file = ctx.file
+            self.context = None
+            self._close_view(ctx)
+
+    def cmd_clear(self, gcmd):
+        if self.context is not None:
+            raise gcmd.error('Use RESUME or CANCEL_PRINT for the parked print')
+        return self.original_clear(gcmd)
+
+    def cmd_cancel(self, gcmd):
+        self._clear()
+        return self.original_cancel(gcmd)
+
+    def status(self):
+        ctx = self.context
+        if ctx is None:
+            return {'phase': 'idle'}
+        return dict(phase=ctx.phase, message=ctx.message, parked=ctx.entered,
+                    print_tool='T%d' % ctx.print_tool, tool='T%d' % ctx.tool if ctx.tool >= 0 else None,
+                    file_position=ctx.file_position, material=ctx.material.prompt if ctx.material else None,
+                    needs_flow=['T%d' % tool for tool in sorted(ctx.needs_flow)])
+
+    def cmd_material(self, gcmd):
+        action = gcmd.get('ACTION', 'MENU').upper()
+        if action == 'STATUS':
+            gcmd.respond_info('INVENTURE_PAUSE '+json.dumps(self.status(), sort_keys=True))
+            return
+        if action != 'MENU':
+            raise gcmd.error('Use ACTION=MENU or STATUS')
+        try:
+            self.open_material(self.board.zortrax)
+        except ValueError as exc:
+            raise gcmd.error(str(exc)) from exc
+
+    def _material_context(self):
+        ctx = self.context
+        if ctx is None or ctx.phase != 'paused' or not ctx.entered:
+            raise FactoryError('Wait for the nozzle to park over the waste bin')
+        return ctx
+
+    def _view(self, menu, ctx, title, rows):
+        view = menu._set_view('choice', title, rows, data={'print_pause': ctx.token})
+        menu.operator_page_open = False
+        menu.menu_dialog_requested = True
+        menu._sync_menu_dialog()
+        return view
+
+    @staticmethod
+    def _option(label, ctx, operation, **args):
+        return label, ('paused_material', dict(operation=operation, pause=ctx.token, **args))
+
+    def open_material(self, menu, tool=None, source=None, action=None):
+        ctx = self._material_context()
+        if ctx.material is not None:
+            return self._material_view(ctx)
+        if tool is None:
+            rows = [('Back', ('close', {}))]
+            rows.extend(self._option('T%d' % t, ctx, 'MENU', tool=t) for t in (0, 1))
+            return self._view(menu, ctx, 'Paused filament service', rows)
+        if source is None:
+            rows = [self._option('Back', ctx, 'MENU')]
+            for name, label in (('CASSETTE', 'Cassette'), ('EXTERNAL', 'Spool')):
+                for act in ('LOAD', 'UNLOAD'):
+                    rows.append(self._option(label+' '+act.lower(), ctx, 'MENU', tool=tool, source=name, action=act))
+            return self._view(menu, ctx, 'T%d filament service' % tool, rows)
+        name = 'T%d' % tool
+        settings = self.board.material_service.profiles[name]
+        target = settings.get(action.lower()+'_temp', ctx.targets[tool] or ctx.targets[ctx.print_tool])
+        temp = min(max(target, 180.), self.heaters[tool].max_temp, self.board.nozzle_service_target_max)
+        spec = dict(tool=tool, source=source, action=action)
+        title = '%s %s %s' % (name, 'Cassette' if source == 'CASSETTE' else 'Spool', action.lower())
+        return self._view(menu, ctx, title, [self._option('Back', ctx, 'MENU', tool=tool),
+            self._option('Start at %g C' % temp, ctx, 'START', temp=temp, **spec),
+            self._option('Set temperature', ctx, 'TEMP', **spec)])
+
+    def _material_view(self, ctx, message=None):
+        menu = self.board.zortrax
+        m = ctx.material
+        if m is None:
+            rows = [(message or 'Filament service finished', None), self._option('Material', ctx, 'MENU'),
+                    ('Back to print', ('request', dict(action='job_info')))]
+            return self._view(menu, ctx, 'Print paused', rows)
+        rows = []
+        if m.prompt == 'working':
+            rows.append((message or 'Heating or moving filament', None))
+        elif m.action == 'LOAD':
+            if m.source == 'EXTERNAL' and m.distance < LOAD_MM:
+                if not m.distance:
+                    rows.append(('Insert filament', None))
+                rows.append(self._option('Feed filament', ctx, 'MORE'))
+            if m.source == 'CASSETTE' or m.distance:
+                rows.append(self._option('Filament is flowing', ctx, 'FINISH'))
+        else:
+            if m.source == 'EXTERNAL' and m.distance < UNLOAD_MM:
+                rows.append(self._option('Retract filament', ctx, 'MORE'))
+            if m.source == 'CASSETTE' or m.distance:
+                rows.append(self._option('Filament removed', ctx, 'FINISH'))
+        rows.append(self._option('Cancel filament service', ctx, 'CANCEL'))
+        return self._view(menu, ctx, 'T%d %s' % (m.tool, m.action.lower()), rows)
+
+    def menu_choice(self, menu, operation, pause, **args):
+        ctx = self._material_context()
+        if ctx.token != pause:
+            raise FactoryError('The paused filament prompt has expired')
+        if operation == 'MENU':
+            return self.open_material(menu, **args)
+        if operation == 'CANCEL' and ctx.material is not None:
+            if self.busy:
+                ctx.material.cancelled = True
+            else:
+                self._end_material(ctx, 'Filament service cancelled', success=False)
+            return
+        if self.busy:
+            raise FactoryError('Wait for the current filament movement')
+        if operation == 'TEMP':
+            limit = min(self.heaters[args['tool']].max_temp, self.board.nozzle_service_target_max)
+            rows = [self._option('Back', ctx, 'MENU', **args)]
+            rows.extend(self._option('%d C' % temp, ctx, 'START', temp=temp, **args)
+                        for temp in range(180, int(limit)+1, 5))
+            return self._view(menu, ctx, 'Filament temperature', rows)
+        if operation == 'START' and ctx.material is None:
+            self._start_material(ctx, **args)
+        elif operation in ('MORE', 'FINISH') and ctx.material is not None:
+            self._continue_material(ctx, operation)
+        else:
+            raise FactoryError('The paused filament prompt has expired')
+
+    def _start_material(self, ctx, tool, source, action, temp):
+        raw = self.validate(ctx)
+        name = 'T%d' % tool
+        current_source = self.monitor.source(name)
+        if current_source not in (source, 'UNKNOWN') and (action == 'UNLOAD' or raw[name.lower()+'_a']):
+            raise FactoryError('Unload from the selected filament source before changing sources')
+        ctx.material = MaterialOperation(tool, source, action, temp, deadline=self.reactor.monotonic()+600.)
+        ctx.needs_flow.add(tool)
+        self._material_view(ctx)
+        self._enqueue(ctx, self._prepare_material)
+
+    def _prepare_material(self, ctx):
+        m = ctx.material
+        name = 'T%d' % m.tool
+        self._select(ctx, m.tool, self.tools.geometry(m.tool))
+        self._park_at_bin(ctx)
+        self._wait_heat(ctx, m.tool, m.temperature)
+        if m.source == 'CASSETTE':
+            op = 'UNLOAD' if m.action == 'UNLOAD' else 'AUTO'
+            ctx.params = self.board.material_service.parameters(
+                dict(TOOL=name, TARGET=m.temperature, SPEED_PROFILE='OEM'), op)
+            previous = self.monitor.source(name)
+            if previous != 'CASSETTE':
+                self.monitor.set_source(name, 'CASSETTE')
+                m.previous_source = previous
+            try:
+                self.monitor.begin_recovery(name)
+                result = self.reload(ctx, self.monitor, lambda: self._guard(ctx),
+                                     lambda stage: self._material_view(ctx, stage), unload=op == 'UNLOAD')
+                if op == 'AUTO' and not result:
+                    raise FactoryError('Cassette load did not confirm filament transport')
+            finally:
+                if self.context is ctx:
+                    self._stop_transport(m)
+            self._park_at_bin(ctx)
+        m.prompt = 'confirm'
+        self._material_view(ctx)
+
+    def _continue_material(self, ctx, operation):
+        m = ctx.material
+        if m.prompt != 'confirm':
+            raise FactoryError('Wait for the current filament movement')
+        raw = self.validate(ctx)
+        present = raw['t%d_a' % m.tool]
+        if operation == 'MORE':
+            limit = LOAD_MM if m.action == 'LOAD' else UNLOAD_MM
+            if m.source != 'EXTERNAL' or m.distance >= limit:
+                raise FactoryError('Manual filament travel limit reached')
+        else:
+            if (m.source == 'EXTERNAL' and not m.distance) or present != int(m.action == 'LOAD'):
+                raise FactoryError('Check the filament at the inlet before confirming')
+        m.prompt = 'working'
+        self._material_view(ctx)
+        self._enqueue(ctx, self._feed_material if operation == 'MORE' else self._finish_material)
+
+    def _feed_material(self, ctx):
+        m = ctx.material
+        direction = 1 if m.action == 'LOAD' else -1
+        limit = LOAD_MM if direction > 0 else UNLOAD_MM
+        remaining = min(20., limit - m.distance)
+        while remaining > 0.:
+            part = min(5., remaining)
+            self._move(ctx, e=direction*part, speed=SPOOL_SPEED)
+            m.distance += part
+            remaining -= part
+        m.prompt = 'confirm'
+        self._material_view(ctx)
+
+    def _finish_material(self, ctx):
+        m = ctx.material
+        if m.action == 'LOAD':
+            program = FactoryProgram(ctx.params, 'CLEAN')
+            program.xy = ctx.expected[:2]
+            self._follow(ctx, self.tools.route(program.clean()), 15.)
+            self._follow(ctx, self.tools.route(program.return_to_bin()), 20.)
+            raw = self.validate(ctx)
+            self.tools.check(raw['t%d_a' % m.tool] == 1, 'Filament disappeared during cleaning')
+            self.monitor.set_source('T%d' % m.tool, m.source)
+            ctx.needs_flow.discard(m.tool)
+            if m.tool == ctx.print_tool:
+                # The original print retraction was removed with the filament.
+                self._move(ctx, e=-1., speed=5.)
+                ctx.retracted = 1.
+        self._end_material(ctx, 'Filament service finished')
+
+    def _stop_transport(self, material):
+        try:
+            self.monitor.stop_recovery()
+        finally:
+            if material is not None and material.previous_source is not None:
+                self.monitor.set_source('T%d' % material.tool, material.previous_source)
+                material.previous_source = None
+
+    def _end_material(self, ctx, message, *, success=True):
+        m = ctx.material
+        ctx.material = None
+        self.heaters[m.tool].set_temp(ctx.targets[m.tool] if success else 0.)
+        self._show_state(ctx, 'paused', message)
+        self._material_view(ctx, message)

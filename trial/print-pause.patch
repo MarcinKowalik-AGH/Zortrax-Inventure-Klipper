@@ -1,0 +1,96 @@
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -91,6 +91,9 @@
+     def _status(self,name):
+         obj=self._obj(name)
+         return obj.get_status(self.reactor.monotonic()) if obj is not None and hasattr(obj,'get_status') else {}
++    def _print_pause(self):
++        return getattr(self._obj('inventure_tools'), 'print_pause', None)
++
+     def _enabled(self,name):
+         obj=self._obj(name)
+         return obj is not None and bool(getattr(obj,'enabled',False)) and not getattr(obj,'stopped',False)
+@@ -553,6 +556,16 @@
+     def open(self,action,**params):
+         if self.stopped:raise MenuError('Menu lifecycle ended; reconnect first')
+         if not isinstance(action,str) or not action:raise MenuError('Specify a stable menu ACTION identifier')
++        pause = self._print_pause()
++        if pause is not None and pause.context is not None:
++            if action in ('load_cartridge_t0', 'load_cartridge_t1', 'unload_t0', 'unload_t1'):
++                return pause.open_material(self, tool=int(action[-1]), source='CASSETTE',
++                                           action='LOAD' if action.startswith('load_') else 'UNLOAD')
++            if action in ('spool_catalog_model', 'spool_catalog_support'):
++                return pause.open_material(self, tool=int(action == 'spool_catalog_support'),
++                                           source='EXTERNAL', action='LOAD')
++            if action in ('spool_unload_t0', 'spool_unload_t1'):
++                return pause.open_material(self, tool=int(action[-1]), source='EXTERNAL', action='UNLOAD')
+         if action == 'leveling':
+             platform = self._platform_status()
+             if platform.get('run_id') and platform.get('phase') in LEVEL_PHASE_TITLES:
+@@ -745,16 +758,26 @@
+     def _job_view(self):
+         job=self._native_job();state=job[2]
+         options=[('Back',('close',{}))]
++        pause = self._print_pause()
++        ctx = pause.context if pause is not None and state == 'paused' else None
+         if state=='printing':
+             options.append(('Pause current print',('request',dict(action='pause'))))
+             if getattr(self.board, 'filament_jam', None) is not None:
+                 options.append(('Filament recovery', ('request', dict(action='filament_jam'))))
+         elif state=='paused':
+-            options += [('Resume this print',('request',dict(action='resume'))),
+-                ('Stop this print',('request',dict(action='cancel_yes'))),
+-                ('Material/Maintenance',('operator_page',dict(page='pause_material')))]
++            if ctx is None or ctx.phase == 'paused':
++                options.append(('Resume this print', ('request', dict(action='resume'))))
++            options.append(('Stop this print', ('request', dict(action='cancel_yes'))))
++            if ctx is None:
++                options.append(('Material/Maintenance', ('operator_page', dict(page='pause_material'))))
++            else:
++                self.last_pause_view = job
++                if ctx.phase == 'paused' and ctx.entered:
++                    options.append(('Change material', ('paused_material', dict(operation='MENU', pause=ctx.token))))
++                else:
++                    options.append((ctx.message, None))
+         return self._set_view('job','Print: '+str(state or 'idle'),options,
+-            data={'job_file':job[1],'state':state})
++            data={'job_file':job[1],'state':state,'print_pause':ctx.token if ctx is not None else None})
+
+     def _browse(self):
+         sd=self._obj('virtual_sdcard');root=getattr(sd,'sdcard_dirname',None)
+@@ -910,13 +933,22 @@
+             expected='printing' if action=='pause' else 'paused' if action=='resume' else None
+             if state[0] is None or expected is not None and state[2]!=expected:
+                 raise MenuError('No matching native print/paused job')
+-            if self._enabled('inventure_cycle'):
++            pause = self._print_pause()
++            managed = pause is not None and pause.tools.file is pause.sd.current_file
++            if self._enabled('inventure_cycle') and not managed:
+                 self._call(obj,{'pause':'cmd_pause','resume':'cmd_resume','cancel_yes':'cmd_cancel'}[action],
+                     ACK={'pause':'PAUSE_PRINT','resume':'CHECKED_CURRENT_STATE','cancel_yes':'CONFIRM_STOP'}[action])
+             else:
+                 # Dispatch registered native G-code so P02/P17 wrappers retain
+                 # control; never call a raw PauseResume method past its owner.
+                 self.gcode.run_script_from_command({'pause':'PAUSE','resume':'RESUME','cancel_yes':'CANCEL_PRINT'}[action])
++            if managed:
++                self.last = dict(action=action, result='requested', physical_completion_verified=False)
++                if action != 'cancel_yes' and self._native_job()[2] == 'paused':
++                    return self._job_view()
++                self.view = None
++                self._wake()
++                return
+         elif action=='check_model':
+             sd=self._obj('virtual_sdcard');current=source_identity(sd.sdcard_dirname,params['name'])
+             if current!=params['identity']:raise MenuError('Model changed after preview')
+@@ -1169,6 +1201,11 @@
+         self._info('Operation cancelled','Current owner stopped; no recovery movement requested')
+
+     def _dispatch_choice(self,verb,args):
++        if verb == 'paused_material':
++            pause = self._print_pause()
++            if pause is None:
++                raise MenuError('No parked R30 print')
++            return pause.menu_choice(self, **args)
+         if verb == 'spool_temperature':
+             return self.board.spool_load.menu_temperature(
+                 self, args['tool'], unload=args.get('unload', False), material=args.get('material'))

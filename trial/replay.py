@@ -57,6 +57,8 @@ class CassetteIO:
             row['forward'] += steps
         else:
             row['reverse'] -= steps
+            if self.monitor.recovery and row['mode'] == 4 and row['reverse'] >= 4800:
+                self.inputs['t%d_a' % self.selected] = 0
 
     def query(self, _):
         selected = self.rows[self.selected]
@@ -72,7 +74,8 @@ class CassetteIO:
             a = self.inputs['t%d_a' % tool]
             auto = row['mode'] == 1 and self.now < self.lease
             first_demand = self.dropped if tool == 0 else row['forward'] >= 5000
-            demand = bool(auto and (first_demand if not row['starts'] else row['budget'] < 3000))
+            demand = bool(auto and (self.monitor.recovery
+                                    or (first_demand if not row['starts'] else row['budget'] < 3000)))
             if a and demand:
                 row['starts'] += 1
                 row['pulses'] += 3
@@ -86,7 +89,7 @@ class CassetteIO:
         self.first_purge_seen |= before_first_wipe
 
 
-def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=()):
+def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=(), paused=None):
     loop = reactor.Reactor()
     printer = klippy.Printer(loop,None,dict(config_file=str(config),debuginput=True,start_reason='startup',
                                             software_version='offline-model-replay'))
@@ -95,18 +98,22 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     t.connect()
     head, kin, gm, gc = t.head, t.head.get_kinematics(), t.gm, t.gcode
     gc._handle_ready()
+    t.print_pause.klipper_pause.handle_connect()
     b = t.board
     raw = dict(tray=0,bin=0,nozzle_contact=1,t0_a=1,t0_b=0,t1_a=1,t1_b=0)
     io = CassetteIO(loop, raw, failure)
     loop.monotonic = lambda: io.now
     b.inputs, b.connected, b.status = {'raw':raw}, True, {'armed':1,'fault':0}
     b.procedure_profiles = ({},{},{})
+    b.nozzle_service_target_max = 310.
     def refresh():
         b.inputs_received = b.status_received = loop.monotonic()
         return b.inputs
     refresh()
     b._fresh_inputs = refresh
     b._control_query = lambda: dict(mode='NATIVE', armed=1, fault=0, latched=0)
+    b._door_policy_query = lambda: dict(enabled=False, front_door_closed=False,
+                                       lid_closed=False, reject=None)
     t.home._require_native = lambda: None
     t.home.kin = kin
     kin.limits = [(-2.,136.),(-3.,135.),(-.7,139.35)]
@@ -124,6 +131,9 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     gc.gcode_handlers['G28'] = home
     job = Path(__file__).with_name('Inventure_R30_PLA_Dual.gcode')
     positions = []
+    moves = []
+    messages = []
+    gc.register_output_handler(messages.append)
     pending = io.now
     head.commanded_pos[:] = [80.,65.,5.,0.]
     head.flush_step_generation = lambda: None
@@ -131,12 +141,13 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
         nonlocal pending
         m = Move(head, head.get_position(), pos, speed)
         if m.move_d:
+            moves.append((tuple(head.get_position()), tuple(pos)))
             kin.check_move(m)
             if m.axes_d[3]:
                 head.get_extruder().check_move(m,3)
                 head.get_extruder().last_position = pos[3]
                 positions.append((t.bound_tool, list(pos), t.shared.stepper.get_dir_inverted()[0], m.axes_d[3]))
-                if source == 'CASSETTE':
+                if source == 'CASSETTE' or paused:
                     io.extrude(m.axes_d[3])
         if failure == 'supply' and pos[1] < 100 and t.bound_tool == 1:
             raw['t1_a'] = 0
@@ -188,7 +199,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
             finally:
                 busy = False
         return io.now
-    if source=='CASSETTE':
+    if source=='CASSETTE' or paused:
         io.connect(mon)
     loop.pause = tick
 
@@ -199,10 +210,27 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     def heat(heater,temp,wait=False):
         if temp > 0 and print_file is not None:
             stages.append(('heat', heater.get_name()))
+        heater.target_temp = temp
         heater.can_extrude = bool(temp)
+    if paused:
+        state = {name: source for name in ('T0', 'T1')}
+        mon.source = state.__getitem__
+        mon.sources = SimpleNamespace(set=state.__setitem__, error=None)
+        for ex in t.tools:
+            heater = ex.get_heater()
+            heater.set_temp = lambda temp, h=heater: heat(h, temp)
+            heater.get_temp = lambda now, h=heater: (h.target_temp, h.target_temp)
     printer.lookup_object('heaters').set_temperature = heat
     gc.gcode_handlers['M400'] = lambda cmd: drain()
     gc.gcode_handlers['TURN_OFF_HEATERS'] = lambda cmd: [heat(ex.heater,0) for ex in t.tools]
+    if paused == 'cassette':
+        def request_pause_from_panel(gcmd):
+            menu = b.zortrax
+            menu.open('job_info')
+            for caption in ('Pause current print', 'Yes / Start'):
+                menu.view.selected = [label for label, _ in menu.view.options].index(caption)
+                gc.run_script_from_command(menu.panel_select_command(True))
+        gc.register_command('REPLAY_OLED_PAUSE', request_pause_from_panel)
     try:
         if print_file is not None:
             with TemporaryDirectory(prefix='inventure-start-replay-') as temp:
@@ -236,11 +264,18 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 before_print = [('load', tool) for tool in expected_load] + ['home']
                 assert stages == before_print and t.sd.is_active()
                 t.sd.work_handler(io.now)
+                print_heaters = {x[1] for x in stages[len(before_print):]}
+                if paused:
+                    from replay_pause import exercise
+                    exercise(paused, t, raw, io, moves, messages, background)
+                    if paused == 'cancel':
+                        assert stats.state == 'cancelled' and not t.sd.current_file and not shutdown
+                        return
+                    t.sd.work_handler(io.now)
                 assert not shutdown and stats.state == 'complete'
                 assert t.bound_tool is None and t.shared.motion_queue is None and kin.limits == limits
                 assert all(not ex.heater.can_extrude for ex in t.tools)
-                assert {x[1] for x in stages[len(before_print):]} == {t.tools[i].heater.get_name()
-                                                                    for i in expected_tools}
+                assert print_heaters == {t.tools[i].heater.get_name() for i in expected_tools}
                 emitted = {tool for tool, pos, _, e in positions if pos[1] < 100 and e > 0}
                 assert emitted == set(expected_tools)
                 assert t.first_path == emitted
@@ -334,3 +369,12 @@ for invalid in ('G1 X50\n'+first_layer, first_layer.replace('G90', 'T1\nG90'),
         continue
     raise AssertionError('PRINT_START accepted an invalid job')
 print('PASS PRINT_START rejects leading motion, undeclared tool, changed origin and missing end')
+
+for pause_case, selected, filament_source in (
+        ('plain', 0, 'EXTERNAL'), ('external', 1, 'EXTERNAL'), ('cassette', 0, 'CASSETTE'),
+        ('other_tool', 0, 'EXTERNAL'), ('low_clearance', 0, 'EXTERNAL'), ('cancel', 0, 'EXTERNAL')):
+    middle = test_pass.replace('Z0.35', 'Z138') if pause_case == 'low_clearance' else test_pass
+    pause_command = 'REPLAY_OLED_PAUSE' if pause_case == 'cassette' else 'PAUSE'
+    job = ('PRINT_START TOOL=%d T%d_TEMP=210 LOAD=0\n' % (selected, selected)
+           + middle + pause_command + '\nG1 Y57 E0.05 F600\nM400\nPRINT_END\n')
+    replay(source=filament_source, print_file=job, expected_tools=(selected,), paused=pause_case)

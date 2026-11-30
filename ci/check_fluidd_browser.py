@@ -25,9 +25,10 @@ def check_tool_card(page, dashboard):
       const app = document.querySelector('#app').__vue__.$root
       const {ToolheadCard} = (await import(url)).default.options.components
       window.toolCommands = []
-      window.availableTools = service => {
+      window.availableTools = (service, pausedService = false) => {
         const commands = {T0:{help:'Select T0'}, T1:{help:'Select T1'}}
         if (service) commands.INVENTURE_TOOL_MATERIAL = {help:'Open filament service'}
+        if (pausedService) commands.INVENTURE_PAUSE_MATERIAL = {help:'Parked filament service'}
         notify('gcode', {commands})
       }
       const send = app.$socket.emit.bind(app.$socket)
@@ -62,6 +63,13 @@ def check_tool_card(page, dashboard):
     for state in ('printing', 'paused'):
         page.evaluate("state => notify('print_stats', {state})", state)
         expect(controls.locator('button:disabled')).to_have_count(8)
+    page.evaluate("availableTools(true, true)")
+    expect(controls.locator('button:enabled')).to_have_count(8)
+    controls.get_by_role('button', name='T1 Manual spool Unload', exact=True).click()
+    assert page.evaluate('toolCommands') == commands + [
+        'INVENTURE_TOOL_MATERIAL TOOL=T1 SOURCE=EXTERNAL ACTION=UNLOAD']
+    page.evaluate("notify('print_stats', {state:'printing'})")
+    expect(controls.locator('button:disabled')).to_have_count(8)
     page.evaluate("notify('print_stats', {state:'standby'})")
     tool.evaluate("el => el.style.width = '290px'")
     assert controls.evaluate('''el => {
@@ -73,7 +81,7 @@ def check_tool_card(page, dashboard):
     expect(controls).to_have_count(0)
     for nozzle in ('T0', 'T1'):
         expect(tool.get_by_role('button', name=nozzle, exact=True)).to_be_visible()
-    print('PASS compiled Tool card: eight literal service commands, print lockout, narrow layout and stock fallback')
+    print('PASS compiled Tool card: eight literal service commands, R30 pause service, print lockout and stock fallback')
 
 
 def check(dist, chromium=None):

@@ -58,9 +58,19 @@ Fluidd domyślnie tworzy przyciski `T0` i `T1` z poleceń zmiany dyszy. W wersji
 | **Cassette** | Potwierdza wybraną dyszę i temperaturę, po czym uruchamia istniejące ładowanie L1–L4. Po sukcesie zapisuje dla tej dyszy źródło kasetowe. | Otwiera potwierdzenie i uruchamia wyładunek U0–U3. |
 | **Manual spool** | Otwiera katalog materiałów dla wybranej dyszy. Potwierdź temperaturę, a potem wypływ filamentu. | Otwiera ustawienie temperatury i cofa E o maksymalnie 100 mm. Potwierdź ręczne wyjęcie filamentu. |
 
-W trybie kasetowym po wykonaniu automatycznej sekwencji użyj **Finish / heaters off** w Fluidd albo na OLED. Jeżeli potrzebujesz dodatkowego ruchu, dostępne są porcje **Feed 5 mm** i **Retract 5 mm**. W trakcie druku i pauzy polecenia serwisowe są blokowane. Po anulowaniu potwierdzenie z poprzedniego okna traci ważność.
+Przy bezczynnej drukarce po zakończeniu automatycznej sekwencji kasetowej użyj **Finish / heaters off** w Fluidd albo na OLED. Dostępne są też porcje **Feed 5 mm** i **Retract 5 mm**. Podczas ruchu wydruku przyciski serwisowe są blokowane. Po anulowaniu potwierdzenie z poprzedniego okna traci ważność.
 
-Po pobraniu aktualnego commita gałęzi R30 uruchom na Orange Pi `python3 trial/install.py --apply --fluidd-github`. Instalator pobierze przypięty build karty Tool z GitHuba i sprawdzi jego SHA-256 przed aktywacją. Aktualizuj przy bezczynnej drukarce i wyłączonym grzaniu. Gdy na hoście jest kilka witryn Fluidd, podaj właściwy katalog przez `--fluidd-root`. Po komunikacie **Ready** odśwież Fluidd. Aktualizacja korzysta z MCU R30 zgodnego z PANEL2. [Build Fluidd](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/tree/0f64cad75121b48d080b6142bd42d7198a744e45)
+Po pobraniu aktualnego commita gałęzi R30 uruchom na Orange Pi `python3 trial/install.py --apply --fluidd-github`. Instalator pobierze przypięte archiwa karty Tool z GitHuba i sprawdzi ich SHA-256 przed aktywacją. Aktualizuj przy bezczynnej drukarce i wyłączonym grzaniu. Gdy na hoście jest kilka witryn Fluidd, podaj właściwy katalog przez `--fluidd-root`. Po komunikacie **Ready** odśwież Fluidd. Aktualizacja korzysta z MCU R30 zgodnego z PANEL2. [Build Fluidd](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/tree/b51d914967c2a99318ac7037c808dabef8092094)
+
+## Pauza i wznowienie wydruku
+
+1. Wybierz **Pause** w Fluidd lub na OLED. Klipper zapisze pozycję oraz stan G-code, cofnie 1 mm filamentu w rozgrzanej dyszy i opuści stół o co najmniej 5 mm, do Z co najmniej 20 mm, jeśli pozwala zakres osi. Potem użyje trasy serwisowej nad kosz. Jeśli Z nie daje wymaganego prześwitu, wydruk pozostanie w pauzie, a obsługa filamentu będzie niedostępna.
+2. Po komunikacie **Parked over the waste bin** użyj przycisków **Tool** w Fluidd lub **Change material** na OLED. Wybierz T0 lub T1, **Cassette** lub **Spool**, następnie **Load** albo **Unload**. Szpulę obsługuj porcjami do 20 mm. Kaseta korzysta z sekwencji L1–L4 i U0–U3. Po załadowaniu potwierdź wypływ, a po wyładowaniu potwierdź wyjęcie filamentu. Klipper sprawdzi czujnik wejścia i po załadowaniu wyczyści dyszę.
+3. Wybierz **Resume**. Klipper przywróci drukującą dyszę i temperaturę, sprawdzi wejście filamentu oraz tryb AUTO przy druku z kasety, wróci najpierw w XY i dopiero potem w Z. Kontynuuje z zapisanego miejsca w tym samym pliku. Jeśli tor używany w pliku został wyładowany, przed wznowieniem załaduj filament i potwierdź wypływ.
+
+Podczas pauzy punkt odniesienia osi zostaje zachowany. Serwis wymaga osadzonej płyty i kosza. Drzwi i klapa są sprawdzane tylko przy **Door lock → Enabled**. Stan pauzy można odczytać poleceniem `INVENTURE_PAUSE_MATERIAL ACTION=STATUS`. `CANCEL_PRINT` kończy wydruk także w trakcie pauzy.
+
+Odtwarzanie w Klipperze sprawdza pauzę bez wymiany, wymianę szpuli i kasety, obsługę drugiej dyszy, niewystarczający prześwit i anulowanie. Przy wznowieniu porównuje uchwyt pliku, pozycję w pliku, XYZ, dyszę oraz logiczne E. Ruch stołu, parkowanie i podawanie filamentu sprawdza następnie próba na drukarce.
 
 ## Ręczna obsługa szpuli
 

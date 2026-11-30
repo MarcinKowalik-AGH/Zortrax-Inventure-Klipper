@@ -1,0 +1,129 @@
+"""Pause/resume assertions used by the staged R30 Klipper replay."""
+
+
+def exercise(scenario, tools, raw, io, moves, messages, callbacks):
+    pause, sd = tools.print_pause, tools.sd
+    menu, gcode = tools.board.zortrax, tools.gcode
+    run = gcode.run_script_from_command
+    job, cursor = sd.current_file, sd.file_position
+    saved = pause.context.saved_state
+    print_tool = tools.bound_tool
+    baseline = len(moves)
+
+    def work():
+        assert len(callbacks) == 1
+        callbacks.pop()(io.now)
+        assert not pause.busy, pause.status()
+
+    def reject(command, reason):
+        try:
+            run(command)
+        except tools.printer.command_error as exc:
+            assert reason in str(exc), str(exc)
+        else:
+            raise AssertionError('Expected refusal for '+command)
+
+    def choose(caption, oled=False):
+        if oled:
+            menu.view.selected = [label for label, _ in menu.view.options].index(caption)
+            command = menu.panel_select_command(True)
+        else:
+            prefix = '// action:prompt_button '+caption+'|'
+            command = next(line[len(prefix):] for line in reversed(messages) if line.startswith(prefix))
+        run(command)
+
+    assert sd.print_stats.state == 'paused' and not sd.is_active()
+    reject('RESUME', 'Wait for parking')
+    work()
+    ctx = pause.context
+    assert ctx.phase == 'paused' and ctx.file_position == cursor, pause.status()
+    assert sd.current_file is job and not sd.is_active()
+    if scenario == 'low_clearance':
+        assert not ctx.entered and len(moves) == baseline
+        reject('INVENTURE_PAUSE_MATERIAL', 'Wait for the nozzle to park')
+    else:
+        assert ctx.entered and ctx.expected[2] >= max(20., ctx.position[2]+5.)
+        assert menu.view.kind == 'job' and any(label == 'Change material' for label, _ in menu.view.options)
+        assert ctx.expected[:2] == (ctx.params['center_x'], ctx.params['center_y'])
+        crossed = [(a, b) for a, b in moves[baseline:] if a[:2] != b[:2]]
+        assert crossed and all(a[2] == b[2] == ctx.expected[2] for a, b in crossed)
+    reject('G1 Z0.2', 'Print parked')
+    reject('M26 S0', 'Print parked')
+    reject('SDCARD_RESET_FILE', 'Print parked')
+    try:
+        sd.do_resume()
+    except tools.printer.command_error as exc:
+        assert 'Use RESUME' in str(exc)
+    else:
+        raise AssertionError('Virtual SD bypassed parked resume')
+
+    if scenario == 'cancel':
+        run('CANCEL_PRINT')
+        assert pause.context is None and not pause.monitor.owned_tool
+        print('PASS R30 parked cancel releases the job and turns off the heaters')
+        return
+
+    if scenario in ('external', 'cassette', 'other_tool'):
+        service_tool = 1-print_tool if scenario == 'other_tool' else print_tool
+        name = 'T%d' % service_tool
+        source = 'CASSETTE' if scenario == 'cassette' else 'EXTERNAL'
+        raw_key = name.lower()+'_a'
+        oled = scenario != 'external'
+        label = 'Cassette' if source == 'CASSETTE' else 'Spool'
+        for action in ('UNLOAD', 'LOAD'):
+            if oled:
+                if action == 'LOAD':
+                    choose('Back to print', oled=True)
+                choose('Change material', oled=True)
+                choose(name, oled=True)
+                choose(label+' '+action.lower(), oled=True)
+            else:
+                run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=%s ACTION=%s' % (name, source, action))
+            if action == 'LOAD':
+                raw[raw_key] = 1
+            choose('Start at 210 C', oled=oled)
+            reject('RESUME', 'finish the filament operation')
+            work()
+            assert ctx.material and ctx.material.prompt == 'confirm', pause.status()
+            assert tools.bound_tool == service_tool
+            assert ctx.expected[:2] == (ctx.params['center_x'], ctx.params['center_y'])
+            if source == 'EXTERNAL':
+                choose('Retract filament' if action == 'UNLOAD' else 'Feed filament')
+                work()
+                if action == 'UNLOAD':
+                    raw[raw_key] = 0
+            choose('Filament removed' if action == 'UNLOAD' else 'Filament is flowing', oled=oled)
+            work()
+            assert ctx.material is None and not pause.monitor.owned_tool, pause.status()
+            if action == 'UNLOAD' and service_tool == print_tool:
+                reject('RESUME', 'confirm flow')
+            assert bool(raw[raw_key]) == (action == 'LOAD')
+        assert not ctx.needs_flow
+
+    raw['front_door'] = raw['lid'] = 0
+    old_policy = tools.board._door_policy_query
+    tools.board._door_policy_query = lambda: dict(enabled=True, reject=None,
+                                                 front_door_closed=False, lid_closed=False)
+    reject('RESUME', 'Close the front door and top cover')
+    tools.board._door_policy_query = old_policy
+    before_return = len(moves)
+    if scenario == 'cassette':
+        choose('Back to print', oled=True)
+        choose('Resume this print', oled=True)
+        choose('Yes / Start', oled=True)
+    else:
+        run('M24' if scenario == 'external' else 'RESUME')
+    work()
+    assert pause.context is None and tools.bound_tool == print_tool
+    assert menu.view is None or menu.view.data.get('print_pause') != ctx.token
+    assert sd.is_active() and sd.current_file is job and sd.file_position == cursor
+    assert tuple(tools.head.get_position()[:3]) == ctx.position[:3]
+    assert tools.gm.homing_position == saved['homing_position']
+    assert tools.gm.absolute_coord == saved['absolute_coord']
+    assert tools.gm.allow_absolute_extrude == saved['allow_absolute_extrude']
+    logical_e = (saved['last_position'][3]-saved['base_position'][3]) / saved['extrude_factor']
+    assert abs(tools.gm.get_status(io.now)['gcode_position'][3]-logical_e) < 1e-7
+    for a, b in moves[before_return:]:
+        if a[:2] != b[:2]:
+            assert a[2] == b[2] and a[2] >= ctx.position[2]+5.
+    print('PASS R30 pause/resume', scenario, 'same file, nozzle, logical E and XYZ')

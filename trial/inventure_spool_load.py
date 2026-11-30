@@ -95,6 +95,11 @@ class SpoolLoad:
             raise gcmd.error('Choose TOOL=T0 or T1, SOURCE=CASSETTE or EXTERNAL and ACTION=LOAD or UNLOAD')
         menu = self.board.zortrax
         try:
+            tools = self.printer.lookup_object('inventure_tools', None)
+            pause = getattr(tools, 'print_pause', None)
+            if pause is not None and pause.context is not None:
+                pause.open_material(menu, tool=int(tool[1]), source=source, action=action)
+                return
             require_idle(self.board)
             if menu.stopped or menu.active is not None or menu.executing or menu.fan_session is not None:
                 raise FactoryError('Finish the current procedure before changing filament')

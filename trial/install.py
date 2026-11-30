@@ -137,11 +137,11 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         (directory/'base-service.conf').write_bytes(saved)
         target = directory/'model-runtime'
         shutil.copytree(base_host, target, symlinks=True)
-        for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_spool_load.py',
+        for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_print_pause.py', 'inventure_spool_load.py',
                        'inventure_lighting.py'):
             shutil.copyfile(HERE/module, target/'klippy/extras'/module)
         for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
-                      'panel-controls.patch'):
+                      'panel-controls.patch', 'print-pause.patch'):
             subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                            cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')
@@ -207,7 +207,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
             commands = help_data.get('help', help_data)
             if not {'PRINT_START', 'PRINT_END', 'INVENTURE_MODEL_FEED_STATUS',
                     'INVENTURE_LOAD_SPOOL', 'INVENTURE_SPOOL_LOAD',
-                    'INVENTURE_UNLOAD_SPOOL', 'INVENTURE_TOOL_MATERIAL',
+                    'INVENTURE_UNLOAD_SPOOL', 'INVENTURE_TOOL_MATERIAL', 'INVENTURE_PAUSE_MATERIAL',
                     'INVENTURE_LED_BRIGHTNESS', 'INVENTURE_LIGHT_STATUS'} <= commands.keys():
                 raise ValueError('Ready host did not register the Inventure print, filament and lighting controls')
         if web_source is not None:

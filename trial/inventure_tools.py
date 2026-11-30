@@ -5,6 +5,7 @@ import logging
 from pathlib import Path
 from hashlib import sha256
 from .inventure_factory_core import FactoryProgram, delta32, parameters
+from .inventure_print_pause import PrintPause
 from .inventure_print_start import PrintStart
 from .inventure_tools_core import LOGICAL_EXTRUDERS, e_inverted
 
@@ -58,10 +59,15 @@ class ModelTools:
         self.shared = obj('extruder_stepper shared_e').extruder_stepper
         self.tools = [obj(name) for name in LOGICAL_EXTRUDERS]
         self.print_start.connect()
+        self.print_pause = PrintPause(self)
         for tool, ex in enumerate(self.tools):
             original = ex.check_move
             def guarded(move, idx, original=original, tool=tool):
                 self.require_binding()
+                if self.print_pause.owns_extrusion(tool):
+                    original(move, idx)
+                    move.limit_speed(10. / abs(move.axes_r[idx]), move.accel)
+                    return
                 self.check(self.bound_tool == tool and self.sd.is_cmd_from_sd()
                            and self.sd.is_active() and not self.sd.must_pause_work
                            and self.sd.current_file is self.file, 'E outside the selected model')
@@ -222,8 +228,9 @@ class ModelTools:
                    and not self.sd.must_pause_work and not self.jam.active, 'Model interrupted')
         self.inputs()
 
-    def move(self, xyz, speed, extra=0., service=False):
-        self.live()
+    def move(self, xyz, speed, extra=0., service=False, *, guard=None):
+        check = self.live if guard is None else guard
+        check()
         kin = self.head.get_kinematics()
         pos = self.head.get_position()
         for i, val in enumerate(xyz):
@@ -257,7 +264,7 @@ class ModelTools:
             self.head.move(pos,speed)
         self.head.wait_moves()
         self.gm.reset_last_position()
-        self.live()
+        check()
 
     def geometry(self, t):
         return parameters({'TOOL':'T%d' % t, 'SPEED_PROFILE':'OEM'},
@@ -288,6 +295,21 @@ class ModelTools:
         for leg in legs:
             self.check(not leg['e'] or allow_e, 'Unexpected extrusion during selection')
             self.move((leg['x'],leg['y']),min(max_speed,leg['speed']),leg['e'],service=True)
+
+    def select_tool(self, tool, program, *, bin_only=False, follow=None):
+        self.jam.monitor.stop_recovery()
+        self.running = True
+        self.bound_tool = None
+        try:
+            self.shared.sync_to_extruder(None)
+            route = program.position_bin() if bin_only else program.select_tool()
+            follow = self.follow if follow is None else follow
+            follow(self.route(route), 20., False)
+            self.origin = list(OFFSETS[tool])
+            self.gcode.run_script_from_command('SET_GCODE_OFFSET X=%s Y=%s Z=%s MOVE=0' % tuple(self.origin))
+            self.bind(tool)
+        finally:
+            self.running = False
 
     def bin(self, gcmd):
         self.check(self.reference_valid() and self.file is None and self.sd.is_cmd_from_sd(),
@@ -346,21 +368,10 @@ class ModelTools:
             self.check(all(lo <= v <= hi for v,(lo,hi) in zip(dest, limits)), 'Return outside print area')
             self.check(self.tools[t].get_heater().can_extrude, 'Heat T%d before tool change' % t)
             self.move((None,None,max(20., current[2]+3.,dest[2]+3.)), 4.)
-            self.jam.monitor.stop_recovery()
             self.phase = 'T%d select' % t
-            self.running = True
-            self.bound_tool = None
-            self.shared.sync_to_extruder(None)
             program = FactoryProgram(p, 'CLEAN')
-            if last is None and t == 0:
-                self.follow(self.route(program.position_bin()),20.,False)
-            else:
-                self.follow(self.route(program.select_tool()),20.,False)
-            self.origin = list(OFFSETS[t])
-            self.gcode.run_script_from_command('SET_GCODE_OFFSET X=%s Y=%s Z=%s MOVE=0' % tuple(self.origin))
-            self.bind(t)
+            self.select_tool(t, program, bin_only=last is None and t == 0)
             logical_e = self.gm.get_status(self.printer.get_reactor().monotonic())['gcode_position'][3]
-            self.running = False
             self.phase = 'T%d cassette supervision' % t
             # Wait for the existing R30 print supervisor to select the MCU channel.
             reactor = self.printer.get_reactor()
@@ -414,6 +425,7 @@ class ModelTools:
     def get_status(self, now):
         return dict(bound_tool=self.bound_tool, running=self.running, prepared=self.reference_valid()
                     if self.reference is not None else False, phase=self.phase,
+                    pause=self.print_pause.status() if hasattr(self, 'print_pause') else {'phase': 'idle'},
                     cassette_feed=self.feed_status()['tools'])
 
 def load_config(config):

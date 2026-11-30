@@ -22,6 +22,8 @@ R30_TOOL_TAG = 'inventure-r30-tool-material'
 R30_TOOL_ASSET = 'INVENTURE_FLUIDD_WEB_R30_TOOL.zip'
 R30_TOOL_REF = 'refs/heads/artifacts/inventure-r30-tool-fluidd'
 R30_TOOL_COMMIT = '0f64cad75121b48d080b6142bd42d7198a744e45'
+R30_PAUSE_ASSET = 'INVENTURE_FLUIDD_WEB_R30_PAUSE.zip'
+R30_PAUSE_COMMIT = 'b51d914967c2a99318ac7037c808dabef8092094'
 RELEASE = ('https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/releases/download/'
            + _release['nozzle_pad_calibration']['release_tag'] + '/')
 MARKER = '.inventure-fluidd-build'
@@ -97,11 +99,15 @@ def r30_tool_from_origin(repository, directory):
                    check=True)
     download = directory/'fluidd-github'
     download.mkdir()
-    for name in ('SHA256SUMS', R30_TOOL_ASSET):
-        with (download/name).open('wb') as output:
-            subprocess.run([*git, 'cat-file', 'blob', f'{R30_TOOL_COMMIT}:{name}'],
-                           stdout=output, check=True)
-    return release_bundle(directory, download/R30_TOOL_ASSET, tag=R30_TOOL_TAG, asset=R30_TOOL_ASSET)
+    def unpack(commit, asset, prefix=''):
+        for name in ('SHA256SUMS', asset):
+            with (download/name).open('wb') as output:
+                subprocess.run([*git, 'cat-file', 'blob', f'{commit}:{prefix}{name}'],
+                               stdout=output, check=True)
+        return release_bundle(directory, download/asset, tag=R30_TOOL_TAG, asset=asset)
+
+    unpack(R30_TOOL_COMMIT, R30_TOOL_ASSET)
+    return unpack(R30_PAUSE_COMMIT, R30_PAUSE_ASSET, 'pause/')
 
 
 def same_build(source, root):

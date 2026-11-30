@@ -55,7 +55,10 @@ export default class InventureFilamentControls extends Mixins(StateMixin) {
 
   get controlsDisabled (): boolean {
     const print = this.$typedState.printer.printer.print_stats?.state
-    return !this.klippyReady || this.printerBusy || print === 'printing' || print === 'paused' ||
+    const parkedService = print === 'paused' &&
+      !!this.$typedGetters['printer/getAvailableCommands'].INVENTURE_PAUSE_MATERIAL
+    return !this.klippyReady || print === 'printing' ||
+      (!parkedService && (this.printerBusy || print === 'paused')) ||
       this.hasWait('inventureToolMaterial')
   }
 
