@@ -17,6 +17,7 @@ HEAT_PHASES = frozenset(('HEAT', 'HEATING', 'REHEATING', 'WAIT_HEAT', 'XYZ_HEAT'
                          'Z_PREHEAT', 'PREHEAT', 'PLATFORM_SOAK', 'PID_RUNNING'))
 HEAT_ACTIONS = frozenset(('heat', 'level_heat', 'dual_heat_wait', 'xyz_heat_wait'))
 ERROR_PHASES = frozenset(('error', 'failed', 'fault', 'file_error'))
+CANCEL_PHASES = frozenset(('cancelled', 'canceled', 'stopped'))
 
 
 class LightingSettings(SettingsStore):
@@ -101,15 +102,19 @@ class InventureLighting:
         menu = self.board.zortrax
         view = menu.view
         report = view.data.get('result') if view is not None else None
-        failed = isinstance(report, dict) and any(
-            str(report.get(key)).lower() in ERROR_PHASES for key in ('phase', 'state', 'result'))
+        failed = False
+        if isinstance(report, dict):
+            outcomes = {str(report.get(key)).lower() for key in ('phase', 'state', 'result')}
+            failed = bool(outcomes & ERROR_PHASES) or (
+                bool(report.get('error')) and outcomes.isdisjoint(CANCEL_PHASES))
         failure_notice = (view is not None and view.kind == 'info'
                           and (failed or view.title in ('Homing failed', 'Procedure interrupted')))
         jam = getattr(self.board, 'filament_jam', None)
-        jam_reason = jam.state.get('reason') if jam is not None and jam.active else None
+        recovery = jam.state if jam is not None and jam.active else {}
+        jam_reason = recovery.get('reason')
+        jam_fault = recovery.get('stage') == 'fault' or jam_reason not in (None, 'REPLACE_FILAMENT')
         if (state in ERROR_PHASES or getattr(operation_state, 'fatal', None) or failure_notice
-                or jam_reason in ('RUNOUT', 'CASSETTE_JAM', 'EXTRUDER_JAM', 'MONITOR_ERROR',
-                                  'MATERIAL_MISSING', 'BROKEN_FILAMENT')):
+                or jam_fault):
             return 'error'
 
         tools = lookup('inventure_tools', None)

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from replay_spool import SpoolReplay
+from extras.inventure_jam_monitor import classify
 from extras.inventure_lighting import LightingSettings, RGB_STATE
 from extras.inventure_menu_core import SettingsStore
 
@@ -150,16 +151,25 @@ def exercise(replay, path):
     assert '"mcu_error_cycle": true' in replay.messages[-1]
 
     replay.run('INVENTURE_DISPLAY_CONTROL LIGHT=DYNAMIC')
-    with patch.object(board, 'filament_jam', SimpleNamespace(
-            active=True, state={'reason': 'REPLACE_FILAMENT'})):
-        tick()
-        assert light.state == 'paused' and calls[-1] == (5, 8)
-    with patch.object(board, 'filament_jam', SimpleNamespace(
-            active=True, state={'reason': 'CASSETTE_JAM'})):
-        tick()
-        assert light.state == 'error' and errors[-1] == 1
+    cassette_error = classify('CASSETTE', {'fault': 0, 'a': 0}, None, nearly_empty=False)
+    assert cassette_error == 'CARTRIDGE_ERROR'
+    for reason, stage, expected in (
+            ('REPLACE_FILAMENT', None, 'paused'), (cassette_error, None, 'error'),
+            ('CASSETTE_JAM', None, 'error'), ('REPLACE_FILAMENT', 'fault', 'error')):
+        with patch.object(board, 'filament_jam', SimpleNamespace(
+                active=True, state={'reason': reason, 'stage': stage})):
+            tick()
+            assert light.state == expected and errors[-1] == (expected == 'error')
+            if expected == 'paused':
+                assert calls[-1] == (5, 8)
     tick()
     assert light.state == 'ready' and errors[-1] == 0
+    for report, state in (({'error': 'Failed after heating'}, 'error'),
+                          ({'phase': 'cancelled', 'error': 'Stopped by operator'}, 'ready')):
+        menu._info('Procedure ended', 'Details', result=report)
+        tick()
+        assert light.state == state and errors[-1] == (state == 'error')
+    menu.view = None
 
     # Leveling retains its public heating phase through the selector move.
     factory = dict(phase='HOME', platform_level_run={'phase': 'heating'})
@@ -186,6 +196,18 @@ def exercise(replay, path):
         replay.until('FLOW')
         replay.run('INVENTURE_STOP')
     assert {('HEAT', 'heating'), ('SPOOL_FEED', 'working')} <= phases
+
+    # Invoke the real Klippy webhook registered for Fluidd console commands.
+    oled._observe_external_activity()
+    webhook = replay.printer.lookup_object('webhooks')._endpoints['gcode/script']
+    oled.sleep_phase = 'off'
+    idle_since = oled.last_activity = replay.now - 1000.
+    webhook(SimpleNamespace(get_str=lambda key: 'INVENTURE_OLED_STATUS\nINVENTURE_LIGHT_STATUS'))
+    assert 'V9_OLED ' in replay.messages[-2] and 'INVENTURE_LIGHT ' in replay.messages[-1]
+    assert oled.sleep_phase == 'off' and oled.last_activity == idle_since
+    webhook(SimpleNamespace(get_str=lambda key: 'INVENTURE_OLED_WAKE'))
+    assert oled.sleep_phase == 'awake' and oled.last_activity == replay.now
+
     light._shutdown()
     assert light.timer.waketime == replay.loop.NEVER
     assert light.get_status()['state'] == 'error'

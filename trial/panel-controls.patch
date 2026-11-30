@@ -364,6 +364,15 @@
              self._display_activity(self.reactor.monotonic())
              self.render_at = 0.
              self._user_refresh_pending = True
+@@ -1179,6 +1202,8 @@
+                     'timeout_s':self.sleep_timeout,'notice_s':self.sleep_notice,
+                     'dim_after_s':self.dim_timeout if self.minute_timers else None,
+                     'sleep_light':self.sleep_light,'brightness_level':self.stream.awake_level+1,'storage':'orange_pi',
++                    'applied_contrast':self.stream.display_contrast
++                        if self.stream.display_mode in ('awake', 'dim') else None,
+                     'timer_policy':'minutes' if self.minute_timers else 'inventure',
+                     'notice_acknowledged_at':self.notice_at,'wake_pending':self.wake_wait,
+                     'work_status_error':self.display_work_error},
 --- a/klippy/extras/inventure_oled_graphics.py
 +++ b/klippy/extras/inventure_oled_graphics.py
 @@ -498,7 +498,33 @@
@@ -400,3 +409,61 @@
      if view.get('leveling') is not None:
          return leveling_wire(view['leveling'], view['labels'], view['selected'], index)
      if (view.get('page') == 'maintenance' and view.get('labels')
+--- a/klippy/extras/inventure_oled_uifast_transport.py
++++ b/klippy/extras/inventure_oled_uifast_transport.py
+@@ -139,13 +139,13 @@
+         return (bounding,)
+     return tuple(rects)
+
+-def init_operations(wire):
++def init_operations(wire, contrast=159):
+     # Keep RESET asserted while the panel supply settles; never expose old RAM.
+     yield ('begin',(),0.500)
+     yield ('control',(0,1),0.010)
+     yield ('control',(1,1),0.020)
+     for cmd, data in INIT:
+-        yield from command(cmd,data)
++        yield from command(cmd, bytes((contrast,)) if cmd == 0xc1 else data)
+     yield from frame_operations(wire)
+     yield from command(0xaf,delay=0.200)
+
+@@ -240,10 +240,10 @@
+         self.windows=((0,63,0,63),);self.last_windows=None
+         self.urgent_refresh=False
+         self.display_mode='unknown';self._mode_target=None
+-        self.display_level=15
+-        self.display_contrast=159
++        self.display_level = self.awake_level
++        self.display_contrast = panel_contrast('awake', self.display_level, normal=self.normal_contrast)
+         self._wake_frames=None
+-        self.operations=iter(init_operations(self.target))
++        self.operations=iter(init_operations(self.target, self.display_contrast))
+         self.pending=None;self.pending_op=None;self.retry_at=None;self.retry_count=0
+         self.ready_after=now;self.next_frame=now
+
+@@ -488,14 +488,14 @@
+     return best_plan, best
+
+
+-def fast_init_operations(wire):
++def fast_init_operations(wire, contrast=159):
+     # Inventure begins/revokes the generation before changing RESET. Keep its
+     # audited supply delays and SSD1322 setup, including the first full image.
+     yield ('begin',(),.500)
+     yield ('control',(0,1),.010)
+     yield ('control',(1,1),.020)
+     for cmd,data in INIT:
+-        yield from fast_command(cmd,data)
++        yield from fast_command(cmd, bytes((contrast,)) if cmd == 0xc1 else data)
+     yield from fast_frame_operations(wire)
+     yield from fast_command(0xaf,delay=.200)
+
+@@ -563,7 +563,7 @@
+         self._replace_pending=False
+         self.window=4;self.window_rect=(0,63,0,63)
+         self.inflight.clear();self.pending=None
+-        self.operations=iter(fast_init_operations(self.target))
++        self.operations=iter(fast_init_operations(self.target, self.display_contrast))
+         self.exhausted=False;self.barrier=False;self._held=None
+         self._initializing=True;self.frame_started_at=now
+         self._frame_payload=self.payload_bytes

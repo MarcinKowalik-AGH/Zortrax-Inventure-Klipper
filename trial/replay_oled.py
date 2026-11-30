@@ -12,7 +12,7 @@ from extras.inventure_oled import InventureOLED
 from extras.inventure_oled_graphics import menu_wire, sleep_wire
 from extras.inventure_oled_preview import encode_frame
 from extras.inventure_oled_render import sleep_wire as m300_sleep_wire
-from extras.inventure_oled_uifast_transport import FastOledStream
+from extras.inventure_oled_uifast_transport import FastOledStream, OledStream
 from test_orange_pi_oled_fast import Config, Panel, Printer, decode, run_frame
 
 
@@ -132,6 +132,21 @@ def verify_controls_and_ack_clock():
     assert not oled._home_pixels_paused()
 
 
+def verify_startup_contrast():
+    for transport in (OledStream, FastOledStream):
+        for level in range(1, 17):
+            stream = transport()
+            stream.awake_level = level - 1
+            stream.start(0.)
+            commands = [(args[0], decode(args) if kind == 'burst' else args[1])
+                        for kind, args, _ in stream.operations if kind in ('burst', 'write')]
+            setting = commands.index((0, b'\xc1'))
+            expected = round(159 * level / 16)
+            assert commands[setting + 1] == (1, bytes((expected,)))
+            assert setting < commands.index((0, b'\xaf'))
+            assert stream.display_contrast == expected
+
+
 def verify_sleep_preview(policy):
     printer = Printer()
     oled = InventureOLED(Config(printer))
@@ -161,8 +176,15 @@ def verify_sleep_preview(policy):
     assert normal['online'] and normal['image_base64'] == encode_frame(menu_wire(oled.oem_menu.view()))
     dim = oled.dim_timeout if oled.minute_timers else oled.sleep_timeout
     printer.board.motion_last = {'active': True}
-    present(dim)
+    if oled.minute_timers:
+        present(dim - .001)
+        assert oled.sleep_phase == stream.display_mode == 'awake'
+    _, _, dim_ops = present(dim)
     assert oled.sleep_phase == stream.display_mode == 'dim'
+    writes = [(args[0], decode(args)) for _, _, args in dim_ops]
+    setting = writes.index((0, b'\xc1'))
+    assert writes[setting + 1] == (1, b'\x20')
+    assert oled.get_status(dim)['display_sleep']['applied_contrast'] == 32
     assert oled.preview.get_status(dim)['image_base64'] == normal['image_base64']
 
     printer.board.motion_last = {}
@@ -175,10 +197,14 @@ def verify_sleep_preview(policy):
     if oled.minute_timers:
         _, _, fade = present(start + oled.sleep_notice/2)
         assert stream.fade_step < 16
+        assert 1 < stream.display_contrast < 32
         assert all(decode(args) != b'\x5c' for _, _, args in fade if not args[0])
+        present(oled.sleep_timeout - .010)
+        assert oled.sleep_phase == 'notice' and stream.display_contrast == 1
     off = oled.sleep_timeout if oled.minute_timers else oled.notice_at + oled.sleep_notice + .001
     _, _, operations = present(off)
     assert oled.sleep_phase == stream.display_mode == 'off'
+    assert oled.get_status(off)['display_sleep']['applied_contrast'] is None
     assert any(not args[0] and decode(args) == b'\xae' for _, _, args in operations)
     assert oled.preview.get_status(off) == normal
 
@@ -244,6 +270,8 @@ def main():
     assert transfer(front, front, True, interrupted=loading) < .30
     assert transfer(loading, result, True, interrupted=cleanup) < .40
     verify_controls_and_ack_clock()
+    verify_startup_contrast()
+    print('PASS starting contrast before display-on at all 16 levels on both transports')
     for policy in ('inventure', 'minutes'):
         verify_sleep_preview(policy)
     print('PASS OLED sleep under both timer policies, live Fluidd preview, wake and link loss')
