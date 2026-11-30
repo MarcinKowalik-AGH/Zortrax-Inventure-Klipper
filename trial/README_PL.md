@@ -50,7 +50,7 @@ Fluidd domyślnie tworzy przyciski `T0` i `T1` z poleceń zmiany dyszy. W wersji
 
 W trybie kasetowym po wykonaniu automatycznej sekwencji użyj **Finish / heaters off** w Fluidd albo na OLED. Jeżeli potrzebujesz dodatkowego ruchu, dostępne są porcje **Feed 5 mm** i **Retract 5 mm**. W trakcie druku i pauzy polecenia serwisowe są blokowane. Po anulowaniu potwierdzenie z poprzedniego okna traci ważność.
 
-Do instalacji karty Tool rozpakuj paczkę `INVENTURE_R30_TOOL_FLUIDD.zip` z plikiem `INVENTURE_FLUIDD_WEB_R30_TOOL.zip` i sąsiednim `SHA256SUMS`. Z aktualnej wersji gałęzi R30 uruchom na bezczynnej drukarce `python3 trial/install.py --apply --fluidd-zip ŚCIEŻKA_DO_ZIP`. Gdy na hoście jest kilka witryn Fluidd, podaj właściwy katalog przez `--fluidd-root`. Odśwież stronę po wyświetleniu **Ready**. Pakiet używa bieżącego MCU R30 zgodnego z instalacją PANEL2.
+Po pobraniu aktualnego commita gałęzi R30 uruchom na Orange Pi `python3 trial/install.py --apply --fluidd-github`. Instalator pobierze przypięty build karty Tool z GitHuba i sprawdzi jego SHA-256 przed aktywacją. Aktualizuj przy bezczynnej drukarce i wyłączonym grzaniu. Gdy na hoście jest kilka witryn Fluidd, podaj właściwy katalog przez `--fluidd-root`. Po komunikacie **Ready** odśwież Fluidd. Aktualizacja korzysta z MCU R30 zgodnego z PANEL2. [Build Fluidd](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/tree/0f64cad75121b48d080b6142bd42d7198a744e45)
 
 ## Ręczna obsługa szpuli
 

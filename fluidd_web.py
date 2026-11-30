@@ -20,6 +20,8 @@ TAG = _release['fluidd_dashboard']['web_build_tag']
 ASSET = _release['fluidd_dashboard']['web_package']
 R30_TOOL_TAG = 'inventure-r30-tool-material'
 R30_TOOL_ASSET = 'INVENTURE_FLUIDD_WEB_R30_TOOL.zip'
+R30_TOOL_REF = 'refs/heads/artifacts/inventure-r30-tool-fluidd'
+R30_TOOL_COMMIT = '0f64cad75121b48d080b6142bd42d7198a744e45'
 RELEASE = ('https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/releases/download/'
            + _release['nozzle_pad_calibration']['release_tag'] + '/')
 MARKER = '.inventure-fluidd-build'
@@ -87,6 +89,19 @@ def release_bundle(directory, local=None, *, tag=TAG, asset=ASSET):
                 raise ValueError('Invalid Fluidd asset path')
         bundle.extractall(directory/'dist')
     return directory/'dist'
+
+
+def r30_tool_from_origin(repository, directory):
+    git = ['git', '-C', str(repository)]
+    subprocess.run([*git, 'fetch', '--no-tags', '--no-write-fetch-head', 'origin', R30_TOOL_REF],
+                   check=True)
+    download = directory/'fluidd-github'
+    download.mkdir()
+    for name in ('SHA256SUMS', R30_TOOL_ASSET):
+        with (download/name).open('wb') as output:
+            subprocess.run([*git, 'cat-file', 'blob', f'{R30_TOOL_COMMIT}:{name}'],
+                           stdout=output, check=True)
+    return release_bundle(directory, download/R30_TOOL_ASSET, tag=R30_TOOL_TAG, asset=R30_TOOL_ASSET)
 
 
 def same_build(source, root):

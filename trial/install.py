@@ -90,7 +90,7 @@ def validate_offline(python, target, config, directory):
     print('Offline validation log '+str(log_path), flush=True)
 
 
-def install(apply, restore, fluidd_zip=None, fluidd_root=None):
+def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=False):
     live = base.discover()
     host, config = live['host'], live['config']
     base_host = Path.home()/'klipper-inventure-r38.6'
@@ -118,8 +118,11 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None):
     directory = installations/datetime.now(timezone.utc).strftime('model-%Y%m%dT%H%M%S%f')
     directory.mkdir(parents=True)
     web_source = web_root = None
-    if fluidd_zip is not None:
+    if fluidd_github or fluidd_zip is not None:
         web_root = base.fluidd_web.web_root(fluidd_root)
+    if fluidd_github:
+        web_source = base.fluidd_web.r30_tool_from_origin(ROOT, directory)
+    elif fluidd_zip is not None:
         web_source = base.fluidd_web.release_bundle(
             directory, fluidd_zip, tag=base.fluidd_web.R30_TOOL_TAG, asset=base.fluidd_web.R30_TOOL_ASSET)
     updates = {}
@@ -229,14 +232,17 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apply',action='store_true')
     parser.add_argument('--restore',action='store_true')
-    parser.add_argument('--fluidd-zip', type=Path, help='R30 Tool web package with adjacent SHA256SUMS')
+    fluidd_source = parser.add_mutually_exclusive_group()
+    fluidd_source.add_argument('--fluidd-github', action='store_true',
+                               help='Fetch the pinned R30 Tool web build from the GitHub origin')
+    fluidd_source.add_argument('--fluidd-zip', type=Path, help='Local R30 Tool package with adjacent SHA256SUMS')
     parser.add_argument('--fluidd-root', type=Path, help='Existing nginx Fluidd root when there are multiple sites')
     args = parser.parse_args()
-    if args.fluidd_zip is not None and args.restore:
-        parser.error('--fluidd-zip installs the Tool card and cannot be combined with --restore')
+    if args.restore and (args.fluidd_github or args.fluidd_zip is not None):
+        parser.error('Fluidd installation options cannot be combined with --restore')
     with ExitStack() as stack:
         lock = stack.enter_context((Path.home()/'.inventure-model-install.lock').open('a'))
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         stack.enter_context(base.bootstrap.procedure_profile('operator-home-r24'))
         stack.enter_context(base.bootstrap.xy_step_timers('r30'))
-        install(args.apply, args.restore, args.fluidd_zip, args.fluidd_root)
+        install(args.apply, args.restore, args.fluidd_zip, args.fluidd_root, fluidd_github=args.fluidd_github)
