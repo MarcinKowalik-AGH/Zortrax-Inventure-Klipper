@@ -1,4 +1,5 @@
 """Replay Tool card and OLED filament service through installed Klippy."""
+from itertools import product
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -41,13 +42,13 @@ class SpoolReplay:
         board.inputs = dict(raw=dict(tray=0, bin=0, nozzle_contact=1, t0_a=1, t1_a=1))
         board.temperatures = [25.]*8
         board.raw_adc = [0]*8
+        self.enabled = 0
+        self.doors = 3
         board.panel_temperature = lambda index, _: (board.temperatures[index], 'valid')
         board._fresh_inputs = self.refresh
         board._cassette_gpio_snapshot = lambda: {}
         self.refresh()
         self.device = FactoryDevice(board)
-        self.enabled = 0
-        self.doors = 3
         self.door_queries = support.Wire(self.read_doors)
         board.commands.update(control=support.Wire(self.device.control), output=support.Wire(self.device.out),
             motion=support.Wire(self.device.move), motion_driver=support.Wire(self.device.driver),
@@ -64,6 +65,7 @@ class SpoolReplay:
     def refresh(self):
         self.board.inputs_received = self.board.status_received = self.now
         self.board.status['p0'] += 1
+        self.board.inputs['raw'].update(front_door=self.doors >> 1, lid=self.doors & 1)
         return self.board.inputs
 
     def tick(self):
@@ -90,6 +92,14 @@ class SpoolReplay:
     def button(self, caption):
         return next(line.split('|', 1)[1] for line in reversed(self.messages)
                     if line.startswith('// action:prompt_button '+caption+'|'))
+
+    def finish_button(self, caption):
+        view = self.menu.view
+        assert view.options[view.selected][0] == caption
+        assert (('Close front door and lid', None) in view.options) == bool(self.enabled)
+        message = next(line for line in reversed(self.messages) if line.startswith('// action:prompt_text '))
+        assert ('Close the front door and lid' in message) == bool(self.enabled)
+        return self.button(caption)
 
     def press(self, caption):
         view = self.menu.view
@@ -121,16 +131,21 @@ class SpoolReplay:
 
     def exercise(self):
         self.enabled = 1
-        self.doors = 1
-        self.reject('INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210', 'Close the front door')
-        self.doors = 3
-        self.board.inputs['raw']['bin'] = 1
-        self.reject('INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210', 'Seat the platform tray and waste bin')
-        self.board.inputs['raw']['bin'] = 0
+        for closed_mask in (1, 2):
+            self.doors = closed_mask
+            self.reject('INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210', 'Close the front door')
+        self.enabled = self.doors = 0
+        for input_name in ('tray', 'bin'):
+            self.board.inputs['raw'][input_name] = 1
+            self.reject('INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210', 'Seat the platform tray and waste bin')
+            self.board.inputs['raw'][input_name] = 0
         assert not self.device.packets
         previous_flow = None
-        for tool in (0, 1):
+        for enabled, tool in product((1, 0), range(2)):
+            self.enabled = enabled
+            self.doors = 3 if enabled else 0
             name = 'T%d' % tool
+            self.sources.set(name, 'CASSETTE')
             self.board.temperatures[:2] = [25., 25.]
             if tool == 0:
                 self.menu._ready()
@@ -179,11 +194,12 @@ class SpoolReplay:
             self.until('FINISH')
             assert f['motion_legs']['spool_feed']['reason'] == 'operator_stop'
             assert self.menu.view.title == 'Hot nozzle' and not self.device.output(6+tool)['duty']
-            finished_button = self.button('Material removed')
+            finished_button = self.finish_button('Material removed')
             assert self.sources.values[name] == 'CASSETTE'
             if self.enabled:
                 assert not self.device.active() and not f['reference_valid']
                 self.doors = 1
+                self.reject('INVENTURE_DOOR_POLICY ENABLE=0', 'Load test owns the actuators')
                 self.reject(finished_button, 'Close the front door')
                 last_packets = len(self.device.packets)
                 self.tick()
@@ -201,8 +217,7 @@ class SpoolReplay:
             assert f['history'].count('HOME') == 1+self.enabled
             assert self.sources.values[name] == 'EXTERNAL'
             self.idle()
-            self.enabled = 0
-        print('PASS spool T0 Fluidd and T1 OLED, front points, hot E polarity, both confirmations and bin return')
+        print('PASS spool T0 Fluidd and T1 OLED, both door settings, hot E polarity and bin return')
 
         expected_reasons = {
             'cancel_fluidd': 'operator_stop',
@@ -236,6 +251,7 @@ class SpoolReplay:
         print('PASS spool interlocks, stale prompt, cancel, no flow at limit, cleanup timeout, thermal fault')
 
     def verify_tool_buttons(self):
+        self.enabled = self.doors = 0
         stats = self.printer.lookup_object('print_stats')
         request = 'INVENTURE_TOOL_MATERIAL TOOL=T0 SOURCE=CASSETTE ACTION=LOAD'
         for state in ('printing', 'paused'):
@@ -282,12 +298,15 @@ class SpoolReplay:
                 self.idle()
             self.reject('INVENTURE_UNLOAD_SPOOL TOOL=%s TEMP=210' % name, 'selected source is a cassette')
 
+        for enabled, tool in product((1, 0), range(2)):
+            self.enabled = enabled
+            self.doors = 3 if enabled else 0
+            name = 'T%d' % tool
             self.sources.set(name, 'EXTERNAL')
             self.board.temperatures[tool] = 25.
             self.run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=EXTERNAL ACTION=UNLOAD' % name)
             assert self.menu.view.title == name+' Unload from spool'
             self.idle()
-            self.enabled = int(tool == 0)
             if tool == 0:
                 self.run(self.button('Unload at 210 C'))
             else:
@@ -308,20 +327,22 @@ class SpoolReplay:
             self.until('FINISH')
             assert f['motion_legs']['spool_retract']['reason'] == ('operator_stop' if tool == 0 else 'completed')
             assert not self.device.output(6+tool)['duty']
-            if tool == 0:
+            finished_button = self.finish_button('Filament removed')
+            if self.enabled:
                 self.doors = 1
-                self.reject(self.button('Filament removed'), 'Close the front door')
+                self.reject(finished_button, 'Close the front door')
                 self.doors = 3
-                self.run(self.button('Filament removed'))
+            if tool == 0:
+                self.run(finished_button)
             else:
                 self.press('Filament removed')
             result = self.until(None)
             assert result['phase'] == 'done' and result['removal_confirmed_by_operator']
             assert result['operation'] == 'UNLOAD' and self.sources.values[name] == 'EXTERNAL'
             assert -100. <= result['nominal_e_mm'] < 0.
+            assert f['history'].count('HOME') == 1+self.enabled
             self.idle()
-            self.enabled = 0
-        print('PASS all eight Tool entries, both cassette programs, spool retract direction and manual removal')
+        print('PASS all eight Tool entries, cassettes with open doors and spool unload under both door settings')
 
     def verify_menu_telemetry(self):
         self.board.temperatures[0] = 25.

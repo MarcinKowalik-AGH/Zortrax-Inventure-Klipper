@@ -22,13 +22,13 @@ PHASE_TITLES = {
 PROMPTS = {
     'FLOW': ('Guide filament through the tube to the extruder. Confirm when you see it flow.',
              ('Guide filament to extruder', 'Watch for flow'), 'Filament is flowing'),
-    'FINISH': ('The nozzle is hot. Remove the extruded material, close the front door and lid, and confirm.',
-               ('Remove extruded material', 'Close front door and lid'), 'Material removed'),
     'RETRACTED': ('When the filament retracts far enough, stop the extruder before pulling it out.',
                   ('Wait for filament to retract', 'Stop before pulling'), 'Stop retracting'),
 }
-REMOVE_PROMPT = ('Pull the filament out of the guide tube. Close the front door and lid, then confirm.',
-                 ('Pull filament from the tube', 'Close front door and lid'), 'Filament removed')
+CLEANUP_PROMPT = ('The nozzle is hot. Remove the extruded material.',
+                  ('Remove extruded material',), 'Material removed')
+REMOVE_PROMPT = ('Pull the filament out of the guide tube.',
+                 ('Pull filament from the tube',), 'Filament removed')
 
 
 def program(plan, unload=False):
@@ -111,11 +111,11 @@ class SpoolLoad:
         except (ValueError, OSError) as exc:
             raise gcmd.error(str(exc)) from exc
 
-    def _interlocks(self, require_closed=False):
+    def _interlocks(self):
         door = self.board._door_policy_query()
         if door['reject']:
             raise FactoryError('Door policy readback failed')
-        if (require_closed or door['enabled']) and not (door['front_door_closed'] and door['lid_closed']):
+        if door['enabled'] and not (door['front_door_closed'] and door['lid_closed']):
             raise FactoryError('Close the front door and top cover')
         raw = self.board._fresh_inputs()['raw']
         if raw.get('tray') != 0 or raw.get('bin') != 0:
@@ -173,7 +173,7 @@ class SpoolLoad:
             if action in ('FLOW', 'RETRACTED'):
                 run.update(flow=action == 'FLOW', retracted=action == 'RETRACTED', prompt=None)
             else:
-                self._interlocks(require_closed=True)
+                self._interlocks()
                 if board.load_test_context is not context or run['prompt'] != 'FINISH':
                     raise FactoryError('This spool loading prompt expired')
                 run.update(finish=True, prompt=None)
@@ -185,16 +185,24 @@ class SpoolLoad:
     def status(context, phase='running', reason=None):
         f = context['factory']
         run = f['spool_run']
+        prompt = run['prompt'] if phase == 'running' else None
         return dict(run=run['id'], tool='T%d' % context['tool'], phase=phase,
                     operation='UNLOAD' if run['unload'] else 'LOAD',
-                    stage=f['phase'], reason=reason, prompt=run['prompt'] if phase == 'running' else None,
+                    stage=f['phase'], reason=reason, prompt=prompt,
+                    close_doors=prompt == 'FINISH' and run['paused'],
                     target_c=context['target'], nominal_e_mm=round(f['e_sent_steps']/E_STEPS_PER_MM, 3),
                     flow_confirmed_by_operator=run['flow'], source_saved=phase == 'done' and not run['unload'],
                     removal_confirmed_by_operator=run['unload'] and run['finish'])
 
     @staticmethod
     def prompt(run):
-        return REMOVE_PROMPT if run['operation'] == 'UNLOAD' and run['prompt'] == 'FINISH' else PROMPTS[run['prompt']]
+        if run['prompt'] != 'FINISH':
+            return PROMPTS[run['prompt']]
+        message, lines, label = REMOVE_PROMPT if run['operation'] == 'UNLOAD' else CLEANUP_PROMPT
+        if run['close_doors']:
+            message += ' Close the front door and lid.'
+            lines += ('Close front door and lid',)
+        return message + ' Then confirm.', lines, label
 
     def factory_action(self, context, action):
         board = self.board
@@ -244,7 +252,7 @@ class SpoolLoad:
             raise FactoryError('Spool cleanup was not confirmed in time')
         if not run['finish']:
             return None
-        self._interlocks(require_closed=True)
+        self._interlocks()
         return dict(rehome=False) if board.load_test_context is context else None
 
     def paused_tick(self, context):
@@ -256,7 +264,7 @@ class SpoolLoad:
             raise FactoryError('Spool cleanup was not confirmed in time')
         if not run['finish']:
             return
-        self._interlocks(require_closed=True)
+        self._interlocks()
         if board.load_test_context is context:
             f.update(token=board._control_next_token(), sequence=-1, action=None, resume=dict(rehome=True))
             run['paused'] = False
@@ -335,7 +343,7 @@ class SpoolLoad:
                               data=dict(action='spool_load', phase=stage, tool=run['tool']),
                               icon=icons.get(stage), animated=stage == 'HEAT')
         if prompt:
-            view.selected = 3
+            view.selected = len(lines) + 1
         return view
 
     def fluidd(self, menu, context=None):
