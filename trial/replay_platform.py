@@ -103,15 +103,43 @@ def exercise(replay):
     assert board._control_query()['mode'] == 'NATIVE' and current_guard is None
     assert abs(head.get_position()[2]-2.) < .0001 and kin.limits == original_limits
     stats.state = 'error'
-    replay.run('INVENTURE_ZORTRAX OP=OPEN ACTION=move_platform')
-    replay.press('Down 20 mm')
-    replay.press('Yes / Start')
+    replay.run('INVENTURE_MOVE_PLATFORM')
+    oled = replay.oled
+    callbacks = []
+    def frame():
+        oled._render(replay.now)
+        oled.stream.enabled = True
+        oled.stream.generation_frames = 1
+        oled.stream.last_frame_bytes = oled._render_wire
+    def sample(mask):
+        replay.sequence += 1
+        oled._buttons(replay.now, mask, replay.sequence)
+    from unittest.mock import patch
+    with patch.object(replay.loop, 'register_callback', side_effect=callbacks.append):
+        frame()
+        sample(2)
+        sample(0)
+        callbacks.pop()(replay.now)
+        assert len(starts) == 1
+        replay.now += .35
+        sample(2)
+        callbacks.pop()(replay.now)
+        for _ in range(3):
+            frame()
+            replay.now += .35
+            sample(2)
+            oled._held_keys(replay.now)
+            callbacks.pop()(replay.now)
+        sample(0)
+        oled._held_keys(replay.now + 1.)
+        assert not callbacks
+    replay.run(replay.button('Down'))
     assert raw['z_bottom'] == 1 and head.get_position()[:2] == [15., 32.]
     assert abs(head.get_position()[2]-7.) < .0001 and native.last_result is None
-    assert len(starts) == 2 and kin.limits == original_limits
-    assert 'to Z max (PE12)' in replay.menu.view.data['reason']
+    assert len(starts) == 6 and kin.limits == original_limits
+    assert any('to Z max (PE12)' in label for label, _ in replay.menu.view.options)
     lower(20.)
-    assert len(starts) == 2 and replay.menu.view.data['reason'] == 'Platform at Z max (PE12)'
+    assert len(starts) == 6 and replay.menu.view.data['reason'] == 'Platform at Z max (PE12)'
     print('PASS Ready after restart and print error, Fluidd and OLED, unhomed Z, PE12 mid-move and repeat at bottom')
 
     for state in ('printing', 'paused'):
@@ -134,7 +162,7 @@ def exercise(replay):
     replay.run('INVENTURE_PLATFORM_UP')
     replay.reject(replay.button('Yes / Start'), 'homed Z')
     replay.reject('INVENTURE_PLATFORM_DOWN DISTANCE=151', 'DISTANCE')
-    assert len(starts) == 2
+    assert len(starts) == 6
 
     kin.limits[2] = (0., 10.)
     bottom_step = 12 * Z_STEPS_PER_MM
@@ -142,11 +170,11 @@ def exercise(replay):
     assert abs(head.get_position()[2]-10.) < .0001 and not raw['z_bottom']
     assert model.gm.last_position == head.get_position()
     lower(1.)
-    assert len(starts) == 3 and 'configured Z maximum' in replay.menu.view.data['reason']
+    assert len(starts) == 7 and 'configured Z maximum' in replay.menu.view.data['reason']
     kin.clear_homing_state('z')
     bottom_step = physical_steps + 160 * Z_STEPS_PER_MM
-    replay.run('INVENTURE_ZORTRAX OP=OPEN ACTION=move_platform')
-    replay.press('Down to Z max')
+    replay.run('INVENTURE_MOVE_PLATFORM')
+    replay.run('INVENTURE_PLATFORM_DOWN DISTANCE=150 SPEED=3')
     replay.reject('INVENTURE_ZORTRAX OP=CHOOSE TOKEN=%s INDEX=1' % replay.menu.view.token,
                   'PE12 did not trigger')
     assert kin.limits == original_limits and head.get_position()[2] > 159.

@@ -1,0 +1,107 @@
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -650,11 +650,7 @@
+             return self._set_view('choice','Heat extruder',[('Back',('close',{})),
+                 ('Model nozzle T0',('request',dict(action='heat_t0'))),('Support nozzle T1',('request',dict(action='heat_t1')))])
+         if action=='move_platform':
+-            return self._set_view('choice','Move platform',[('Back',('close',{})),
+-                ('Up %gmm'%self.platform_step,('request',dict(action='platform_up'))),
+-                ('Down %gmm'%self.platform_step,('request',dict(action='platform_down'))),
+-                ('Down 20 mm', ('request', dict(action='platform_down', DISTANCE=20., SPEED=3.))),
+-                ('Down to Z max', ('request', dict(action='platform_down', DISTANCE=150., SPEED=3.)))])
++            return self._platform_keys('Hold UP or DOWN')
+         if action=='fan_test':
+             return self._set_view('choice','Fan test',[('Back',('close',{}))]+[
+                 ('F%d %s'%(i,name),('fan_page',dict(channel=i))) for i,name in enumerate(self.board.FAN_NAMES)])
+@@ -1210,6 +1206,16 @@
+         self._info('Operation cancelled','Current owner stopped; no recovery movement requested')
+
+     def _dispatch_choice(self,verb,args):
++        if verb == 'platform_key':
++            from .inventure_platform import lower_platform
++            from .inventure_fluidd import move_platform
++            if args['direction'] == 1:
++                status = lower_platform(self.board, 1., 3.)
++            else:
++                move_platform(self.board, 'up', 1., 3.)
++                status = 'Raised 1 mm'
++            self.gcode.respond_info(status)
++            return self._platform_keys(status)
+         if verb == 'paused_material':
+             pause = self._print_pause()
+             if pause is None:
+@@ -1439,6 +1445,8 @@
+         if self.last_sequence is not None:
+             delta=(sequence-self.last_sequence)&0xffffffff
+             if not 0<delta<0x80000000:return False
++        if mask != self.last_buttons:
++            self.platform_key_edge = sequence
+         self.last_sequence=sequence;self.last_buttons=mask
+         if self.view is not None and not mask&4:self.view.released=True
+         return True
+@@ -1452,10 +1460,37 @@
+         if not acknowledged or not view.released:raise MenuError('Wait for the displayed view and a new OK press')
+         view.released=False
+         return 'INVENTURE_ZORTRAX OP=CHOOSE TOKEN=%s INDEX=%d'%(view.token,view.selected)
++    def _platform_keys(self, status):
++        self.menu_dialog_requested = True
++        return self._set_view('choice', 'Move the platform', [
++            ('OK / Back', ('close', {})),
++            (status, None),
++            ('Up', ('platform_key', {'direction': -1})),
++            ('Down', ('platform_key', {'direction': 1}))],
++            data={'platform_keys': True}, icon='home:home_z')
++
++    def _queue_platform_key(self, direction):
++        oled = self._obj('inventure_oled')
++        if (self.executing or getattr(self, '_platform_pending', False)
++                or self.last_buttons != (1 if direction < 0 else 2)
++                or not oled._zortrax_acknowledged()):
++            return
++        token = self.view.token
++        edge = self.platform_key_edge
++        self._platform_pending = True
++        def dispatch(now):
++            try:
++                oled._script('INVENTURE_ZORTRAX OP=PLATFORM_KEY TOKEN=%s DIR=%d EDGE=%d' % (token, direction, edge))
++            finally:
++                self._platform_pending = False
++        self.reactor.register_callback(dispatch)
++
+     def panel_move(self,direction):
+         view = self.view
+         if view is None:
+             return
++        if view.data.get('platform_keys'):
++            return self._queue_platform_key(direction)
+         setting = view.data.get('panel_setting')
+         if setting is not None:
+             if view.used or self.reactor.monotonic() >= view.deadline:
+@@ -1601,7 +1636,7 @@
+                 info_prompt = info_action and not getattr(getattr(self,'home_ui',None),'busy',False)
+                 show = gcmd.get_int('PROMPT', int(info_prompt), minval=0, maxval=1)
+                 if show and gcmd.get('ACTION') not in READ_ACTIONS | DISPLAY_ACTIONS | HOME_ACTIONS.keys() | {
+-                        'light','help','sd_browser','current_procedure','oled_icons','fan_test','platform_up','platform_down','select_t0','select_t1','leveling','alignment',
++                        'light','help','sd_browser','current_procedure','oled_icons','fan_test','move_platform','platform_up','platform_down','select_t0','select_t1','leveling','alignment',
+                         'heat_t0','heat_t1','clean_t0','clean_t1','purge_t0','purge_t1'}:
+                     raise MenuError('This procedure supplies its own operator interface')
+                 params={k:v for k,v in values.items() if k not in ('OP','ACTION','PROMPT')}
+@@ -1613,6 +1648,18 @@
+                 if not show:
+                     self._close_menu_dialog()
+                 self.menu_dialog_requested = bool(show)
++            elif op=='PLATFORM_KEY':
++                direction = gcmd.get_int('DIR')
++                oled = self._obj('inventure_oled')
++                if (direction in (-1, 1) and self.view and self.view.data.get('platform_keys')
++                        and self.view.token == gcmd.get('TOKEN') and not self.executing
++                        and self.platform_key_edge == gcmd.get_int('EDGE')
++                        and self.last_buttons == (1 if direction < 0 else 2)
++                        and oled._button_sample_at is not None
++                        and 0. <= self.reactor.monotonic() - oled._button_sample_at <= .750
++                        and oled._zortrax_acknowledged()):
++                    self.choose(self.view.token, 2 if direction < 0 else 3)
++                return
+             elif op=='EXCHANGE_STEPS':
+                 from .inventure_fluidd import require_idle
+                 require_idle(self.board)

@@ -28,7 +28,7 @@ def before_save_block(text, fragment):
 
 def trial_config_files(main_name, body):
     files = {}
-    for name in ('inventure_model_start.cfg', 'inventure_spool_load.cfg'):
+    for name in ('inventure_model_start.cfg', 'inventure_spool_load.cfg', 'inventure_platform_keys.cfg'):
         include = '[include %s]' % name
         if include not in body:
             body = before_save_block(body, include)
@@ -142,7 +142,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
                        'inventure_lighting.py', 'inventure_platform.py'):
             shutil.copyfile(HERE/module, target/'klippy/extras'/module)
         for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
-                      'panel-controls.patch', 'print-pause.patch', 'platform-down.patch'):
+                      'panel-controls.patch', 'print-pause.patch', 'platform-down.patch', 'platform-keys.patch'):
             subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                            cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')

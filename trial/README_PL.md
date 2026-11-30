@@ -64,9 +64,9 @@ Po pobraniu aktualnego commita gałęzi R30 uruchom na Orange Pi `python3 trial/
 
 ## Opuszczenie stołu po restarcie lub po błędzie wydruku
 
-Gdy Klipper pokazuje **Ready**, w Fluidd wybierz makro **INVENTURE_PLATFORM_DOWN** lub wpisz `INVENTURE_PLATFORM_DOWN DISTANCE=20 SPEED=3`. Potwierdź **Yes / Start**. Na OLED wybierz **Maintenance → Move the platform → Down 20 mm**. Obie ścieżki opuszczają sam stół, również przed pierwszym bazowaniem. Podczas wydruku i pauzy ruchem zarządza procedura wydruku.
+Gdy Klipper pokazuje **Ready**, w Fluidd wybierz makro **INVENTURE_PLATFORM_DOWN** lub wpisz `INVENTURE_PLATFORM_DOWN DISTANCE=20 SPEED=3`. Potwierdź **Yes / Start**. Na OLED wybierz **Maintenance → Move the platform**. Przytrzymaj górny lub dolny przycisk, aby powtarzać ruchy o 1 mm. Zwolnienie kończy powtarzanie po bieżącym kroku. Środkowy przycisk zamyka ekran. Makro **INVENTURE_MOVE_PLATFORM** otwiera ten sam ekran w Fluidd z przyciskami Up i Down (kliknięcie = 1 mm). Podnoszenie wymaga zbazowanego Z. Obie ścieżki opuszczają sam stół, również przed pierwszym bazowaniem. Podczas wydruku i pauzy ruchem zarządza procedura wydruku.
 
-Aby opuścić stół do dolnego położenia, na OLED wybierz **Down to Z max**, a w Fluidd podaj `DISTANCE=150 SPEED=3`. MCU obserwuje fizyczną krańcówkę **PE12** podczas ruchu. Gdy krańcówka jest już aktywna, ponowne potwierdzenie kończy się bez kroków. Przy zbazowanej osi Klipper dodatkowo respektuje skonfigurowane maksimum Z. Przy nieznanej pozycji przejazd do krańcówki ma limit 150 mm. Po takim ruchu Z zachowuje status niezbazowanej osi. W stanie **Shutdown** najpierw usuń przyczynę błędu i przywróć **Ready**.
+Aby opuścić stół do dolnego położenia, na OLED przytrzymaj dolny przycisk, a w makrze INVENTURE_PLATFORM_DOWN podaj `DISTANCE=150 SPEED=3`. MCU obserwuje fizyczną krańcówkę **PE12** podczas ruchu. Gdy krańcówka jest już aktywna, ponowne potwierdzenie kończy się bez kroków. Przy zbazowanej osi Klipper dodatkowo respektuje skonfigurowane maksimum Z. Przy nieznanej pozycji przejazd do krańcówki ma limit 150 mm. Po takim ruchu Z zachowuje status niezbazowanej osi. W stanie **Shutdown** najpierw usuń przyczynę błędu i przywróć **Ready**.
 
 ## Pauza i wznowienie wydruku
 
