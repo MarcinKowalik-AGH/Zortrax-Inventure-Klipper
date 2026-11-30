@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""r0323 external-spool loading on the R30 factory transport."""
+"""r0323 external-spool service and Tool card entry points."""
 import json
 import secrets
 
@@ -11,21 +11,27 @@ from .inventure_materials_core import lookup
 
 
 LOAD_MM = 250.
+UNLOAD_MM = 100.
 PHASE_TITLES = {
     'HOME': 'Homing for spool', 'PARK': 'Moving to waste bin',
     'SWITCH': 'Selecting nozzle', 'HEAT': 'Heating nozzle',
     'SPOOL_FRONT': 'Moving to front', 'SPOOL_FEED': 'Loading material',
     'SPOOL_CLEANUP': 'Hot nozzle', 'SPOOL_RETURN': 'Returning to bin',
+    'SPOOL_RETRACT': 'Retracting filament', 'SPOOL_REMOVE': 'Remove spool filament',
 }
 PROMPTS = {
     'FLOW': ('Guide filament through the tube to the extruder. Confirm when you see it flow.',
              ('Guide filament to extruder', 'Watch for flow'), 'Filament is flowing'),
     'FINISH': ('The nozzle is hot. Remove the extruded material, close the front door and lid, and confirm.',
                ('Remove extruded material', 'Close front door and lid'), 'Material removed'),
+    'RETRACTED': ('When the filament retracts far enough, stop the extruder before pulling it out.',
+                  ('Wait for filament to retract', 'Stop before pulling'), 'Stop retracting'),
 }
+REMOVE_PROMPT = ('Pull the filament out of the guide tube. Close the front door and lid, then confirm.',
+                 ('Pull filament from the tube', 'Close front door and lid'), 'Filament removed')
 
 
-def program(plan):
+def program(plan, unload=False):
     p = plan.p
     # OEM return point 10 for T0 or 9 for T1, then waste-bin point 0.
     side = 1 if p['tool'] == 0 else -1
@@ -41,11 +47,14 @@ def program(plan):
     # that the cassette loader uses for its front positions.
     yield from plan._phase('SPOOL_FRONT')
     yield from plan._move(p['service_x'], p['service_y'], leg='spool_front')
-    yield from plan._phase('SPOOL_FEED')
-    result = yield dict(kind='spool_feed', e=LOAD_MM, speed=SPOOL_SPEED, leg='spool_feed')
-    if not result['ok'] or not result['sent_steps']:
+    yield from plan._phase('SPOOL_RETRACT' if unload else 'SPOOL_FEED')
+    result = yield dict(kind='spool_feed', e=-UNLOAD_MM if unload else LOAD_MM,
+                        speed=p['e_speed'], leg='spool_retract' if unload else 'spool_feed')
+    if unload and not result['sent_steps']:
+        raise FactoryError('Spool retraction ended before the extruder moved')
+    if not unload and (not result['ok'] or not result['sent_steps']):
         raise FactoryError('Spool feed reached 250 mm without confirmed flow')
-    yield from plan._phase('SPOOL_CLEANUP')
+    yield from plan._phase('SPOOL_REMOVE' if unload else 'SPOOL_CLEANUP')
     resume = yield dict(kind='spool_cleanup')
     if resume['rehome']:
         # A door-access pause releases holding torque. Recover the reference
@@ -55,8 +64,8 @@ def program(plan):
     yield from plan._move(return_x, p['center_y'], leg='spool_return')
     yield from plan.position_bin()
     yield from plan._phase('DONE')
-    yield dict(kind='done', success=True, terminal='SPOOL_LOAD',
-               flow_confirmed_by_operator=True, cleaning_done=False)
+    yield dict(kind='done', success=True, terminal='SPOOL_UNLOAD' if unload else 'SPOOL_LOAD',
+               flow_confirmed_by_operator=not unload, cleaning_done=False)
 
 
 class SpoolLoad:
@@ -67,7 +76,40 @@ class SpoolLoad:
         self.dialog = None
         self.board.spool_load = self
         self.board.gcode.register_command('INVENTURE_SPOOL_LOAD', self.command,
-                                         desc='Control manual external spool loading')
+                                         desc='Control manual external spool load and unload')
+        self.board.gcode.register_command('INVENTURE_UNLOAD_SPOOL', self.cmd_unload,
+                                         desc='Retract and manually remove an external spool')
+        self.board.gcode.register_command('INVENTURE_TOOL_MATERIAL', self.tool_material,
+                                         desc='Open filament service for a selected tool and source')
+
+    def cmd_unload(self, gcmd):
+        self.command(CommandOptions(gcmd, ACTION='UNLOAD'))
+
+    def tool_material(self, gcmd):
+        tool = gcmd.get('TOOL', '').upper()
+        source = gcmd.get('SOURCE', '').upper()
+        action = gcmd.get('ACTION', '').upper()
+        if (set(gcmd.get_command_parameters()) != {'TOOL', 'SOURCE', 'ACTION'}
+                or tool not in ('T0', 'T1') or source not in ('CASSETTE', 'EXTERNAL')
+                or action not in ('LOAD', 'UNLOAD')):
+            raise gcmd.error('Choose TOOL=T0 or T1, SOURCE=CASSETTE or EXTERNAL and ACTION=LOAD or UNLOAD')
+        menu = self.board.zortrax
+        try:
+            require_idle(self.board)
+            if menu.stopped or menu.active is not None or menu.executing or menu.fan_session is not None:
+                raise FactoryError('Finish the current procedure before changing filament')
+            if source == 'CASSETTE':
+                entry = ('load_cartridge_' if action == 'LOAD' else 'unload_') + tool.lower()
+            elif action == 'LOAD':
+                entry = 'spool_catalog_support' if tool == 'T1' else 'spool_catalog_model'
+            else:
+                entry = 'spool_unload_' + tool.lower()
+            menu.operator_page_open = False
+            menu.open(entry)
+            menu.menu_dialog_requested = True
+            menu._sync_menu_dialog()
+        except (ValueError, OSError) as exc:
+            raise gcmd.error(str(exc)) from exc
 
     def _interlocks(self, require_closed=False):
         door = self.board._door_policy_query()
@@ -80,7 +122,7 @@ class SpoolLoad:
             raise FactoryError('Seat the platform tray and waste bin')
         return door
 
-    def start(self, gcmd):
+    def start(self, gcmd, unload=False):
         board = self.board
         tool = gcmd.get('TOOL', '').upper()
         if tool not in ('T0', 'T1'):
@@ -91,15 +133,19 @@ class SpoolLoad:
             raise FactoryError('Wait for PRINT_START to finish')
         monitor = board.filament_jam.monitor
         if monitor.owned_tool is not None or monitor._materials() is not None:
-            raise FactoryError('Finish the current material session before loading from spool')
+            raise FactoryError('Finish the current material session before servicing the spool')
         if not board.allow_actuators or not board.door_policy_global or not board._factory_motion_available(int(tool[1])):
-            raise FactoryError('Spool loading requires the R30 factory motion and door policy ABI')
+            raise FactoryError('Spool service requires the R30 factory motion and door policy ABI')
+        if unload and monitor.source(tool) == 'CASSETTE':
+            raise FactoryError('The selected source is a cassette. Use Cassette Unload for this tool.')
         target = gcmd.get_float('TEMP', minval=180., maxval=board.nozzle_service_target_max)
         self._interlocks()
-        run = dict(id=secrets.token_hex(8), prompt=None, flow=False, finish=False, paused=False)
+        run = dict(id=secrets.token_hex(8), prompt=None, flow=False, retracted=False, finish=False,
+                   paused=False, unload=unload)
         options = CommandOptions(gcmd, TOOL=tool, TARGET=target, SPEED_PROFILE='OEM',
                                  E_SPEED=SPOOL_SPEED, FEEDER=0, MONITOR=0)
-        board._factory_start(options, enter_service=True, operation='SPOOL_LOAD', spool_run=run)
+        board._factory_start(options, enter_service=True,
+                             operation='SPOOL_UNLOAD' if unload else 'SPOOL_LOAD', spool_run=run)
 
     def command(self, gcmd):
         action = gcmd.get('ACTION', 'STATUS').upper()
@@ -112,11 +158,11 @@ class SpoolLoad:
                 gcmd.respond_info('INVENTURE_SPOOL_LOAD '+json.dumps(
                     self.status(context) if run else self.last, sort_keys=True))
                 return
-            if action == 'START' and keys == {'TOOL', 'TEMP'}:
-                self.start(gcmd)
+            if action in ('START', 'UNLOAD') and keys == {'TOOL', 'TEMP'}:
+                self.start(gcmd, unload=action == 'UNLOAD')
                 return
-            if action not in ('FLOW', 'FINISH', 'CANCEL') or keys != {'RUN'}:
-                raise FactoryError('Use START with TOOL and TEMP, STATUS, or FLOW, FINISH, CANCEL with RUN')
+            if action not in ('FLOW', 'RETRACTED', 'FINISH', 'CANCEL') or keys != {'RUN'}:
+                raise FactoryError('Use START or UNLOAD with TOOL and TEMP, STATUS, or answer the current RUN prompt')
             if not run or run['id'] != gcmd.get('RUN'):
                 raise FactoryError('This spool loading prompt expired')
             if action == 'CANCEL':
@@ -124,8 +170,8 @@ class SpoolLoad:
                 return
             if run['prompt'] != action or (action == 'FINISH' and board.reactor.monotonic() >= run['until']):
                 raise FactoryError('Wait for the current spool loading prompt')
-            if action == 'FLOW':
-                run.update(flow=True, prompt=None)
+            if action in ('FLOW', 'RETRACTED'):
+                run.update(flow=action == 'FLOW', retracted=action == 'RETRACTED', prompt=None)
             else:
                 self._interlocks(require_closed=True)
                 if board.load_test_context is not context or run['prompt'] != 'FINISH':
@@ -140,9 +186,15 @@ class SpoolLoad:
         f = context['factory']
         run = f['spool_run']
         return dict(run=run['id'], tool='T%d' % context['tool'], phase=phase,
+                    operation='UNLOAD' if run['unload'] else 'LOAD',
                     stage=f['phase'], reason=reason, prompt=run['prompt'] if phase == 'running' else None,
                     target_c=context['target'], nominal_e_mm=round(f['e_sent_steps']/E_STEPS_PER_MM, 3),
-                    flow_confirmed_by_operator=run['flow'], source_saved=phase == 'done')
+                    flow_confirmed_by_operator=run['flow'], source_saved=phase == 'done' and not run['unload'],
+                    removal_confirmed_by_operator=run['unload'] and run['finish'])
+
+    @staticmethod
+    def prompt(run):
+        return REMOVE_PROMPT if run['operation'] == 'UNLOAD' and run['prompt'] == 'FINISH' else PROMPTS[run['prompt']]
 
     def factory_action(self, context, action):
         board = self.board
@@ -163,9 +215,9 @@ class SpoolLoad:
             board._factory_begin_move(context, action)
             if f['move'] is None:
                 raise FactoryError('The MCU did not start the bounded extruder move')
-            run['prompt'] = 'FLOW'
+            run['prompt'] = 'RETRACTED' if run['unload'] else 'FLOW'
             self.printer.send_event('inventure:procedure_display')
-            board.gcode.respond_info('%s  RUN=%s' % (PROMPTS['FLOW'][0], run['id']))
+            board.gcode.respond_info('%s  RUN=%s' % (PROMPTS[run['prompt']][0], run['id']))
             return None
         now = board.reactor.monotonic()
         if 'until' not in run:
@@ -187,7 +239,7 @@ class SpoolLoad:
                 run['paused'] = True
             run.update(until=min(now + WAIT_SECONDS, f['total_deadline']), prompt='FINISH')
             self.printer.send_event('inventure:procedure_display')
-            board.gcode.respond_info('%s  RUN=%s' % (PROMPTS['FINISH'][0], run['id']))
+            board.gcode.respond_info('%s  RUN=%s' % (self.prompt(self.status(context))[0], run['id']))
         if now >= run['until']:
             raise FactoryError('Spool cleanup was not confirmed in time')
         if not run['finish']:
@@ -217,7 +269,8 @@ class SpoolLoad:
 
     def complete(self, context):
         self._stop_outputs(context)
-        self.board.filament_jam.monitor.set_source('T%d' % context['tool'], 'EXTERNAL')
+        if not context['factory']['spool_run']['unload']:
+            self.board.filament_jam.monitor.set_source('T%d' % context['tool'], 'EXTERNAL')
 
     def menu_material(self, menu, tool, material):
         name = 'T%d' % tool
@@ -231,15 +284,37 @@ class SpoolLoad:
         options.append(('Set temperature', ('spool_temperature', dict(TOOL=name, tool=tool, material=material))))
         return menu._set_view('choice', name+' Load from spool', options, data=dict(action='spool_load'))
 
+    def menu_unload(self, menu, tool):
+        name = 'T%d' % tool
+        preset = self.board.material_service.profiles[name].get('unload_temp')
+        options = [('Back', ('close', {}))]
+        if preset is not None and 180. <= preset <= self.board.nozzle_service_target_max:
+            options.append(('Unload at %g C' % preset, ('spool_start', dict(TOOL=name, TEMP=preset, unload=True))))
+        options.append(('Set temperature', ('spool_temperature', dict(TOOL=name, tool=tool, unload=True))))
+        return menu._set_view('choice', name+' Unload from spool', options, data=dict(action='spool_unload'))
+
+    def menu_temperature(self, menu, tool, unload=False, material=None):
+        name = 'T%d' % tool
+        parent = (dict(action='spool_unload_'+name.lower()) if unload
+                  else dict(action='spool_load', tool=tool, material_id=material))
+        options = [('Back', ('request', parent))]
+        maximum = int(self.board.nozzle_service_target_max)
+        options.extend(('%d C' % temp, ('spool_start', dict(TOOL=name, TEMP=temp, unload=unload)))
+                       for temp in range(180, maximum + 1, 5))
+        title = name+(' Unload temperature' if unload else ' Spool temperature')
+        return menu._set_view('choice', title, options, data=dict(action='spool_unload' if unload else 'spool_load'))
+
     def menu_view(self, menu, context, active):
         if not active:
             menu.active = None
             if self.last.get('run') != context['factory']['spool_run']['id']:
                 return menu._info('Spool load ended', 'The previous session ended')
             menu.last = self.last
+            if self.last['phase'] == 'done' and self.last['operation'] == 'UNLOAD':
+                return menu._info('Spool unloaded', self.last['tool']+' filament removed', result=self.last)
             if self.last['phase'] == 'done':
                 return menu._info('Spool loaded', self.last['tool']+' external spool ready', result=self.last)
-            return menu._info('Spool load ended', self.last['reason'] or self.last['phase'], result=self.last)
+            return menu._info('Spool service ended', self.last['reason'] or self.last['phase'], result=self.last)
         run = self.status(context)
         stage, prompt = run['stage'], run['prompt']
         key = (run['run'], stage, prompt, menu._binding())
@@ -249,7 +324,7 @@ class SpoolLoad:
         title = PHASE_TITLES.get(stage, 'Load from spool')
         options = [(title, None)]
         if prompt:
-            _, lines, button = PROMPTS[prompt]
+            _, lines, button = self.prompt(run)
             options.extend((line, None) for line in lines)
             options.append((button, ('spool_command', dict(ACTION=prompt, RUN=run['run']))))
         else:
@@ -266,7 +341,25 @@ class SpoolLoad:
     def fluidd(self, menu, context=None):
         f = (context or {}).get('factory') or {}
         run = self.status(context) if f.get('spool_run') else None
-        key = (run['run'], run['prompt']) if run and run['prompt'] else None
+        key = None
+        if run and run['prompt']:
+            key = ('spool', run['run'], run['prompt'])
+            title = '%s - %s' % (PHASE_TITLES[run['stage']], run['tool'])
+            message, _, label = self.prompt(run)
+            command = 'INVENTURE_SPOOL_LOAD ACTION=%s RUN='+run['run']
+            buttons = [(label, command % run['prompt']), ('Cancel', command % 'CANCEL')]
+        elif f.get('material_prompt') is not None:
+            cassette = self.board.material_service.status()
+            if cassette['prompt'] is not None:
+                key = ('cassette', cassette['session'], cassette['prompt'])
+                title = '%s Cassette - Waste bin' % cassette['tool']
+                message = 'The nozzle is hot. Feed or retract a portion, or finish and turn off the heater.'
+                suffix = ' TOOL={tool} SESSION={session} PROMPT={prompt}'.format(**cassette)
+                buttons = [
+                    ('Feed 5 mm', 'INVENTURE_MATERIAL ACTION=MORE DIR=LOAD MM=5'+suffix),
+                    ('Retract 5 mm', 'INVENTURE_MATERIAL ACTION=MORE DIR=UNLOAD MM=5'+suffix),
+                    ('Finish / heaters off', 'INVENTURE_MATERIAL ACTION=FINISH'+suffix),
+                ]
         if key == self.dialog:
             return
         emit = menu.gcode.respond_raw
@@ -276,12 +369,10 @@ class SpoolLoad:
         if key is None:
             return
         menu._close_menu_dialog()
-        message, _, label = PROMPTS[run['prompt']]
-        emit('// action:prompt_begin %s - %s' % (PHASE_TITLES[run['stage']], run['tool']))
+        emit('// action:prompt_begin '+title)
         emit('// action:prompt_text '+message)
-        for button, action in ((label, run['prompt']), ('Cancel', 'CANCEL')):
-            emit('// action:prompt_button %s|INVENTURE_SPOOL_LOAD ACTION=%s RUN=%s' %
-                 (button, action, run['run']))
+        for label, command in buttons:
+            emit('// action:prompt_button %s|%s' % (label, command))
         emit('// action:prompt_show')
 
 

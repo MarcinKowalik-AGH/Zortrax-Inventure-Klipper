@@ -841,3 +841,42 @@ index 7edad45..73f1552 100644
    get supportsBedMesh (): boolean {
      return this.$typedGetters['mesh/getSupportsBedMesh']
    }
+diff --git a/src/components/widgets/toolhead/Toolhead.vue b/src/components/widgets/toolhead/Toolhead.vue
+index 18f2998..f6d186a 100644
+--- a/src/components/widgets/toolhead/Toolhead.vue
++++ b/src/components/widgets/toolhead/Toolhead.vue
+@@ -1,7 +1,8 @@
+ <template>
+   <div>
+     <v-card-text>
+-      <tool-change-commands />
++      <inventure-filament-controls v-if="hasInventureFilamentService" />
++      <tool-change-commands v-else />
+
+       <v-row
+         justify="space-between"
+@@ -58,6 +59,7 @@ import PressureAdvanceAdjust from './PressureAdvanceAdjust.vue'
+ import ExtruderStats from './ExtruderStats.vue'
+ import ExtruderSteppers from './ExtruderSteppers.vue'
+ import ToolChangeCommands from './ToolChangeCommands.vue'
++import InventureFilamentControls from './InventureFilamentControls.vue'
+ import type { ToolheadControlStyle } from '@/store/config/types'
+
+ @Component({
+@@ -73,10 +75,15 @@ import type { ToolheadControlStyle } from '@/store/config/types'
+     PressureAdvanceAdjust,
+     ExtruderStats,
+     ExtruderSteppers,
+-    ToolChangeCommands
++    ToolChangeCommands,
++    InventureFilamentControls
+   }
+ })
+ export default class Toolhead extends Mixins(StateMixin, ToolheadMixin) {
++  get hasInventureFilamentService (): boolean {
++    return !!this.$typedGetters['printer/getAvailableCommands'].INVENTURE_TOOL_MATERIAL
++  }
++
+   get showPressureAdvance (): boolean {
+     return this.activeExtruder?.pressure_advance !== undefined
+   }

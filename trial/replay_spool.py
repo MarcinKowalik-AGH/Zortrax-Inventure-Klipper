@@ -1,4 +1,4 @@
-"""Replay spool loading through the installed Klippy, macros, panel and factory transport."""
+"""Replay Tool card and OLED filament service through installed Klippy."""
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -34,6 +34,7 @@ class SpoolReplay:
         board.factory_motion_abi = 1
         board.factory_motion_max_hz = 125000
         board.factory_motion_tools = 3
+        board.factory_feed_clock = 1
         board.nozzle_service_target_max = 310.
         board.control_reply = dict(mode=0, armed=0, latched=0, fault=0, guard_mask=127, reject=0)
         board.status = dict(p0=0, cable=0, fault=0)
@@ -134,9 +135,15 @@ class SpoolReplay:
             if tool == 0:
                 self.menu._ready()
                 assert self.menu.timer.waketime > self.now
-                self.run('INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210')
+                self.run('INVENTURE_TOOL_MATERIAL TOOL=T0 SOURCE=EXTERNAL ACTION=LOAD')
+                self.idle()
+                self.run(self.button('External'))
+                self.run(self.button('Load at 210 C'))
                 assert self.menu.timer.waketime == self.loop.NOW
             else:
+                self.run('INVENTURE_TOOL_MATERIAL TOOL=T1 SOURCE=EXTERNAL ACTION=LOAD')
+                assert self.menu.view.title == 'Support spool'
+                self.run(self.button('Back'))
                 self.run('INVENTURE_MATERIAL_MENU')
                 for label in ('Support', 'Load the support material', 'Load from spool',
                               'Select material', 'External Support', 'Load at 210 C'):
@@ -228,6 +235,94 @@ class SpoolReplay:
         assert all(query == (0, 1) for query in self.door_queries.calls)
         print('PASS spool interlocks, stale prompt, cancel, no flow at limit, cleanup timeout, thermal fault')
 
+    def verify_tool_buttons(self):
+        stats = self.printer.lookup_object('print_stats')
+        request = 'INVENTURE_TOOL_MATERIAL TOOL=T0 SOURCE=CASSETTE ACTION=LOAD'
+        for state in ('printing', 'paused'):
+            stats.state = state
+            self.reject(request, 'requires an idle printer')
+            self.idle()
+        stats.state = 'standby'
+        self.run(request)
+        old = self.button('Yes / Start')
+        self.run(self.button('No / Back'))
+        self.reject(old, 'No current menu view')
+        self.idle()
+
+        for tool in (0, 1):
+            name = 'T%d' % tool
+            self.sources.set(name, 'EXTERNAL')
+            self.board.material_service.profiles[name] = {'load_temp': 210., 'unload_temp': 210.}
+            for action, operation in (('LOAD', 'AUTO'), ('UNLOAD', 'UNLOAD')):
+                self.device.a = 1
+                self.board.temperatures[tool] = 25.
+                self.run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=CASSETTE ACTION=%s' % (name, action))
+                self.idle()
+                if tool == 0:
+                    self.run(self.button('Yes / Start'))
+                else:
+                    self.press('Yes / Start')
+                context = self.board.load_test_context
+                factory = context['factory']
+                assert context['tool'] == tool and factory['operation'] == operation
+                for _ in range(2000):
+                    self.tick()
+                    assert self.board.load_test_context is context, self.board.load_test_last
+                    if factory.get('material_prompt') is not None:
+                        break
+                else:
+                    raise AssertionError('Cassette did not reach its manual prompt')
+                if tool == 0:
+                    self.run(self.button('Finish / heaters off'))
+                else:
+                    self.press('Finish / heaters off')
+                self.until(None)
+                assert self.board.load_test_last['phase'] == 'done'
+                assert self.sources.values[name] == 'CASSETTE'
+                self.idle()
+            self.reject('INVENTURE_UNLOAD_SPOOL TOOL=%s TEMP=210' % name, 'selected source is a cassette')
+
+            self.sources.set(name, 'EXTERNAL')
+            self.board.temperatures[tool] = 25.
+            self.run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=EXTERNAL ACTION=UNLOAD' % name)
+            assert self.menu.view.title == name+' Unload from spool'
+            self.idle()
+            self.enabled = int(tool == 0)
+            if tool == 0:
+                self.run(self.button('Unload at 210 C'))
+            else:
+                self.run(self.button('Back'))
+                self.run('INVENTURE_MATERIAL_MENU')
+                for label in ('Support', 'Unload from spool', 'Set temperature', '210 C'):
+                    self.press(label)
+            start = len(self.device.packets)
+            context = self.until('RETRACTED')
+            f = context['factory']
+            assert f['phase'] == 'SPOOL_RETRACT' and f['operation'] == 'SPOOL_UNLOAD'
+            retract = [row for row in self.device.packets[start:] if row[:2] == ('motion', 1) and row[6]]
+            assert len(retract) == 1 and retract[0][2:8] == (8*(1-tool), 0, 0, 0, 96000, 2878)
+            assert f['mode'] == 0 and not self.device.running
+            if tool == 0:
+                self.tick()
+                self.run(self.button('Stop retracting'))
+            self.until('FINISH')
+            assert f['motion_legs']['spool_retract']['reason'] == ('operator_stop' if tool == 0 else 'completed')
+            assert not self.device.output(6+tool)['duty']
+            if tool == 0:
+                self.doors = 1
+                self.reject(self.button('Filament removed'), 'Close the front door')
+                self.doors = 3
+                self.run(self.button('Filament removed'))
+            else:
+                self.press('Filament removed')
+            result = self.until(None)
+            assert result['phase'] == 'done' and result['removal_confirmed_by_operator']
+            assert result['operation'] == 'UNLOAD' and self.sources.values[name] == 'EXTERNAL'
+            assert -100. <= result['nominal_e_mm'] < 0.
+            self.idle()
+            self.enabled = 0
+        print('PASS all eight Tool entries, both cassette programs, spool retract direction and manual removal')
+
     def verify_menu_telemetry(self):
         self.board.temperatures[0] = 25.
         self.run('INVENTURE_LOAD_TEST ACTION=HEAT TOOL=T0 TARGET=210')
@@ -257,6 +352,7 @@ if __name__ == '__main__':
         replay = SpoolReplay(Path(temp)/'inventure_jam_sources.json')
         try:
             replay.exercise()
+            replay.verify_tool_buttons()
             replay.verify_menu_telemetry()
         finally:
             executor = replay.printer.lookup_object('aio_executor', None)

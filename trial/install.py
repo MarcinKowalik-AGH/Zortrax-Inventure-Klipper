@@ -68,7 +68,7 @@ def validate_offline(python, target, config, directory):
     checks = (
         ('validate.py', 'R30 configuration and tool bindings'),
         ('replay.py', 'Print start, cassette transport and fault handling (simulation)'),
-        ('replay_spool.py', 'Spool loading, OLED and interlocks (simulation)'),
+        ('replay_spool.py', 'Tool card, cassette/spool service and interlocks (simulation)'),
         ('replay_oled.py', 'OLED menu, UART budget, sleep and Fluidd preview (simulation)'),
         ('replay_panel.py', 'M300 panel controls, procedure colors and LED errors (simulation)'),
     )
@@ -90,7 +90,7 @@ def validate_offline(python, target, config, directory):
     print('Offline validation log '+str(log_path), flush=True)
 
 
-def install(apply, restore):
+def install(apply, restore, fluidd_zip=None, fluidd_root=None):
     live = base.discover()
     host, config = live['host'], live['config']
     base_host = Path.home()/'klipper-inventure-r38.6'
@@ -117,6 +117,11 @@ def install(apply, restore):
 
     directory = installations/datetime.now(timezone.utc).strftime('model-%Y%m%dT%H%M%S%f')
     directory.mkdir(parents=True)
+    web_source = web_root = None
+    if fluidd_zip is not None:
+        web_root = base.fluidd_web.web_root(fluidd_root)
+        web_source = base.fluidd_web.release_bundle(
+            directory, fluidd_zip, tag=base.fluidd_web.R30_TOOL_TAG, asset=base.fluidd_web.R30_TOOL_ASSET)
     updates = {}
     if restore:
         if not trial_active:
@@ -181,7 +186,7 @@ def install(apply, restore):
         print('Offline validation passed. Use --apply to activate.')
         return
     subprocess.run(['sudo','-v'],check=True)
-    transaction = base.InstallTransaction(directory,updates,unit,False,None)
+    transaction = base.InstallTransaction(directory,updates,unit,False,web_root)
     base.require_mcu(base.idle_mcu())
     if base.discover()['pid'] != live['pid']:
         raise ValueError('Klipper restarted while staging')
@@ -199,13 +204,20 @@ def install(apply, restore):
             commands = help_data.get('help', help_data)
             if not {'PRINT_START', 'PRINT_END', 'INVENTURE_MODEL_FEED_STATUS',
                     'INVENTURE_LOAD_SPOOL', 'INVENTURE_SPOOL_LOAD',
+                    'INVENTURE_UNLOAD_SPOOL', 'INVENTURE_TOOL_MATERIAL',
                     'INVENTURE_LED_BRIGHTNESS', 'INVENTURE_LIGHT_STATUS'} <= commands.keys():
-                raise ValueError('Ready host did not register the Inventure print, spool and lighting controls')
+                raise ValueError('Ready host did not register the Inventure print, filament and lighting controls')
+        if web_source is not None:
+            transaction.web_previous = base.fluidd_web.activate(web_source, web_root, base.fluidd_web.R30_TOOL_TAG)
+            if not base.fluidd_web.same_build(web_source, web_root):
+                raise ValueError('Installed Fluidd Tool build did not verify')
     except BaseException:
         errors = transaction.rollback()
         if errors:
             raise RuntimeError('Rollback needs attention: '+str(errors))
         raise
+    if web_source is not None:
+        print('Fluidd Tool:', web_root)
     print('Ready:',main)
 
 def check_trial_heaters():
@@ -217,10 +229,14 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apply',action='store_true')
     parser.add_argument('--restore',action='store_true')
+    parser.add_argument('--fluidd-zip', type=Path, help='R30 Tool web package with adjacent SHA256SUMS')
+    parser.add_argument('--fluidd-root', type=Path, help='Existing nginx Fluidd root when there are multiple sites')
     args = parser.parse_args()
+    if args.fluidd_zip is not None and args.restore:
+        parser.error('--fluidd-zip installs the Tool card and cannot be combined with --restore')
     with ExitStack() as stack:
         lock = stack.enter_context((Path.home()/'.inventure-model-install.lock').open('a'))
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         stack.enter_context(base.bootstrap.procedure_profile('operator-home-r24'))
         stack.enter_context(base.bootstrap.xy_step_timers('r30'))
-        install(args.apply,args.restore)
+        install(args.apply, args.restore, args.fluidd_zip, args.fluidd_root)

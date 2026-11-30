@@ -18,6 +18,8 @@ from zipfile import ZipFile
 _release = json.loads((Path(__file__).resolve().parent/'orange_pi/RELEASE.json').read_text())
 TAG = _release['fluidd_dashboard']['web_build_tag']
 ASSET = _release['fluidd_dashboard']['web_package']
+R30_TOOL_TAG = 'inventure-r30-tool-material'
+R30_TOOL_ASSET = 'INVENTURE_FLUIDD_WEB_R30_TOOL.zip'
 RELEASE = ('https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/releases/download/'
            + _release['nozzle_pad_calibration']['release_tag'] + '/')
 MARKER = '.inventure-fluidd-build'
@@ -59,7 +61,7 @@ def web_root(override=None):
     return paths.pop()
 
 
-def release_bundle(directory, local=None):
+def release_bundle(directory, local=None, *, tag=TAG, asset=ASSET):
     def read(name):
         if local is not None:
             return (local.parent/name).read_bytes()
@@ -67,15 +69,15 @@ def release_bundle(directory, local=None):
             return response.read()
     listing = read('SHA256SUMS').decode('ascii')
     records = [line.split() for line in listing.splitlines()]
-    expected = [sha for sha, name in records if name == ASSET]
-    data = local.read_bytes() if local is not None else read(ASSET)
+    expected = [sha for sha, name in records if name == asset]
+    data = local.read_bytes() if local is not None else read(asset)
     if expected != [hashlib.sha256(data).hexdigest()]:
         raise ValueError('Fluidd release ZIP checksum does not match SHA256SUMS')
-    archive = directory/ASSET
+    archive = directory/asset
     archive.write_bytes(data)
     with ZipFile(archive) as bundle:
         names = bundle.namelist()
-        if len(set(names)) != len(names) or bundle.read(MARKER).decode().strip() != TAG:
+        if len(set(names)) != len(names) or bundle.read(MARKER).decode().strip() != tag:
             raise ValueError('Unexpected Inventure Fluidd package')
         if not {'index.html', 'sw.js', 'manifest.webmanifest'}.issubset(names):
             raise ValueError('Incomplete Inventure Fluidd package')
@@ -101,9 +103,9 @@ def exchange(first, second):
         raise OSError(err, os.strerror(err))
 
 
-def deploy(source, root):
+def deploy(source, root, tag=TAG):
     """Run against a dedicated Fluidd root, retaining custom files and a complete backup."""
-    if not is_fluidd(root) or not is_fluidd(source) or (source/MARKER).read_text().strip() != TAG:
+    if not is_fluidd(root) or not is_fluidd(source) or (source/MARKER).read_text().strip() != tag:
         raise ValueError('Fluidd source or destination identity changed')
     descriptor = os.open(root.parent, os.O_RDONLY)
     try:
@@ -136,15 +138,15 @@ def deploy(source, root):
         os.close(descriptor)
 
 
-def activate(source, root):
-    cmd = [sys.executable, str(Path(__file__).resolve()), 'deploy', str(source), str(root)]
+def activate(source, root, tag=TAG):
+    cmd = [sys.executable, str(Path(__file__).resolve()), 'deploy', str(source), str(root), tag]
     if os.geteuid() != 0:
         cmd = ['sudo', '--'] + cmd
     return json.loads(subprocess.check_output(cmd, text=True))['previous']
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 4 or sys.argv[1] != 'deploy':
+    if len(sys.argv) not in (4, 5) or sys.argv[1] != 'deploy':
         raise SystemExit('Use install-orange-pi.py --configure-fluidd')
-    previous = deploy(Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve())
+    previous = deploy(Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve(), *sys.argv[4:])
     print(json.dumps({'previous': str(previous) if previous else None}))

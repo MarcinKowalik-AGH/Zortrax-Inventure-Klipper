@@ -39,7 +39,20 @@ W ostatnim logu próbki dual Klipper doszedł do `T1` i wrócił na `T0`. Zatrzy
 
 Zapis poziomowania podaje 138,310 mm od zwolnionej krańcówki PE12. Najnowsze Home podaje 139,277 mm od jej zadziałania. Zapisany odstęp pomiędzy tymi odniesieniami to 829 kroków, czyli około 1,034 mm. Po zrównaniu odniesień różnica wynosi około 0,067 mm. Ta arytmetyka nie jest pomiarem szczeliny na ścieżce druku.
 
-## Ręczne ładowanie ze szpuli
+## Filament w karcie Tool
+
+Fluidd domyślnie tworzy przyciski `T0` i `T1` z poleceń zmiany dyszy. W wersji R30 karta **Tool** pokazuje dla każdej dyszy dwa wiersze, **Cassette** i **Manual spool**, z przyciskami **Load** i **Unload**. Z pliku Orca Klipper wykonuje `PRINT_START` i kolejne polecenia zmiany dyszy `T0` oraz `T1`.
+
+| Wiersz | Load | Unload |
+| --- | --- | --- |
+| **Cassette** | Potwierdza wybraną dyszę i temperaturę, po czym uruchamia istniejące ładowanie L1–L4. Po sukcesie zapisuje dla tej dyszy źródło kasetowe. | Otwiera potwierdzenie i uruchamia wyładunek U0–U3. |
+| **Manual spool** | Otwiera katalog materiałów dla wybranej dyszy. Potwierdź temperaturę, a potem wypływ filamentu. | Otwiera ustawienie temperatury i cofa E o maksymalnie 100 mm. Potwierdź ręczne wyjęcie filamentu. |
+
+W trybie kasetowym po wykonaniu automatycznej sekwencji użyj **Finish / heaters off** w Fluidd albo na OLED. Jeżeli potrzebujesz dodatkowego ruchu, dostępne są porcje **Feed 5 mm** i **Retract 5 mm**. W trakcie druku i pauzy polecenia serwisowe są blokowane. Po anulowaniu potwierdzenie z poprzedniego okna traci ważność.
+
+Do instalacji karty Tool rozpakuj paczkę `INVENTURE_R30_TOOL_FLUIDD.zip` z plikiem `INVENTURE_FLUIDD_WEB_R30_TOOL.zip` i sąsiednim `SHA256SUMS`. Z aktualnej wersji gałęzi R30 uruchom na bezczynnej drukarce `python3 trial/install.py --apply --fluidd-zip ŚCIEŻKA_DO_ZIP`. Gdy na hoście jest kilka witryn Fluidd, podaj właściwy katalog przez `--fluidd-root`. Odśwież stronę po wyświetleniu **Ready**. Pakiet używa bieżącego MCU R30 zgodnego z instalacją PANEL2.
+
+## Ręczna obsługa szpuli
 
 Wybierz **Material → Model/Support → Load the model/support material → Load from spool → Select material** na OLED. W Fluidd to samo menu otwiera `INVENTURE_MATERIAL_MENU`. Dla PLA ze szpuli wybierz **External** dla T0 lub **External Support** dla T1 i ustaw 210°C. Menu pokazuje temperaturę zapisaną dla danego toru albo 210°C dla materiału dowolnego. **Set temperature** pozwala ustawić temperaturę konkretnego filamentu. Makro konsoli przyjmuje ją wprost.
 
@@ -50,6 +63,8 @@ INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210
 Dla drugiego toru wykonaj `INVENTURE_LOAD_SPOOL TOOL=T1 TEMP=210` po zakończeniu T0. Gdy pojawi się **Loading material**, poprowadź filament przez prowadnicę do ekstrudera. Po zobaczeniu wypływu naciśnij środkowy przycisk OLED na **Filament is flowing** albo wybierz ten przycisk w Fluidd. Po zatrzymaniu E pojawia się **Hot nozzle**. Usuń wytłoczony materiał, zamknij drzwi i pokrywę i potwierdź **Material removed**. Po powrocie głowicy nad kosz host zapamiętuje źródło `EXTERNAL` dla wybranego toru. `INVENTURE_SPOOL_LOAD ACTION=STATUS` pokazuje bieżącą fazę, identyfikator sesji i wysłane kroki E przeliczone na nominalną długość. Przycisk **Cancel** zatrzymuje procedurę i wyłącza grzanie.
 
 Sekwencję oparto na r0323 `0x08014800` i `0x080149B0`. Po przygotowaniu pozycji, wyborze dyszy i nagrzaniu używa punktu przedniego 12 dla T0 lub 13 dla T1, przeliczonego do istniejącej ramy SERVICE. W trakcie podania pracuje tylko E z prędkością około 3 mm/s i limitem 250 mm. Wyczerpanie limitu bez potwierdzenia wypływu kończy sesję błędem. Trasa powrotna prowadzi przez punkt boczny 10 dla T0 lub 9 dla T1, a potem nad kosz. Przy włączonej globalnej blokadzie drzwi dostęp do usunięcia resztki następuje po potwierdzonym wyłączeniu grzania i napędów oraz zwolnieniu zamków. Po zamknięciu drukarka ponownie bazuje osie przed przejazdem nad kosz. [Instrukcja montażu szpuli](https://support.zortrax.com/spool-holder-installation/)
+
+Wyładunek korzysta z tej samej trasy serwisowej. Osobna ścieżka r0323 zaczyna się pod `0x080148DC` i używa cofania E z limitem 100 mm. W karcie Tool lub na OLED pod **Material → Model/Support → Unload from spool** wybierz temperaturę materiału. Gdy filament się cofnie, wybierz **Stop retracting** albo poczekaj na koniec odcinka. Następnie wyjmij filament, zamknij drukarkę i wybierz **Filament removed**. W konsoli polecenie `INVENTURE_UNLOAD_SPOOL TOOL=T0 TEMP=210` rozpoczyna tę samą sekwencję dla PLA przy 210°C.
 
 Model odpowiedzi MCU w `replay_spool.py` sprawdza oba tory przez zainstalowany Klipper. Odtwarza komendy z Fluidd i wybór na wyrenderowanym OLED, oba przyciski potwierdzenia, kierunek E, wyłączone podajniki kaset, zapis źródła po ukończeniu i odmowę ruchu przy blokadzie drzwi. Wstrzyknięte scenariusze obejmują anulowanie, limit drogi, utratę grzania, upływ czasu oczekiwania i użycie przycisku ze starej sesji. Wypływ filamentu i dojazd do punktów z przodu wymagają próby na drukarce.
 

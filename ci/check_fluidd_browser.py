@@ -20,12 +20,68 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
-def check(dist):
+def check_tool_card(page, dashboard):
+    page.evaluate('''async url => {
+      const app = document.querySelector('#app').__vue__.$root
+      const {ToolheadCard} = (await import(url)).default.options.components
+      window.toolCommands = []
+      window.availableTools = service => {
+        const commands = {T0:{help:'Select T0'}, T1:{help:'Select T1'}}
+        if (service) commands.INVENTURE_TOOL_MATERIAL = {help:'Open filament service'}
+        notify('gcode', {commands})
+      }
+      const send = app.$socket.emit.bind(app.$socket)
+      app.$socket.emit = (method, options) => {
+        if (method !== 'printer.gcode.script') return send(method, options)
+        toolCommands.push(options.params.script)
+        return Promise.resolve('ok')
+      }
+      notify('print_stats', {state:'standby'})
+      notify('idle_timeout', {state:'Idle'})
+      availableTools(true)
+      const card = new ToolheadCard({parent:app})
+      card.$mount()
+      const section = document.createElement('article')
+      section.id = 'test-tool'
+      section.style.cssText = 'position:relative;z-index:20001;width:620px;background:#28292a'
+      section.appendChild(card.$el)
+      document.body.prepend(section)
+    }''', dashboard)
+    tool = page.locator('#test-tool')
+    controls = tool.get_by_role('region', name='Inventure filament')
+    expect(controls.get_by_role('button')).to_have_count(8)
+    expect(tool.get_by_role('button', name='T0', exact=True)).to_have_count(0)
+    expect(tool.get_by_role('button', name='T1', exact=True)).to_have_count(0)
+    commands = []
+    for nozzle in ('T0', 'T1'):
+        for label, source in (('Cassette', 'CASSETTE'), ('Manual spool', 'EXTERNAL')):
+            for action in ('Load', 'Unload'):
+                controls.get_by_role('button', name=f'{nozzle} {label} {action}', exact=True).click()
+                commands.append(f'INVENTURE_TOOL_MATERIAL TOOL={nozzle} SOURCE={source} ACTION={action.upper()}')
+    assert page.evaluate('toolCommands') == commands
+    for state in ('printing', 'paused'):
+        page.evaluate("state => notify('print_stats', {state})", state)
+        expect(controls.locator('button:disabled')).to_have_count(8)
+    page.evaluate("notify('print_stats', {state:'standby'})")
+    tool.evaluate("el => el.style.width = '290px'")
+    assert controls.evaluate('''el => {
+      const [first, second] = [...el.children].map(e => e.getBoundingClientRect())
+      return first.bottom <= second.top && [...el.querySelectorAll('button')].every(
+        b => b.getBoundingClientRect().right <= el.getBoundingClientRect().right)
+    }''')
+    page.evaluate('availableTools(false)')
+    expect(controls).to_have_count(0)
+    for nozzle in ('T0', 'T1'):
+        expect(tool.get_by_role('button', name=nozzle, exact=True)).to_be_visible()
+    print('PASS compiled Tool card: eight literal service commands, print lockout, narrow layout and stock fallback')
+
+
+def check(dist, chromium=None):
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=dist))
     Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as pw:
-            chrome = shutil.which('chromium') or shutil.which('google-chrome')
+            chrome = chromium or shutil.which('chromium') or shutil.which('google-chrome')
             browser = pw.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
             page = browser.new_page(service_workers='block', viewport={'width': 1440, 'height': 1050}, locale='pl-PL')
             page.route_web_socket('**/websocket', lambda ws: None)
@@ -193,6 +249,7 @@ def check(dist):
             expect(level).to_contain_text('Center deviation 0.031 mm')
             page.evaluate("notify('inventure_chamber chamber',{temperature:null,left:null,sensors_valid:false})")
             expect(row.locator('.temp-actual')).to_have_text('-')
+            check_tool_card(page, dashboard)
             browser.close()
             print('PASS compiled Fluidd: Thermal card order, both nozzles and chamber, target, centered pixels, zoom toolbar, live navigation before subscription, cancel, sleep, offline, Inventure five-pad Tune view and configured home control')
     finally:
@@ -203,4 +260,6 @@ def check(dist):
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('dist', type=Path)
-    check(p.parse_args().dist.resolve())
+    p.add_argument('--chromium', type=Path, help='Chromium executable when not on the default search path')
+    args = p.parse_args()
+    check(args.dist.resolve(), args.chromium)

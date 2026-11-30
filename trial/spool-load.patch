@@ -5,10 +5,10 @@
                  'cleaning_done')}
              result['stage']='factory_cartridge_load' if f['operation']=='AUTO' else 'factory_procedure'
 +            if 'spool_run' in f:
-+                result['stage'] = 'manual_spool_load'
++                result['stage'] = 'manual_spool_unload' if f['spool_run']['unload'] else 'manual_spool_load'
 +                result['spool_load'] = self.spool_load.status(context, phase or 'running', reason)
 +                result['flow_confirmed_by_operator'] = f['spool_run']['flow']
-+                result['load_completed'] = phase == 'done'
++                result['load_completed'] = phase == 'done' and not f['spool_run']['unload']
 +                if phase in ('done', 'stopped', 'failed'):
 +                    self.spool_load.last = result['spool_load']
              if 'z_home_settings' in f:
@@ -45,7 +45,7 @@
                          retract_mm=native_homing.get('retract_mm', 0.))
 +                elif spool_run is not None:
 +                    from .inventure_spool_load import program as spool_program
-+                    program = spool_program(FactoryProgram(p, 'MANUAL'))
++                    program = spool_program(FactoryProgram(p, 'MANUAL'), unload=spool_run['unload'])
                  else:
                      program=FactoryProgram(p, operation).run(
                          operation, interactive=interactive, cassette_jog=cassette_jog)
@@ -63,7 +63,7 @@
          elif kind=='retract_until_a':
              ok=not snap['a'];stop=ok or now-m['start']>=a['timeout_s']
 +        elif kind=='spool_feed':
-+            ok = stop = f['spool_run']['flow']
++            ok = stop = f['spool_run']['flow'] or f['spool_run']['retracted']
          if stop and row['active']:
              row=self._motion_query(2,owner=context);self._factory_account(context,row)
          if row['active']:
@@ -76,12 +76,14 @@
          if kind.startswith('level_') and 'platform_level_run' in f:
              from .inventure_leveling_transport import factory_action
              return factory_action(self,context,action)
-@@ -4712,16 +4729,21 @@
+@@ -4712,16 +4729,23 @@
                  if ([row['owner'],row['run'],row['token']] != args or row['reject']
                          or row['mode'] != 1 or row['enabled'] != 1):
                      raise ValueError('MCU did not preserve the XY reference during native handoff')
 +            if 'spool_run' in f:
 +                self.spool_load.complete(context)
++            elif f.get('menu_cassette_load') and action.get('terminal') in ('L1', 'L4'):
++                self.filament_jam.monitor.set_source('T%d' % context['tool'], 'CASSETTE')
              f['result']=dict(action);f['cleaning_done']=bool(action.get('cleaning_done'))
              self._load_test_cancel('factory_load_completed' if f['operation']=='AUTO'
                  else 'factory_procedure_completed',phase='done')
@@ -111,7 +113,16 @@
          self._close_menu_dialog()
          self.menu_dialog_requested = False
          self.stopped=True;self.view=None;self.active=None;self.last_native_key=None;self.fan_session=None
-@@ -658,6 +661,9 @@
+@@ -588,6 +591,8 @@
+             tool=int(action=='spool_catalog_support');catalog=SUPPORT_MATERIALS if tool else MODEL_MATERIALS
+             return self._set_view('choice','Support spool' if tool else 'Model spool',
+                 [('Back',('close',{}))]+[(label,('request',dict(action='spool_load',tool=tool,material_id=i))) for i,label in catalog])
++        if action in ('spool_unload_t0', 'spool_unload_t1'):
++            return self.board.spool_load.menu_unload(self, int(action[-1]))
+         if action in ('maintenance_t0','maintenance_t1'):
+             tool=int(action.endswith('1'))
+             return self._set_view('choice','Hotend T%d'%tool,[('Back',('close',{}))]+[
+@@ -658,6 +663,9 @@
          elif action=='spool_load':
              if type(params.get('tool')) is not int or params.get('material_id') not in dict(SUPPORT_MATERIALS if params.get('tool') else MODEL_MATERIALS):
                  raise MenuError('Choose a material from the current spool catalogue')
@@ -121,7 +132,22 @@
              if not (self._enabled('inventure_materials') and self._enabled('inventure_filament')):
                  tool = 'T%d' % params['tool']
                  if 'factory_session' not in self.board.commands or not self.board._factory_motion_available(params['tool']):
-@@ -914,6 +920,8 @@
+@@ -769,10 +777,14 @@
+         operation,tool=SERVICE_ACTIONS[action]
+         args=dict(ACTION=operation,TOOL='T%d'%tool);args.update(params)
+         if args['TOOL']!='T%d'%tool:raise MenuError('Menu tool differs from the requested procedure')
++        if operation == 'UNLOAD' and self.board.filament_jam.monitor.source(args['TOOL']) == 'EXTERNAL':
++            raise MenuError('The selected source is an external spool. Use Unload from spool for this tool.')
+         if action.startswith('manual_unload_'):args['MANUAL_DIR']='UNLOAD'
+         self._call(self.board,'cmd_procedure',**args)
+         context=self.board.load_test_context
+         if context is None:raise MenuError('Service did not establish a running owner')
++        if operation == 'AUTO':
++            context['factory']['menu_cassette_load'] = True
+         self.active=dict(backend='service',object=context,action=action)
+
+     def _execute(self,action,params):
+@@ -914,6 +926,8 @@
          options=[('Stop / cancel',('cancel_request',{}))];phase='running';detail={}
          if backend=='service':
              ctx=getattr(self.board,'load_test_context',None)
@@ -130,7 +156,7 @@
              if ctx is not obj:
                  self.active=None;self.last=self.board.load_test_last
                  return self._info('Procedure ended',self.last.get('reason',self.last.get('phase','ended')),result=self.last)
-@@ -1095,7 +1103,12 @@
+@@ -1095,7 +1109,12 @@
          self.active=None;self.view=None;self.last_native_key=None
          if not owned:return self._info('Owner changed','Previous procedure no longer owns these resources')
          if backend=='service':
@@ -144,28 +170,26 @@
          elif backend=='jam':
              detail = self._jam_status()
              self._call(obj, 'cmd', ACTION='CANCEL', RUN_ID=active['run_id'], PROMPT_ID=detail['prompt_id'])
-@@ -1110,6 +1123,20 @@
+@@ -1110,6 +1129,18 @@
          self._info('Operation cancelled','Current owner stopped; no recovery movement requested')
 
      def _dispatch_choice(self,verb,args):
 +        if verb == 'spool_temperature':
-+            maximum = int(self.board.nozzle_service_target_max)
-+            options = [('Back', ('request', dict(action='spool_load', tool=args['tool'], material_id=args['material'])))]
-+            options.extend(('%d C' % temp, ('spool_start', dict(TOOL=args['TOOL'], TEMP=temp)))
-+                           for temp in range(180, maximum + 1, 5))
-+            return self._set_view('choice', args['TOOL']+' Spool temperature', options,
-+                                  data=dict(action='spool_load'))
++            return self.board.spool_load.menu_temperature(
++                self, args['tool'], unload=args.get('unload', False), material=args.get('material'))
 +        if verb == 'spool_start':
-+            self.gcode.run_script_from_command('INVENTURE_LOAD_SPOOL TOOL={TOOL} TEMP={TEMP}'.format(**args))
++            command = 'INVENTURE_UNLOAD_SPOOL' if args.get('unload') else 'INVENTURE_LOAD_SPOOL'
++            self.gcode.run_script_from_command(command + ' TOOL={TOOL} TEMP={TEMP}'.format(**args))
 +            context = self.board.load_test_context
 +            if context is None or not (context.get('factory') or {}).get('spool_run'):
 +                raise MenuError('The spool procedure did not start')
-+            self.active = dict(backend='service', object=context, action='spool_load')
++            self.active = dict(backend='service', object=context,
++                               action='spool_unload' if args.get('unload') else 'spool_load')
 +            return self._running_view()
          if verb == 'operator_page':
              oled=self._obj('inventure_oled')
              oled.oem_menu.open_page(args['page'])
-@@ -1261,6 +1288,8 @@
+@@ -1261,6 +1292,8 @@
          elif verb=='material' and backend=='service':
              if self.board.load_test_context is not obj:raise MenuError('Cassette procedure changed')
              self.board.material_service.command(Command(self, **args))
@@ -174,7 +198,7 @@
          elif verb=='jog' and backend=='service':
              if self.board.load_test_context is not obj:raise MenuError('Heated service owner changed')
              self._call(self.board,'cmd_load_test',ACTION='JOG',STEPS=19200,
-@@ -1365,6 +1394,14 @@
+@@ -1365,6 +1398,15 @@
          try:
              filament=self._obj('inventure_filament')
              ctx=getattr(self.board,'load_test_context',None)
@@ -183,9 +207,27 @@
 +                spool.fluidd(self, ctx)
 +                if ((ctx or {}).get('factory') or {}).get('spool_run') and not self.executing:
 +                    if self.active is None or self.active['object'] is not ctx:
-+                        self.active = dict(backend='service', object=ctx, action='spool_load')
++                        self.active = dict(backend='service', object=ctx,
++                                           action=ctx['factory']['operation'].lower())
 +                        self.view = None
 +                        self.last_native_key = None
              xy=self._xy_status()
              platform = self._platform_status()
              jam = self._jam_status()
+--- a/klippy/extras/inventure_oem_menu.py
++++ b/klippy/extras/inventure_oem_menu.py
+@@ -79,10 +79,12 @@
+    Item('Filament recovery',action='filament_jam')]),
+  'model_material':('Model','material',[
+    Item('Unload the model material',action='unload_t0'),
+-   Item('Load the model material','load_model')]),
++   Item('Load the model material','load_model'),
++   Item('Unload from spool',action='spool_unload_t0',icon='spool')]),
+  'support_material':('Support','material',[
+    Item('Unload the support material',action='unload_t1'),
+-   Item('Load the support material','load_support')]),
++   Item('Load the support material','load_support'),
++   Item('Unload from spool',action='spool_unload_t1',icon='spool')]),
+  'load_model':('Load model material','material',[
+    Item('Load from cartridge',action='load_cartridge_t0'),
+    Item('Load from spool','spool_model',icon='spool')]),
