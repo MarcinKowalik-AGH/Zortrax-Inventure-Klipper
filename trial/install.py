@@ -2,6 +2,7 @@
 import argparse
 from contextlib import ExitStack
 from datetime import datetime, timezone
+from hashlib import sha256
 import fcntl
 import importlib.util
 from pathlib import Path
@@ -12,6 +13,10 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 DISPLAY_CFG = 'inventure_display.cfg'
+CUBE_HASHES = (
+    '79ed7a05fade66212e87a0c6a52459120913564948647bc7a98f5a9f32503c7c',
+    '3474dea87eddc43f917ebf44598f08cc29ae3de52d7fa82fd190690e5005564b',
+)
 spec = importlib.util.spec_from_file_location('r30_installer', ROOT/'install-new-host.py')
 base = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
@@ -62,6 +67,25 @@ def stock_display_update(config, originals):
             return text.replace('timer_policy = inventure', 'timer_policy = minutes').replace(
                 'timer_policy: inventure', 'timer_policy: minutes')
     return None
+
+
+def model_files(gcodes):
+    updates = {}
+    files = [(Path('Inventure_R30_Pierwsza_Warstwa_T0.gcode'), None),
+             (Path('Inventure_R30_PLA_Dual.gcode'), None)]
+    files.extend((Path('R30')/('Inventure_R30_Kostka20_PLA_T%d.gcode' % tool), expected)
+                 for tool, expected in enumerate(CUBE_HASHES))
+    for relative, expected in files:
+        path = gcodes/relative
+        body = (HERE/relative.name).read_bytes()
+        if expected and sha256(body).hexdigest() != expected:
+            raise ValueError('Cube SHA-256 mismatch: '+relative.name)
+        before = base.regular_bytes(path)
+        if before not in (None, body):
+            raise ValueError('Existing G-code differs: '+str(path))
+        if before is None:
+            updates[path] = (None, body)
+    return updates
 
 
 def validate_offline(python, target, config, directory):
@@ -142,7 +166,8 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
                        'inventure_lighting.py', 'inventure_platform.py'):
             shutil.copyfile(HERE/module, target/'klippy/extras'/module)
         for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
-                      'panel-controls.patch', 'print-pause.patch', 'platform-down.patch', 'platform-keys.patch', 'platform-continuous.patch'):
+                      'panel-controls.patch', 'print-pause.patch', 'runout-sd.patch',
+                      'platform-down.patch', 'platform-keys.patch', 'platform-continuous.patch'):
             subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                            cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')
@@ -173,15 +198,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
             raise ValueError('Missing pad record')
         (stage/pad.name).write_bytes(originals[pad])
         validate_offline(live['argv'][0], target, stage/main.name, directory)
-        gcodes = config.parent.parent/'gcodes'
-        for name in ('Inventure_R30_Pierwsza_Warstwa_T0.gcode', 'Inventure_R30_PLA_Dual.gcode'):
-            gfile = gcodes/name
-            body = (HERE/name).read_bytes()
-            before = base.regular_bytes(gfile)
-            if before not in (None, body):
-                raise ValueError('Existing G-code differs: '+name)
-            if before is None:
-                updates[gfile] = (None, body)
+        updates.update(model_files(config.parent.parent/'gcodes'))
         argv = list(live['argv'])
         argv[live['script_index']:live['script_index']+2] = [str(target/'klippy/klippy.py'),str(main)]
         unit = base.unit_text(argv, target)

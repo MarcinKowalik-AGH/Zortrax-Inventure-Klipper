@@ -1,0 +1,24 @@
+--- a/klippy/extras/virtual_sdcard.py
++++ b/klippy/extras/virtual_sdcard.py
+@@ -248,6 +248,7 @@
+             return self.reactor.NEVER
+         self.print_stats.note_start()
+         gcode_mutex = self.gcode.get_mutex()
++        before_line = getattr(self, "before_r30_line", None)
+         partial_input = ""
+         lines = []
+         error_message = None
+@@ -285,7 +286,12 @@
+                 next_file_position = self.file_position + len(line) + 1
+             self.next_file_position = next_file_position
+             try:
+-                self.gcode.run_script(line)
++                with gcode_mutex:
++                    if before_line is not None and before_line(line):
++                        # Keep the cursor at the first command not yet issued.
++                        self.next_file_position = self.file_position
++                        break
++                    self.gcode.run_script_from_command(line)
+             except self.gcode.error as e:
+                 error_message = str(e)
+                 try:

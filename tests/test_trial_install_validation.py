@@ -15,6 +15,30 @@ installer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(installer)
 
 
+class InstalledCubeTests(unittest.TestCase):
+    def test_verified_cubes_have_separate_paths_and_install_idempotently(self):
+        with tempfile.TemporaryDirectory() as temp:
+            gcodes = Path(temp)
+            name = 'Inventure_R30_Kostka20_PLA_T0.gcode'
+            uploaded = gcodes/name
+            uploaded.write_bytes(b'')
+            updates = installer.model_files(gcodes)
+            self.assertNotIn(uploaded, updates)
+            for path, (old, data) in updates.items():
+                self.assertIsNone(old)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                installer.base.updater.atomic_config_write(path, data, create=True)
+            for tool, expected in enumerate(installer.CUBE_HASHES):
+                body = (gcodes/'R30'/name.replace('T0', 'T%d' % tool)).read_bytes()
+                self.assertEqual(installer.sha256(body).hexdigest(), expected)
+                self.assertEqual(len(body), 222670)
+            self.assertEqual(installer.model_files(gcodes), {})
+            self.assertEqual(uploaded.read_bytes(), b'')
+            (gcodes/'R30'/name).write_bytes(b'changed by operator')
+            with self.assertRaisesRegex(ValueError, 'Existing G-code differs'):
+                installer.model_files(gcodes)
+
+
 class OfflineValidationTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -29,6 +53,8 @@ class OfflineValidationTests(unittest.TestCase):
         (self.directory/'validate.py').write_text("print('configuration loaded')\n")
         (self.directory/'replay_spool.py').write_text("print('spool replay executed')\n")
         (self.directory/'replay_oled.py').write_text("print('OLED replay executed')\n")
+        (self.directory/'replay_platform.py').write_text("print('platform replay executed')\n")
+        (self.directory/'replay_panel.py').write_text("print('panel replay executed')\n")
 
     def run_validation(self):
         installer.validate_offline(sys.executable, self.directory/'runtime',
@@ -38,7 +64,7 @@ class OfflineValidationTests(unittest.TestCase):
         (self.directory/'replay.py').write_text(
             "import logging\nlogging.error('injected cassette fault')\nprint('PASS injected fault')\n")
         self.run_validation()
-        self.assertEqual(self.stdout.getvalue().count('PASS '), 4)
+        self.assertEqual(self.stdout.getvalue().count('PASS '), 6)
         self.assertNotIn('injected cassette fault', self.stdout.getvalue())
         self.assertEqual(self.stderr.getvalue(), '')
         self.assertIn(str(self.log), self.stdout.getvalue())

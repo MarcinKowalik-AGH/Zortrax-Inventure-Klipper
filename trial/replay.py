@@ -89,7 +89,8 @@ class CassetteIO:
         self.first_purge_seen |= before_first_wipe
 
 
-def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=(), paused=None):
+def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=(), paused=None,
+           filename='model.gcode', rejected=None):
     loop = reactor.Reactor()
     printer = klippy.Printer(loop,None,dict(config_file=str(config),debuginput=True,start_reason='startup',
                                             software_version='offline-model-replay'))
@@ -135,10 +136,12 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     messages = []
     gc.register_output_handler(messages.append)
     pending = io.now
+    runout = paused is not None and paused.startswith('runout_')
+    interrupted_at = None
     head.commanded_pos[:] = [80.,65.,5.,0.]
     head.flush_step_generation = lambda: None
     def move(pos,speed):
-        nonlocal pending
+        nonlocal pending, interrupted_at
         m = Move(head, head.get_position(), pos, speed)
         if m.move_d:
             moves.append((tuple(head.get_position()), tuple(pos)))
@@ -156,6 +159,17 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
         head.commanded_pos[:] = pos
         refresh()
         pending = max(io.now, pending) + m.min_move_t
+        if ((runout or failure == 'printing_monitor') and paused not in ('runout_end', 'runout_handoff')
+                and interrupted_at is None and t.bound_tool in t.first_path and m.axes_d[3] > 0
+                and pos[1] < 100 and any(m.axes_d[:2])):
+            interrupted_at = t.sd.get_file_position()
+            raw['t%d_a' % t.bound_tool] = 0
+            if paused != 'runout_inlet':
+                if failure == 'printing_monitor':
+                    b.inputs_received = io.now - 2.
+                t.jam.running = True
+                t.jam._tick(io.now)
+                assert mon.latched and (shutdown if failure == 'printing_monitor' else t.print_pause.pending_filament)
     head.move = move
     gm._handle_ready()
     mon = t.jam.monitor
@@ -204,6 +218,17 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     loop.pause = tick
 
     def drain():
+        nonlocal interrupted_at
+        if (paused in ('runout_end', 'runout_handoff') and interrupted_at is None and t.first_path
+                and t.phase == 'T0 printing' and t.sd.is_cmd_from_sd()):
+            boundary = 'PRINT_END\n' if paused == 'runout_end' else '\nT1\n'
+            cursor = print_file.index(boundary) + int(paused == 'runout_handoff')
+            if t.sd.file_position == cursor:
+                interrupted_at = cursor
+                raw['t0_a'] = 0
+                t.jam.running = True
+                t.jam._tick(io.now)
+                assert t.print_pause.pending_filament
         while io.now < pending and not shutdown:
             tick(min(pending, io.now + .05))
     head.wait_moves = drain
@@ -234,7 +259,8 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     try:
         if print_file is not None:
             with TemporaryDirectory(prefix='inventure-start-replay-') as temp:
-                test_file = Path(temp)/'model.gcode'
+                test_file = Path(temp)/filename
+                test_file.parent.mkdir(parents=True, exist_ok=True)
                 test_file.write_text(print_file)
                 t.sd.sdcard_dirname = temp
                 t.sd.executor = SimpleNamespace(submit=lambda func, *args, **kw: func(*args, **kw),
@@ -243,7 +269,19 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 loop.register_callback = lambda cb, **kw: background.append(cb)
                 if failure == 'missing_filament':
                     raw['t%d_a' % expected_tools[0]] = 0
-                gc.run_script_from_command('SDCARD_PRINT_FILE FILENAME=model.gcode')
+                start_command = 'SDCARD_PRINT_FILE FILENAME='+filename
+                if rejected:
+                    try:
+                        gc.run_script_from_command(start_command)
+                    except printer.command_error as exc:
+                        assert rejected in str(exc) and test_file.name in str(exc), str(exc)
+                    else:
+                        raise AssertionError('Invalid SD file started')
+                    assert stats.state == 'error' and rejected in stats.error_message
+                    assert not t.sd.is_active() and not background and not moves and not stages
+                    print('PASS SD file rejected before movement:', rejected)
+                    return
+                gc.run_script_from_command(start_command)
                 assert t.print_start.pending and not t.sd.is_active() and not stages
                 if failure == 'cancelled':
                     t.sd.do_cancel()
@@ -252,7 +290,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     print('PASS PRINT_START cancelled before movement')
                     return
                 background.pop()(io.now)
-                if failure:
+                if failure in ('missing_filament', 'load_refused'):
                     assert not t.sd.is_active() and stats.state == 'error' and not positions
                     expected = [('load', expected_load[0])] if failure == 'load_refused' else []
                     assert stages == expected
@@ -264,11 +302,18 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 before_print = [('load', tool) for tool in expected_load] + ['home']
                 assert stages == before_print and t.sd.is_active()
                 t.sd.work_handler(io.now)
+                if failure == 'printing_monitor':
+                    assert len(shutdown) == 1 and 'T1 MONITOR_ERROR' in shutdown[0], shutdown
+                    assert not t.print_pause.context and not t.print_pause.pending_filament
+                    print('PASS stale MCU input during deposition stops the job without recovery motion')
+                    return
                 print_heaters = {x[1] for x in stages[len(before_print):]}
                 if paused:
                     from replay_pause import exercise
+                    if runout:
+                        assert not shutdown and t.sd.file_position == interrupted_at
                     exercise(paused, t, raw, io, moves, messages, background)
-                    if paused == 'cancel':
+                    if paused in ('cancel', 'runout_cancel'):
                         assert stats.state == 'cancelled' and not t.sd.current_file and not shutdown
                         return
                     t.sd.work_handler(io.now)
@@ -279,6 +324,12 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 emitted = {tool for tool, pos, _, e in positions if pos[1] < 100 and e > 0}
                 assert emitted == set(expected_tools)
                 assert t.first_path == emitted
+                if filename.startswith('R30/'):
+                    paths = [(b[:3], round(b[3]-a[3], 5)) for a, b in moves
+                             if b[1] < 100 and b[3] > a[3] and b[:2] != a[:2]]
+                    assert len(paths) == 3586 and len({xyz[2] for xyz, e in paths}) == 100
+                    assert all(inverted == (tool == 0) for tool, pos, inverted, e in positions)
+                    return paths
                 print('PASS PRINT_START Fluidd file, selected tools %s, full cassette load %s' %
                       (expected_tools, expected_load))
             return
@@ -378,3 +429,24 @@ for pause_case, selected, filament_source in (
     job = ('PRINT_START TOOL=%d T%d_TEMP=210 LOAD=0\n' % (selected, selected)
            + middle + pause_command + '\nG1 Y57 E0.05 F600\nM400\nPRINT_END\n')
     replay(source=filament_source, print_file=job, expected_tools=(selected,), paused=pause_case)
+
+for selected, scenario, source in ((0, 'runout_inlet', 'EXTERNAL'), (1, 'runout_monitor', 'EXTERNAL'),
+                                   (0, 'runout_cassette', 'CASSETTE')):
+    name = 'Inventure_R30_Kostka20_PLA_T%d.gcode' % selected
+    args = dict(print_file=Path(__file__).with_name(name).read_text(), filename='R30/'+name,
+                expected_tools=(selected,), source=source)
+    baseline = replay(**args)
+    assert replay(paused=scenario, **args) == baseline
+    print('PASS', name, scenario, '100 layers and all 3586 depositing moves match the uninterrupted file')
+replay(print_file=first_layer, expected_tools=(0,), paused='runout_cancel')
+replay(print_file='PRINT_START TOOL=0 T0_TEMP=210\n'+test_pass+'PRINT_END\n',
+       expected_tools=(0,), paused='runout_end')
+replay(print_file='PRINT_START TOOL=0 T0_TEMP=210 T1_TEMP=210\n'+test_pass+'T1\n'+test_pass+'PRINT_END\n',
+       expected_tools=(0, 1), paused='runout_handoff')
+replay('printing_monitor', print_file='PRINT_START TOOL=1 T1_TEMP=210\n'+test_pass+'PRINT_END\n', expected_tools=(1,))
+
+for data, error in (('', 'No complete G-code'), ('; only a preview\n', 'No complete G-code'),
+                    ('G1 X50', 'No complete G-code'), ('404: Not Found', 'web response'),
+                    ('<html>GitHub</html>\n', 'web response'), ('G1 X50\n', 'missing PRINT_START'),
+                    (first_layer.replace('TOOL=0 T0_TEMP', 'TOOL=1 T1_TEMP'), 'different nozzle')):
+    replay(print_file=data, filename='Inventure_R30_Kostka20_PLA_T0.gcode', rejected=error)

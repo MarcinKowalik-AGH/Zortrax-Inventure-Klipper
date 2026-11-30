@@ -54,22 +54,30 @@ def gcode_line(line):
 
 def find_marker(stream):
     safe_prefix = True
+    dispatchable = False
     for index, line in enumerate(stream):
+        if index == 0:
+            line = line.removeprefix('\ufeff')
         code = gcode_line(line)
         if not code:
             continue
+        if not dispatchable and code.lower().startswith(('<!doctype html', '<html', '404: not found')):
+            raise ValueError('The selected file contains a web response. Select the G-code in R30 instead.')
         if code.split(None, 1)[0].upper() == 'PRINT_START':
             if not safe_prefix:
                 raise ValueError('Put PRINT_START before the first motion or custom command')
             return index
+        dispatchable |= line.endswith('\n')
         if (not PRELUDE.match(code) and not RESET_E.fullmatch(code)
                 and code.upper() not in SETUP_MODES) or len(line) > MAX_LINE:
             safe_prefix = False
+    if not dispatchable:
+        raise ValueError('No complete G-code command in the selected file')
     return None
 
 
 def prepare_file(raw):
-    text = raw.decode('utf-8')
+    text = raw.decode('utf-8-sig').replace('\r\n', '\n').replace('\r', '\n')
     lines = text.splitlines(keepends=True)
     marker = find_marker(lines)
     if marker is None:
@@ -159,12 +167,19 @@ class PrintStart:
                 self.tools.require_binding()
                 return resume()
             try:
+                filename = Path(current.name)
+                size = self.sd.file_size
+                logging.info('Inventure SD selection %r (%d bytes, position %d)',
+                             current.name, size, self.sd.file_position)
+                cube = re.fullmatch(r'Inventure_R30_Kostka20_PLA_T([01])\.gcode', filename.name, re.I)
                 current.seek(0)
                 try:
                     marker = find_marker(current)
                 finally:
                     current.seek(self.sd.file_position)
                 if marker is None:
+                    if cube:
+                        raise ValueError('Cube is missing PRINT_START. Select the installed copy in R30.')
                     return resume()
                 self.tools.check(self.sd.file_position == 0, 'PRINT_START requires the beginning of the file')
                 require_idle(self.board)
@@ -173,6 +188,8 @@ class PrintStart:
                 raw = self.sd.executor.submit(read_regular, root, name)
                 self.tools.check(current is self.sd.current_file, 'Print selection changed')
                 plan, text = prepare_file(raw)
+                if cube and plan.tools != (int(cube[1]),):
+                    raise ValueError('PRINT_START selects a different nozzle than the cube filename')
                 for tool in plan.tools:
                     heater = self.tools.tools[tool].get_heater()
                     self.tools.check(heater.min_extrude_temp <= plan.targets[tool] <= heater.max_temp,
@@ -187,7 +204,11 @@ class PrintStart:
                 self.started = False
                 self.reactor.register_callback(lambda _: self.prepare(job, plan, resume))
             except (OSError, ValueError) as exc:
-                raise self.gcode.error(str(exc)) from exc
+                message = '%s (%d bytes): %s' % (filename.name, size, exc)
+                if self.sd.current_file is current and not self.sd.is_active():
+                    self.sd.print_stats.state = 'error'
+                    self.sd.print_stats.error_message = message
+                raise self.gcode.error(message) from exc
 
         self.sd.do_resume = prepare_and_resume
 

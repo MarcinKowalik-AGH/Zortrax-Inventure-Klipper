@@ -45,7 +45,7 @@ Zapis poziomowania podaje 138,310 mm od zwolnionej krańcówki PE12. Najnowsze H
 
 OrcaSlicer 2.5.2 wygenerował [kostkę T0](Inventure_R30_Kostka20_PLA_T0.gcode) i [kostkę T1](Inventure_R30_Kostka20_PLA_T1.gcode) z identyczną geometrią. Każdy plik ma 100 warstw po 0,20 mm, dwie ścianki, cztery warstwy dna i góry, wypełnienie 15% i brim pod pierwszą warstwą. Środek obydwu kostek jest przy X67,5 Y67,5. Temperatura drukującej dyszy wynosi 210°C.
 
-Wgraj oba pliki do Fluidd i uruchom wydruk T0. Po zakończeniu zdejmij kostkę i brim, a potem uruchom wydruk T1. Każdy plik wywołuje `PRINT_START` z `LOAD=0` dla swojej dyszy. Home Z używa T0 w obu próbach. Po Home makro wybiera i przygotowuje dyszę wybraną dla tego pliku.
+Po aktualizacji wybierz w Fluidd folder **R30** i plik **Inventure_R30_Kostka20_PLA_T0.gcode**. Instalator sprawdza SHA-256 i zapisuje obie kostki z GitHuba w tym folderze. Każda ma 222 670 bajtów. Po zakończeniu zdejmij kostkę i brim, a potem uruchom plik T1. Oba pliki wywołują `PRINT_START` z `LOAD=0` dla swojej dyszy. Home Z używa T0 w obu próbach. Po Home makro wybiera i przygotowuje dyszę wybraną dla tego pliku.
 
 Oba pliki przeszły kolejno w jednej sesji Klippera z modelowanymi czujnikami, grzaniem i ruchem. Walidacja potwierdziła 3586 ruchów odkładania materiału dla każdej dyszy, 100 wysokości warstw, kierunek E i wyłączenie grzałek przez `PRINT_END`. Przyczepność pierwszej warstwy sprawdza wydruk na drukarce.
 
@@ -75,6 +75,8 @@ Aby opuścić stół do dolnego położenia, na OLED przytrzymaj dolny przycisk,
 3. Wybierz **Resume**. Klipper przywróci drukującą dyszę i temperaturę, sprawdzi wejście filamentu oraz tryb AUTO przy druku z kasety, wróci najpierw w XY i dopiero potem w Z. Kontynuuje z zapisanego miejsca w tym samym pliku. Jeśli tor używany w pliku został wyładowany, przed wznowieniem załaduj filament i potwierdź wypływ.
 
 Podczas pauzy punkt odniesienia osi zostaje zachowany. Serwis wymaga osadzonej płyty i kosza. Drzwi i klapa są sprawdzane tylko przy **Door lock → Enabled**. Stan pauzy można odczytać poleceniem `INVENTURE_PAUSE_MATERIAL ACTION=STATUS`. `CANCEL_PRINT` kończy wydruk także w trakcie pauzy.
+
+Gdy podczas drukowania skończy się filament na szpuli, Fluidd i OLED pokazują **T0 filament runout** lub **T1 filament runout**. Klipper zapisuje pozycję następnej niewykonanej komendy, opuszcza stół i parkuje drukującą dyszę nad koszem. Na ekranie tej dyszy można wybrać **Spool unload/load** albo **Cassette unload/load**. Po załadowaniu potwierdź **Filament is flowing** i wybierz **Resume**. Dla kasety z nieznanym stanem zapasu i pustym wejściem komunikat brzmi **filament missing**.
 
 Odtwarzanie w Klipperze sprawdza pauzę bez wymiany, wymianę szpuli i kasety, obsługę drugiej dyszy, niewystarczający prześwit i anulowanie. Przy wznowieniu porównuje uchwyt pliku, pozycję w pliku, XYZ, dyszę oraz logiczne E. Ruch stołu, parkowanie i podawanie filamentu sprawdza następnie próba na drukarce.
 

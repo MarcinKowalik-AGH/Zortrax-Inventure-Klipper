@@ -45,6 +45,7 @@ class PausedPrint:
     params: dict = field(default_factory=dict)
     entered: bool = False
     retracted: float = 0.
+    filament_message: str = ''
     needs_flow: set = field(default_factory=set)
     material: MaterialOperation | None = None
 
@@ -67,6 +68,8 @@ class PrintPause(JamMotion):
         self.busy = False
         self.worker = self.extrusion_caller = None
         self.resuming_file = None
+        self.pending_filament = None
+        self.sd.before_r30_line = self.before_sd_line
         self.original_pause = self._replace('PAUSE', self.cmd_pause)
         self.original_resume = self._replace('RESUME', self.cmd_resume)
         self.original_cancel = self._replace('CANCEL_PRINT', self.cmd_cancel)
@@ -133,7 +136,10 @@ class PrintPause(JamMotion):
         ctx.phase, ctx.message = phase, message
         self.gcode.respond_info('Inventure pause | ' + message)
         menu = self.board.zortrax
-        if (menu.active is None and (menu.view is None or menu.view.kind == 'job')
+        if ctx.filament_message and (phase in ('parking', 'failed') or phase == 'paused' and not ctx.entered):
+            self._view(menu, ctx, ctx.filament_message, [(message, None),
+                       ('Back to print', ('request', dict(action='job_info')))])
+        elif (menu.active is None and (menu.view is None or menu.view.kind == 'job')
                 and menu._native_job()[2] == 'paused'):
             menu._job_view()
         self.printer.send_event('inventure:procedure_display')
@@ -148,6 +154,7 @@ class PrintPause(JamMotion):
 
     def _clear(self, *args):
         self.resuming_file = None
+        self.pending_filament = None
         ctx = self.context
         if ctx is None:
             return
@@ -285,6 +292,59 @@ class PrintPause(JamMotion):
             return self.cmd_resume(gcmd)
         return self.original_m24(gcmd)
 
+    def filament_event(self, event):
+        reason = {'RUNOUT': 'filament runout', 'MATERIAL_MISSING': 'filament missing',
+                  'CARTRIDGE_ERROR': 'cartridge error'}.get(event['reason'])
+        tool = self.tools.bound_tool
+        if (reason is None or tool is None or event['tool'] != 'T%d' % tool
+                or self.tools.phase != event['tool']+' printing'
+                or self.tools.file is None or self.tools.file is not self.sd.current_file):
+            return False
+        message = event['tool']+' '+reason
+        if self.context is not None:
+            if self.context.file is self.tools.file:
+                self.context.filament_message = message
+                self.context.needs_flow.add(tool)
+                return True
+            return False
+        if self.pending_filament is None:
+            self.pending_filament = (self.tools.file, tool, message)
+            logging.info('Inventure filament pause: %s %s', message, event.get('evidence') or event.get('detail'))
+        return True
+
+    def before_sd_line(self, line):
+        # Called under the G-code mutex, before VirtualSD commits this line.
+        # A poll can also report runout while the preceding move is draining.
+        tool, job = self.tools.bound_tool, self.tools.file
+        if (job is None or job is not self.sd.current_file or tool is None
+                or self.tools.phase not in ('T0 printing', 'T1 printing')):
+            return False
+        if (self.pending_filament is None and
+                line.partition(';')[0].strip().upper() in ('T0', 'T1', 'PRINT_END', 'INVENTURE_MODEL_FINISH')):
+            # A signal from the last queued move still belongs to the printing
+            # tool. Settle that move before handing off or releasing the job.
+            self.head.wait_moves()
+        if self.pending_filament is None and self.board.inputs.get('raw', {}).get('t%d_a' % tool) == 0:
+            # The cached inlet can drop one line before the periodic monitor.
+            # Use the monitor's normal classification (including transport faults).
+            now = self.reactor.monotonic()
+            event = self.monitor.poll(now)
+            if self.sd.current_file is not job or self.sd.must_pause_work:
+                return True
+            if event:
+                self.tools.jam._start(event)
+                if self.printer.is_shutdown():
+                    raise self.gcode.error('Filament monitor: '+event['reason'])
+            elif self.tools.inputs().get('t%d_a' % tool) == 0:
+                name = 'T%d' % tool
+                source = self.monitor.source(name)
+                self.tools.check(source in ('CASSETTE', 'EXTERNAL'), 'Unknown filament source for '+name)
+                self.filament_event(dict(tool=name, reason='RUNOUT' if source == 'EXTERNAL' else 'MATERIAL_MISSING'))
+        if self.pending_filament is None:
+            return False
+        self.cmd_pause(self.gcode.create_gcode_command('PAUSE', 'PAUSE', {}))
+        return True
+
     def cmd_pause(self, gcmd):
         if self.context is not None:
             gcmd.respond_info('The print is already paused')
@@ -297,9 +357,16 @@ class PrintPause(JamMotion):
         self.tools.require_binding()
         ctx = PausedPrint(self.sd.current_file, self.tools.bound_tool,
                           tuple(h.target_temp for h in self.heaters))
+        if self.pending_filament is not None:
+            job, tool, message = self.pending_filament
+            self.tools.check(job is ctx.file and tool == ctx.print_tool, 'Filament pause belongs to another job or tool')
+            ctx.filament_message = message
+            ctx.message = message + ' - parking over the waste bin'
+            ctx.needs_flow.add(tool)
         self.original_pause(gcmd)
         ctx.saved_state = deepcopy(self.gm.saved_states['PAUSE_STATE'])
         self.context = ctx
+        self.pending_filament = None
         self._show_state(ctx, 'parking', ctx.message)
         self._enqueue(ctx, self._park)
 
@@ -316,15 +383,21 @@ class PrintPause(JamMotion):
         self.monitor.stop_recovery()
         z = min(ctx.limits[2][1], max(20., ctx.position[2] + 5.))
         if z < 19. or z - ctx.position[2] < 5.:
-            self._show_state(ctx, 'paused', 'Z clearance is insufficient for filament service')
+            message = 'Z clearance is insufficient for filament service'
+            if ctx.filament_message:
+                message = ctx.filament_message + '. ' + message + '. Cancel this print.'
+            self._show_state(ctx, 'paused', message)
             return
-        if self.heaters[ctx.tool].can_extrude:
+        if not ctx.filament_message and self.heaters[ctx.tool].can_extrude:
             self._move(ctx, e=-1., speed=5.)
             ctx.retracted = 1.
         self._move(ctx, z=z, speed=4.)
         self._park_at_bin(ctx)
         ctx.entered = True
-        self._show_state(ctx, 'paused', 'Parked over the waste bin')
+        self._show_state(ctx, 'paused', (ctx.filament_message + '. ' if ctx.filament_message else '')
+                         + 'Parked over the waste bin')
+        if ctx.filament_message:
+            self.open_material(self.board.zortrax, tool=ctx.print_tool)
 
     def _wait_heat(self, ctx, tool, target):
         heater = self.heaters[tool]
@@ -413,6 +486,7 @@ class PrintPause(JamMotion):
         return dict(phase=ctx.phase, message=ctx.message, parked=ctx.entered,
                     print_tool='T%d' % ctx.print_tool, tool='T%d' % ctx.tool if ctx.tool >= 0 else None,
                     file_position=ctx.file_position, material=ctx.material.prompt if ctx.material else None,
+                    filament_message=ctx.filament_message or None,
                     needs_flow=['T%d' % tool for tool in sorted(ctx.needs_flow)])
 
     def cmd_material(self, gcmd):
@@ -454,10 +528,14 @@ class PrintPause(JamMotion):
             return self._view(menu, ctx, 'Paused filament service', rows)
         if source is None:
             rows = [self._option('Back', ctx, 'MENU')]
+            title = 'T%d filament service' % tool
+            if ctx.filament_message and tool == ctx.print_tool and tool in ctx.needs_flow:
+                title = ctx.filament_message
+                rows = [('Back to print', ('request', dict(action='job_info')))]
             for name, label in (('CASSETTE', 'Cassette'), ('EXTERNAL', 'Spool')):
                 for act in ('LOAD', 'UNLOAD'):
                     rows.append(self._option(label+' '+act.lower(), ctx, 'MENU', tool=tool, source=name, action=act))
-            return self._view(menu, ctx, 'T%d filament service' % tool, rows)
+            return self._view(menu, ctx, title, rows)
         name = 'T%d' % tool
         settings = self.board.material_service.profiles[name]
         target = settings.get(action.lower()+'_temp', ctx.targets[tool] or ctx.targets[ctx.print_tool])

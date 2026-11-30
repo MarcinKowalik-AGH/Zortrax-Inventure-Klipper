@@ -42,11 +42,12 @@ class ModelTools:
         self.home = obj('inventure_native_z')
         self.board = obj('inventure_mcu')
         self.jam = self.board.filament_jam
-        # Legacy automatic jam parking uses the P04 frame. This trial owns
-        # the R30 frame; a runout/jam terminates it without a service move.
+        # R30 keeps its native coordinates and the binding of the print nozzle.
         previous_start = self.jam._start
         def on_filament_event(event):
             if self.file is not None and self.sd.current_file is self.file:
+                if self.print_pause.filament_event(event):
+                    return
                 detail = event.get('detail') or event.get('evidence') or event.get('trigger')
                 self.abort('Filament monitor %s %s %s' %
                            (event['tool'], event['reason'], detail or ''))
@@ -348,6 +349,8 @@ class ModelTools:
             self.check(self.bound_tool is not None or t == 0, 'Start the dual coupon with T0')
         try:
             self.live()
+            if self.bound_tool != t:
+                self.phase = 'T%d select' % t
             self.head.wait_moves()
             self.home._require_native()
             self.board._fresh_inputs()
@@ -368,7 +371,6 @@ class ModelTools:
             self.check(all(lo <= v <= hi for v,(lo,hi) in zip(dest, limits)), 'Return outside print area')
             self.check(self.tools[t].get_heater().can_extrude, 'Heat T%d before tool change' % t)
             self.move((None,None,max(20., current[2]+3.,dest[2]+3.)), 4.)
-            self.phase = 'T%d select' % t
             program = FactoryProgram(p, 'CLEAN')
             self.select_tool(t, program, bin_only=last is None and t == 0)
             logical_e = self.gm.get_status(self.printer.get_reactor().monotonic())['gcode_position'][3]
@@ -413,6 +415,7 @@ class ModelTools:
     def finish(self, gcmd):
         self.require_binding()
         self.check(self.sd.current_file is self.file and self.sd.is_cmd_from_sd(), 'No active trial')
+        self.phase = 'finishing'
         self.head.wait_moves()
         self.jam.monitor.reset()
         self.shared.sync_to_extruder(None)

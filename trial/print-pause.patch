@@ -27,12 +27,13 @@
          if action == 'leveling':
              platform = self._platform_status()
              if platform.get('run_id') and platform.get('phase') in LEVEL_PHASE_TITLES:
-@@ -745,16 +758,26 @@
+@@ -745,16 +758,28 @@
      def _job_view(self):
          job=self._native_job();state=job[2]
          options=[('Back',('close',{}))]
 +        pause = self._print_pause()
 +        ctx = pause.context if pause is not None and state == 'paused' else None
++        missing = ctx is not None and ctx.print_tool in ctx.needs_flow and ctx.filament_message
          if state=='printing':
              options.append(('Pause current print',('request',dict(action='pause'))))
              if getattr(self.board, 'filament_jam', None) is not None:
@@ -41,7 +42,7 @@
 -            options += [('Resume this print',('request',dict(action='resume'))),
 -                ('Stop this print',('request',dict(action='cancel_yes'))),
 -                ('Material/Maintenance',('operator_page',dict(page='pause_material')))]
-+            if ctx is None or ctx.phase == 'paused':
++            if ctx is None or ctx.phase == 'paused' and not missing:
 +                options.append(('Resume this print', ('request', dict(action='resume'))))
 +            options.append(('Stop this print', ('request', dict(action='cancel_yes'))))
 +            if ctx is None:
@@ -52,13 +53,15 @@
 +                    options.append(('Change material', ('paused_material', dict(operation='MENU', pause=ctx.token))))
 +                else:
 +                    options.append((ctx.message, None))
-         return self._set_view('job','Print: '+str(state or 'idle'),options,
+-        return self._set_view('job','Print: '+str(state or 'idle'),options,
++        title = missing or 'Print: '+str(state or 'idle')
++        return self._set_view('job',title,options,
 -            data={'job_file':job[1],'state':state})
 +            data={'job_file':job[1],'state':state,'print_pause':ctx.token if ctx is not None else None})
 
      def _browse(self):
          sd=self._obj('virtual_sdcard');root=getattr(sd,'sdcard_dirname',None)
-@@ -910,13 +933,22 @@
+@@ -910,13 +935,22 @@
              expected='printing' if action=='pause' else 'paused' if action=='resume' else None
              if state[0] is None or expected is not None and state[2]!=expected:
                  raise MenuError('No matching native print/paused job')
@@ -82,7 +85,7 @@
          elif action=='check_model':
              sd=self._obj('virtual_sdcard');current=source_identity(sd.sdcard_dirname,params['name'])
              if current!=params['identity']:raise MenuError('Model changed after preview')
-@@ -1169,6 +1201,11 @@
+@@ -1169,6 +1203,11 @@
          self._info('Operation cancelled','Current owner stopped; no recovery movement requested')
 
      def _dispatch_choice(self,verb,args):

@@ -9,6 +9,7 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks):
     saved = pause.context.saved_state
     print_tool = tools.bound_tool
     baseline = len(moves)
+    runout = scenario.startswith('runout_')
 
     def work():
         assert len(callbacks) == 1
@@ -43,7 +44,22 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks):
         reject('INVENTURE_PAUSE_MATERIAL', 'Wait for the nozzle to park')
     else:
         assert ctx.entered and ctx.expected[2] >= max(20., ctx.position[2]+5.)
-        assert menu.view.kind == 'job' and any(label == 'Change material' for label, _ in menu.view.options)
+        if runout:
+            expected = 'T%d %s' % (print_tool, 'filament missing' if scenario == 'runout_cassette'
+                                    else 'filament runout')
+            assert ctx.filament_message == menu.view.title == expected, (pause.status(), menu.view.title)
+            assert '// action:prompt_begin '+expected in messages
+            assert {'Spool unload', 'Spool load', 'Cassette unload', 'Cassette load'} <= {
+                label for label, _ in menu.view.options}
+            assert ctx.needs_flow == {print_tool}
+            reject('RESUME', 'confirm flow')
+            assert not ctx.retracted
+            choose('Back to print', oled=True)
+            assert menu.view.title == expected and 'Resume this print' not in dict(menu.view.options)
+            choose('Change material', oled=True)
+            choose('T%d' % print_tool, oled=True)
+        else:
+            assert menu.view.kind == 'job' and any(label == 'Change material' for label, _ in menu.view.options)
         assert ctx.expected[:2] == (ctx.params['center_x'], ctx.params['center_y'])
         crossed = [(a, b) for a, b in moves[baseline:] if a[:2] != b[:2]]
         assert crossed and all(a[2] == b[2] == ctx.expected[2] for a, b in crossed)
@@ -57,21 +73,23 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks):
     else:
         raise AssertionError('Virtual SD bypassed parked resume')
 
-    if scenario == 'cancel':
+    if scenario in ('cancel', 'runout_cancel'):
         run('CANCEL_PRINT')
         assert pause.context is None and not pause.monitor.owned_tool
         print('PASS R30 parked cancel releases the job and turns off the heaters')
         return
 
-    if scenario in ('external', 'cassette', 'other_tool'):
+    if scenario in ('external', 'cassette', 'other_tool') or runout:
         service_tool = 1-print_tool if scenario == 'other_tool' else print_tool
         name = 'T%d' % service_tool
-        source = 'CASSETTE' if scenario == 'cassette' else 'EXTERNAL'
+        source = 'CASSETTE' if scenario in ('cassette', 'runout_cassette') else 'EXTERNAL'
         raw_key = name.lower()+'_a'
-        oled = scenario != 'external'
+        oled = scenario not in ('external', 'runout_inlet')
         label = 'Cassette' if source == 'CASSETTE' else 'Spool'
         for action in ('UNLOAD', 'LOAD'):
-            if oled:
+            if runout and action == 'UNLOAD':
+                choose(label+' unload', oled=oled)
+            elif oled:
                 if action == 'LOAD':
                     choose('Back to print', oled=True)
                 choose('Change material', oled=True)
