@@ -31,7 +31,7 @@ def exercise(replay):
     physical_steps = 0
     bottom_step = 7 * Z_STEPS_PER_MM
     raw = board.inputs['raw']
-    raw.update(z_bottom=0, nozzle_contact=0)
+    raw.update(z_bottom=0, nozzle_contact=1)
     replay.doors = replay.enabled = 0
     current_guard = None
     starts = []
@@ -57,7 +57,7 @@ def exercise(replay):
         nonlocal physical_steps
         start = head.get_position()
         delta = target[2] - start[2]
-        assert start[:2] == target[:2] and start[3:] == target[3:] and delta > 0
+        assert start[:2] == target[:2] and start[3:] == target[3:] and delta != 0
         before = tuple(kin.limits)
         leg = Move(head, start, target, speed)
         kin.check_move(leg)
@@ -72,7 +72,15 @@ def exercise(replay):
                     pass
                 else:
                     raise AssertionError('Another unreferenced move was authorized')
-        physical_steps = min(bottom_step, physical_steps + round(delta * Z_STEPS_PER_MM))
+        if hasattr(completion, 'test') and type(completion).__name__ == 'PressOrEndstop':
+            assert not completion.test()
+            # Release during one uninterrupted long move, after four mm.
+            assert abs(delta) == 150.
+            sample(0)
+            assert completion.test()
+            delta = 4. if delta > 0 else -4.
+        physical_steps = max(0, min(bottom_step, physical_steps + round(delta * Z_STEPS_PER_MM)))
+        raw['nozzle_contact'] = int(physical_steps > 0)
         raw['z_bottom'] = int(physical_steps >= bottom_step)
 
     def finish(time):
@@ -82,6 +90,8 @@ def exercise(replay):
 
     native.guard = support.Wire(guard)
     endstop.home_start, endstop.home_wait = arm, finish
+    native.endstop.home_start = arm
+    native.endstop.home_wait = lambda t: t if not raw["nozzle_contact"] else 0.
     head.drip_move = travel
 
     def lower(distance):
@@ -124,22 +134,24 @@ def exercise(replay):
         replay.now += .35
         sample(2)
         callbacks.pop()(replay.now)
-        for _ in range(3):
-            frame()
-            replay.now += .35
-            sample(2)
-            oled._held_keys(replay.now)
-            callbacks.pop()(replay.now)
-        sample(0)
+        assert physical_steps == 6 * Z_STEPS_PER_MM and len(starts) == 2
+        frame()
+        replay.now += .35
+        sample(1)
+        callbacks.pop()(replay.now)
+        assert physical_steps == 2 * Z_STEPS_PER_MM and len(starts) == 3
+        assert replay.menu.view_status()['icon'] == 'oem:0x0802F668'
         oled._held_keys(replay.now + 1.)
         assert not callbacks
+    for _ in range(4):
+        replay.run(replay.button('Down'))
     replay.run(replay.button('Down'))
     assert raw['z_bottom'] == 1 and head.get_position()[:2] == [15., 32.]
     assert abs(head.get_position()[2]-7.) < .0001 and native.last_result is None
-    assert len(starts) == 6 and kin.limits == original_limits
+    assert len(starts) == 8 and kin.limits == original_limits
     assert any('to Z max (PE12)' in label for label, _ in replay.menu.view.options)
     lower(20.)
-    assert len(starts) == 6 and replay.menu.view.data['reason'] == 'Platform at Z max (PE12)'
+    assert len(starts) == 8 and replay.menu.view.data['reason'] == 'Platform at Z max (PE12)'
     print('PASS Ready after restart and print error, Fluidd and OLED, unhomed Z, PE12 mid-move and repeat at bottom')
 
     for state in ('printing', 'paused'):
@@ -160,9 +172,12 @@ def exercise(replay):
     refuse('MCU blocked')
     board.control_reply.update(fault=0, latched=0)
     replay.run('INVENTURE_PLATFORM_UP')
-    replay.reject(replay.button('Yes / Start'), 'homed Z')
+    raw['nozzle_contact'] = 0
+    replay.run(replay.button('Yes / Start'))
+    assert 'PC14' in replay.menu.view.data['reason']
+    raw['nozzle_contact'] = 1
     replay.reject('INVENTURE_PLATFORM_DOWN DISTANCE=151', 'DISTANCE')
-    assert len(starts) == 6
+    assert len(starts) == 8
 
     kin.limits[2] = (0., 10.)
     bottom_step = 12 * Z_STEPS_PER_MM
@@ -170,7 +185,7 @@ def exercise(replay):
     assert abs(head.get_position()[2]-10.) < .0001 and not raw['z_bottom']
     assert model.gm.last_position == head.get_position()
     lower(1.)
-    assert len(starts) == 7 and 'configured Z maximum' in replay.menu.view.data['reason']
+    assert len(starts) == 9 and 'configured Z maximum' in replay.menu.view.data['reason']
     kin.clear_homing_state('z')
     bottom_step = physical_steps + 160 * Z_STEPS_PER_MM
     replay.run('INVENTURE_MOVE_PLATFORM')

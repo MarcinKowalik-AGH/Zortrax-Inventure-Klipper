@@ -1,0 +1,109 @@
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -1207,13 +1207,9 @@
+
+     def _dispatch_choice(self,verb,args):
+         if verb == 'platform_key':
+-            from .inventure_platform import lower_platform
+-            from .inventure_fluidd import move_platform
+-            if args['direction'] == 1:
+-                status = lower_platform(self.board, 1., 3.)
+-            else:
+-                move_platform(self.board, 'up', 1., 3.)
+-                status = 'Raised 1 mm'
++            from .inventure_platform import platform_motion
++            held = getattr(self, '_platform_held', None)
++            status = platform_motion(self.board, 150. if held else 1., 3., args['direction'], held)
+             self.gcode.respond_info(status)
+             return self._platform_keys(status)
+         if verb == 'paused_material':
+@@ -1467,7 +1463,7 @@
+             (status, None),
+             ('Up', ('platform_key', {'direction': -1})),
+             ('Down', ('platform_key', {'direction': 1}))],
+-            data={'platform_keys': True}, icon='home:home_z')
++            data={'platform_keys': True}, icon='oem:0x0802F668')
+
+     def _queue_platform_key(self, direction):
+         oled = self._obj('inventure_oled')
+@@ -1521,6 +1517,11 @@
+         if self.view is None:
+             return None
+         rendered = self.view.render()
++        if self.view.data.get('platform_keys'):
++            status = self.view.options[1][0]
++            rendered.update(labels=['Press the UP or DOWN button', 'to move the platform.']
++                            + ([] if status == 'Hold UP or DOWN' else [status]),
++                            selected=0, icon='oem:0x0802F668', animated=False)
+         if self.view.data.get('panel_setting') is not None:
+             rendered['display_editor'] = (self.view.data['value'], self.view.data['max'])
+         if self.view.data.get('leveling') is not None:
+@@ -1658,7 +1659,20 @@
+                         and oled._button_sample_at is not None
+                         and 0. <= self.reactor.monotonic() - oled._button_sample_at <= .750
+                         and oled._zortrax_acknowledged()):
+-                    self.choose(self.view.token, 2 if direction < 0 else 3)
++                    edge, view = self.platform_key_edge, self.view
++                    if edge == getattr(self, '_platform_started_edge', None):
++                        return
++                    self._platform_started_edge = edge
++                    def held():
++                        return (self.view is view and self.platform_key_edge == edge
++                                and self.last_buttons == (1 if direction < 0 else 2)
++                                and oled._button_sample_at is not None
++                                and 0. <= self.reactor.monotonic() - oled._button_sample_at <= .750)
++                    self._platform_held = held
++                    try:
++                        self.choose(view.token, 2 if direction < 0 else 3)
++                    finally:
++                        self._platform_held = None
+                 return
+             elif op=='EXCHANGE_STEPS':
+                 from .inventure_fluidd import require_idle
+--- a/klippy/extras/inventure_oem_menu_sprites.json
++++ b/klippy/extras/inventure_oem_menu_sprites.json
+@@ -229,6 +229,19 @@
+           "zlib_b64": "eNpjYBimIACHOOtXHBK2fw2wijNf/nwZuwaDD7YGWDUwfGC+jFUDwwcGLFpAij8wYNEiawCSYLAVQAh9AJOMEBYjA7oEKmtUgqYSqLHwAW+8EYhpnGkDd2rCmf5wp1icaRx3rsCZj4YMAABcQz8x"
+         }
+       ]
++    },
++    "0x0802F668": {
++      "width": 50,
++      "height": 50,
++      "frame_ms": 0,
++      "frames": [
++        {
++          "sha256": "78fcdd10cd7998fb72cd7e114869da5a8103f608379cfe3c78982fdb75d29e7c",
++          "zlib_b64": "eNrllEEKgDAQA/dSX+HbpCeP/av+wT32C3Fb8CIJCCIo7rHJQGmTNXtkZnE+IHOhwDlQUSlSHJNTICMxpLjBCBJACARpXgS3nYUxdyEt7F5QT/JO4b/zoY86ArdejmhSoW4IrUEz8+KEm1ctEFFOWWe9AOTKuDs7lE1FUQ==",
++          "source_sha256": "78fcdd10cd7998fb72cd7e114869da5a8103f608379cfe3c78982fdb75d29e7c"
++        }
++      ],
++      "mirror_x": false
+     }
+   }
+ }
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -922,16 +922,13 @@
+             self.gcode.run_script_from_command(' '.join([macro,*options]))
+             self.last = dict(action=action, result='completed')
+             return self._info('Home '+axes+' complete', 'Homing procedure finished', action=action)
+-        elif action == 'platform_down':
+-            from .inventure_platform import lower_platform
+-            message = lower_platform(self.board, float(params.get('DISTANCE', self.platform_step)),
+-                                     float(params.get('SPEED', self.platform_speed)))
++        elif action in ('platform_up', 'platform_down'):
++            from .inventure_platform import platform_motion
++            direction = 1 if action == 'platform_down' else -1
++            message = platform_motion(self.board, float(params.get('DISTANCE', self.platform_step)),
++                                      float(params.get('SPEED', self.platform_speed)), direction)
+             self.gcode.respond_info(message)
+-            return self._info('Platform down', message, action=action)
+-        elif action.startswith('platform_'):
+-            from .inventure_fluidd import move_platform
+-            move_platform(self.board, action.split('_')[1],
+-                          float(params.get('DISTANCE', self.platform_step)), float(params.get('SPEED', self.platform_speed)))
++            return self._info('Platform ' + action.split('_')[1], message, action=action)
+         elif action in ('pause','resume','cancel_yes'):
+             obj=self._obj('inventure_cycle')
+             state=self._native_job()
