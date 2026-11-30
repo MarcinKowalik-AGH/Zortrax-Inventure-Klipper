@@ -17,6 +17,8 @@ def exercise(replay, path):
     oled._apply_display_settings()
     calls = []
     reads = []
+    errors = []
+    constants = {'INVENTURE_RGB_PWM_ABI': 1}
     board.commands['rgb'] = SimpleNamespace(send=lambda args: calls.append(('legacy', *args)))
     replay.run('INVENTURE_LIGHT MASK=5')
     assert calls.pop() == ('legacy', 5)
@@ -29,12 +31,15 @@ def exercise(replay, path):
         return dict(mask=mask, applied_mask=mask, level=level, applied_level=level, sleep=0, fault=0)
 
     def command(format, cq):
-        assert format == 'inventure_rgb_pwm mask=%c level=%c' and cq is not None
+        assert cq is not None
+        if format == 'inventure_rgb_error active=%c':
+            return SimpleNamespace(send=lambda args, reqclock: errors.append(args[0]))
+        assert format == 'inventure_rgb_pwm mask=%c level=%c'
         return SimpleNamespace(send=lambda args, reqclock: calls.append(tuple(args)))
 
     fake_mcu = SimpleNamespace(
         alloc_command_queue=object, lookup_command=command,
-        get_constants=lambda: {'INVENTURE_RGB_PWM_ABI': 1},
+        get_constants=lambda: constants,
         lookup_query_command=lambda cmd, fmt: SimpleNamespace(send=query)
         if (cmd, fmt) == ('inventure_rgb_query', RGB_STATE) else None)
     with patch.object(oled, 'mcu', fake_mcu):
@@ -98,8 +103,15 @@ def exercise(replay, path):
     with patch.object(heater, 'get_temp', lambda now: (25., 210.)):
         tick()
     assert calls[-1] == (1, 14)
-    for state, mask in (('printing', 7), ('paused', 5), ('error', 1)):
+    for state, mask in (('printing', 7), ('paused', 5)):
         stats.state = state
+        tick()
+        assert calls[-1] == (mask, 14)
+
+    stats.state = 'error'
+    started = replay.now
+    for elapsed, mask in ((0., 1), (.99, 1), (1., 2), (2., 4), (3., 1)):
+        replay.now = started + elapsed
         tick()
         assert calls[-1] == (mask, 14)
 
@@ -116,9 +128,68 @@ def exercise(replay, path):
     assert calls[-1] == (2, 8)
     replay.run('INVENTURE_LIGHT_STATUS')
     assert len(reads) == 1 and '"applied_level": 8' in replay.messages[-1]
-    light._stop()
+
+    constants['INVENTURE_RGB_ERROR_CYCLE_MS'] = 1000
+    with patch.object(oled, 'mcu', fake_mcu):
+        light._build_config()
+    replay.run('INVENTURE_DISPLAY_CONTROL LIGHT=DISABLED')
+    tick()
+    assert calls[-1] == (0, 8) and errors == [0]
+    stats.state = 'error'
+    tick()
+    traffic = len(calls)
+    assert errors == [0, 1]
+    for _ in range(5):
+        replay.now += 1.
+        tick()
+    assert errors == [0, 1] and len(calls) == traffic
+    stats.state = 'standby'
+    tick()
+    assert errors == [0, 1, 0] and calls[-1] == (0, 8)
+    replay.run('INVENTURE_LIGHT_STATUS')
+    assert '"mcu_error_cycle": true' in replay.messages[-1]
+
+    replay.run('INVENTURE_DISPLAY_CONTROL LIGHT=DYNAMIC')
+    with patch.object(board, 'filament_jam', SimpleNamespace(
+            active=True, state={'reason': 'REPLACE_FILAMENT'})):
+        tick()
+        assert light.state == 'paused' and calls[-1] == (5, 8)
+    with patch.object(board, 'filament_jam', SimpleNamespace(
+            active=True, state={'reason': 'CASSETTE_JAM'})):
+        tick()
+        assert light.state == 'error' and errors[-1] == 1
+    tick()
+    assert light.state == 'ready' and errors[-1] == 0
+
+    # Leveling retains its public heating phase through the selector move.
+    factory = dict(phase='HOME', platform_level_run={'phase': 'heating'})
+    with patch.object(board, 'load_test_context', {'factory': factory}):
+        for action, state, mask in (('level_heat', 'heating', 1), ('move', 'working', 7)):
+            factory['action'] = {'kind': action}
+            tick()
+            assert light.state == state and calls[-1] == (mask, 8)
+
+    # The real spool G-code invokes the stage machine with MCU responses from
+    # SpoolReplay. The same observer sees pending heat and filament motion.
+    phases = set()
+    procedure_tick = replay.tick
+
+    def observe_spool():
+        procedure_tick()
+        tick()
+        context = board.load_test_context
+        if context is not None:
+            phases.add((context['factory']['phase'], light.state))
+
+    with patch.object(replay, 'tick', observe_spool):
+        replay.run('INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210')
+        replay.until('FLOW')
+        replay.run('INVENTURE_STOP')
+    assert {('HEAT', 'heating'), ('SPOOL_FEED', 'working')} <= phases
+    light._shutdown()
     assert light.timer.waketime == replay.loop.NEVER
-    print('PASS M300 panel controls through Fluidd and OLED, legacy MCU, state colors and quiet native Z')
+    assert light.get_status()['state'] == 'error'
+    print('PASS panel controls, service heat/feed, pause, one-second legacy cycle and MCU fault ownership')
 
 
 if __name__ == '__main__':

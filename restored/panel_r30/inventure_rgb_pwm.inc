@@ -3,6 +3,7 @@
 #line 40000 "inventure_rgb_pwm.inc"
 // One 100 Hz timer for the three active-high Inventure chamber-light pins.
 DECL_CONSTANT("INVENTURE_RGB_PWM_ABI", 1);
+DECL_CONSTANT("INVENTURE_RGB_ERROR_CYCLE_MS", 1000);
 
 #define RGB_PINS ((1u << 3) | (1u << 2) | (1u << 4))
 #define RGB_PERIOD (CONFIG_CLOCK_FREQ / 100u)
@@ -14,6 +15,33 @@ static uint32_t rgb_on_ticks, rgb_on_bsrr;
 static uint8_t rgb_configured, rgb_running, rgb_on;
 static uint8_t rgb_mask, rgb_level = RGB_MAX_LEVEL, sleep_mask;
 static uint8_t rgb_applied_mask, rgb_applied_level;
+enum { RGB_ERROR_NONE, RGB_ERROR_HOST, RGB_ERROR_LOCAL };
+static uint8_t rgb_error_source, rgb_error_index;
+
+static void
+rgb_set_mask(uint8_t mask)
+{
+    uint32_t pins = ((mask & 1u) << 3) | ((mask & 2u) << 1) | ((mask & 4u) << 2);
+    rgb_applied_mask = mask;
+    rgb_on_bsrr = ((RGB_PINS ^ pins) << 16) | pins;
+}
+
+static uint_fast8_t
+rgb_error_edge(struct timer *timer)
+{
+    rgb_error_index = rgb_error_index == 2 ? 0 : rgb_error_index + 1;
+    rgb_set_mask(1u << rgb_error_index);
+    // A host-reported error uses the selected brightness. Change color
+    // without cutting through the low phase of an active PWM period.
+    if (rgb_applied_level == RGB_MAX_LEVEL || rgb_on)
+        GPIOE->BSRR = rgb_on_bsrr;
+    uint32_t next = timer->waketime + CONFIG_CLOCK_FREQ;
+    uint32_t now = timer_read_time();
+    timer->waketime = timer_is_before(next, now + timer_from_us(16))
+        ? now + CONFIG_CLOCK_FREQ : next;
+    return SF_RESCHEDULE;
+}
+static struct timer rgb_error_timer = {.func = rgb_error_edge};
 
 static uint_fast8_t
 rgb_edge(struct timer *timer)
@@ -46,10 +74,8 @@ rgb_apply(uint8_t mask, uint8_t level)
         sched_del_timer(&rgb_timer);
         rgb_running = 0;
     }
-    rgb_applied_mask = mask;
     rgb_applied_level = level;
-    uint32_t pins = ((mask & 1u) << 3) | ((mask & 2u) << 1) | ((mask & 4u) << 2);
-    rgb_on_bsrr = ((RGB_PINS ^ pins) << 16) | pins;
+    rgb_set_mask(mask);
     GPIOE->BSRR = rgb_on_bsrr;
     if (mask && level < RGB_MAX_LEVEL) {
         rgb_on = 1;
@@ -61,13 +87,45 @@ rgb_apply(uint8_t mask, uint8_t level)
 }
 
 static void
+rgb_apply_requested(void)
+{
+    if (rgb_error_source == RGB_ERROR_HOST)
+        rgb_apply(rgb_applied_mask, rgb_level);
+    else if (rgb_error_source == RGB_ERROR_NONE)
+        rgb_apply(sleep_light_active ? sleep_mask : rgb_mask, rgb_level);
+}
+
+static void
+rgb_start_error(uint8_t source)
+{
+    rgb_error_source = source;
+    rgb_error_index = 0;
+    rgb_apply(1, source == RGB_ERROR_LOCAL ? RGB_MAX_LEVEL : rgb_level);
+    rgb_error_timer.waketime = timer_read_time() + CONFIG_CLOCK_FREQ;
+    sched_add_timer(&rgb_error_timer);
+}
+
+void
+inventure_rgb_error_shutdown(void)
+{
+    // sched_timer_reset has removed both lighting timers. Start the fault
+    // indication here so it survives the reset and needs no host traffic.
+    irqstatus_t flags = irq_save();
+    rgb_running = 0;
+    sleep_light_active = 0;
+    rgb_start_error(RGB_ERROR_LOCAL);
+    irq_restore(flags);
+}
+DECL_SHUTDOWN(inventure_rgb_error_shutdown);
+
+static void
 oled_restore_light(void)
 {
     irqstatus_t flags = irq_save();
     if (sleep_light_active) {
         sleep_light_active = 0;
         if (!oled_latched && !inventure_board_fault())
-            rgb_apply(rgb_mask, rgb_level);
+            rgb_apply_requested();
     }
     irq_restore(flags);
 }
@@ -89,7 +147,7 @@ command_inventure_oled_sleep_light(uint32_t *args)
         }
         sleep_light_active = 1;
         sleep_mask = mode == 1 ? 5 : mode == 2 ? 7 : 0;
-        rgb_apply(sleep_mask, rgb_level);
+        rgb_apply_requested();
     }
     irq_restore(flags);
 }
@@ -100,7 +158,14 @@ inventure_fault_led(void)
 {
     irqstatus_t flags = irq_save();
     sleep_light_active = 0;
-    rgb_apply(1, RGB_MAX_LEVEL);
+    if (rgb_error_source != RGB_ERROR_LOCAL) {
+        if (rgb_error_source == RGB_ERROR_HOST)
+            sched_del_timer(&rgb_error_timer);
+        // The board calls this before invoking Klipper shutdown. Show red
+        // immediately, then let the shutdown callback start the cadence.
+        rgb_error_source = RGB_ERROR_LOCAL;
+        rgb_apply(1, RGB_MAX_LEVEL);
+    }
     irq_restore(flags);
 }
 
@@ -113,7 +178,7 @@ command_inventure_rgb(uint32_t *args)
     if (!oled_latched && !inventure_board_fault()) {
         sleep_light_active = 0;
         rgb_mask = args[0];
-        rgb_apply(rgb_mask, rgb_level);
+        rgb_apply_requested();
     }
     irq_restore(flags);
 }
@@ -129,11 +194,28 @@ command_inventure_rgb_pwm(uint32_t *args)
     if (!oled_latched && !inventure_board_fault()) {
         rgb_mask = mask;
         rgb_level = level;
-        rgb_apply(sleep_light_active ? sleep_mask : rgb_mask, rgb_level);
+        rgb_apply_requested();
     }
     irq_restore(flags);
 }
 DECL_COMMAND(command_inventure_rgb_pwm, "inventure_rgb_pwm mask=%c level=%c");
+
+void
+command_inventure_rgb_error(uint32_t *args)
+{
+    irqstatus_t flags = irq_save();
+    if (!oled_latched && !inventure_board_fault() && rgb_error_source != RGB_ERROR_LOCAL) {
+        if (args[0] == 1 && rgb_error_source == RGB_ERROR_NONE) {
+            rgb_start_error(RGB_ERROR_HOST);
+        } else if (args[0] == 0 && rgb_error_source == RGB_ERROR_HOST) {
+            sched_del_timer(&rgb_error_timer);
+            rgb_error_source = RGB_ERROR_NONE;
+            rgb_apply_requested();
+        }
+    }
+    irq_restore(flags);
+}
+DECL_COMMAND(command_inventure_rgb_error, "inventure_rgb_error active=%c");
 
 void
 command_inventure_rgb_query(uint32_t *args)

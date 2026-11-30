@@ -70,7 +70,7 @@ def validate_offline(python, target, config, directory):
         ('replay.py', 'Print start, cassette transport and fault handling (simulation)'),
         ('replay_spool.py', 'Spool loading, OLED and interlocks (simulation)'),
         ('replay_oled.py', 'OLED menu, UART budget, sleep and Fluidd preview (simulation)'),
-        ('replay_panel.py', 'M300 display and chamber light controls (simulation)'),
+        ('replay_panel.py', 'M300 panel controls, procedure colors and LED errors (simulation)'),
     )
     log_path = directory/'offline-validation.log'
     print('Validating the staged R30 configuration offline.', flush=True)

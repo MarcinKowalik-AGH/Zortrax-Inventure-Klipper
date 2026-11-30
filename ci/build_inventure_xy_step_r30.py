@@ -30,8 +30,10 @@ def build(kit, destination, *, native_z_uart=False, panel_controls=False):
     if uart_window != int(native_z_uart):
         raise RuntimeError('Unexpected native Z UART window ABI')
     rgb_pwm = dictionary['config'].get('INVENTURE_RGB_PWM_ABI', 0)
-    if rgb_pwm != int(panel_controls) or panel_controls and not {
+    rgb_error_ms = dictionary['config'].get('INVENTURE_RGB_ERROR_CYCLE_MS', 0)
+    if rgb_pwm != int(panel_controls) or rgb_error_ms != 1000 * int(panel_controls) or panel_controls and not {
             'inventure_rgb_pwm mask=%c level=%c', 'inventure_rgb_query',
+            'inventure_rgb_error active=%c',
     } <= dictionary['commands'].keys():
         raise RuntimeError('Unexpected R30 panel controls ABI')
     transport = destination/'R26_TRANSPORT_BUILD.json'
@@ -42,7 +44,7 @@ def build(kit, destination, *, native_z_uart=False, panel_controls=False):
         mcu_release=RELEASE, step_timer_abi=3, timer_hz=60_000_000,
         timer_period_ticks=224, high_ticks=147, nominal_low_ticks=77,
         low_floor_us=.75, dma_latency_allowance_us=.50, ramp_step_implementation='Thumb-2',
-        native_z_uart_window_abi=uart_window, rgb_pwm_abi=rgb_pwm,
+        native_z_uart_window_abi=uart_window, rgb_pwm_abi=rgb_pwm, rgb_error_cycle_ms=rgb_error_ms,
         pa7='TIM3/TIM2 constant, TIM14 one-shot', pa6='TIM6/DMA1 Stream1/TIM13',
         oled='SPI2/DMA1 Stream4', hardware_tested=False), indent=2)+'\n')
 

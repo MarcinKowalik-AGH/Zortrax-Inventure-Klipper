@@ -1,22 +1,25 @@
-# Inventure R30-PANEL1
+# Inventure R30-PANEL2
 
 Wspólne ustawienia ekranu i oświetlenia wzorują się na aktywnej wersji M300 Classic. Na Inventure ustawienia są dostępne pod **Klipper → Settings** oraz **Zortrax Inventure → Settings**. Fluidd używa tych samych akcji i zapisuje ten sam poziom. [M300 Classic](https://github.com/MarcinKowalik-AGH/Zortrax-m300-Klipper/tree/3c578a9/M300_HOST/payload)
 
-| Ustawienie | Zachowanie R30-PANEL1 |
+| Ustawienie | Zachowanie R30-PANEL2 |
 | --- | --- |
 | **Sleep mode**, **OLED dim time**, **OLED sleep time** | Domyślnie przygaszenie po 5 minutach, wygaszenie po 15 minutach i 10 sekund zapowiedzi z księżycem. Instalator przestawia dokładny, fabryczny szablon wcześniejszego R30. Własna konfiguracja i zapisane preferencje mają pierwszeństwo. |
 | **OLED brightness**, **LED brightness** | Poziomy 1–16. Na panelu **Up** zwiększa wartość, **Down** zmniejsza, **OK** zapisuje, a krótki **Power** wraca do menu. Fluidd udostępnia suwak i **Save**. |
-| **Light** | **Dynamic** daje zielone światło na postoju, czerwone przy nagrzewaniu, białe podczas pracy i fioletowe na pauzie. **White** utrzymuje białe światło, **Disabled** gasi oświetlenie. **INVENTURE_LIGHT MASK=0..7** wybiera tryb ręczny. |
-| **Sleep lighting** | Własna opcja Inventure. **Keep current light** używa bieżącej polityki światła. Wybrane tymczasowe oświetlenie uśpienia przełącza MCU i po wybudzeniu przywraca bieżący kolor pracy. Błąd sprzętowy MCU włącza czerwone światło z pełną jasnością. |
+| **Light** | **Dynamic** daje zielone w gotowości, czerwone przy nagrzewaniu, białe w trakcie ruchu, podawania materiału i druku oraz magentę na pauzie. **White** utrzymuje białe światło, **Disabled** gasi oświetlenie. Parametr `MASK` polecenia `INVENTURE_LIGHT` wybiera tryb ręczny. |
+| **Błąd** | Czerwony → zielony → niebieski. Każdy kolor trwa 1 s. Błąd ma pierwszeństwo również przy **Disabled** i uśpionym OLED. Przy błędzie procedury obowiązuje ustawiona jasność LED. Zatrzaśnięty błąd STM32 włącza cykl z pełną jasnością aż do resetu MCU. |
+| **Sleep lighting** | **Keep current light** używa bieżącej polityki światła. Wybrane oświetlenie uśpienia przełącza MCU i po wybudzeniu przywraca bieżący kolor. Po zakończeniu błędu procedury MCU wraca do wybranego trybu światła. |
 | **Podgląd Fluidd** | Pozostaje aktywny przy przygaszonym i wyłączonym fizycznym OLED. Pierwsze OK po uśpieniu wybudza panel. |
 
-Na płycie Inventure RGB używa PE3, PE2 i PE4. Jeden lokalny timer PWM pracuje z częstotliwością 100 Hz dla wszystkich kanałów. Przy wyłączonym świetle lub jasności 16 GPIO mają stały stan. Host wysyła zmianę maski i poziomu z priorytetem tła. Podczas ścisłego okna pomiaru Z odracza komendę i odczyt statusu. Firmware zachowuje identyfikator R30 ruchu oraz zgłasza `INVENTURE_RGB_PWM_ABI=1`. Host może działać ze starszym R30-Z-UART-R2 ze sterowaniem maską RGB.
+Poza drukiem tryb Dynamic uwzględnia etap grzania i pracy procedur Home, poziomowania oraz obsługi materiału. Pauza operatora, wymiana filamentu na żądanie i oczekiwanie przy otwartych drzwiach mogą wybrać magentę. Zakleszczenie albo zgłoszony brak materiału podczas druku włącza sygnał błędu na czas odzyskiwania.
+
+Na płycie Inventure RGB używa PE3, PE2 i PE4. Lokalny PWM 100 Hz obsługuje wszystkie trzy kanały. Nowy timer zmienia kolor błędu co sekundę i działa po zatrzymaniu Klippera. Host przekazuje rozpoczęcie lub zakończenie błędu procedury raz na zmianę stanu. Podczas ścisłego okna pomiaru Z odracza ruch opcjonalnych pakietów LED. Firmware zgłasza `INVENTURE_RGB_PWM_ABI=1` i `INVENTURE_RGB_ERROR_CYCLE_MS=1000`. PANEL1 pozwala wykonać cykl błędu procedury z hosta. Autonomiczny cykl i priorytet nad światłem uśpienia zapewnia PANEL2.
 
 Wybory OLED nadal zapisuje dotychczasowy plik ustawień menu. Wybory LED zapisuje osobny plik z końcówką `.lighting.json`, dzięki czemu wcześniejszy host odczytuje swój dotychczasowy format po powrocie. Piny i reakcję awaryjną obsługuje ta sama warstwa MCU.
 
 ## Instalacja i kontrola
 
-Na bezczynnej drukarce z wyłączonym grzaniem wgraj aplikację `INVENTUR.IVB` z pakietu R30-PANEL1 przez InventureBoot 1.7 z karty FAT32. Uruchom Klippera, poczekaj na **Ready** i zainstaluj hosta przez `python3 trial/install.py --apply` z właściwego commita gałęzi `codex/inventure-r30-dual-bringup`. Host akceptuje też instalację przed wgraniem MCU. Zapis `rgb_pwm_abi: 1` w `INVENTURE_VERSION` identyfikuje aktywną parę.
+Na bezczynnej drukarce z wyłączonym grzaniem wgraj aplikację `INVENTUR.IVB` z pakietu R30-PANEL2 przez InventureBoot 1.7 z karty FAT32. Uruchom Klippera, poczekaj na **Ready** i zainstaluj hosta przez `python3 trial/install.py --apply` z właściwego commita gałęzi `codex/inventure-r30-dual-bringup`. Odczyt `mcu_error_cycle: true` w `INVENTURE_LIGHT_STATUS` potwierdza aktywację cyklu w STM32.
 
 ```gcode
 INVENTURE_VERSION
@@ -28,7 +31,7 @@ INVENTURE_LIGHT_STATUS
 
 ## Walidacja programowa
 
-- Dwie kompilacje GNU Arm 14.2.1 dały jednakowe pliki IVB i słowniki. Test produkcyjnego sterownika RGB sprawdza 128 kombinacji koloru i poziomu, uśpienie, wybudzenie, spóźniony termin timera oraz nadrzędny czerwony sygnał błędu. W 840 emulowanych przebiegach z ELF zbocze PWM wymagało jednego zapisu GPIO i maksymalnie 25 instrukcji funkcji, wliczając przepełnienie zegara i spóźnione wywołania.
-- Odtwarzanie na przypiętym Klipperze sprawdza polecenia Fluidd, przyciski OLED, suwak, zapis poziomu, odmowę starego potwierdzenia, kontrolę zakresu oraz odroczenie zmian i odczytu w oknie natywnego Z.
-- Model panelu obejmuje 41 stron, 194 pozycje i 225 przejść, oba tryby timerów oraz podgląd Fluidd po zgaszeniu panelu. Instalator przeszedł uruchomienie na kopii R30, aktualizację poprzedniego hosta z własnymi timerami i wycofanie symulowanego błędu startu.
+- Dwie kompilacje GNU Arm 14.2.1 dały jednakowe pliki IVB i słowniki. Model rejestrów sprawdza 128 kombinacji RGB i PWM, priorytet błędu oraz cykl po resecie kolejki timerów. W 384 próbach na skompilowanym ARM sprawdzono okres sekundy, zmianę koloru podczas niskiej fazy PWM, przepełnienie zegara oraz spóźnione wywołanie.
+- Odtwarzanie na przypiętym Klipperze sprawdza polecenia Fluidd, przyciski OLED, fazy grzania i podawania w realnej procedurze ładowania, zwykłą pauzę, błąd oraz odroczenie transmisji w oknie natywnego Z.
+- Model panelu obejmuje 41 stron, 194 pozycje i 225 przejść, oba tryby timerów oraz podgląd Fluidd po zgaszeniu panelu. Instalator przeszedł aktualizację PANEL1 z zachowaniem własnych timerów i jasności oraz powrót po zasymulowanym błędzie uruchomienia.
 - Model skompilowanego ARM przeszedł przebiegi STEP PA6/PA7. W 400 przypadkach natywnego Z oba obrazy MCU dostarczyły 800 z 800 bajtów UART, z zerem przepełnień. Terminy Z w modelu były identyczne. Potwierdzenie płynności panelu, jakości światła i współpracy PWM z ruchem na drukarce wymaga próby sprzętowej.

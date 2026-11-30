@@ -2,6 +2,7 @@
 """M300 light modes on the Inventure chamber RGB owner."""
 import json
 import logging
+import math
 
 from .inventure_menu_core import MenuError, SettingsStore
 from .inventure_oled import BACKGROUND_PRIORITY_CLOCK
@@ -9,7 +10,13 @@ from .inventure_oled import BACKGROUND_PRIORITY_CLOCK
 MODES = ('DYNAMIC', 'WHITE', 'DISABLED', 'MANUAL')
 RGB_STATE = ('inventure_rgb_state mask=%c level=%c applied_mask=%c '
              'applied_level=%c sleep=%c fault=%c')
-READY, HEATING, WORKING, PAUSE = 2, 1, 7, 5
+STATE_MASKS = {'ready': 2, 'heating': 1, 'working': 7, 'paused': 5}
+ERROR_MASKS = (1, 2, 4)
+ERROR_SECONDS = 1.
+HEAT_PHASES = frozenset(('HEAT', 'HEATING', 'REHEATING', 'WAIT_HEAT', 'XYZ_HEAT', 'CHECK_HEATING',
+                         'Z_PREHEAT', 'PREHEAT', 'PLATFORM_SOAK', 'PID_RUNNING'))
+HEAT_ACTIONS = frozenset(('heat', 'level_heat', 'dual_heat_wait', 'xyz_heat_wait'))
+ERROR_PHASES = frozenset(('error', 'failed', 'fault', 'file_error'))
 
 
 class LightingSettings(SettingsStore):
@@ -30,7 +37,8 @@ class InventureLighting:
         self.board = panel.board
         self.printer = panel.printer
         self.reactor = panel.reactor
-        self.command = self.query = None
+        self.command = self.query = self.error_command = None
+        self.error_active = None
         self.requested = None
         self.state = 'ready'
         self.error_since = None
@@ -46,12 +54,14 @@ class InventureLighting:
         self.timer = self.reactor.register_timer(self._tick)
         self.board.operator_lighting = self
         panel.mcu.register_config_callback(self._build_config)
-        for name, handler in (('klippy:ready', self.wake), ('klippy:shutdown', self._stop),
-                              ('klippy:disconnect', self._stop)):
+        for name, handler in (('klippy:ready', self.wake), ('klippy:shutdown', self._shutdown),
+                              ('klippy:disconnect', self._stop),
+                              ('inventure:procedure_display', self.wake)):
             self.printer.register_event_handler(name, handler)
         panel.gcode.register_command('INVENTURE_LED_BRIGHTNESS', self.cmd_brightness,
                                      desc='Open or set the chamber light brightness (1..16)')
         panel.gcode.register_command('INVENTURE_LIGHT_STATUS', self.cmd_status,
+                                     when_not_ready=True,
                                      desc='Read chamber lighting settings and MCU state')
 
     def _build_config(self):
@@ -61,6 +71,8 @@ class InventureLighting:
         cq = mcu.alloc_command_queue()
         self.command = mcu.lookup_command('inventure_rgb_pwm mask=%c level=%c', cq=cq)
         self.query = mcu.lookup_query_command('inventure_rgb_query', RGB_STATE)
+        if int(mcu.get_constants().get('INVENTURE_RGB_ERROR_CYCLE_MS', 0)) == 1000:
+            self.error_command = mcu.lookup_command('inventure_rgb_error active=%c', cq=cq)
 
     def wake(self):
         if self.command is not None:
@@ -69,60 +81,130 @@ class InventureLighting:
     def _stop(self, *args):
         self.reactor.update_timer(self.timer, self.reactor.NEVER)
         self.requested = None
+        self.error_active = None
+
+    def _shutdown(self, *args):
+        self.state = 'error'
+        self._stop()
 
     def manual(self, mask):
         self.settings.set(light_mode='MANUAL', light_mask=mask)
         self.panel._display_activity(self.reactor.monotonic())
         self.wake()
 
-    def _dynamic(self, now, state):
-        if state == 'error':
-            if self.error_since is None:
-                self.error_since = now
-            return 'error', (1, 2, 4)[int((now - self.error_since) / 5.) % 3]
-        self.error_since = None
-        if state == 'paused':
-            return 'paused', PAUSE
-        tools = self.printer.lookup_object('inventure_tools', None)
+    def _indicator_state(self, now):
+        lookup = self.printer.lookup_object
+        stats = lookup('print_stats', None)
+        state = stats.get_status(now)['state'] if stats is not None else 'standby'
+        operations = lookup('inventure_operations', None)
+        operation_state = getattr(operations, 'state', None)
+        menu = self.board.zortrax
+        view = menu.view
+        report = view.data.get('result') if view is not None else None
+        failed = isinstance(report, dict) and any(
+            str(report.get(key)).lower() in ERROR_PHASES for key in ('phase', 'state', 'result'))
+        failure_notice = (view is not None and view.kind == 'info'
+                          and (failed or view.title in ('Homing failed', 'Procedure interrupted')))
+        jam = getattr(self.board, 'filament_jam', None)
+        jam_reason = jam.state.get('reason') if jam is not None and jam.active else None
+        if (state in ERROR_PHASES or getattr(operation_state, 'fatal', None) or failure_notice
+                or jam_reason in ('RUNOUT', 'CASSETTE_JAM', 'EXTRUDER_JAM', 'MONITOR_ERROR',
+                                  'MATERIAL_MISSING', 'BROKEN_FILAMENT')):
+            return 'error'
+
+        tools = lookup('inventure_tools', None)
         start = getattr(tools, 'print_start', None)
-        if state == 'printing' and (not getattr(start, 'file', None) or start.started):
-            return 'working', WORKING
-        heaters = self.printer.lookup_object('heaters', None)
+        preparing = bool(start is not None and (start.pending or start.file is not None and not start.started))
+        pause = lookup('pause_resume', None)
+        context = self.board.load_test_context or {}
+        factory = context.get('factory') or {}
+        leveling = factory.get('platform_level_run') or {}
+        spool = factory.get('spool_run') or {}
+        if (not preparing and (state == 'paused' or getattr(pause, 'is_paused', False))
+                or leveling.get('door_pause') or jam_reason == 'REPLACE_FILAMENT'
+                or spool.get('paused') and spool.get('prompt') == 'FINISH'):
+            return 'paused'
+        if state == 'printing' and not preparing:
+            return 'working'
+
+        phase = factory.get('phase') or context.get('phase')
+        if not phase and menu.active and view is not None and view.kind == 'running':
+            phase = view.data.get('phase')
+        action = (factory.get('action') or {}).get('kind')
+        heat_test = self.board.t0_heat_last.get('phase')
+        if action in HEAT_ACTIONS or str(phase).upper() in HEAT_PHASES or heat_test == 'heating':
+            return 'heating'
+        heaters = lookup('heaters', None)
+        targets = False
         if heaters is not None:
             for heater in heaters.heaters.values():
                 actual, target = heater.get_temp(now)
+                if not math.isfinite(actual) or not math.isfinite(target) or target < 0.:
+                    return 'error'
+                targets = targets or target > 0.
                 if target > 0. and actual < target - 2.:
-                    return 'heating', HEATING
-        if self.panel._display_working(now):
-            return 'working', WORKING
-        return 'ready', READY
+                    return 'heating'
+        native = lookup('inventure_native_z', None)
+        if (context or menu.active or menu.fan_session or preparing
+                or getattr(operation_state, 'owner', None) or heat_test == 'cooling'
+                or getattr(native, 'running', False) or getattr(native, 'sequence_running', False)
+                or getattr(self.board, 'feeder_run_context', None)
+                or self.board.motion_last.get('active')):
+            return 'working'
+        toolhead = lookup('toolhead', None)
+        if toolhead is not None:
+            planned, estimated, empty = toolhead.check_busy(now)
+            if not empty or planned > estimated:
+                return 'working'
+        if not targets and self.panel._display_working(now):
+            return 'working'
+        return 'heating' if targets else 'ready'
+
+    def _request_error(self, active):
+        if self.error_command is not None and active != self.error_active:
+            self.error_command.send([int(active)], reqclock=BACKGROUND_PRIORITY_CLOCK)
+            self.error_active = active
 
     def _tick(self, now):
         if self.command is None or self.panel.shutdown_latched:
             return self.reactor.NEVER
         if not self.panel._base_live(now):
+            if self.board.status.get('fault'):
+                self.state = 'error'
             self.requested = None
+            self.error_active = None
             return now + .25
         if getattr(self.panel, '_home_pixels_paused', lambda: False)():
             return now + .25
         try:
             settings = self.settings.value
             mode = settings['light_mode']
-            stats = self.printer.lookup_object('print_stats', None)
-            state = stats.get_status(now)['state'] if stats is not None else 'standby'
-            if mode == 'DYNAMIC' or state == 'error':
-                self.state, mask = self._dynamic(now, state)
+            self.state = self._indicator_state(now)
+            error = self.state == 'error'
+            level = settings['led_level']
+            mask = (STATE_MASKS.get(self.state, STATE_MASKS['ready']) if mode == 'DYNAMIC' else
+                    {'MANUAL': settings['light_mask'], 'WHITE': 7, 'DISABLED': 0}[mode])
+            if error and self.error_command is None:
+                if self.error_since is None:
+                    self.error_since = now
+                elapsed = max(0., now - self.error_since)
+                mask = ERROR_MASKS[int(elapsed // ERROR_SECONDS) % len(ERROR_MASKS)]
             else:
-                self.state = mode.lower()
                 self.error_since = None
-                mask = {'MANUAL': settings['light_mask'], 'WHITE': 7, 'DISABLED': 0}[mode]
-            desired = mask, settings['led_level']
+            if error:
+                self._request_error(True)
+            desired = mask, level
             if desired != self.requested:
                 self.command.send(list(desired), reqclock=BACKGROUND_PRIORITY_CLOCK)
                 self.requested = desired
+            if not error:
+                self._request_error(False)
         except Exception:
             logging.exception('Inventure chamber light update failed')
             return now + 2.
+        if self.error_since is not None:
+            elapsed = max(0., now - self.error_since)
+            return min(now + .25, self.error_since + (int(elapsed // ERROR_SECONDS) + 1) * ERROR_SECONDS)
         return now + .25
 
     def cmd_brightness(self, gcmd):
@@ -140,6 +222,8 @@ class InventureLighting:
         return {'pwm': self.command is not None,
                 'mode': settings['light_mode'] if self.command is not None else 'LEGACY',
                 'level': settings['led_level'], 'state': self.state,
+                'error_step_seconds': ERROR_SECONDS,
+                'mcu_error_cycle': self.error_command is not None,
                 'requested_mask': self.requested[0] if self.requested is not None else None,
                 'persistence_error': self.persistence_error}
 
