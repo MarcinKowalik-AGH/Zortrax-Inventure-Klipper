@@ -41,6 +41,14 @@ W ostatnim logu próbki dual Klipper doszedł do `T1` i wrócił na `T0`. Zatrzy
 
 Zapis poziomowania podaje 138,310 mm od zwolnionej krańcówki PE12. Najnowsze Home podaje 139,277 mm od jej zadziałania. Zapisany odstęp pomiędzy tymi odniesieniami to 829 kroków, czyli około 1,034 mm. Po zrównaniu odniesień różnica wynosi około 0,067 mm. Ta arytmetyka nie jest pomiarem szczeliny na ścieżce druku.
 
+## Kostka PLA 20 mm osobno na T0 i T1
+
+OrcaSlicer 2.5.2 wygenerował [kostkę T0](Inventure_R30_Kostka20_PLA_T0.gcode) i [kostkę T1](Inventure_R30_Kostka20_PLA_T1.gcode) z identyczną geometrią. Każdy plik ma 100 warstw po 0,20 mm, dwie ścianki, cztery warstwy dna i góry, wypełnienie 15% i brim pod pierwszą warstwą. Środek obydwu kostek jest przy X67,5 Y67,5. Temperatura drukującej dyszy wynosi 210°C.
+
+Wgraj oba pliki do Fluidd i uruchom wydruk T0. Po zakończeniu zdejmij kostkę i brim, a potem uruchom wydruk T1. Każdy plik wywołuje `PRINT_START` z `LOAD=0` dla swojej dyszy. Home Z używa T0 w obu próbach. Po Home makro wybiera i przygotowuje dyszę wybraną dla tego pliku.
+
+Oba pliki przeszły kolejno w jednej sesji Klippera z modelowanymi czujnikami, grzaniem i ruchem. Walidacja potwierdziła 3586 ruchów odkładania materiału dla każdej dyszy, 100 wysokości warstw, kierunek E i wyłączenie grzałek przez `PRINT_END`. Przyczepność pierwszej warstwy sprawdza wydruk na drukarce.
+
 ## Filament w karcie Tool
 
 Fluidd domyślnie tworzy przyciski `T0` i `T1` z poleceń zmiany dyszy. W wersji R30 karta **Tool** pokazuje dla każdej dyszy dwa wiersze, **Cassette** i **Manual spool**, z przyciskami **Load** i **Unload**. Z pliku Orca Klipper wykonuje `PRINT_START` i kolejne polecenia zmiany dyszy `T0` oraz `T1`.
