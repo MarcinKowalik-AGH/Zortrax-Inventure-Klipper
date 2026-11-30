@@ -314,6 +314,8 @@ first_layer = Path(__file__).with_name('Inventure_R30_Pierwsza_Warstwa_T0.gcode'
 replay(print_file=first_layer, expected_tools=(0,))
 replay('missing_filament', print_file=first_layer, expected_tools=(0,))
 replay('cancelled', print_file=first_layer, expected_tools=(0,))
+dual_external = Path(__file__).with_name('Inventure_R30_PLA_Dual_PrintStart.gcode').read_text()
+replay(print_file=dual_external, expected_tools=(0, 1))
 test_pass = ('G90\nM83\nG1 Z5 F240\nG1 X56 Y56 F1200\nG1 Z0.35 F180\n'
              'G92 E0\nG1 X80 E1.57 F600\nG1 E-0.8 F1200\nG1 E0.8 F1200\n')
 replay(print_file='T1\nM104 T1 S201\nM107\nPRINT_START TOOL=1 T1_TEMP=210\n'+test_pass+'PRINT_END\n',

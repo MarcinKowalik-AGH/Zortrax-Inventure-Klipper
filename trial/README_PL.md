@@ -35,6 +35,8 @@ Po przygotowaniu i Home Klipper uruchamia plik. Makro parkuje nad koszem, nagrze
 
 Po aktualizacji uruchom `Inventure_R30_Pierwsza_Warstwa_T0.gcode` z listy plików. Plik automatycznie wykona Home i rozgrzeje T0. Do próby użyj tego samego załadowanego PLA i źródła ustawionego dla T0. Zapisz, przy którym Y zostaje ciągła linia. Wynik `INVENTURE_MODEL_FEED_STATUS` rozróżnia kroki E od startów podajnika i impulsów czujnika. Dziennik zapisuje również wysokość pierwszego zaplanowanego ruchu z dodatnim E.
 
+Jeśli linia T0 na Y61 (Z0,25 mm) jest ciągła i trzyma się płyty, usuń próbkę i wgraj plik [Inventure_R30_PLA_Dual_PrintStart.gcode](Inventure_R30_PLA_Dual_PrintStart.gcode) do Fluidd. Przy obu załadowanych szpulach `INVENTURE_MODEL_FEED_STATUS` ma wskazywać `EXTERNAL` dla T0 i T1. Plik dual używa `PRINT_START` z `LOAD=0` i temperaturą 210°C dla obu dysz. Wykonuje Home, przygotowuje obie dysze nad koszem, drukuje sześć warstw w kolejności T0 → T1 → T0 i kończy przez `PRINT_END`.
+
 W ostatnim logu próbki dual Klipper doszedł do `T1` i wrócił na `T0`. Zatrzymanie nastąpiło po podaniu Z1,00 w piątej warstwie ze stanem `EXTRUDER_JAM`. T0 miał sześć uruchomień doładowania, jeden dodatkowy impuls czujnika i ostatni budżet `-109` kroków przy `fault=0`. To jest potwierdzenie wysłanych kroków E oraz zarejestrowanego zapotrzebowania, bez pomiaru ilości PLA wypływającego z dyszy nad płytą. Przerwanie po wyczerpaniu budżetu pozostaje aktywne.
 
 Zapis poziomowania podaje 138,310 mm od zwolnionej krańcówki PE12. Najnowsze Home podaje 139,277 mm od jej zadziałania. Zapisany odstęp pomiędzy tymi odniesieniami to 829 kroków, czyli około 1,034 mm. Po zrównaniu odniesień różnica wynosi około 0,067 mm. Ta arytmetyka nie jest pomiarem szczeliny na ścieżce druku.
