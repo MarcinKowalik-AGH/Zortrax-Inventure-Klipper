@@ -103,6 +103,17 @@ def oem_values(record):
     return tuple(round(offsets[axis] * NM) for axis in 'XY')
 
 
+def reviewed_geometry(record):
+    settings = record.get('measurement_settings')
+    limits = settings.get('z_max_mm') if isinstance(settings, dict) else None
+    geometry = []
+    for index, tool in enumerate(('T0', 'T1')):
+        x, y = record['measurements'][tool]['center_xy_mm']
+        z = limits[index] if isinstance(limits, (list, tuple)) and len(limits) == 2 else None
+        geometry.append([round(x, 4), round(y, 4), z if type(z) in (int, float) and 20. <= z <= 150. else None])
+    return geometry
+
+
 class NozzleOffsets:
     def __init__(self, config):
         self.printer = printer = config.get_printer()
@@ -115,6 +126,7 @@ class NozzleOffsets:
         self.last = None
         self.storage = None
         self.storage_status = None
+        self.pad_geometry = None
         self.board = None
         self.commands = {}
         self.timer = self.reactor.register_timer(self._tick)
@@ -135,6 +147,12 @@ class NozzleOffsets:
             self.commands['storage'] = mcu.lookup_query_command(DUMP, STORAGE_RESPONSE, is_async=True)
 
     def ready(self):
+        try:
+            record = json.loads(_read_regular(self.root/FILES[PAD], 65536))
+            pad_values(record)
+            self.pad_geometry = reviewed_geometry(record)
+        except (OSError, ValueError, TypeError, KeyError):
+            self.pad_geometry = None
         try:
             body = json.loads(_read_regular(self.path, 131072))
             intent = body['intent']
@@ -266,6 +284,8 @@ class NozzleOffsets:
         source = intent['file']
         if source is not None:
             self.board._write_calibration_file(self.root/FILES[source], intent['record'])
+            if source == PAD:
+                self.pad_geometry = reviewed_geometry(intent['record'])
             _sync_directory(self.path)
         self.path.unlink(missing_ok=True)
         _sync_directory(self.path)
@@ -346,6 +366,26 @@ class NozzleOffsets:
             raise ValueError('T1 requires a FULL nozzle pad calibration saved on MCU')
         return carriage, LABELS.get(values.flags >> 2), revision
 
+    def _calibration_status(self):
+        pad = getattr(self.board, 'nozzle_pad_run', None) or {}
+        xy = getattr(self.board, 'nozzle_xy_run', None) or {}
+        phase = pad.get('phase', 'idle')
+        candidate = pad.get('candidate') if pad.get('mode') == 'FULL' else None
+        batch = getattr(self.board, 'nozzle_z_context', None) or {}
+        factory = (batch.get('child') or {}).get('factory') or {}
+        moving = bool(pad) and batch.get('pad') is pad
+        return dict(
+            busy=bool(batch) or xy.get('phase') == 'select',
+            geometry=self.pad_geometry,
+            pad=dict(run_id=pad.get('run_id'), mode=pad.get('mode'), phase=phase,
+                     error=pad.get('error'), stage=factory.get('phase') if moving else pad.get('stage'),
+                     tool='T%d' % batch['tool'] if moving else pad.get('tool'),
+                     can_stop=moving, mcu_save=pad.get('mcu_save'),
+                     carriage_mm=None if not candidate else [candidate['t1_carriage_shift_mm']['X'],
+                         candidate['t1_carriage_shift_mm']['Y'], candidate['t1_lower_by_mm']],
+                     t0_repeat_mm=None if not candidate else candidate['t0_reseat_mm']),
+            xy=dict(phase=xy.get('phase', 'idle'), error=xy.get('error')))
+
     def get_status(self, eventtime):
         _, revision, values = self.last or (None, 0, Offsets(0, (0, 0, 0), (0, 0)))
         return dict(mcu_abi=int(bool(self.commands)), revision=revision,
@@ -353,7 +393,8 @@ class NozzleOffsets:
                     pad_xyz_mm=tuple(v/NM for v in values.pad) if values.flags & PAD else None,
                     oem_xy_residual_mm=tuple(v/NM for v in values.oem) if values.flags & OEM else None,
                     pending=self.pending is not None, waiting=self.waiting, error=self.load_error or self.error,
-                    storage=self.storage, storage_status=self.storage_status)
+                    storage=self.storage, storage_status=self.storage_status,
+                    calibration=self._calibration_status())
 
     def command(self, gcmd):
         action = gcmd.get('ACTION', 'STATUS').upper()

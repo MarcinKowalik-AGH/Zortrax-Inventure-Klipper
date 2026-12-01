@@ -57,7 +57,7 @@ if __name__ == '__main__':
         subprocess.run(['git','apply',str(WEB/'fluidd-1.37.7.patch')],cwd=checkout,check=True)
         shutil.copy2(WEB/'InventureOledPreview.vue', checkout/'src/components/widgets/thermals')
         shutil.copy2(WEB/'InventureFilamentControls.vue', checkout/'src/components/widgets/toolhead')
-        for name in ('InventureTuneMap.vue', 'InventureTuneTemperatures.vue'):
+        for name in ('InventureTuneMap.vue', 'InventureTuneTemperatures.vue', 'InventureNozzleOffsets.vue'):
             shutil.copy2(WEB/name, checkout/'src/components/widgets/bedmesh')
         for name in ('InventureSegmentedSlider.vue', 'InventurePlatformStatus.vue'):
             shutil.copy2(WEB/name, checkout/'src/components/common')

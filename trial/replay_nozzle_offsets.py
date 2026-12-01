@@ -6,6 +6,7 @@ import shutil
 import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from validate import read_config
 
@@ -114,6 +115,56 @@ def exercise(printer, loop, temporary):
     assert memo['values'][-2:] == (210000, -500000)
     assert json.loads(pad.read_text()) == original
 
+    # Tune uses the real operator menu prompt for OEM XY and the existing PAD
+    # macro for FULL. Exercise both entry points without starting real motion.
+    menu = board.zortrax
+    start_full = ('INVENTURE_PAD_CALIBRATE ACTION=START MODE=FULL SCAN=SWEEP PREP=EMPTY '
+                  'ACK=PAD_GEOMETRY_MEASURED T0_PAD_X=81.7 T0_PAD_Y=68.2 T0_Z_MAX=139.5 '
+                  'T1_PAD_X=70.8 T1_PAD_Y=68.7 T1_Z_MAX=137.95')
+    board.nozzle_pad_abi = board.nozzle_pad_sweep_abi = board.nozzle_pad_sweep_timeout_abi = 1
+    board.nozzle_pad_measurement_band_c = (90., 110.)
+    start = []
+
+    def plans(gcmd, selected, **kw):
+        params = kw['pad']
+        assert selected == (0, 1) and params['prep'] == 'EMPTY' and params['scan'] == 'SWEEP'
+        assert params['z_max_mm'] == (139.5, 137.95)
+        assert params['retract_mm'] == (0., 0.)
+        return {tool: (dict(target=100., procedure_timeout=3600.),
+            dict(z_probe_x=float(gcmd.get(f'T{tool}_PAD_X')), z_probe_y=float(gcmd.get(f'T{tool}_PAD_Y'))))
+                for tool in selected}
+
+    def factory_start(gcmd, **request):
+        start.append(request['operation'])
+        return dict(factory=dict(phase='Z_PAD_T0'))
+
+    def stop(gcmd):
+        board._nozzle_z_finish('stopped', reason='operator_stop')
+
+    with patch.multiple(board, allow_actuators=True, door_policy_global=True,
+                        _nozzle_probe_plans=plans, _factory_start=factory_start,
+                        _enter_operator_service=lambda: None, cmd_control_stop=stop), \
+            patch.dict(board.commands, factory_session=object()), \
+            patch.object(board, '_door_policy_query', return_value=dict(
+                reject=None, enabled=True, front_door_closed=False, lid_closed=True)) as door:
+        reject(start_full, 'both doors closed')
+        assert not start
+        door.return_value['front_door_closed'] = True
+        run(start_full)
+        status = owner.get_status(0)['calibration']
+        assert start == ['NOZZLE_PAD_CALIBRATION']
+        assert status['busy'] and status['pad']['can_stop'] and status['pad']['stage'] == 'Z_PAD_T0'
+        assert status['geometry'][0][:2] == [round(v, 4) for v in original['measurements']['T0']['center_xy_mm']]
+        run('INVENTURE_PAD_CALIBRATE ACTION=STOP')
+        assert owner.get_status(0)['calibration']['pad']['phase'] == 'stopped'
+        assert not owner.get_status(0)['calibration']['busy']
+
+    with patch.object(menu, '_xy_available', return_value=True):
+        run('INVENTURE_ZORTRAX OP=OPEN ACTION=alignment PROMPT=1')
+        assert menu.view.kind == 'confirm' and menu.view.title == 'Print XY test pattern?'
+        run('INVENTURE_ZORTRAX OP=BACK')
+    print('PASS Tune FULL start, Door lock refusal, live progress, stop and shared OEM XY prompt')
+
     # Simulate the end of the unchanged grating print. Exercise the exact
     # operator menu selections that lead to the APPLY boundary.
     old_xy = owner.xy_baseline()
@@ -152,6 +203,10 @@ def exercise(printer, loop, temporary):
     result['candidate'] = pad_xyz_candidate(result['measurements'], settings)
     board.nozzle_pad_run = dict(result, phase='candidate', mode='FULL',
         params=dict(prep=result['prep'], scan=result['scan']))
+    candidate = owner.get_status(0)['calibration']['pad']
+    assert candidate['phase'] == 'candidate' and candidate['run_id'] == 'reviewed-pad'
+    assert candidate['carriage_mm'] == [v/NM for v in pad_values(result)]
+    reject('INVENTURE_PAD_CALIBRATE ACTION=SAVE RUN_ID=old-pad ACK=PAD_RESULT_REVIEWED', 'RUN_ID')
     reject('INVENTURE_PAD_CALIBRATE ACTION=SAVE RUN_ID=reviewed-pad', 'PAD_RESULT_REVIEWED')
     run('INVENTURE_PAD_CALIBRATE ACTION=SAVE RUN_ID=reviewed-pad ACK=PAD_RESULT_REVIEWED')
     assert json.loads(pad.read_text()) == original and owner.path.is_file()

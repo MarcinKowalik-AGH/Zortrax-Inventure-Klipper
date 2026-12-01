@@ -757,10 +757,10 @@ index 781ca11..2a5c75d 100644
 
    async notifyFilelistChanged ({ dispatch }, payload: Moonraker.NotificationPayload<'notify_filelist_changed'>) {
 diff --git a/src/typings/klipper.d.ts b/src/typings/klipper.d.ts
-index 75ad05d..9684c6b 100644
+index 75ad05d..9260e3f 100644
 --- a/src/typings/klipper.d.ts
 +++ b/src/typings/klipper.d.ts
-@@ -145,6 +145,19 @@ declare namespace Klipper {
+@@ -145,6 +145,20 @@ declare namespace Klipper {
 
        z_calibration: KalicoZCalibrationState;
 
@@ -776,6 +776,7 @@ index 75ad05d..9684c6b 100644
 +        points: Array<{ xy: [number, number]; height: number | null }>;
 +        tune?: import('@/util/inventure-tune').TuneStatus;
 +      };
++      inventure_nozzle_offsets: import('@/util/inventure-nozzle-offsets').NozzleOffsetsStatus;
 +
        // These keys are for external modules
 
@@ -808,10 +809,10 @@ index 159d0ec..0089919 100644
      'extruder'
    ]
 diff --git a/src/views/Tune.vue b/src/views/Tune.vue
-index 7edad45..8725117 100644
+index 7edad45..7c5b6e5 100644
 --- a/src/views/Tune.vue
 +++ b/src/views/Tune.vue
-@@ -3,17 +3,32 @@
+@@ -3,21 +3,40 @@
      v-if="klippyReady"
      :dense="$vuetify.breakpoint.smAndDown"
    >
@@ -844,31 +845,45 @@ index 7edad45..8725117 100644
        <bed-mesh-controls
          v-if="supportsBedMesh"
          class="mb-2 mb-md-4"
-@@ -43,6 +58,10 @@
+       />
++      <inventure-nozzle-offsets
++        v-if="hasNozzleOffsets"
++        class="mb-2 mb-md-4"
++      />
+
+       <end-stops-card
+         v-if="supportsEndStops"
+@@ -43,6 +62,11 @@
  import { Component, Mixins } from 'vue-property-decorator'
  import StateMixin from '@/mixins/state'
 
 +import InventurePlatformStatus from '@/components/common/InventurePlatformStatus.vue'
++import InventureNozzleOffsets from '@/components/widgets/bedmesh/InventureNozzleOffsets.vue'
 +import InventureTuneMap from '@/components/widgets/bedmesh/InventureTuneMap.vue'
 +import InventureTuneTemperatures from '@/components/widgets/bedmesh/InventureTuneTemperatures.vue'
 +import { platformStatus } from '@/util/inventure-platform'
  import BedMeshCard from '@/components/widgets/bedmesh/BedMeshCard.vue'
  import BedMeshControls from '@/components/widgets/bedmesh/BedMeshControls.vue'
  import EndStopsCard from '@/components/widgets/endstops/EndStopsCard.vue'
-@@ -51,6 +70,9 @@ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
+@@ -51,6 +75,10 @@ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
 
  @Component({
    components: {
 +    InventurePlatformStatus,
++    InventureNozzleOffsets,
 +    InventureTuneMap,
 +    InventureTuneTemperatures,
      BedMeshCard,
      BedMeshControls,
      EndStopsCard,
-@@ -59,6 +81,14 @@ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
+@@ -59,6 +87,18 @@ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
    }
  })
  export default class Tune extends Mixins(StateMixin) {
++  get hasNozzleOffsets (): boolean {
++    return !!this.$typedState.printer.printer.inventure_nozzle_offsets?.calibration
++  }
++
 +  get hasInventureMesh (): boolean {
 +    return !!this.$typedGetters['mesh/getInventurePadMesh']
 +  }

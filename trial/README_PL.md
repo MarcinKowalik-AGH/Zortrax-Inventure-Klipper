@@ -47,6 +47,10 @@ Aktualizację hosta wraz z Tune wykonuje `python3 trial/install.py --apply --flu
 
 ## Kalibracja położenia dysz w MCU
 
+We Fluidd otwórz **Tune → Nozzle offsets**. Karta pokazuje źródło, rewizję i aktywne przesunięcie karetki T1. **Set up FULL calibration** otwiera pomiar `T0 → T1 → T0` na polu kontaktowym w 100°C. Pola XY wstępnie wypełnia zweryfikowany zapis FULL, jeśli jest dostępny. Wprowadź sprawdzony limit Z od PE12 dla każdej dyszy, jeśli poprzedni zapis go nie zawiera. Wybierz przygotowanie z załadowanym filamentem lub pustymi dyszami. Po pomiarze sprawdź wynik oraz powtarzalność T0 i użyj **Review / save PAD**. Karta pokazuje, kiedy STM32 potwierdzi zapis.
+
+**Nozzle alignment calibration** otwiera wspólny z OLED kreator wydruku i wyboru linii OEM XY. **Use PAD** oraz **Use OEM XY** wybierają zapisane wyniki po potwierdzeniu. OEM XY korzysta z wysokości T1 zapisanej w PAD. Otwarcie Tune wyświetla aktualny stan, a ruch uruchamia dopiero zatwierdzenie procedury. [Geometria pola i warunki przygotowania](../docs/NOZZLE_PAD_CALIBRATION.md)
+
 | Zatwierdzony wynik | Zapis i wykorzystanie |
 | --- | --- |
 | **Nozzle alignment** według Zortraxa, **Yes / Save** na OLED albo `INVENTURE_NOZZLE_XY ACTION=APPLY` | Dwie poprawki XY z grzebieni. Klipper przelicza je z geometrii nominalnej 10,8 mm na przesunięcie karetki T1. |

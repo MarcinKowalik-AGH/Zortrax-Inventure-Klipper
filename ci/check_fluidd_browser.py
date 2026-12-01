@@ -84,6 +84,75 @@ def check_tool_card(page, dashboard):
     print('PASS compiled Tool card: eight literal service commands, R30 pause service, print lockout and stock fallback')
 
 
+def check_nozzle_offsets(page, tune):
+    page.evaluate('''() => {
+      const app = document.querySelector('#app').__vue__.$root
+      const send = app.$socket.emit.bind(app.$socket)
+      window.nozzleCommands = []
+      app.$socket.emit = (method, options) => {
+        if (method !== 'printer.gcode.script') return send(method, options)
+        nozzleCommands.push(options.params.script)
+        return Promise.resolve('ok')
+      }
+      window.padRun = {run_id:null, mode:null, phase:'idle', error:null, can_stop:false, carriage_mm:null}
+      window.setOffsets = (calibration = {}, state = {}) => notify('inventure_nozzle_offsets', {
+        mcu_abi:1, source:'PAD', revision:1, pending:false, error:null, t1_carriage_mm:[-10.95,.451562,1.635287],
+        pad_xyz_mm:[-10.95,.451562,1.635287], oem_xy_residual_mm:[.15,-.45], ...state,
+        calibration:{busy:false, geometry:[[81.7,68.2,null],[70.8,68.7,null]], pad:padRun,
+          xy:{phase:'idle'}, ...calibration}
+      })
+      setOffsets()
+      notify('print_stats', {state:'standby'})
+    }''')
+    offsets = tune.get_by_label('Inventure nozzle offsets', exact=True)
+    expect(offsets).to_contain_text('Active: PAD · Revision 1')
+    expect(offsets).to_contain_text('X -10.950 / Y 0.452 / Z 1.635 mm')
+    assert page.evaluate('nozzleCommands') == []
+    offsets.get_by_role('button', name='Set up FULL calibration').click()
+    expect(offsets.get_by_label('T0 pad X (mm)', exact=True)).to_have_value('81.7')
+    start = offsets.get_by_role('button', name='Start FULL calibration')
+    expect(start).to_be_disabled()
+    offsets.get_by_role('switch', name='Filament loaded in the nozzles').press('Space')
+    offsets.get_by_label('T0 Z ceiling (mm)', exact=True).fill('139,50')
+    offsets.get_by_label('T1 Z ceiling (mm)', exact=True).fill('137.95')
+    start.click()
+    page.get_by_role('button', name='No', exact=True).click()
+    assert page.evaluate('nozzleCommands') == []
+    start.click()
+    page.get_by_role('button', name='Yes', exact=True).click()
+    page.wait_for_function('nozzleCommands.length === 1')
+    entry = ('INVENTURE_PAD_CALIBRATE ACTION=START MODE=FULL SCAN=SWEEP PREP=EMPTY '
+             'ACK=PAD_GEOMETRY_MEASURED T0_PAD_X=81.7 T0_PAD_Y=68.2 T0_Z_MAX=139.5 '
+             'T1_PAD_X=70.8 T1_PAD_Y=68.7 T1_Z_MAX=137.95')
+    assert page.evaluate('nozzleCommands') == [entry]
+    page.evaluate("setOffsets({busy:true, pad:{...padRun, mode:'FULL', phase:'running', tool:'T1', can_stop:true}})")
+    expect(offsets.get_by_role('button', name='Close setup')).to_be_disabled()
+    offsets.get_by_role('button', name='Stop pad calibration').click()
+    page.evaluate('''() => {
+      window.runId = 'c'.repeat(32)
+      setOffsets({pad:{...padRun, run_id:runId, mode:'FULL', phase:'candidate', carriage_mm:[-11,.5,1.6]}})
+    }''')
+    offsets.get_by_role('button', name='Review / save PAD').click()
+    page.get_by_role('button', name='Yes', exact=True).click()
+    page.wait_for_function('nozzleCommands.length === 3')
+    page.evaluate("setOffsets({}, {pending:true, waiting:'MCU_OFF'})")
+    expect(offsets).to_contain_text('MCU save pending')
+    expect(offsets.get_by_role('button', name='Use OEM XY')).to_be_disabled()
+    page.evaluate('setOffsets()')
+    offsets.get_by_role('button', name='Nozzle alignment calibration').click()
+    offsets.get_by_role('button', name='Use OEM XY').click()
+    page.get_by_role('button', name='Yes', exact=True).click()
+    page.wait_for_function('nozzleCommands.length === 5')
+    assert page.evaluate('nozzleCommands') == [entry, 'INVENTURE_PAD_CALIBRATE ACTION=STOP',
+        f'INVENTURE_PAD_CALIBRATE ACTION=SAVE RUN_ID={"c" * 32} ACK=PAD_RESULT_REVIEWED',
+        'INVENTURE_ZORTRAX OP=OPEN ACTION=alignment PROMPT=1',
+        'INVENTURE_NOZZLE_OFFSETS ACTION=SELECT SOURCE=OEM']
+    page.evaluate("notify('print_stats',{state:'printing'}); notify('idle_timeout',{state:'Printing'})")
+    expect(offsets.get_by_role('button', name='Use OEM XY')).to_be_disabled()
+    page.evaluate("notify('print_stats',{state:'standby'}); notify('idle_timeout',{state:'Idle'})")
+    print('PASS compiled Tune nozzle offsets: geometry, confirmation, FULL start/stop/save, OEM menu and print lockout')
+
+
 def check(dist, chromium=None):
     # An upgraded site also keeps older hashed files for already open tabs.
     cache_manifest = (dist/'sw.js').read_text()
@@ -274,6 +343,7 @@ def check(dist, chromium=None):
             assert page.evaluate('testCommands') == []
             print('PASS Tune live XY, SERVICE handoff, pad target, temperatures, and observation without commands')
             page.evaluate("notify('inventure_pad_mesh', meshState)")
+            check_nozzle_offsets(page, tune_view)
             page.evaluate("testTune.homeAxes('XY','test-home')")
             page.evaluate("testTune.homeAll()")
             assert page.evaluate('testCommands') == ['INVENTURE_HOME_XY', 'INVENTURE_HOME_ALL']
