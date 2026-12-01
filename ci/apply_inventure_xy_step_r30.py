@@ -118,11 +118,23 @@ _Static_assert(INVENTURE_XY_SETUP <= INVENTURE_XY_MIN_PERIOD - INVENTURE_XY_FAST
             "    provenance['patched_sha256']['src/stm32/adc.c'] = "
             "base.sha((root/'src/stm32/adc.c').read_bytes())\n"))
     if nozzle_offsets:
-        names = ('inventure_nozzle_offsets.h', 'inventure_nozzle_offsets.inc')
+        names = ('inventure_nozzle_offsets.h', 'inventure_nozzle_offsets_bank.h', 'inventure_nozzle_offsets.inc')
         for name in names:
             shutil.copy2(ROOT/'restored/nozzle_offsets_r30'/name, source/name)
         board = source/'inventure_board.c'
-        board.write_text(board.read_text()+'\n#include "inventure_nozzle_offsets.inc"\n')
+        board.write_text(replace(board.read_text(), '#include "inventure_information.inc"',
+            'static uint8_t offset_write_pending;\n#include "inventure_information.inc"\n'
+            '#include "inventure_nozzle_offsets.inc"'))
+        info = source/'inventure_information.inc'
+        # Both genuine F207 footprints have the same sectors 2 and 3. The
+        # archived SWD readback of the V9 in this project is 256 KiB.
+        text = replace(info.read_text(),
+            ''' return ((*(volatile uint32_t*)0xe0042000u&0xfffu)==0x411u
+         &&*(volatile uint16_t*)0x1fff7a22u==1024u);''',
+            ''' unsigned kib = *(volatile uint16_t*)0x1fff7a22u;
+ return ((*(volatile uint32_t*)0xe0042000u&0xfffu)==0x411u && (kib==256u || kib==1024u));''')
+        info.write_text(replace(text, 'if(info_request.active||!info_idle()',
+                                'if(info_request.active||offset_write_pending||!info_idle()'))
         script = source/'build_thermal_test.py'
         anchor = "'inventure_factory_info.h', 'inventure_information.inc',"
         script.write_text(replace(script.read_text(), anchor, anchor + '\n                 '

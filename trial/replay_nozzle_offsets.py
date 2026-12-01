@@ -12,7 +12,8 @@ from validate import read_config
 runtime, config = map(Path, sys.argv[1:3])
 sys.path.insert(0, str(runtime/'klippy'))
 import reactor
-from extras.inventure_nozzle_offsets import FIELDS, NM, QUERY, RESPONSE, WRITE, Offsets, pad_values
+from extras.inventure_nozzle_offsets import (DUMP, FIELDS, NM, QUERY, RECOVERING, RESPONSE,
+                                           STORAGE_RESPONSE, WRITE, Offsets, pad_values)
 from extras.inventure_nozzle_xy import xy_alignment_parameters
 from extras.inventure_nozzle_xyz import pad_xyz_candidate
 
@@ -44,7 +45,8 @@ def exercise(printer, loop, temporary):
         else:
             raise AssertionError('Expected refusal for '+line)
 
-    memo = dict(revision=0, board_id=2314, values=(0, 0, 0, 0, 0, 0), writes=0, attempts=0)
+    memo = dict(revision=0, board_id=2314, values=(0, 0, 0, 0, 0, 0), writes=0,
+                attempts=0, status=0, flash_pending=None, queue_next=False)
     admission, lost_reply = 'heater', False
 
     def wire(args, *, write=False, retry=True):
@@ -53,24 +55,40 @@ def exercise(printer, loop, temporary):
             assert not retry
             memo['attempts'] += 1
             token, uid, revision, *values = args
-            assert uid == memo['board_id'] and revision == memo['revision']
-            Offsets.decode(values)
-            memo.update(revision=revision+1, values=tuple(values), writes=memo['writes']+1)
-            if lost_reply:
-                lost_reply = False
-                raise printer.command_error('Injected lost write response')
-        return dict(token=args[0], status=0, board_id=memo['board_id'], revision=memo['revision'],
+            assert uid == memo['board_id']
+            target = Offsets.decode(values).encode()
+            if memo['status'] == RECOVERING:
+                assert revision + 1 == memo['revision'] and target == memo['values']
+                memo['status'] = 0
+            elif memo.pop('queue_next', False):
+                assert revision == memo['revision']
+                memo['flash_pending'] = target
+                return dict(token=token, status=11)
+            else:
+                assert revision == memo['revision']
+                memo.update(revision=revision+1, values=target, writes=memo['writes']+1)
+                if lost_reply:
+                    lost_reply = False
+                    raise printer.command_error('Injected lost write response')
+        return dict(token=args[0], status=memo['status'], board_id=memo['board_id'], revision=memo['revision'],
                     **dict(zip(FIELDS, memo['values'])))
 
     def lookup(command, response, **kw):
+        if command == DUMP:
+            assert response == STORAGE_RESPONSE and kw['is_async']
+            return SimpleNamespace(send=lambda args, **flags:
+                dict(token=args[0], flash_kib=256, dev_id=0x411, backend=1))
         assert command in (QUERY, WRITE) and response == RESPONSE and kw['is_async']
         return SimpleNamespace(send=lambda args, **flags: wire(args, write=command == WRITE, **flags))
 
-    board.mcu.get_constants = lambda: dict(INVENTURE_NOZZLE_OFFSETS_ABI=1)
+    board.mcu.get_constants = lambda: dict(INVENTURE_NOZZLE_OFFSETS_ABI=1, INVENTURE_NOZZLE_OFFSETS_BANKS_ABI=1)
     board.mcu.lookup_query_command = lookup
     owner.connect()
     owner.ready()
     owner._write_blocker = lambda now: admission
+
+    run('INVENTURE_NOZZLE_OFFSETS')
+    assert owner.get_status(0)['storage'] == dict(flash_kib=256, dev_id='0x411', backend='factory_AB')
 
     def commit_tick():
         return owner._tick(loop.monotonic())
@@ -111,10 +129,19 @@ def exercise(printer, loop, temporary):
         run(menu.panel_select_command(True))
     assert owner.path.is_file() and menu.view.title == 'XY save queued'
     assert not board.nozzle_xy_status()['coordinate_saved']
+    memo['queue_next'] = True
+    commit_tick()
+    assert owner.get_status(0)['waiting'] == 'MCU_write_queued'
+    # Reset just after the destination became active and before the old bank
+    # was erased. The same durable intent must resend the original revision.
+    memo.update(revision=2, values=memo['flash_pending'], status=RECOVERING, writes=2)
+    owner.pending = None
+    owner.ready()
     commit_tick()
     assert board.nozzle_xy_status()['coordinate_saved'] and menu.view.title == 'XY alignment saved'
+    assert memo['writes'] == 2 and memo['status'] == 0
     assert owner.for_print((0, 1)) == ((-11.06, .60, original_values[2]/NM), 'OEM', 2)
-    print('PASS OLED reviewed OEM XY saves to MCU, keeps independent PAD XYZ and supplies the print frame')
+    print('PASS OLED OEM XY, 256 KiB storage selection, restart between activation and erase, retained PAD XYZ')
 
     # Save a different repeatable FULL result via the installed Fluidd macro.
     result = deepcopy(original)
