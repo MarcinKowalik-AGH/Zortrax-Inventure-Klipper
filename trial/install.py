@@ -28,6 +28,7 @@ base = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
 from trial.maintenance import clean_installation, install_docs
 from trial import panel_config
+from trial.validate import PANEL_STATUS_FIELDS, require_panel_status
 
 def one(data, old, new):
     if data.count(old) != 1:
@@ -304,10 +305,12 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         check_trial_heaters()
     try:
         transaction.activate_files()
-        result = base.wait_ready(target,main)
+        result = base.wait_ready(target, main, observation_path=directory/'startup-observation.json')
         if result.get('firmware_restart_required'):
             raise ValueError('MCU did not reach Ready')
         if not restore:
+            status = base.api('/printer/objects/query?' + '&'.join(PANEL_STATUS_FIELDS))['status']
+            require_panel_status(status)
             help_data = base.api('/printer/gcode/help')
             commands = help_data.get('help', help_data)
             if not {'PRINT_START', 'PRINT_END', 'INVENTURE_MODEL_FEED_STATUS',

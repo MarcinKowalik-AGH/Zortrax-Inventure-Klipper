@@ -240,7 +240,7 @@ class InventureLighting:
         else:
             self.panel.gcode.run_script_from_command('INVENTURE_DISPLAY_CONTROL LED_LEVEL=%d' % level)
 
-    def get_status(self):
+    def get_status(self, eventtime=None):
         settings = self.settings.value
         return {'pwm': self.command is not None,
                 'mode': settings['light_mode'] if self.command is not None else 'LEGACY',
@@ -251,8 +251,8 @@ class InventureLighting:
                 'persistence_error': self.persistence_error}
 
     def cmd_status(self, gcmd):
-        status = self.get_status()
         now = self.reactor.monotonic()
+        status = self.get_status(now)
         if (self.query is not None and self.panel._base_live(now)
                 and not getattr(self.panel, '_home_pixels_paused', lambda: False)()):
             status['mcu'] = {k: v for k, v in self.query.send([]).items() if not k.startswith('#')}

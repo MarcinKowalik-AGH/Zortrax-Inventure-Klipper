@@ -4,10 +4,16 @@ from contextlib import ExitStack
 import math
 from pathlib import Path
 import sys
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 PID_NAMES = ('pid_kp', 'pid_ki', 'pid_kd')
 NOZZLES = ('extruder', 'extruder1')
+PANEL_STATUS_FIELDS = {
+    'inventure_lighting': ('pwm', 'mode', 'level'),
+    'inventure_display': ('phase', 'lighting'),
+    'inventure_panel_buttons': ('pins', 'power'),
+}
 
 
 def read_config(loop, config, version, check=None):
@@ -28,11 +34,16 @@ def read_config(loop, config, version, check=None):
 
     printer = ConfigOnlyPrinter(loop, None, dict(config_file=str(config), debuginput=True,
                                                  start_reason='startup', software_version=version))
-    loop.run()
-    if errors:
-        printer.send_event('klippy:disconnect')
-        loop.finalize()
-        raise errors[0]
+    try:
+        loop.run()
+        if errors:
+            raise errors[0]
+    except BaseException:
+        try:
+            printer.send_event('klippy:disconnect')
+        finally:
+            loop.finalize()
+        raise
     return printer
 
 
@@ -78,7 +89,35 @@ def check_cooling(printer):
     print('PASS: F0, F2 and F3 follow either chamber zone and cool until all five thermal channels are safe')
 
 
+def require_panel_status(status):
+    for name, fields in PANEL_STATUS_FIELDS.items():
+        if not set(fields) <= status.get(name, {}).keys():
+            raise ValueError('Klipper did not report complete status for ' + name)
+
+
+def check_startup_status_subscription(printer):
+    # Moonraker subscribes to all advertised objects while the MCU is connecting.
+    endpoints = printer.lookup_object('webhooks')._endpoints
+    results = []
+    endpoints['objects/list'](SimpleNamespace(send=results.append))
+    objects = dict.fromkeys(results.pop()['objects'])
+    client = Mock()
+    client.is_closed.return_value = False
+    request = SimpleNamespace(
+        get_dict=lambda name, default=None: objects if name == 'objects' else default,
+        get_client_connection=lambda: client,
+        send=results.append,
+    )
+    endpoints['objects/subscribe'](request)
+    status = results.pop()['status']
+    require_panel_status(status)
+    assert status['inventure_lighting'] == status['inventure_display']['lighting']
+    client.is_closed.return_value = True
+    print('PASS: Moonraker startup subscription to all Klipper status objects')
+
+
 def check_config(printer):
+    check_startup_status_subscription(printer)
     check_cooling(printer)
     tools = printer.lookup_object('inventure_tools')
     tools.connect()
