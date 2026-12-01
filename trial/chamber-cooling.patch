@@ -1,0 +1,55 @@
+diff --git a/klippy/extras/inventure_chamber.py b/klippy/extras/inventure_chamber.py
+index 9c5a84d..a9bfec4 100644
+--- a/klippy/extras/inventure_chamber.py
++++ b/klippy/extras/inventure_chamber.py
+@@ -1,6 +1,7 @@
+ # SPDX-License-Identifier: GPL-3.0-or-later
+ """One operator setpoint for the two native Inventure chamber PID loops."""
+ import math
++from types import SimpleNamespace
+
+
+ class InventureChamber:
+@@ -12,6 +13,7 @@ class InventureChamber:
+         self.names = (config.get('left_heater'), config.get('right_heater'))
+         self.max_temp = config.getfloat('max_temp', 90., above=0., maxval=90.)
+         self.zones = ()
++        self.cooling_source = SimpleNamespace(get_temp=self.cooling_demand)
+         self.heaters.register_sensor(config, self)
+         gcode = self.printer.lookup_object('gcode')
+         gcode.register_mux_command('SET_HEATER_TEMPERATURE', 'HEATER', 'chamber',
+@@ -20,6 +22,7 @@ class InventureChamber:
+                                desc='Show the center and both chamber zones')
+         gcode.register_command('INVENTURE_CHAMBER_PID', self.cmd_pid)
+         self.printer.register_event_handler('klippy:connect', self.connect)
++        self.printer.register_event_handler('klippy:ready', self.schedule_cooling)
+         self.printer.register_event_handler('inventure:native_motion_lost', self.off)
+         self.printer.register_event_handler('klippy:shutdown', self.off)
+         self.reactor.register_timer(self.monitor, self.reactor.NOW)
+@@ -32,6 +35,26 @@ class InventureChamber:
+                 raise self.printer.config_error('Chamber heater and shared ADC do not match '+pin)
+         self.zones = zones
+
++    def schedule_cooling(self):
++        # Klipper initializes each heater_fan's heater list during ready.
++        self.reactor.register_callback(self.bind_cooling)
++
++    def bind_cooling(self, eventtime):
++        for _, owner in self.printer.lookup_objects('heater_fan'):
++            pin = owner.fan.mcu_fan
++            if (getattr(pin, 'board', None) is self.board and pin.name in ('F0', 'F2', 'F3')
++                    and self.cooling_source not in owner.heaters):
++                owner.heaters.append(self.cooling_source)
++
++    def cooling_demand(self, now):
++        # Report required airflow to the existing heater_fan controller as
++        # an active request. The MCU watches all three fans until its five
++        # thermal channels, including the center sensor, are at most 40 C.
++        if any(zone.target_temp > 0. for zone in self.zones):
++            return 0., True
++        readings = (self.board.panel_temperature(index, now)[0] for index in range(5))
++        return 0., any(value is None or value > 40. for value in readings)
++
+     def off(self, *unused):
+         for zone in self.zones:
+             zone.set_temp(0.)

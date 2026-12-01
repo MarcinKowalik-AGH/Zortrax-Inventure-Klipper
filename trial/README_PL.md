@@ -70,6 +70,12 @@ INVENTURE_MCU_TEMPERATURE
 
 Walidacja objęła dwie identyczne kompilacje ARM, zmianę ustawienia ADC1_IN16 w skompilowanym kodzie i 400 przebiegów procedury Z z transmisją UART. Klipper na konfiguracji testowej sprawdził oba obiekty wykresu, poprawne przeliczenie próbki, odczyt przez konsolę, przepełnienie zegara i odrzucanie starych próbek. Temperatury na fizycznej drukarce wymagają odczytu po aktualizacji.
 
+## Kalibracja PID po zatrzymaniu na tachometrze
+
+W R30 żądanie grzania dowolnej strefy komory uruchamia również F0. F0, F2 i F3 pracują podczas stygnięcia, także gdy powyżej 40°C pozostaje środkowy czujnik komory. MCU dalej nadzoruje sygnały tachometrów. `PID_CHAMBER SIDE=LEFT TARGET=45` i `PID_CHAMBER SIDE=RIGHT TARGET=45` stroją oddzielne strefy. Po ukończeniu obu pomiarów sprawdź wpisy w `PID_STATUS` i użyj `PID_SAVE`.
+
+Jeśli restart skasował oczekujący wynik strojenia dysz, `trial/install.py --apply --nozzle-pid` przyjmuje sześć wartości z zakończonych prób tej drukarki w kolejności T0 Kp, Ki, Kd, potem T1 Kp, Ki, Kd. Instalator zapisuje je w kopii konfiguracji metodą Klippera, sprawdza ponowny odczyt i aktywuje razem z hostem. Na końcu `PID_STATUS` pokazuje oba regulatory dysz w trybie `pid`.
+
 ## Menu materiału na OLED i w Fluidd
 
 Na panelu wybierz **Zortrax Inventure → Material**. W Fluidd wpisz `INVENTURE_MATERIAL_MENU`. W obu miejscach **Model** oznacza T0, a **Support** oznacza T1. W trakcie zaparkowanej pauzy do tego menu prowadzi **Change material**.

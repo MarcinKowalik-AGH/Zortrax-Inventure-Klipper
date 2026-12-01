@@ -137,7 +137,8 @@ def validate_offline(python, target, config, directory):
     print('Offline validation log '+str(log_path), flush=True)
 
 
-def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=False, temperatures=False):
+def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=False,
+            temperatures=False, nozzle_pid=None):
     live = base.discover()
     host, config = live['host'], live['config']
     base_host = Path.home()/'klipper-inventure-r38.6'
@@ -194,7 +195,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
                       'panel-controls.patch', 'print-pause.patch', 'runout-sd.patch',
                       'platform-down.patch', 'platform-keys.patch', 'platform-continuous.patch',
-                      'material-menu.patch', 'manual-extrusion.patch'):
+                      'material-menu.patch', 'manual-extrusion.patch', 'chamber-cooling.patch'):
             subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                            cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')
@@ -225,6 +226,11 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
             for extruder in ('extruder', 'extruder1'):
                 _set_scalar(config_module, start_profile, extruder, 'max_extrude_only_distance', 100)
             cfg[MODEL_START_CFG] = start_profile.read_text()
+        if nozzle_pid is not None:
+            stage_main = stage/main.name
+            subprocess.run([live['argv'][0], str(HERE/'validate.py'), str(target), str(stage_main),
+                            '--nozzle-pid', *map(str, nozzle_pid)], check=True)
+            cfg[main.name] = stage_main.read_text()
         for name, value in cfg.items():
             path = config.with_name(name)
             before = base.regular_bytes(path)
@@ -310,13 +316,17 @@ if __name__ == '__main__':
                                help='Fetch the pinned R30 Tool web build from the GitHub origin')
     fluidd_source.add_argument('--fluidd-zip', type=Path, help='Local R30 Tool package with adjacent SHA256SUMS')
     parser.add_argument('--fluidd-root', type=Path, help='Existing nginx Fluidd root when there are multiple sites')
+    parser.add_argument('--nozzle-pid', type=float, nargs=6, metavar='GAIN',
+                        help='Restore measured gains in order: T0 Kp Ki Kd, then T1 Kp Ki Kd')
     args = parser.parse_args()
     if args.restore and (args.fluidd_github or args.fluidd_zip is not None):
         parser.error('Fluidd installation options cannot be combined with --restore')
+    if args.restore and args.nozzle_pid is not None:
+        parser.error('--nozzle-pid cannot be combined with --restore')
     with ExitStack() as stack:
         lock = stack.enter_context((Path.home()/'.inventure-model-install.lock').open('a'))
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         stack.enter_context(base.bootstrap.procedure_profile('operator-home-r24'))
         stack.enter_context(base.bootstrap.xy_step_timers('r30'))
         install(args.apply, args.restore, args.fluidd_zip, args.fluidd_root, fluidd_github=args.fluidd_github,
-                temperatures=args.temperatures)
+                temperatures=args.temperatures, nozzle_pid=args.nozzle_pid)

@@ -1,7 +1,13 @@
 """Load the field configuration, including sensors that use asynchronous I/O."""
+import argparse
+from contextlib import ExitStack
 import math
 from pathlib import Path
 import sys
+from unittest.mock import patch
+
+PID_NAMES = ('pid_kp', 'pid_ki', 'pid_kd')
+NOZZLES = ('extruder', 'extruder1')
 
 
 def read_config(loop, config, version, check=None):
@@ -30,10 +36,50 @@ def read_config(loop, config, version, check=None):
     return printer
 
 
+def check_cooling(printer):
+    chamber = printer.lookup_object('inventure_chamber chamber')
+    chamber.connect()
+    fans = {}
+    for _, owner in printer.lookup_objects('heater_fan'):
+        owner.handle_ready()
+        pin = owner.fan.mcu_fan
+        if getattr(pin, 'board', None) is chamber.board and pin.name in ('F0', 'F2', 'F3'):
+            assert printer.lookup_object('extruder1').heater in owner.heaters
+            fans[pin.name] = owner
+    assert set(fans) == {'F0', 'F2', 'F3'}
+    readings = [34., 39.6, 34., 35., 34.]
+    now = printer.get_reactor().monotonic()
+    chamber.bind_cooling(now)
+
+    def expect_cooling(active):
+        for owner in fans.values():
+            owner.callback(now)
+            assert (owner.last_speed > 0) == active, owner.fan.mcu_fan.name
+
+    with ExitStack() as stack:
+        stack.enter_context(patch.object(chamber.board, 'panel_temperature',
+                                         side_effect=lambda i, _: (readings[i], 'valid')))
+        for owner in fans.values():
+            stack.enter_context(patch.object(owner.fan, 'set_speed'))
+        expect_cooling(False)
+        for zone in chamber.zones:
+            zone.set_temp(45.)
+            expect_cooling(True)
+            zone.set_temp(0.)
+            expect_cooling(False)
+        readings[3] = 45.
+        expect_cooling(True)
+        readings[3], readings[4] = 40., 43.
+        expect_cooling(True)
+        readings[4] = None
+        expect_cooling(True)
+        readings[4] = 40.
+        expect_cooling(False)
+    print('PASS: F0, F2 and F3 follow either chamber zone and cool until all five thermal channels are safe')
+
+
 def check_config(printer):
-    for _, fan in printer.lookup_objects('heater_fan'):
-        fan.handle_ready()
-        assert printer.lookup_object('extruder1').heater in fan.heaters
+    check_cooling(printer)
     tools = printer.lookup_object('inventure_tools')
     tools.connect()
     assert tools.home.board is tools.board and tools.shared.motion_queue is None
@@ -65,13 +111,45 @@ def check_config(printer):
         print('PASS: STM32 temperature diagnostic uses one native ADC')
 
 
+def restore_nozzle_pid(printer, values):
+    config = printer.lookup_object('configfile')
+    for heater, gains in zip(NOZZLES, (values[:3], values[3:])):
+        config.set(heater, 'control', 'pid')
+        for key, gain in zip(PID_NAMES, gains):
+            config.set(heater, key, gain)
+    gcode = printer.lookup_object('gcode')
+    command = gcode.create_gcode_command('SAVE_CONFIG', 'SAVE_CONFIG', {})
+    # Use Klipper's own SAVE_CONFIG formatting and conflict checks on the
+    # staged config. The real restart happens when the installer activates it.
+    with patch.object(gcode, 'request_restart'):
+        config.autosave.cmd_SAVE_CONFIG(command)
+
+
 if __name__ == '__main__':
-    runtime, cfg = map(Path, sys.argv[1:])
-    sys.path.insert(0, str(runtime/'klippy'))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('runtime', type=Path)
+    parser.add_argument('config', type=Path)
+    parser.add_argument('--nozzle-pid', type=float, nargs=6, metavar='GAIN')
+    args = parser.parse_args()
+    sys.path.insert(0, str(args.runtime/'klippy'))
     import reactor
+    if args.nozzle_pid is not None:
+        gains = args.nozzle_pid
+        if any(not math.isfinite(value) or value < 0 for value in gains) or not (gains[0] and gains[3]):
+            parser.error('Nozzle PID gains must be finite and nonnegative, with both Kp values positive')
+        loop = reactor.Reactor()
+        printer = read_config(loop, args.config, 'trial-pid', lambda p: restore_nozzle_pid(p, gains))
+        printer.send_event('klippy:disconnect')
+        loop.finalize()
     loop = reactor.Reactor()
-    printer = read_config(loop, cfg, 'trial', check_config)
+    printer = read_config(loop, args.config, 'trial', check_config)
     try:
+        if args.nozzle_pid is not None:
+            settings = printer.lookup_object('configfile').get_status(0.)['settings']
+            for name, gains in zip(NOZZLES, (args.nozzle_pid[:3], args.nozzle_pid[3:])):
+                assert settings[name]['control'] == 'pid'
+                assert [settings[name][key] for key in PID_NAMES] == gains
+            print('PASS: measured T0 and T1 PID gains reloaded from SAVE_CONFIG')
         printer.send_event('klippy:disconnect')
     finally:
         loop.finalize()
