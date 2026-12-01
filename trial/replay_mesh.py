@@ -11,7 +11,7 @@ from validate import read_config
 runtime, config = map(Path, sys.argv[1:3])
 sys.path.insert(0, str(runtime/'klippy'))
 import reactor
-from extras.inventure_pad_mesh import DEFAULT, GRID_COUNT, POINTS, STEPS_PER_MM, raw_point
+from extras.inventure_pad_mesh import DEFAULT, GRID_COUNT, POINTS, STEPS_PER_MM, raw_point, service_head_xy
 
 
 def exercise(printer, loop, temporary):
@@ -71,7 +71,8 @@ def exercise(printer, loop, temporary):
         assert all(heater['target'] == 200. for heater in platform.dual_heaters)
         ctx = dict(timer=loop.register_timer(lambda t: loop.NEVER), factory=dict(
             platform_level_run=platform.run, module_stack=[], operation=operation,
-            z_home_settings=nozzle_parameters[1], selection_commanded=True))
+            z_home_settings=nozzle_parameters[1], selection_commanded=True,
+            move=None, homed=[], heat_started=False, parameters=nozzle_parameters[0]))
         board.load_test_context = ctx
 
         def action(kind, **values):
@@ -127,6 +128,7 @@ def exercise(printer, loop, temporary):
         mesh._complete(loop.monotonic())
 
     assert mesh.resolve('AUTO') is None and gm.move_transform is None
+    assert mesh.get_status(loop.monotonic())['tune'] == dict(pads=[], next_pad=None, service=None)
     reject('BED_MESH_CALIBRATE', 'both doors closed')
     assert not actions and not jobs
     board._door_policy_query = lambda: dict(enabled=False, front_door_closed=False, lid_closed=False, reject=None)
@@ -137,6 +139,21 @@ def exercise(printer, loop, temporary):
     macro = 'BED_MESH_CALIBRATE'
     run(macro)
     assert mesh.measuring and not mesh.path.exists() and gm.move_transform is None
+    ctx = board.load_test_context
+    factory = ctx['factory']
+    factory.update(homed=['X', 'Y'], position=[10., 20., 80.], heat_started=True,
+                   move=dict(home=False, counts=(1280, -640, 0, 0), identity=(4, 7)))
+    ctx.update(tool=0, target=200., motion=dict(run=4, token=7, phase='running',
+                                               drivers=dict(A=dict(sent=640), B=dict(sent=320))))
+    board.panel_temperature = lambda tool, now: ((198., 176.)[tool], 'valid')
+    status = mesh.get_status(loop.monotonic())['tune']
+    assert status['service'] == dict(head_xy=[10.25, 20.75], limits_xy=[-5., 0., 155., 155.], nozzles=[
+        dict(actual=198., target=200.), dict(actual=176., target=0.)])
+    assert len(status['pads']) == 5 and all(p['height'] is None for p in status['pads'])
+    assert service_head_xy(factory, dict(ctx['motion'], token=8)) == [10., 20.]
+    factory['move'].update(home=True, action=dict(axis='X'))
+    assert service_head_xy(factory, ctx['motion']) is None
+    factory['move'] = None
     finish()
     contacts = [(a['point'], a['stable']) for a in actions if isinstance(a, dict) and a['kind'] == 'contact']
     assert contacts == [(2, 101), (0, 151), (1, 151), (4, 151), (3, 151)]
@@ -150,6 +167,10 @@ def exercise(printer, loop, temporary):
         assert isclose(payload['mesh_matrix'][row][column], signed / STEPS_PER_MM, abs_tol=.000001)
     assert gm.move_transform is None
     assert mesh.get_status(loop.monotonic())['measured'] == len(POINTS) == 5
+    tune = mesh.get_status(loop.monotonic())['tune']
+    assert tune['service'] is None and tune['next_pad'] is None
+    assert [pad['height'] for pad in tune['pads']] == [step / STEPS_PER_MM for step in heights]
+    print('PASS Tune live CoreXY SERVICE position, native heater targets, invalid reference and saved pad heights')
     print('PASS Tune Calibrate, five signed PC14 measurements, T0, safe finish and native bed_mesh data')
 
     run('BED_MESH_PROFILE SAVE=pla')

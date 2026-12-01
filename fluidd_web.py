@@ -26,6 +26,8 @@ R30_PAUSE_ASSET = 'INVENTURE_FLUIDD_WEB_R30_PAUSE.zip'
 R30_PAUSE_COMMIT = 'b51d914967c2a99318ac7037c808dabef8092094'
 R30_MESH_ASSET = 'INVENTURE_FLUIDD_WEB_R30_MESH.zip'
 R30_MESH_COMMIT = '459a01c8896f04eb095e58823118b7ab9ac3f780'
+R30_TUNE_ASSET = 'INVENTURE_FLUIDD_WEB_R30_TUNE.zip'
+R30_TUNE_COMMIT = '563fa51fd6f268d73a4abebc3148ce8fafe9c489'
 RELEASE = ('https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/releases/download/'
            + _release['nozzle_pad_calibration']['release_tag'] + '/')
 MARKER = '.inventure-fluidd-build'
@@ -110,7 +112,8 @@ def r30_tool_from_origin(repository, directory):
 
     unpack(R30_TOOL_COMMIT, R30_TOOL_ASSET)
     unpack(R30_PAUSE_COMMIT, R30_PAUSE_ASSET, 'pause/')
-    return unpack(R30_MESH_COMMIT, R30_MESH_ASSET, 'mesh/')
+    unpack(R30_MESH_COMMIT, R30_MESH_ASSET, 'mesh/')
+    return unpack(R30_TUNE_COMMIT, R30_TUNE_ASSET, 'tune/')
 
 
 def same_build(source, root):

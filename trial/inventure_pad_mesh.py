@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 
 from .bed_mesh import ZMesh
+from .inventure_factory_core import XY_STEPS_PER_MM
 from .inventure_fluidd import require_idle
 from .inventure_leveling_transport import PlatformLevelTransport, raw_point, start
 from .inventure_platform_level import CORNERS, POINTS, STEPS_PER_MM, _measure, _new_run
@@ -52,6 +53,23 @@ def build_mesh(record, name, center=None):
     mesh = ZMesh(params, name)
     mesh.build_mesh([[height_at(u, v, heights) for u in positions] for v in positions])
     return mesh
+
+
+def service_head_xy(factory, motion):
+    # Use the released-switch frame shared by the five contact coordinates.
+    # While seeking a limit the old reference is no longer usable.
+    move = factory['move']
+    if not {'X', 'Y'}.issubset(factory['homed']) or (move and move['home'] and move['action']['axis'] in ('X', 'Y')):
+        return None
+    x, y = factory['position'][:2]
+    if move and (motion.get('run'), motion.get('token')) == move['identity']:
+        if motion.get('phase') in ('failed', 'stopped'):
+            return None
+        a, b = [motion['drivers'][axis]['sent'] * (1 if count > 0 else -1)
+                for axis, count in zip(('A', 'B'), move['counts'][:2])]
+        x += (a + b) / (2 * XY_STEPS_PER_MM)
+        y += (a - b) / (2 * XY_STEPS_PER_MM)
+    return [round(x, 3), round(y, 3)]
 
 
 class MeshMeasurement(PlatformLevelTransport):
@@ -321,6 +339,38 @@ class PadMesh:
     def cmd_status(self, gcmd):
         gcmd.respond_info('INVENTURE_PAD_MESH '+json.dumps(self.get_status(self.reactor.monotonic()), sort_keys=True))
 
+    def _tune_status(self, run, now):
+        context = getattr(self.board, 'load_test_context', None) or {}
+        factory = context.get('factory') or {}
+        level_run = factory.get('platform_level_run')
+        run = level_run if level_run is not None else run
+        preview = self.records.get(self.preview, {})
+        measuring = self.measuring or level_run is not None
+        live = bool(run) and (measuring or run.get('phase') in ('failed', 'cancelled'))
+        center = (run.get('t0_center_xy_mm') if live else None) or preview.get('center_xy')
+        heights = run.get('heights_steps', {}) if live and run.get('t0_center_xy_mm') else dict(
+            enumerate(preview.get('heights_steps', ())))
+        pads = [] if center is None else [
+            dict(xy=raw_point(point, center), height=heights[i] / STEPS_PER_MM if i in heights else None)
+            for i, point in enumerate(POINTS)]
+        point = (2 if run['phase'] == 'reference' else run.get('next_point')) if measuring else None
+        service = None
+        if factory:
+            service = dict(head_xy=None, nozzles=None, limits_xy=None)
+            if level_run is not None or 'native_homing' in factory:
+                service['limits_xy'] = [factory['parameters'][key] for key in ('min_x', 'min_y', 'max_x', 'max_y')]
+                service['head_xy'] = service_head_xy(factory, context.get('motion') or {})
+                targets = [0., 0.]
+                if factory['heat_started']:
+                    if 'dual_heaters' in factory:
+                        for heater in factory['dual_heaters']:
+                            targets[heater['tool']] = heater['target']
+                    else:
+                        targets[context['tool']] = context['target']
+                service['nozzles'] = [dict(actual=self.board.panel_temperature(tool, now)[0], target=target)
+                                      for tool, target in enumerate(targets)]
+        return dict(pads=pads, next_pad=point, service=service)
+
     def get_status(self, now):
         run = self.run or {}
         record = self.records.get(self.selected) or {}
@@ -328,6 +378,7 @@ class PadMesh:
                   for point, sample in zip(POINTS, record.get('heights_steps', []))]
         return dict(phase=run.get('phase', 'idle'), busy=self.measuring, measured=run.get('measurement_count', 0),
                     total=len(POINTS), points=points, selected=self.selected, preview=self.preview,
+                    tune=self._tune_status(run, now),
                     applied=self.applied, error=(run.get('error') if run.get('phase') == 'failed' else self.error))
 
     def menu_view(self, menu, progress=False):

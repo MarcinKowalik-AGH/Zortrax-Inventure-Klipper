@@ -85,6 +85,14 @@ def check_tool_card(page, dashboard):
 
 
 def check(dist, chromium=None):
+    # An upgraded site also keeps older hashed files for already open tabs.
+    cache_manifest = (dist/'sw.js').read_text()
+
+    def active_asset(stem, extension):
+        matches = set(re.findall(rf'assets/{stem}-[\w-]+\.{extension}\b', cache_manifest))
+        assert len(matches) == 1, (stem, extension, matches)
+        return './'+matches.pop()
+
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=dist))
     Thread(target=server.serve_forever, daemon=True).start()
     try:
@@ -95,7 +103,7 @@ def check(dist, chromium=None):
             page.route_web_socket('**/websocket', lambda ws: None)
             page.goto('http://127.0.0.1:%d' % server.server_port)
             page.wait_for_function("document.querySelector('#app')?.__vue__?.$store")
-            dashboard = './assets/'+next((dist/'assets').glob('Dashboard-*.js')).name
+            dashboard = active_asset('Dashboard', 'js')
             frame = encode_frame(bytes(range(256))*32)
             page.evaluate('''async ([url, image]) => {
               const app = document.querySelector('#app').__vue__.$root
@@ -210,7 +218,8 @@ def check(dist, chromium=None):
             page.evaluate("""() => { window.cursor++; Object.assign(remoteFrame,{display:'offline',sequence:cursor,navigation_revision:cursor});
                 notify('inventure_oled_preview',{...remoteFrame}) }""")
             expect(oled).to_contain_text('Display offline')
-            tune = './assets/'+next((dist/'assets').glob('Tune-*.js')).name
+            tune = active_asset('Tune', 'js')
+            page.add_style_tag(url=active_asset('Tune', 'css'))
             page.evaluate("""async url => {
               const app = document.querySelector('#app').__vue__.$root
               const view = (await import(url)).default
@@ -219,9 +228,10 @@ def check(dist, chromium=None):
               card.sendGcode = cmd => testCommands.push(cmd)
               notify('inventure_mcu', {platform_level:{phase:'measuring', next_point:4, heights_steps:{0:401}}})
               const settings = {...app.$store.state.printer.printer.configfile.settings,
-                inventure_mcu:{}, 'gcode_macro inventure_home_xy':{}, 'gcode_macro inventure_home_z':{},
+                bed_mesh:{}, inventure_mcu:{}, 'gcode_macro inventure_home_xy':{}, 'gcode_macro inventure_home_z':{},
                 'gcode_macro inventure_home_all':{}}
               notify('configfile',{settings})
+              notify('bed_mesh', {profile_name:'', profiles:{}, mesh_matrix:[], probed_matrix:[]})
               card.$mount()
               const section = document.createElement('article'); section.id = 'test-tune'
               section.appendChild(card.$el); document.body.prepend(section)
@@ -232,6 +242,38 @@ def check(dist, chromium=None):
             expect(level.locator('[aria-current="step"]')).to_contain_text('Rear left')
             expect(level).to_contain_text('0.500 mm')
             assert page.evaluate('testCommands') == []
+            page.evaluate("""() => {
+              notify('toolhead', {homed_axes:'xyz', axis_minimum:[0,0,0], axis_maximum:[150,150,140]})
+              notify('motion_report', {live_position:[32,45,5]})
+              notify('extruder1', {temperature:48,target:0})
+              window.meshState = {busy:false, measured:0, total:5, error:null, points:[], tune:{pads:[], next_pad:null, service:null}}
+              notify('inventure_pad_mesh', meshState)
+            }""")
+            tune_view = page.locator('#test-tune')
+            position = tune_view.locator('svg.inventure-tune-map')
+            marker = position.locator('circle.toolhead')
+            expect(marker).to_have_attribute('cx', '32')
+            expect(marker).to_have_attribute('cy', '105')
+            expect(tune_view.get_by_role('row').filter(has_text='Chamber right')).to_contain_text('45.0 °C')
+            page.evaluate("""() => {
+              notify('toolhead', {homed_axes:''})
+              window.tuneService = {head_xy:[40,153], limits_xy:[-5,0,155,155],
+                nozzles:[{actual:193,target:200},{actual:null,target:0}]}
+              notify('inventure_pad_mesh', {...meshState, busy:true, tune:{pads:[{xy:[70,65],height:null}], next_pad:0, service:tuneService}})
+            }""")
+            expect(marker).to_have_attribute('cx', '40')
+            expect(marker).to_have_attribute('cy', '-3')
+            expect(position).to_have_attribute('viewBox', '-20 -10 180 172')
+            assert marker.evaluate("el => getComputedStyle(el).transitionProperty.includes('cx')")
+            expect(position.locator('.next-pad')).to_have_count(1)
+            expect(tune_view.get_by_role('row', name=re.compile(r'^T0 '))).to_contain_text('193.0 °C')
+            expect(tune_view.get_by_role('row', name=re.compile(r'^T0 '))).to_contain_text('200.0 °C')
+            expect(tune_view.get_by_role('row', name=re.compile(r'^T1 '))).to_contain_text('—')
+            page.evaluate("notify('inventure_pad_mesh',{tune:{service:{...tuneService,head_xy:null}}})")
+            expect(marker).to_have_count(0)
+            assert page.evaluate('testCommands') == []
+            print('PASS Tune live XY, SERVICE handoff, pad target, temperatures, and observation without commands')
+            page.evaluate("notify('inventure_pad_mesh', meshState)")
             page.evaluate("testTune.homeAxes('XY','test-home')")
             page.evaluate("testTune.homeAll()")
             assert page.evaluate('testCommands') == ['INVENTURE_HOME_XY', 'INVENTURE_HOME_ALL']

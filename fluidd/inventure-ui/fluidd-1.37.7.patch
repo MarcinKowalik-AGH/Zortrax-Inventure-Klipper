@@ -757,10 +757,10 @@ index 781ca11..2a5c75d 100644
 
    async notifyFilelistChanged ({ dispatch }, payload: Moonraker.NotificationPayload<'notify_filelist_changed'>) {
 diff --git a/src/typings/klipper.d.ts b/src/typings/klipper.d.ts
-index 75ad05d..c9a3e1d 100644
+index 75ad05d..9684c6b 100644
 --- a/src/typings/klipper.d.ts
 +++ b/src/typings/klipper.d.ts
-@@ -145,6 +145,11 @@ declare namespace Klipper {
+@@ -145,6 +145,19 @@ declare namespace Klipper {
 
        z_calibration: KalicoZCalibrationState;
 
@@ -768,6 +768,14 @@ index 75ad05d..c9a3e1d 100644
 +        epoch: string; navigation_revision: number; navigation_api: string; source: string; format: string; width: number; height: number };
 +      'inventure_chamber chamber': { temperature: number | null; left: number | null; right: number | null;
 +        power: number; target: number | null; zone_targets: number[]; split_targets: boolean; sensors_valid: boolean; zone_objects: string[] };
++      inventure_pad_mesh: {
++        busy: boolean;
++        measured: number;
++        total: number;
++        error: string | null;
++        points: Array<{ xy: [number, number]; height: number | null }>;
++        tune?: import('@/util/inventure-tune').TuneStatus;
++      };
 +
        // These keys are for external modules
 
@@ -800,40 +808,71 @@ index 159d0ec..0089919 100644
      'extruder'
    ]
 diff --git a/src/views/Tune.vue b/src/views/Tune.vue
-index 7edad45..73f1552 100644
+index 7edad45..8725117 100644
 --- a/src/views/Tune.vue
 +++ b/src/views/Tune.vue
-@@ -3,6 +3,9 @@
+@@ -3,17 +3,32 @@
      v-if="klippyReady"
      :dense="$vuetify.breakpoint.smAndDown"
    >
-+    <v-col v-if="hasInventurePlatform" cols="12" md="8">
++    <v-col
++      v-if="hasInventurePlatform"
++      cols="12"
++      md="8"
++    >
 +      <inventure-platform-status />
 +    </v-col>
      <v-col
        v-if="supportsBedMesh"
        cols="12"
-@@ -43,6 +46,8 @@
+       md="8"
+     >
++      <inventure-tune-map
++        v-if="hasInventureMesh"
++        class="mb-2 mb-md-4"
++      />
+       <bed-mesh-card fullscreen />
+     </v-col>
+     <v-col
+       cols="12"
+       md="4"
+     >
++      <inventure-tune-temperatures
++        v-if="hasInventureMesh"
++        class="mb-2 mb-md-4"
++      />
+       <bed-mesh-controls
+         v-if="supportsBedMesh"
+         class="mb-2 mb-md-4"
+@@ -43,6 +58,10 @@
  import { Component, Mixins } from 'vue-property-decorator'
  import StateMixin from '@/mixins/state'
 
 +import InventurePlatformStatus from '@/components/common/InventurePlatformStatus.vue'
++import InventureTuneMap from '@/components/widgets/bedmesh/InventureTuneMap.vue'
++import InventureTuneTemperatures from '@/components/widgets/bedmesh/InventureTuneTemperatures.vue'
 +import { platformStatus } from '@/util/inventure-platform'
  import BedMeshCard from '@/components/widgets/bedmesh/BedMeshCard.vue'
  import BedMeshControls from '@/components/widgets/bedmesh/BedMeshControls.vue'
  import EndStopsCard from '@/components/widgets/endstops/EndStopsCard.vue'
-@@ -51,6 +56,7 @@ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
+@@ -51,6 +70,9 @@ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
 
  @Component({
    components: {
 +    InventurePlatformStatus,
++    InventureTuneMap,
++    InventureTuneTemperatures,
      BedMeshCard,
      BedMeshControls,
      EndStopsCard,
-@@ -59,6 +65,10 @@ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
+@@ -59,6 +81,14 @@ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
    }
  })
  export default class Tune extends Mixins(StateMixin) {
++  get hasInventureMesh (): boolean {
++    return !!this.$typedGetters['mesh/getInventurePadMesh']
++  }
++
 +  get hasInventurePlatform (): boolean {
 +    return !!platformStatus(this.$typedState.printer.printer)
 +  }
