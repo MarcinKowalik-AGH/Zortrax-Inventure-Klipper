@@ -10,7 +10,8 @@ from .inventure_oled import BACKGROUND_PRIORITY_CLOCK
 MODES = ('DYNAMIC', 'WHITE', 'DISABLED', 'MANUAL')
 RGB_STATE = ('inventure_rgb_state mask=%c level=%c applied_mask=%c '
              'applied_level=%c sleep=%c fault=%c')
-STATE_MASKS = {'ready': 2, 'heating': 1, 'working': 7, 'paused': 5}
+STATE_MASKS = {'ready': 2, 'heating': 1, 'working': 7, 'paused': 5,
+               'pausing': 5, 'pause_menu': 7, 'wake': 7}
 ERROR_MASKS = (1, 2, 4)
 ERROR_SECONDS = 1.
 HEAT_PHASES = frozenset(('HEAT', 'HEATING', 'REHEATING', 'WAIT_HEAT', 'XYZ_HEAT', 'CHECK_HEATING',
@@ -121,6 +122,14 @@ class InventureLighting:
         start = getattr(tools, 'print_start', None)
         preparing = bool(start is not None and (start.pending or start.file is not None and not start.started))
         pause = lookup('pause_resume', None)
+        paused_print = getattr(getattr(tools, 'print_pause', None), 'context', None)
+        if paused_print is not None:
+            if paused_print.phase == 'failed':
+                return 'error'
+            if not paused_print.filament_message:
+                # r0323 signals parking in magenta, then shows the pause menu
+                # in white. Filament and fault indications retain priority.
+                return 'pausing' if paused_print.phase == 'parking' else 'pause_menu'
         context = self.board.load_test_context or {}
         factory = context.get('factory') or {}
         leveling = factory.get('platform_level_run') or {}
@@ -187,8 +196,17 @@ class InventureLighting:
             self.state = self._indicator_state(now)
             error = self.state == 'error'
             level = settings['led_level']
+            power = self.panel.power
+            if power.standby and not error:
+                self.state = 'standby'
+            elif self.state == 'ready' and power.woke:
+                self.state = 'wake'
+            elif self.state != 'ready':
+                power.woke = False
             mask = (STATE_MASKS.get(self.state, STATE_MASKS['ready']) if mode == 'DYNAMIC' else
                     {'MANUAL': settings['light_mask'], 'WHITE': 7, 'DISABLED': 0}[mode])
+            if self.state == 'standby':
+                mask = 0
             if error and self.error_command is None:
                 if self.error_since is None:
                     self.error_since = now

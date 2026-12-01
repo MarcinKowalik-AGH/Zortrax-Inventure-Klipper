@@ -1,0 +1,266 @@
+--- a/klippy/extras/inventure_oled.py
++++ b/klippy/extras/inventure_oled.py
+@@ -13,6 +13,7 @@
+ from .inventure_oled_graphics import (KlipperStatus, activity_index, menu_wire, sleep_wire,
+                                     LEVELING_RENDERER_RELEASE)
+ from .inventure_oem_menu import MENU, OEMMenu
++from .inventure_power import InventurePower
+ from .inventure_oled_uifast_transport import FastOledStream, OledStream
+
+ # Klipper's native serialqueue background priority: motion/heater deadlines
+@@ -63,6 +64,7 @@
+         if self.configured_light not in ('manual', 'dynamic', 'white', 'off'):
+             raise config.error('sleep_light must be manual, dynamic, white or off')
+         self.sleep_light = self.configured_light
++        self._sleep_light_mode = 0
+         self.configured_policy = config.get('timer_policy', 'inventure')
+         if self.configured_policy not in ('minutes', 'inventure'):
+             raise config.error('OLED timer_policy must be minutes or inventure')
+@@ -81,7 +83,7 @@
+             config.getfloat('refresh_interval',.2,minval=.2,maxval=10.))
+         self.page='home';self.selection=0;self.message=None
+         self.last_buttons=0;self.pressed_at={};self.repeat_at={}
+-        self.power_fired=False;self.connected=False;self.render_at=0.
++        self.connected=False;self.render_at=0.
+         self.last_nav_press=-1.;self.last_ok_press=-1.
+         # Button actions bypass periodic refresh throttling, but are coalesced
+         # if a previous frame is still in flight.
+@@ -116,10 +118,12 @@
+         self.gcode.register_command('INVENTURE_DISPLAY_CONTROL', self.cmd_display_control)
+         self.gcode.register_command('INVENTURE_OLED_REINIT',self.cmd_reinit)
+         self.gcode.register_command('INVENTURE_OLED_TEXT',self.cmd_text)
+-        self.gcode.register_command('INVENTURE_OLED_WAKE',self.cmd_wake)
++        self.gcode.register_command('INVENTURE_OLED_WAKE',self.cmd_wake,
++                                    desc='Wake the front panel and restore chamber lighting')
+         self.gcode.register_command('INVENTURE_OLED_STATUS',self.cmd_status,when_not_ready=True)
+         self.gcode.register_command('INVENTURE_MENU_STATUS',self.cmd_menu_status,when_not_ready=True)
+         self.timer=self.reactor.register_timer(self._tick)
++        self.power = InventurePower(self)
+         from .inventure_oled_preview import OledPreview
+         self.preview = OledPreview(self)
+         self.printer.add_object('inventure_oled_preview', self.preview)
+@@ -211,6 +215,7 @@
+
+     def _shutdown(self,*args):
+         self.shutdown_latched=True;self.connected=False
++        self.power.stop()
+         self.preview.reset()
+         self.recover_at=None;self.recovery_reason='Klipper shutdown'
+         local_recovery=int(self.mcu.get_constants().get('INVENTURE_LOCAL_OLED_RECOVERY_ABI',0))==1
+@@ -395,12 +400,12 @@
+                     or (stats and stats.get_status(now)['state'] in ('printing','paused')))
+
+     def _observe_external_activity(self):
+-        if not self.sleep_timeout or self.activity_hook_installed:return
++        if self.activity_hook_installed:return
+         webhooks=self.printer.lookup_object('webhooks',None)
+         endpoints=getattr(webhooks,'_endpoints',{})
+         original=endpoints.get('gcode/script')
+         if original is None:return
+-        passive={'INVENTURE_OLED_STATUS','INVENTURE_MENU_STATUS','INVENTURE_LIGHT_STATUS',
++        passive={'INVENTURE_OLED_STATUS','INVENTURE_OLED_SLEEP','INVENTURE_MENU_STATUS','INVENTURE_LIGHT_STATUS',
+                  'INVENTURE_PANEL_IO_STATUS','INVENTURE_STATUS','INVENTURE_VERSION',
+                  'INVENTURE_BENCH_STATUS','ZORTRAX_FANS','ZORTRAX_TEMPERATURES',
+                  'TEST_INVENTURE_STATUS'}
+@@ -438,15 +443,21 @@
+                                     for name in heaters.get_all_heaters()))
+
+     def _display_phase(self,phase):
++        mode = 0
++        if phase in ('notice', 'off'):
++            mode = (3 if self.power.standby else
++                    {'manual': 0, 'dynamic': 1, 'white': 2, 'off': 3}[self.sleep_light])
++        if mode != self._sleep_light_mode:
++            command = self.board.commands.get('oled_sleep_light')
++            if command is not None and self.connected and not self.shutdown_latched:
++                try:
++                    command.send([mode])
++                    self._sleep_light_mode = mode
++                except Exception as exc:
++                    logging.info('Inventure OLED sleep lighting unavailable: %s', exc)
+         if self.sleep_phase==phase:return
+         if self.sleep_phase in ('notice','off') and phase in ('awake','dim'):
+             self._oem_render_cache=None
+-        if self.sleep_light != 'manual':
+-            command = getattr(self.board, 'commands', {}).get('oled_sleep_light')
+-            if command is not None and self.connected and not self.shutdown_latched:
+-                entering = phase in ('notice','off')
+-                if entering != (self.sleep_phase in ('notice','off')):
+-                    command.send([{'dynamic':1, 'white':2, 'off':3}[self.sleep_light] if entering else 0])
+         self.sleep_phase=phase
+         self.notice_at=None
+         self.notice_level = self.stream.fade_step = 16
+@@ -456,10 +467,15 @@
+     def _display_activity(self,now):
+         if not self.connected or self.shutdown_latched:return
+         self.last_activity=now
++        self.power.standby = False
+         if self.sleep_phase in ('notice','off'):
+             self.wake_wait=True
++            self.power.woke = True
+         if self.sleep_phase!='awake':
+             self._display_phase('awake')
++            lighting = getattr(self, 'lighting', None)
++            if lighting is not None:
++                lighting.wake()
+             self._wake()
+
+     def _sleep_frame(self):
+@@ -471,9 +487,15 @@
+                 and self.stream.previous==self.stream.latest
+                 and self.stream.operations is None and self.stream.pending is None):
+             self.wake_wait=False
++        if self.power.standby:
++            if now >= self.display_check_at:
++                self.display_check_at = now + .25
++                if self._active_work(now):
++                    self._display_activity(now)
++            return
+         if not self.sleep_timeout or not self.stream.ready:return
+         if self.minute_timers:
+-            idle = 0. if self.last_buttons else now - self.last_activity
++            idle = 0. if self.last_buttons & 7 else now - self.last_activity
+             remaining = self.sleep_timeout - idle
+             notice = min(self.sleep_notice, self.sleep_timeout - self.dim_timeout)
+             if remaining <= 0.:
+@@ -500,7 +522,7 @@
+                 self.display_work=True
+                 self.display_work_error=str(exc)
+             self.display_check_at=now+.25
+-        if self.last_buttons or now-self.last_activity<self.sleep_timeout:
++        if self.last_buttons & 7 or now-self.last_activity<self.sleep_timeout:
+             self._display_phase('awake')
+         elif self.display_work:
+             self._display_phase('dim')
+@@ -532,7 +554,7 @@
+                 self.commands['query'].send([])
+                 self.next_query=now+.5
+             self._held_keys(now)
+-            return now+.1
++            return min(now+.1, self.power.probe_at)
+         if now>=self.next_query:
+             try:
+                 if self.stream.enabled:
+@@ -579,8 +601,7 @@
+                     self.stream.next_wakeup(now))
+             if self.last_buttons&3!=3:
+                 for when in self.repeat_at.values():due=min(due,when)
+-            if 3 in self.pressed_at and not self.power_fired:
+-                due=min(due,self.pressed_at[3]+.301)
++            due = min(due, self.power.probe_at)
+             if self.recovery_state=='backoff' and self.recover_at is not None:
+                 due=min(due,self.recover_at)
+             return max(now+.0001,due)
+@@ -591,8 +612,8 @@
+         if self.sleep_phase=='off' and self.stream.display_mode=='off':
+             due=min(self.render_at,self.next_query)
+             if not self.minute_timers:due=min(due,self.display_check_at)
+-            return max(now+self.interval,due)
+-        due=min(now+.050,self.next_query,self.render_at)
++            return max(now+self.interval,min(due,self.power.probe_at))
++        due=min(now+.050,self.next_query,self.render_at,self.power.probe_at)
+         if self.recovery_state=='backoff' and self.recover_at is not None:
+             due=min(due,self.recover_at)
+         return max(now+self.interval,due)
+@@ -906,23 +927,22 @@
+         fresh=(isinstance(received,(int,float)) and not isinstance(received,bool)
+                and math.isfinite(received) and 0.<=now-received<=.750)
+         self._button_sample_at=received if fresh else None
++        self.power.input(now, raw_mask, sequence, received, fresh, receipt)
+         if (fresh and self.connected and (self.wake_wait or self.wake_gesture
+                 or self.sleep_phase in ('notice', 'off'))):
+-            # A dark panel has no selectable receipt. A physical OK still wakes
+-            # it; its release must never accept the newly displayed selection.
++            # Consume the complete wake gesture. Power has its own hold
++            # threshold and handles its wake before ordinary menu input.
+             menu = getattr(self.board, 'zortrax', None)
+             if menu is not None and not menu.observe_buttons(raw_mask, sequence):
+                 return
+             if raw_mask != self.last_buttons:
+-                self._display_activity(now)
+-                self.wake_gesture = bool(raw_mask)
++                if (raw_mask ^ self.last_buttons) & 7:
++                    self._display_activity(now)
++                    self.wake_gesture = bool(raw_mask)
++                if not raw_mask:
++                    self.wake_gesture = False
+                 if not raw_mask & 4:
+                     self._ok_blocked_until_release = False
+-                if raw_mask & 8 and not self.last_buttons & 8:
+-                    self.pressed_at[3] = now
+-                    self.power_fired = False
+-                if self.last_buttons & 8 and not raw_mask & 8:
+-                    self.pressed_at.pop(3, None)
+                 self.last_buttons = raw_mask
+             return
+         acknowledged=(receipt is None or len(receipt)<5 or receipt[4])
+@@ -948,9 +968,10 @@
+         if fresh and not raw_mask&4:self._ok_blocked_until_release=False
+         if not self.connected or mask==self.last_buttons:return
+         pressed=mask&~self.last_buttons; released=self.last_buttons&~mask
+-        self._display_activity(now)
++        if (pressed | released) & 7:
++            self._display_activity(now)
+         if pressed & 3 == 3:pressed &= ~3  # simultaneous UP+DOWN: no selection movement
+-        for bit in range(4):
++        for bit in range(3):
+             key=1<<bit
+             if pressed&key:
+                 self.pressed_at[bit]=now
+@@ -965,20 +986,24 @@
+                 elif bit==2:
+                     if now-self.last_ok_press>.200:
+                         self._select(now);self.last_ok_press=now
+-                else:self.power_fired=False
+             if released&key:
+-                if bit==3 and not self.power_fired:
+-                    if zortrax is not None and zortrax.view is not None:
+-                        zortrax.panel_back()
+-                    elif self.oem_menu is not None:
+-                        if self.oem_display_mode=='menu':
+-                            if not self.oem_menu.back():
+-                                self.oem_display_mode='status'
+-                    else:
+-                        self.message=None;self.page='home' if self.page in ('home','board','temps','inputs','about') else 'cal';self.selection=0
+-                    self._user_refresh_pending=True
+                 self.pressed_at.pop(bit,None);self.repeat_at.pop(bit,None)
+         self.last_buttons=mask;self.render_at=0.
++        self._wake()
++
++    def _panel_back(self):
++        menu = self.board.zortrax
++        if menu.view is not None:
++            menu.panel_back()
++        elif self.oem_menu is not None:
++            if self.oem_display_mode == 'menu' and not self.oem_menu.back():
++                self.oem_display_mode = 'status'
++        else:
++            self.message = None
++            self.page = 'home' if self.page in ('home', 'board', 'temps', 'inputs', 'about') else 'cal'
++            self.selection = 0
++        self.render_at = 0.
++        self._user_refresh_pending = True
+         self._wake()
+
+     def _navigate(self,direction,now):
+@@ -1013,11 +1038,7 @@
+                 self.repeat_at.pop(bit,None);continue
+             if bit in self.repeat_at and now>=self.repeat_at[bit]:
+                 self._navigate(-1 if bit==0 else 1,now);self.repeat_at[bit]=now+.101
+-        if 3 in self.pressed_at and not self.power_fired and now-self.pressed_at[3]>.300:
+-            self.power_fired=True
+-            self.printer.send_event('inventure:power_hold')
+-            self.message=('Operation interrupted','No MCU reset / no PSU cutoff')
+-            self._user_refresh_pending=True;self.render_at=0.
++        self.power.probe(now)
+
+     def cmd_reinit(self,gcmd):
+         now=self.reactor.monotonic()
+@@ -1198,6 +1219,7 @@
+                 'menu_profile':self.menu_profile,
+                 'screen_requested':self.oem_start_screen,
+                 'rendered_screen':self._rendered_screen,
++                'front_power':self.power.get_status(),
+                 'display_sleep':{'phase':self.sleep_phase,'panel_mode':self.stream.display_mode,
+                     'timeout_s':self.sleep_timeout,'notice_s':self.sleep_notice,
+                     'dim_after_s':self.dim_timeout if self.minute_timers else None,

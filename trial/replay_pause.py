@@ -1,4 +1,5 @@
 """Pause/resume assertions used by the staged R30 Klipper replay."""
+from types import SimpleNamespace
 
 
 def exercise(scenario, tools, raw, io, moves, messages, callbacks):
@@ -36,10 +37,22 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks):
 
     assert sd.print_stats.state == 'paused' and not sd.is_active()
     reject('RESUME', 'Wait for parking')
+    if scenario == 'front_power':
+        light = tools.board.operator_lighting
+        masks = []
+        light.command = SimpleNamespace(send=lambda args, reqclock: masks.append(args[0]))
+        light._tick(io.now)
+        assert light.state == 'pausing' and masks == [5]
     work()
     ctx = pause.context
     assert ctx.phase == 'paused' and ctx.file_position == cursor, pause.status()
     assert sd.current_file is job and not sd.is_active()
+    if scenario == 'front_power':
+        light._tick(io.now)
+        assert light.state == 'pause_menu' and masks == [5, 7]
+        assert menu.view.kind == 'job'
+        assert {'Resume this print', 'Stop this print', 'Change material'} <= dict(menu.view.options).keys()
+        print('PASS PA15 uses the registered R30 PAUSE, magenta parking and white job menu')
     if scenario == 'low_clearance':
         assert not ctx.entered and len(moves) == baseline
         reject('INVENTURE_PAUSE_MATERIAL', 'Wait for the nozzle to park')
@@ -85,6 +98,17 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks):
         assert pause.context is None and not pause.monitor.owned_tool
         print('PASS R30 parked cancel releases the job and turns off the heaters')
         return
+
+    if scenario == 'front_power':
+        run('INVENTURE_TOOL_MATERIAL TOOL=T%d SOURCE=EXTERNAL ACTION=UNLOAD' % (1 - print_tool))
+        choose('Start at 210 C')
+        work()
+        assert ctx.material is not None and ctx.material.prompt == 'confirm'
+        run('REPLAY_FRONT_POWER')
+        assert ctx.material is None and menu.view.title == 'Cancelled'
+        assert sd.current_file is job and sd.file_position == cursor and not sd.is_active()
+        choose('OK', oled=True)
+        print('PASS PA15 cancels the parked filament operation and retains the paused job')
 
     if scenario in ('external', 'cassette', 'other_tool') or runout:
         service_tool = 1-print_tool if scenario == 'other_tool' else print_tool

@@ -207,13 +207,14 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         install_docs(base, target)
         for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_print_pause.py', 'inventure_spool_load.py',
                        'inventure_lighting.py', 'inventure_platform.py', 'inventure_mcu_temperature.py',
-                       'inventure_manual_extrusion.py', 'inventure_pad_mesh.py', 'inventure_nozzle_offsets.py'):
+                       'inventure_manual_extrusion.py', 'inventure_pad_mesh.py', 'inventure_nozzle_offsets.py',
+                       'inventure_power.py'):
             shutil.copyfile(HERE/module, target/'klippy/extras'/module)
         for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
                       'panel-controls.patch', 'print-pause.patch', 'runout-sd.patch',
                       'platform-down.patch', 'platform-keys.patch', 'platform-continuous.patch',
                       'material-menu.patch', 'manual-extrusion.patch', 'chamber-cooling.patch',
-                      'oled-temperature.patch', 'pad-mesh.patch', 'nozzle-offsets.patch'):
+                      'oled-temperature.patch', 'pad-mesh.patch', 'nozzle-offsets.patch', 'front-power.patch'):
             subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                            cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')
@@ -304,8 +305,9 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
             if not {'PRINT_START', 'PRINT_END', 'INVENTURE_MODEL_FEED_STATUS',
                     'INVENTURE_LOAD_SPOOL', 'INVENTURE_SPOOL_LOAD',
                     'INVENTURE_UNLOAD_SPOOL', 'INVENTURE_TOOL_MATERIAL', 'INVENTURE_PAUSE_MATERIAL',
-                    'INVENTURE_LED_BRIGHTNESS', 'INVENTURE_LIGHT_STATUS'} <= commands.keys():
-                raise ValueError('Ready host did not register the Inventure print, filament and lighting controls')
+                    'INVENTURE_LED_BRIGHTNESS', 'INVENTURE_LIGHT_STATUS', 'INVENTURE_OLED_SLEEP',
+                    'INVENTURE_OLED_WAKE'} <= commands.keys():
+                raise ValueError('Ready host did not register the Inventure print, filament and panel controls')
             if mcu_temperature and 'INVENTURE_MCU_TEMPERATURE' not in commands:
                 raise ValueError('Ready host did not register INVENTURE_MCU_TEMPERATURE')
             if not {'BED_MESH', 'BED_MESH_CALIBRATE', 'BED_MESH_PROFILE', 'START_PRINT',

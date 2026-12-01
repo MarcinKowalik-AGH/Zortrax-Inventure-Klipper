@@ -10,6 +10,143 @@ from extras.inventure_lighting import LightingSettings, RGB_STATE
 from extras.inventure_menu_core import SettingsStore
 
 
+def exercise_power(replay, calls, tick):
+    oled, board, menu = replay.oled, replay.board, replay.menu
+    power = oled.power
+    assert {'INVENTURE_OLED_SLEEP', 'INVENTURE_OLED_WAKE'} <= board.gcode.get_command_help().keys()
+    stats = replay.printer.lookup_object('print_stats')
+    sd = replay.printer.lookup_object('virtual_sdcard')
+    pending, queries, sleep_light = [], [], []
+    sequence, previous = (menu.last_sequence or 0) + 1, None
+
+    def sample(mask, elapsed=0., *, age=0., missed=0):
+        nonlocal sequence, previous
+        replay.now += elapsed
+        replay.refresh()
+        sequence += (mask != previous) + missed
+        previous = mask
+        raw = sum(board.inputs['raw'].get(name, 0) << bit
+                  for bit, name in enumerate(board.INPUT_NAMES[:12]))
+        board._inputs({'buttons': mask, 'sequence': sequence, 'raw': raw | (mask << 12),
+                       '#receive_time': replay.now - age})
+
+    def finish():
+        assert len(pending) == 1, pending
+        pending.pop()(replay.now)
+
+    def gesture(length=.15):
+        sample(8, .01)
+        sample(0, length)
+
+    power.stop()
+    oled.wake_wait = oled.wake_gesture = False
+    menu._tick(replay.now)
+    board.commands.update(
+        inputs=SimpleNamespace(send=queries.append),
+        oled_sleep_light=SimpleNamespace(send=lambda args: sleep_light.append(args[0])))
+    with patch.object(replay.loop, 'register_callback', lambda cb: pending.append(cb)), \
+            patch.object(replay.loop, 'register_async_callback', lambda cb: cb(replay.now)):
+        # A latched key on host startup or missing sequence cannot grant a hold.
+        sample(8)
+        sample(8, .32)
+        sample(0, .01)
+        assert not pending and power.last_action is None
+
+        replay.run('INVENTURE_DISPLAY_CONTROL PAGE=klipper_settings PROMPT=1')
+        board._oled_input_receipt = oled._input_receipt() + (True,)
+        sample(0, .30)
+        gesture()
+        assert oled.oem_menu.page == 'klipper_main' and power.last_action == 'back'
+        assert not pending
+        sample(8, .03)
+        sample(12, .09)
+        sample(0, .21)
+        sample(8, .12)
+        sample(0, .33, missed=1)
+        assert not pending and not power.standby
+        sample(8, .02)
+        sample(8, .80, age=.80)
+        sample(0, .01)
+        assert not pending
+
+        sample(8, .01)
+        replay.now += .301
+        replay.refresh()
+        oled._held_keys(replay.now)
+        oled._held_keys(replay.now)
+        assert queries == [[]] and not pending  # Wait for the MCU reply.
+        sample(8)
+        finish()
+        tick()
+        assert power.standby and oled.sleep_phase == 'off'
+        assert sleep_light == [3] and calls[-1][0] == 0
+        sample(0, .02)
+        gesture()  # A short Power in standby is ignored, including release.
+        assert oled.sleep_phase == 'off' and not pending
+        sample(8, .03)
+        sample(8, .31)
+        sample(8, .32)
+        sample(0, .03)
+        tick()
+        assert power.last_action == 'wake' and not power.standby
+        assert oled.sleep_phase == 'awake' and not oled.wake_gesture
+        assert sleep_light == [3, 0] and calls[-1][0] == 7 and not pending
+        oled.wake_wait = False  # The display tests exercise actual frame ACK.
+
+        # The Fluidd console uses the same sleep and wake command handlers.
+        replay.run('INVENTURE_OLED_SLEEP')
+        assert power.standby and sleep_light[-1] == 3
+        replay.run('INVENTURE_OLED_WAKE')
+        assert oled.sleep_phase == 'awake' and sleep_light[-1] == 0
+        oled.wake_wait = False
+        heater = replay.printer.lookup_object('extruder').get_heater()
+        with patch.object(heater, 'target_temp', 210.):
+            replay.reject('INVENTURE_OLED_SLEEP', 'requires an idle printer')
+            assert oled.sleep_phase == 'awake'
+
+        # A late callback may not pause a different file or resume a paused one.
+        first, next_job = SimpleNamespace(name='a.gcode'), SimpleNamespace(name='b.gcode')
+        requested = []
+        with patch.object(sd, 'current_file', first), patch.object(sd, 'work_timer', object()), \
+                patch.dict(board.gcode.gcode_handlers, PAUSE=lambda cmd: requested.append(cmd.get_command())):
+            stats.state = 'printing'
+            sample(0, .10)
+            sample(8, .01)
+            sample(0, .31)
+            sd.current_file = next_job
+            finish()
+            assert not requested
+            gesture(.31)
+            finish()
+            assert requested == ['PAUSE']
+            stats.state = 'paused'
+            gesture(.40)
+            assert not pending and requested == ['PAUSE']
+            stats.state = 'standby'
+
+        # Both procedures use the normal cancellation owner and leave outputs idle.
+        menu.view = None
+        for request, prompt in (('INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210', 'FLOW'),
+                                ('INVENTURE_LOAD TOOL=T1 TEMP=210', None)):
+            replay.run(request)
+            if prompt:
+                replay.until(prompt)
+            else:
+                replay.tick()
+            sample(0)  # Refresh the debounced level after service movement.
+            gesture(.31)
+            finish()
+            replay.idle()
+            assert board.load_test_last['phase'] == 'stopped' and menu.view.title == 'Cancelled'
+            replay.sequence = sequence
+            replay.press('OK')
+            sequence = menu.last_sequence
+            previous = 0
+        replay.run('INVENTURE_OLED_STATUS')
+        assert '"front_power":' in replay.messages[-1] and '"last_action": "material"' in replay.messages[-1]
+    print('PASS PA15 back, 300 ms hold, sleep/wake, RGB, stale input, print binding and both filament stops')
+
+
 def exercise(replay, path):
     oled, board, menu = replay.oled, replay.board, replay.menu
     light = oled.lighting
@@ -207,6 +344,8 @@ def exercise(replay, path):
     assert oled.sleep_phase == 'off' and oled.last_activity == idle_since
     webhook(SimpleNamespace(get_str=lambda key: 'INVENTURE_OLED_WAKE'))
     assert oled.sleep_phase == 'awake' and oled.last_activity == replay.now
+
+    exercise_power(replay, calls, tick)
 
     light._shutdown()
     assert light.timer.waketime == replay.loop.NEVER

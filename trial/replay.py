@@ -1,8 +1,10 @@
 """Dispatch the coupon in R30 Klippy with modeled Home/IO. No hardware connection."""
+from contextlib import nullcontext
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import patch
 from validate import read_config
 runtime, config = map(Path, sys.argv[1:3])
 sys.path.insert(0,str(runtime/'klippy'))
@@ -276,6 +278,23 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 menu.view.selected = [label for label, _ in menu.view.options].index(caption)
                 gc.run_script_from_command(menu.panel_select_command(True))
         gc.register_command('REPLAY_OLED_PAUSE', request_pause_from_panel)
+    if paused == 'front_power':
+        def request_pause_from_power(gcmd):
+            oled = printer.lookup_object('inventure_oled')
+            oled.connected = True
+            previous = oled.power.sample
+            offset = previous[0] if previous is not None else 0
+            expected = 'paused_material' if t.print_pause.context is not None else 'pause'
+            for sequence, mask, delay in ((offset, 0, 0.), (offset + 1, 8, .01), (offset + 2, 0, .31)):
+                tick(io.now + delay)
+                oled._buttons(io.now, mask, sequence)
+            assert len(background) == 1
+            # At this SD line boundary the fixture owns the G-code mutex.
+            # Execute the scheduled panel callback here in the modeled reactor.
+            with patch.object(gc, 'get_mutex', nullcontext):
+                background.pop()(io.now)
+            assert oled.power.last_action == expected
+        gc.register_command('REPLAY_FRONT_POWER', request_pause_from_power)
     try:
         if print_file is not None:
             with TemporaryDirectory(prefix='inventure-start-replay-') as temp:
@@ -458,9 +477,10 @@ print('PASS PRINT_START rejects leading motion, undeclared tool, changed origin 
 
 for pause_case, selected, filament_source in (
         ('plain', 0, 'EXTERNAL'), ('external', 1, 'EXTERNAL'), ('cassette', 0, 'CASSETTE'),
-        ('other_tool', 0, 'EXTERNAL'), ('low_clearance', 0, 'EXTERNAL'), ('cancel', 0, 'EXTERNAL')):
+        ('other_tool', 0, 'EXTERNAL'), ('low_clearance', 0, 'EXTERNAL'),
+        ('cancel', 0, 'EXTERNAL'), ('front_power', 1, 'EXTERNAL')):
     middle = test_pass.replace('Z0.35', 'Z138') if pause_case == 'low_clearance' else test_pass
-    pause_command = 'REPLAY_OLED_PAUSE' if pause_case == 'cassette' else 'PAUSE'
+    pause_command = {'cassette': 'REPLAY_OLED_PAUSE', 'front_power': 'REPLAY_FRONT_POWER'}.get(pause_case, 'PAUSE')
     job = ('PRINT_START TOOL=%d T%d_TEMP=210 LOAD=0\n' % (selected, selected)
            + middle + pause_command + '\nG1 Y57 E0.05 F600\nM400\nPRINT_END\n')
     replay(source=filament_source, print_file=job, expected_tools=(selected,), paused=pause_case)
