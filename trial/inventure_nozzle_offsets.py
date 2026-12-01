@@ -19,11 +19,23 @@ NM = 1000000
 SPACING = round(NOMINAL_SPACING_MM * NM)
 FILES = {PAD: 'inventure_nozzle_pad.json', OEM: 'inventure_nozzle_xy.json'}
 QUERY = 'inventure_nozzle_offsets_query token=%u'
+DUMP = 'inventure_nozzle_offsets_storage_query token=%u'
+STORAGE_RESPONSE = 'inventure_nozzle_offsets_storage token=%u flash_kib=%hu dev_id=%hu backend=%c'
 WRITE = ('inventure_nozzle_offsets_write token=%u board_id=%u expected=%u flags=%c'
          ' px=%i py=%i pz=%i ox=%i oy=%i')
 RESPONSE = ('inventure_nozzle_offsets_state token=%u status=%c board_id=%u revision=%u flags=%c'
             ' px=%i py=%i pz=%i ox=%i oy=%i')
 FIELDS = ('flags', 'px', 'py', 'pz', 'ox', 'oy')
+RECOVERING = 5
+STORAGE_ERRORS = {
+    4: 'Nozzle calibration Flash record or write verification failed',
+    RECOVERING: 'Interrupted factory-bank update awaiting verification',
+    6: 'Printer identity in OTP is unavailable',
+    7: 'Unsupported MCU device ID or Flash capacity. Use the R30 factory-bank firmware',
+    8: 'Nozzle calibration storage reached its revision limit',
+    9: 'Factory banks do not have a recoverable, unambiguous active record',
+    10: 'Nozzle calibration record IDs are already occupied by unrecognized factory data',
+}
 
 
 @dataclass(frozen=True)
@@ -101,6 +113,8 @@ class NozzleOffsets:
         self.token = randbits(32)
         self.pending = self.load_error = self.error = self.waiting = None
         self.last = None
+        self.storage = None
+        self.storage_status = None
         self.board = None
         self.commands = {}
         self.timer = self.reactor.register_timer(self._tick)
@@ -113,9 +127,12 @@ class NozzleOffsets:
         self.board = self.printer.lookup_object('inventure_mcu')
         self.board.nozzle_offsets = self
         mcu = self.board.mcu
-        if str(mcu.get_constants().get('INVENTURE_NOZZLE_OFFSETS_ABI')) == '1':
+        constants = mcu.get_constants()
+        if str(constants.get('INVENTURE_NOZZLE_OFFSETS_ABI')) == '1':
             for name, fmt in (('read', QUERY), ('write', WRITE)):
                 self.commands[name] = mcu.lookup_query_command(fmt, RESPONSE, is_async=True)
+        if str(constants.get('INVENTURE_NOZZLE_OFFSETS_BANKS_ABI')) == '1':
+            self.commands['storage'] = mcu.lookup_query_command(DUMP, STORAGE_RESPONSE, is_async=True)
 
     def ready(self):
         try:
@@ -135,21 +152,26 @@ class NozzleOffsets:
         if not self.commands:
             raise ValueError('Update the MCU to R30 with INVENTURE_NOZZLE_OFFSETS_ABI=1')
         self.token = (self.token + 1) & 0xffffffff
-        row = self.commands[kind].send([self.token, *args], retry=kind == 'read')
+        row = self.commands[kind].send([self.token, *args], retry=kind != 'write')
         if row.get('token') != self.token:
             raise ValueError('Nozzle offset reply did not match the request')
         return row
 
-    def read(self):
+    def read(self, *, recover=False):
         row = self._exchange('read', ())
-        if row['status']:
-            raise ValueError('MCU nozzle calibration storage unavailable (status %d)' % row['status'])
+        self.storage_status = status = row['status']
+        if status and not (recover and status == RECOVERING):
+            raise ValueError(self.storage_error(status))
         board_id, revision = row['board_id'], row['revision']
         values = Offsets.decode(tuple(row[name] for name in FIELDS))
         if not 0 <= board_id <= 0xffffffff or not 0 <= revision <= 2048 or bool(revision) != bool(values.flags):
             raise ValueError('Invalid MCU nozzle calibration revision')
         self.last = board_id, revision, values
         return self.last
+
+    @staticmethod
+    def storage_error(status):
+        return '%s (status %d)' % (STORAGE_ERRORS.get(status, 'MCU nozzle calibration refused'), status)
 
     def _validate_intent(self, intent):
         if (not isinstance(intent, dict) or intent.keys() != {'board_id','expected','target','file','record'}
@@ -199,6 +221,10 @@ class NozzleOffsets:
     def _write_blocker(self, now):
         info = self.printer.lookup_object('inventure_information', None)
         if info is not None:
+            # CounterSync uses the same physical pair and snapshots bank/CRC
+            # before its scheduled commit. Let its existing transaction finish.
+            if info.synchronizing or info.sync.pending:
+                return 'factory_counter'
             return info.blocker(now)
         queued, estimated, empty = self.printer.lookup_object('toolhead').check_busy(now)
         if not empty or queued > estimated:
@@ -222,19 +248,20 @@ class NozzleOffsets:
             raise ValueError('Pending nozzle calibration belongs to a different MCU')
         if not intent['expected'] <= revision <= intent['expected'] + 1:
             raise ValueError('MCU nozzle calibration changed since review')
-        if saved != values:
-            if revision != intent['expected']:
+        recovering = self.storage_status == RECOVERING
+        if saved != values or recovering:
+            if saved != values and revision != intent['expected']:
                 raise ValueError('MCU nozzle calibration changed since review')
             self.waiting = self._write_blocker(self.reactor.monotonic())
             if self.waiting:
                 return
-            row = self._exchange('write', (uid, revision, *values.encode()))
-            if row['status'] == 2:
-                self.waiting = 'MCU_OFF'
+            row = self._exchange('write', (uid, intent['expected'], *values.encode()))
+            if row['status'] in (2, 11):
+                self.waiting = 'MCU_OFF' if row['status'] == 2 else 'MCU_write_queued'
                 return
             if row['status']:
-                raise ValueError('MCU nozzle calibration write returned status %d' % row['status'])
-            if self.read() != (uid, revision + 1, values):
+                raise ValueError(self.storage_error(row['status']))
+            if self.read() != (uid, intent['expected'] + 1, values):
                 raise ValueError('MCU nozzle calibration readback differs from the reviewed result')
         source = intent['file']
         if source is not None:
@@ -265,7 +292,7 @@ class NozzleOffsets:
         try:
             with mutex:
                 self._idle()
-                current = self.read()
+                current = self.read(recover=self.pending is not None)
                 if self.pending is None:
                     self._migrate(current)
                 if self.pending is not None:
@@ -274,7 +301,7 @@ class NozzleOffsets:
             if self.error != str(exc):
                 logging.warning('Inventure nozzle offsets: %s', exc)
             self.error = str(exc)
-            return now + 5. if self.pending is not None else self.reactor.NEVER
+            return now + 5. if self.pending is not None or self.storage_status in (RECOVERING, 9) else self.reactor.NEVER
         return now + 5. if self.pending is not None else self.reactor.NEVER
 
     def save(self, source, record, baseline=None):
@@ -325,7 +352,8 @@ class NozzleOffsets:
                     source=LABELS.get(values.flags >> 2), t1_carriage_mm=values.carriage(),
                     pad_xyz_mm=tuple(v/NM for v in values.pad) if values.flags & PAD else None,
                     oem_xy_residual_mm=tuple(v/NM for v in values.oem) if values.flags & OEM else None,
-                    pending=self.pending is not None, waiting=self.waiting, error=self.load_error or self.error)
+                    pending=self.pending is not None, waiting=self.waiting, error=self.load_error or self.error,
+                    storage=self.storage, storage_status=self.storage_status)
 
     def command(self, gcmd):
         action = gcmd.get('ACTION', 'STATUS').upper()
@@ -338,7 +366,17 @@ class NozzleOffsets:
                 current = self.read()
                 self._stage(current, current[2].select(source))
             elif action == 'STATUS':
-                self.read()
+                if 'storage' in self.commands:
+                    row = self._exchange('storage', ())
+                    self.storage = dict(flash_kib=row['flash_kib'], dev_id='0x%03x' % row['dev_id'],
+                                        backend={0: 'unavailable', 1: 'factory_AB', 2: 'journal_1MiB'}.get(row['backend']))
+                try:
+                    self.read()
+                except ValueError as exc:
+                    self.error = str(exc)
+                else:
+                    if self.pending is None:
+                        self.error = None
             else:
                 raise ValueError('Use ACTION=STATUS or ACTION=SELECT')
         except (OSError, KeyError, TypeError, ValueError) as exc:

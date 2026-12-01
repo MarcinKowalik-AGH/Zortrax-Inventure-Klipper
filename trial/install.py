@@ -64,6 +64,13 @@ def require_temperature_mcu(detected):
     if constants.get('MCU') != 'stm32f207xx' or str(constants.get('INVENTURE_MCU_TEMPERATURE_ABI')) != '1':
         raise ValueError('MCU temperature requires the R30-PANEL2 temperature firmware (INVENTURE_MCU_TEMPERATURE_ABI=1)')
 
+
+def require_nozzle_offset_mcu(detected):
+    constants = detected['mcu_constants']
+    if any(str(constants.get(name)) != '1' for name in (
+            'INVENTURE_NOZZLE_OFFSETS_ABI', 'INVENTURE_NOZZLE_OFFSETS_BANKS_ABI')):
+        raise ValueError('Flash the R30 factory-bank nozzle calibration image (INVENTURE_NOZZLE_OFFSETS_BANKS_ABI=1)')
+
 def config_files(config):
     heaters = (config.parent/'inventure_heaters.cfg').read_text()
     cooling = (config.parent/'inventure_cooling.cfg').read_text()
@@ -155,8 +162,8 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         raise ValueError('R30-Z-UART-R2 is required')
     if mcu['mcu_release'] != base.MCU_XY_STEP_R30_RELEASE:
         raise ValueError('Matched R30 MCU required')
-    if not restore and str(detected['mcu_constants'].get('INVENTURE_NOZZLE_OFFSETS_ABI')) != '1':
-        raise ValueError('Flash the R30 nozzle offset application (INVENTURE_NOZZLE_OFFSETS_ABI=1) before installing the host')
+    if not restore:
+        require_nozzle_offset_mcu(detected)
     if temperatures:
         require_temperature_mcu(detected)
     if trial_active:
@@ -273,8 +280,8 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
     transaction = base.InstallTransaction(directory,updates,unit,False,web_root)
     confirmed = base.idle_mcu()
     base.require_mcu(confirmed)
-    if not restore and str(confirmed['mcu_constants'].get('INVENTURE_NOZZLE_OFFSETS_ABI')) != '1':
-        raise ValueError('The R30 nozzle offsets MCU changed during staging')
+    if not restore:
+        require_nozzle_offset_mcu(confirmed)
     if mcu_temperature:
         require_temperature_mcu(confirmed)
     if base.discover()['pid'] != live['pid']:

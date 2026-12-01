@@ -45,8 +45,10 @@ def build(kit, destination, *, native_z_uart=False, panel_controls=False, mcu_te
         raise RuntimeError('Unexpected R30 internal ADC capability')
     offset_abi = dictionary['config'].get('INVENTURE_NOZZLE_OFFSETS_ABI', 0)
     if offset_abi != int(nozzle_offsets) or nozzle_offsets and (
-            dictionary['config'].get('INVENTURE_NOZZLE_OFFSETS_BASE') != 0x080e0000
+            dictionary['config'].get('INVENTURE_NOZZLE_OFFSETS_BANKS_ABI') != 1
+            or dictionary['config'].get('INVENTURE_NOZZLE_OFFSETS_BASE') != 0x08008000
             or 'inventure_nozzle_offsets_query token=%u' not in dictionary['commands']
+            or 'inventure_nozzle_offsets_storage_query token=%u' not in dictionary['commands']
             or not any(name.startswith('inventure_nozzle_offsets_write ') for name in dictionary['commands'])):
         raise RuntimeError('Unexpected R30 nozzle offset journal ABI')
     transport = destination/'R26_TRANSPORT_BUILD.json'
@@ -59,6 +61,7 @@ def build(kit, destination, *, native_z_uart=False, panel_controls=False, mcu_te
         low_floor_us=.75, dma_latency_allowance_us=.50, ramp_step_implementation='Thumb-2',
         native_z_uart_window_abi=uart_window, rgb_pwm_abi=rgb_pwm, rgb_error_cycle_ms=rgb_error_ms,
         mcu_temperature_abi=temperature_abi, nozzle_offsets_abi=offset_abi,
+        nozzle_offsets_banks_abi=dictionary['config'].get('INVENTURE_NOZZLE_OFFSETS_BANKS_ABI', 0),
         pa7='TIM3/TIM2 constant, TIM14 one-shot', pa6='TIM6/DMA1 Stream1/TIM13',
         oled='SPI2/DMA1 Stream4', hardware_tested=False), indent=2)+'\n')
 
