@@ -162,6 +162,14 @@ Instalator przyjmuje bazowy host R30 lub zainstalowaną próbę dual, w tym wers
 
 Podczas walidacji konsola podaje wyniki `PASS` dla konfiguracji, symulacji druku, ładowania ręcznego, OLED i oświetlenia komory. Ślady symulowanych awarii trafiają do `offline-validation.log` w katalogu danej próby pod `~/inventure-installations/`. Jeśli test zakończy się błędem, instalator wypisze `FAIL` i wynik tego testu, a następnie przerwie instalację przed aktywacją. Polecenie `python3 trial/install.py` wykonuje samą walidację. [Audyt OLED R30](../docs/INVENTURE_OLED_MENU_R30.md) · [Instrukcja R30-PANEL2](../docs/INVENTURE_PANEL_R30.md)
 
+### Porządki po aktualizacjach R30
+
+Jeśli Fluidd pokazuje `Supplied path (...) for (docs) is invalid`, uruchom na Orange Pi `python3 trial/install.py --cleanup`, aby zobaczyć wykryte kopie kodu i liczbę ostrzeżeń. Przy bezczynnej drukarce zastosuj porządki poniższym poleceniem.
+
+    python3 trial/install.py --cleanup --apply
+
+Polecenie uzupełnia katalog `docs` działającego Klippera, odświeża Moonrakera i potwierdza rejestrację właściwej ścieżki. Aktywna instalacja, wersja z zapisu powrotu, bazowy R30 oraz pliki ustawień i kalibracji pozostają dostępne. Zbędne kopie `model-runtime` są zastępowane sprawdzonymi archiwami `model-runtime.tar.gz` w ich dotychczasowych katalogach. Logi i kopie konfiguracji pozostają obok. Aby odtworzyć zarchiwizowany katalog, wykonaj w jego katalogu nadrzędnym `tar -xzf model-runtime.tar.gz`. Normalna instalacja tworzy `docs` przed uruchomieniem nowego Klippera.
+
 ## Poprzednia próba dual w Fluidd
 
 `Inventure_R30_PLA_Dual.gcode` zawiera próbkę 24 × 24 × 1,2 mm. Sześć warstw po 0,20 mm, trzy obrysy i 15 mm/s przy 210°C dla obu PLA. Kolejność warstw to T0, T0, T1, T1, T0, T0. Poniższa procedura dotyczy tego starszego pliku.

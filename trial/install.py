@@ -25,6 +25,7 @@ CUBE_HASHES = (
 spec = importlib.util.spec_from_file_location('r30_installer', ROOT/'install-new-host.py')
 base = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
+from trial.maintenance import clean_installation, install_docs
 
 def one(data, old, new):
     if data.count(old) != 1:
@@ -188,6 +189,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         (directory/'base-service.conf').write_bytes(saved)
         target = directory/'model-runtime'
         shutil.copytree(base_host, target, symlinks=True)
+        install_docs(base, target)
         for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_print_pause.py', 'inventure_spool_load.py',
                        'inventure_lighting.py', 'inventure_platform.py', 'inventure_mcu_temperature.py',
                        'inventure_manual_extrusion.py'):
@@ -312,6 +314,8 @@ if __name__ == '__main__':
     profile = parser.add_mutually_exclusive_group()
     profile.add_argument('--restore', action='store_true')
     profile.add_argument('--temperatures', action='store_true', help='Enable the Host and MCU temperature includes')
+    profile.add_argument('--cleanup', action='store_true',
+                         help='Repair Moonraker docs and archive obsolete installed R30 runtimes')
     fluidd_source = parser.add_mutually_exclusive_group()
     fluidd_source.add_argument('--fluidd-github', action='store_true',
                                help='Fetch the pinned R30 Tool web build from the GitHub origin')
@@ -320,14 +324,19 @@ if __name__ == '__main__':
     parser.add_argument('--nozzle-pid', type=float, nargs=6, metavar='GAIN',
                         help='Restore measured gains in order: T0 Kp Ki Kd, then T1 Kp Ki Kd')
     args = parser.parse_args()
-    if args.restore and (args.fluidd_github or args.fluidd_zip is not None):
-        parser.error('Fluidd installation options cannot be combined with --restore')
-    if args.restore and args.nozzle_pid is not None:
-        parser.error('--nozzle-pid cannot be combined with --restore')
+    if args.restore or args.cleanup:
+        command = '--cleanup' if args.cleanup else '--restore'
+        if args.fluidd_github or args.fluidd_zip is not None:
+            parser.error('Fluidd installation options cannot be combined with '+command)
+        if args.nozzle_pid is not None:
+            parser.error('--nozzle-pid cannot be combined with '+command)
     with ExitStack() as stack:
         lock = stack.enter_context((Path.home()/'.inventure-model-install.lock').open('a'))
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        stack.enter_context(base.bootstrap.procedure_profile('operator-home-r24'))
-        stack.enter_context(base.bootstrap.xy_step_timers('r30'))
-        install(args.apply, args.restore, args.fluidd_zip, args.fluidd_root, fluidd_github=args.fluidd_github,
-                temperatures=args.temperatures, nozzle_pid=args.nozzle_pid)
+        if args.cleanup:
+            clean_installation(base, args.apply)
+        else:
+            stack.enter_context(base.bootstrap.procedure_profile('operator-home-r24'))
+            stack.enter_context(base.bootstrap.xy_step_timers('r30'))
+            install(args.apply, args.restore, args.fluidd_zip, args.fluidd_root, fluidd_github=args.fluidd_github,
+                    temperatures=args.temperatures, nozzle_pid=args.nozzle_pid)

@@ -3,8 +3,10 @@ from contextlib import redirect_stderr, redirect_stdout
 from configparser import ConfigParser
 import importlib.util
 import io
+import json
 from pathlib import Path
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -14,6 +16,96 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('trial_installer', ROOT/'trial/install.py')
 installer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(installer)
+from trial import maintenance
+
+
+class CleanupTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.home = Path(temporary.name)
+        self.installations = self.home/'inventure-installations'
+        self.old = self.runtime(1)
+        self.previous = self.runtime(2)
+        self.current = self.runtime(3)
+        self.referenced = self.runtime(4)
+        self.other = self.runtime(5, managed=False)
+        self.config = self.home/'inventure_model_trial.cfg'
+        self.config.write_text('configured path: %s\n#*# SAVE_CONFIG retained\n' % self.referenced)
+        self.dropin = self.home/'service.conf'
+        self.dropin.write_text(installer.base.UNIT_MARKER+str(self.current/'klippy/klippy.py'))
+        (self.current.parent/'previous-service.conf').write_text(
+            installer.base.UNIT_MARKER+str(self.previous/'klippy/klippy.py'))
+        self.warnings = ['Supplied path (%s/docs) for (docs) is invalid.' % path
+                         for path in (self.old, self.previous, self.current)]
+        self.warnings.append('unrelated warning')
+        self.docs = None
+        self.restarts = 0
+        self.state = 'standby'
+        self.live = dict(pid=19, argv=['python', str(self.current/'klippy/klippy.py'), str(self.config)],
+                         host=self.current, config=self.config, info=dict(state='ready'))
+        self.enterContext(patch.object(Path, 'home', return_value=self.home))
+        self.enterContext(patch.object(installer.base, 'DROPIN', self.dropin))
+        self.enterContext(patch.object(installer.base, 'discover', return_value=self.live))
+        self.enterContext(patch.object(installer.base, 'api', side_effect=self.api))
+        self.enterContext(patch.object(installer.base.updater, 'klipper_config_module'))
+        self.enterContext(patch.object(installer.base.updater, 'running_moonraker_config', return_value=None))
+        self.enterContext(patch.object(installer.base.layout, 'active_klipper', return_value=(None, [self.config])))
+        self.output = self.enterContext(redirect_stdout(io.StringIO()))
+
+    def runtime(self, stamp, managed=True):
+        parent = self.installations/f'model-20261201T{stamp:012d}'
+        runtime = parent/'model-runtime'
+        (runtime/'klippy').mkdir(parents=True)
+        (runtime/'klippy/klippy.py').write_text('Klippy of this trial\n')
+        (parent/'offline-validation.log').write_text('Keep this validation record\n')
+        (parent/'base-service.conf').write_text(installer.base.UNIT_MARKER+'base host\n')
+        if managed:
+            (runtime/installer.base.bootstrap.MANIFEST_NAME).write_text(json.dumps({
+                'baseline_archive_sha256': installer.base.bootstrap.BASELINE_SHA256}))
+        return runtime
+
+    def api(self, endpoint, data=None):
+        if endpoint == '/server/info':
+            return dict(klippy_state='ready', warnings=self.warnings)
+        if endpoint == '/server/files/roots':
+            return [dict(name='docs', path=str(self.docs), permissions='r')] if self.docs else []
+        if endpoint == '/server/restart':
+            assert data == {} and (self.current/'docs/Inventure_Display.md').is_file()
+            self.warnings = [warning for warning in self.warnings if maintenance.DOCS_WARNING not in warning]
+            self.docs = self.current/'docs'
+            self.restarts += 1
+            return 'ok'
+        if endpoint == '/printer/objects/query?print_stats=state&idle_timeout=state':
+            return dict(status=dict(print_stats=dict(state=self.state), idle_timeout=dict(state='Ready')))
+        raise AssertionError(endpoint)
+
+    def test_repairs_root_and_archives_only_obsolete_runtime(self):
+        before = self.config.read_bytes(), self.dropin.read_bytes()
+        maintenance.clean_installation(installer.base, False)
+        self.assertIn(str(self.old), self.output.getvalue())
+        self.assertFalse((self.current/'docs').exists())
+        self.assertTrue(self.old.is_dir())
+        maintenance.clean_installation(installer.base, True)
+        self.assertFalse(self.old.exists())
+        self.assertTrue((self.old.parent/'offline-validation.log').is_file())
+        with tarfile.open(self.old.with_suffix('.tar.gz')) as package:
+            self.assertEqual(package.extractfile('model-runtime/klippy/klippy.py').read(),
+                             b'Klippy of this trial\n')
+        for path in (self.current, self.previous, self.referenced, self.other):
+            self.assertTrue((path/'klippy/klippy.py').is_file())
+        self.assertEqual((self.config.read_bytes(), self.dropin.read_bytes()), before)
+        self.assertEqual(self.warnings, ['unrelated warning'])
+        maintenance.clean_installation(installer.base, True)
+        self.assertEqual(self.restarts, 1)
+
+    def test_paused_print_leaves_disk_and_moonraker_intact(self):
+        self.state = 'paused'
+        with self.assertRaisesRegex(ValueError, 'printer idle'):
+            maintenance.clean_installation(installer.base, True)
+        self.assertFalse((self.current/'docs').exists())
+        self.assertTrue(self.old.is_dir())
+        self.assertEqual(self.restarts, 0)
 
 
 class InstalledCubeTests(unittest.TestCase):
