@@ -41,7 +41,22 @@ Po przygotowaniu i Home Klipper uruchamia plik. Makro parkuje nad koszem, nagrze
 
 `PRINT_START` i alias `START_PRINT` domyślnie używają `MESH=AUTO`. Korekcja zaczyna działać po aktualnym Home XYZ, przygotowaniu dysz nad koszem i przed pierwszym ruchem modelu. Zero siatki pokrywa się z punktem kontaktowym Home, a oba narzędzia korzystają z korekcji dla tej samej pozycji ścieżki na tacce. Przed pierwszym zapisem `AUTO` pozwala drukować z samą kalibracją mechaniczną. `MESH=NONE` wyłącza korekcję dla danego pliku, a `MESH=pla` wybiera konkretny profil. Profil z wcześniejszej zapisanej kalibracji płyty lub dysz wymaga ponownego pomiaru.
 
-Aktualizację hosta wraz z Tune wykonuje `python3 trial/install.py --apply --fluidd-github`. Procedura korzysta z obecnego MCU R30. Walidacja instalatora odtwarza wejścia OLED i Tune, zapis, interlocki i pięć odczytów oraz korekcję dla T0 i T1, pauzę, wznowienie i anulowanie. Pomiar i pierwsza warstwa wymagają potwierdzenia na drukarce.
+Aktualizację hosta wraz z Tune wykonuje `python3 trial/install.py --apply --fluidd-github` po wgraniu opisanej niżej aplikacji MCU. Walidacja instalatora odtwarza wejścia OLED i Tune, zapis, interlocki i pięć odczytów oraz korekcję dla T0 i T1, pauzę, wznowienie i anulowanie. Pomiar i pierwsza warstwa wymagają potwierdzenia na drukarce.
+
+## Kalibracja położenia dysz w MCU
+
+| Zatwierdzony wynik | Zapis i wykorzystanie |
+| --- | --- |
+| **Nozzle alignment** według Zortraxa, **Yes / Save** na OLED albo `INVENTURE_NOZZLE_XY ACTION=APPLY` | Dwie poprawki XY z grzebieni. Klipper przelicza je z geometrii nominalnej 10,8 mm na przesunięcie karetki T1. |
+| **FULL** na polach kontaktowych, `INVENTURE_PAD_CALIBRATE ACTION=SAVE` | Przesunięcie karetki T1 w X, Y i Z z potwierdzonego pomiaru PC14. To źródło wysokości T1 również wtedy, gdy aktywne jest fabryczne XY. |
+
+Oba wyniki są dostępne po restarcie i mają wspólny numer rewizji. Każdy nowy zapis wybiera swoją metodę dla XY. `INVENTURE_NOZZLE_OFFSETS` odczytuje profil aktywny, zapisane wyniki obu metod, przesunięcie T1 użyte w druku i stan oczekującego zapisu. `INVENTURE_NOZZLE_OFFSETS ACTION=SELECT SOURCE=OEM` wybiera zapisane XY z grzebieni. `SOURCE=PAD` przywraca pełny wynik PC14. Przy pierwszym uruchomieniu z pustym dziennikiem host importuje zweryfikowany plik FULL i zachowane poprawki XY, jeśli są dostępne. Wybiera wynik FULL, którego używał poprzedni R30.
+
+Po zatwierdzeniu zapis jest kolejkowany, dopóki STM32 nie ma bezpiecznego okna OFF, podobnie jak aktualizacja licznika godzin. **Saved and verified on MCU** oznacza, że host odczytał wynik z powrotem. Przy dłuższym oczekiwaniu na OFF na bezczynnej drukarce z wyłączonym grzaniem można wykonać `FIRMWARE_RESTART`. Klipper odzyska oczekujący zapis z zachowanej intencji. Przy wydruku T1 `PRINT_START` odczytuje i sprawdza aktualny profil przed Home XYZ. W obrębie zadania używa tych samych współrzędnych przy przełączeniach T0/T1, korekcji mesh oraz pauzie i wznowieniu. Pliki z geometrią pomiarów pozostają źródłem szczegółów PC14, w tym położenia pól do ponownego pomiaru mesh.
+
+Wersja wymaga aplikacji **R30 z `INVENTURE_NOZZLE_OFFSETS_ABI=1`**. Po wgraniu `INVENTUR.IVB` przez InventureBoot 1.7 i powrocie do **Ready** uruchom `python3 trial/install.py --apply`. Kanały OLED, PID, oświetlenie i czujnik temperatury STM32 korzystają z tych samych interfejsów PANEL2. [Aplikacja MCU](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/tree/artifacts/inventure-r30-nozzle-offsets)
+
+Dziennik kalibracji zapisuje kolejne sprawdzone rekordy z CRC i znacznikiem końca w sektorze 11, od `0x080E0000`. Korzysta z bramki postoju i programowania półsłów z SRAM, których używa zapis czasu pracy. Dziennik zajmuje obszar poza slotem aplikacji IVB i fabrycznymi bankami licznika. Programuje wyłącznie puste półsłowa. W modelu przerwanie zapisu zachowuje ostatni kompletny rekord. Weryfikacja obejmuje odzyskanie po utracie odpowiedzi, wznowienie po restarcie, odmowę dla obcego MCU i zastosowanie obu wyników w ruchu R30. Fizyczny zapis oraz porównanie wydrukowanych grzebieni wymagają próby na drukarce.
 
 ## Pierwsza próba na płycie w Fluidd
 

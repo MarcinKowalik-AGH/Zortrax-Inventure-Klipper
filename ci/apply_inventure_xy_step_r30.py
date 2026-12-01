@@ -7,7 +7,8 @@ from apply_inventure_xy_step_r29 import RELEASE as PREVIOUS, overlay as parent_o
 RELEASE = 'RC8-CONTROL-R7-HOME-R30-XY-STEP-224'
 
 
-def overlay(destination, *, native_z_uart=False, panel_controls=False, mcu_temperature=False):
+def overlay(destination, *, native_z_uart=False, panel_controls=False, mcu_temperature=False,
+            nozzle_offsets=False):
     source = parent_overlay(destination)
     for path in source.iterdir():
         if path.suffix in ('.c', '.inc', '.h', '.py'):
@@ -116,6 +117,16 @@ _Static_assert(INVENTURE_XY_SETUP <= INVENTURE_XY_MIN_PERIOD - INVENTURE_XY_FAST
             "    provenance['version'] = MCU_RELEASE\n"
             "    provenance['patched_sha256']['src/stm32/adc.c'] = "
             "base.sha((root/'src/stm32/adc.c').read_bytes())\n"))
+    if nozzle_offsets:
+        names = ('inventure_nozzle_offsets.h', 'inventure_nozzle_offsets.inc')
+        for name in names:
+            shutil.copy2(ROOT/'restored/nozzle_offsets_r30'/name, source/name)
+        board = source/'inventure_board.c'
+        board.write_text(board.read_text()+'\n#include "inventure_nozzle_offsets.inc"\n')
+        script = source/'build_thermal_test.py'
+        anchor = "'inventure_factory_info.h', 'inventure_information.inc',"
+        script.write_text(replace(script.read_text(), anchor, anchor + '\n                 '
+                                  + ', '.join(map(repr, names)) + ','))
     return source
 
 

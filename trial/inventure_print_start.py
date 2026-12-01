@@ -293,7 +293,14 @@ class PrintStart:
         try:
             self.check_job(job)
             require_idle(self.board)
-            self.tools.validate_sources(plan.tools)
+            with self.gcode.get_mutex():
+                self.check_job(job)
+                self.tools.validate_sources(plan.tools)
+            if 1 in plan.tools:
+                offsets = self.tools.offset_snapshot
+                logging.info('Inventure PRINT_START MCU nozzle offsets %s', offsets)
+                self.gcode.respond_info('PRINT_START | T1 offsets from MCU %s revision %d'
+                                        % (offsets['source'], offsets['revision']))
             sources = self.check_inputs(plan, before_load=True)
             if plan.auto_load:
                 for tool in plan.tools:

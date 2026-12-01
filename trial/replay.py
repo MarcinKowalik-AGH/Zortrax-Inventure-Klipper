@@ -10,6 +10,7 @@ import reactor
 from toolhead import Move
 from extras.inventure_print_start import prepare_file
 from extras.inventure_pad_mesh import DEFAULT, build_mesh
+from extras.inventure_nozzle_offsets import FIELDS
 
 
 class CassetteIO:
@@ -92,7 +93,7 @@ class CassetteIO:
 
 
 def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=(), paused=None,
-           filename='model.gcode', rejected=None, mesh_heights=None):
+           filename='model.gcode', rejected=None, mesh_heights=None, oem=False):
     loop = reactor.Reactor()
     printer = read_config(loop, config, 'offline-model-replay')
     t = printer.lookup_object('inventure_tools')
@@ -101,6 +102,10 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     gc._handle_ready()
     t.print_pause.klipper_pause.handle_connect()
     b = t.board
+    vector = (11 if oem else 5, -10950000, 451562, 1635287, 250000 if oem else 0, -800000 if oem else 0)
+    t.offset_store.board = b
+    t.offset_store.commands = dict(read=SimpleNamespace(send=lambda args, **kw:
+        dict(token=args[0], status=0, board_id=1234, revision=3, **dict(zip(FIELDS, vector)))))
     raw = dict(tray=0,bin=0,nozzle_contact=1,t0_a=1,t0_b=0,t1_a=1,t1_b=0)
     io = CassetteIO(loop, raw, failure)
     loop.monotonic = lambda: io.now
@@ -341,11 +346,12 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 assert emitted == set(expected_tools)
                 assert t.first_path == emitted
                 if expected_mesh is not None:
-                    from extras.inventure_tools import OFFSETS
                     correction = 'MESH=NONE' not in print_file
                     paths = [(tool, pos) for tool, pos, _, delta in positions if pos[1] < 100 and delta > 0]
+                    expected_t1 = (-11.05, .8, 1.635287) if oem else (-10.95, .451562, 1.635287)
+                    assert t.offsets[1] == expected_t1 and t.offset_snapshot['revision'] == 3
                     for tool, pos in paths:
-                        dx, dy, dz = OFFSETS[tool]
+                        dx, dy, dz = expected_t1 if tool else (0., 0., 0.)
                         adjust = expected_mesh.calc_z(pos[0] - dx, pos[1] - dy) if correction else 0.
                         assert abs(pos[2] - (.35 + dz + adjust)) < .000001, (tool, pos, adjust)
                     assert gm.move_transform is None and t.mesh.applied is None
@@ -484,9 +490,11 @@ mesh_test = 'START_PRINT TOOL=0 T0_TEMP=210 T1_TEMP=210 MESH=AUTO\n' + test_pass
 mesh_test += 'T1\n' + test_pass + 'T0\n' + test_pass + 'PRINT_END\n'
 mesh_heights = [181, -121, 0, 281, 85]
 replay(print_file=mesh_test, expected_tools=(0, 1), mesh_heights=mesh_heights)
+replay(print_file=mesh_test, expected_tools=(0, 1), mesh_heights=mesh_heights, oem=True)
 replay(print_file=mesh_test.replace('MESH=AUTO', 'MESH=NONE'), expected_tools=(0, 1), mesh_heights=mesh_heights)
 replay(print_file=mesh_test.replace('MESH=AUTO', 'MESH=MISSING'), expected_tools=(0, 1),
        mesh_heights=mesh_heights, rejected='Mesh profile missing is unavailable')
 paused_mesh_test = 'PRINT_START TOOL=1 T1_TEMP=210\n' + test_pass + 'PAUSE\nG1 Y57 E0.05 F600\nM400\nPRINT_END\n'
 replay(print_file=paused_mesh_test, expected_tools=(1,), paused='plain', mesh_heights=mesh_heights)
+replay(print_file=paused_mesh_test, expected_tools=(1,), paused='plain', mesh_heights=mesh_heights, oem=True)
 replay(print_file=paused_mesh_test, expected_tools=(1,), paused='cancel', mesh_heights=mesh_heights)

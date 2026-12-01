@@ -31,6 +31,7 @@ STATE_FILES = (
     'inventure_filament_settings.json',
     'inventure_nozzle_xy.json',
     'inventure_nozzle_pad.json',
+    'inventure_nozzle_offsets_pending.json',
     'inventure_platform_level.json',
     'inventure_information.json', 'inventure_information.json.checkpoint',
     'inventure_information.json.runtime-sync', 'inventure_information.json.runtime-sync.checkpoint',

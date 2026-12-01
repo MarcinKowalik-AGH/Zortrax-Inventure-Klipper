@@ -17,10 +17,11 @@ STEP_CONSTANTS = {
 }
 
 
-def build(kit, destination, *, native_z_uart=False, panel_controls=False, mcu_temperature=False):
+def build(kit, destination, *, native_z_uart=False, panel_controls=False, mcu_temperature=False,
+          nozzle_offsets=False):
     parent.RELEASE = RELEASE
     parent.overlay = partial(overlay, native_z_uart=native_z_uart, panel_controls=panel_controls,
-                             mcu_temperature=mcu_temperature)
+                             mcu_temperature=mcu_temperature, nozzle_offsets=nozzle_offsets)
     parent.build(kit, destination)
     dictionary = json.loads((destination/'klipper.dict').read_text())
     for key, expected in STEP_CONSTANTS.items():
@@ -42,6 +43,12 @@ def build(kit, destination, *, native_z_uart=False, panel_controls=False, mcu_te
             dictionary['config'].get('ADC_MAX') != 4095
             or dictionary['enumerations']['pin'].get('ADC_TEMPERATURE') != 254):
         raise RuntimeError('Unexpected R30 internal ADC capability')
+    offset_abi = dictionary['config'].get('INVENTURE_NOZZLE_OFFSETS_ABI', 0)
+    if offset_abi != int(nozzle_offsets) or nozzle_offsets and (
+            dictionary['config'].get('INVENTURE_NOZZLE_OFFSETS_BASE') != 0x080e0000
+            or 'inventure_nozzle_offsets_query token=%u' not in dictionary['commands']
+            or not any(name.startswith('inventure_nozzle_offsets_write ') for name in dictionary['commands'])):
+        raise RuntimeError('Unexpected R30 nozzle offset journal ABI')
     transport = destination/'R26_TRANSPORT_BUILD.json'
     report = json.loads(transport.read_text())
     report['motion_sources_unchanged'] = False
@@ -51,7 +58,7 @@ def build(kit, destination, *, native_z_uart=False, panel_controls=False, mcu_te
         timer_period_ticks=224, high_ticks=147, nominal_low_ticks=77,
         low_floor_us=.75, dma_latency_allowance_us=.50, ramp_step_implementation='Thumb-2',
         native_z_uart_window_abi=uart_window, rgb_pwm_abi=rgb_pwm, rgb_error_cycle_ms=rgb_error_ms,
-        mcu_temperature_abi=temperature_abi,
+        mcu_temperature_abi=temperature_abi, nozzle_offsets_abi=offset_abi,
         pa7='TIM3/TIM2 constant, TIM14 one-shot', pa6='TIM6/DMA1 Stream1/TIM13',
         oled='SPI2/DMA1 Stream4', hardware_tested=False), indent=2)+'\n')
 
@@ -63,6 +70,8 @@ if __name__ == '__main__':
     parser.add_argument('--native-z-uart', action='store_true')
     parser.add_argument('--panel-controls', action='store_true')
     parser.add_argument('--mcu-temperature', action='store_true')
+    parser.add_argument('--nozzle-offsets', action='store_true')
     args = parser.parse_args()
     build(args.kit.resolve(), args.destination.resolve(), native_z_uart=args.native_z_uart,
-          panel_controls=args.panel_controls, mcu_temperature=args.mcu_temperature)
+          panel_controls=args.panel_controls, mcu_temperature=args.mcu_temperature,
+          nozzle_offsets=args.nozzle_offsets)

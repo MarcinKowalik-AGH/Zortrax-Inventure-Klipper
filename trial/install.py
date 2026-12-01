@@ -39,7 +39,8 @@ def before_save_block(text, fragment):
 
 def trial_config_files(main_name, body):
     files = {}
-    for name in (MODEL_START_CFG, 'inventure_spool_load.cfg', 'inventure_platform_keys.cfg', 'inventure_pad_mesh.cfg'):
+    for name in (MODEL_START_CFG, 'inventure_spool_load.cfg', 'inventure_platform_keys.cfg',
+                 'inventure_pad_mesh.cfg', 'inventure_nozzle_offsets.cfg'):
         include = '[include %s]' % name
         if include not in body:
             body = before_save_block(body, include)
@@ -115,6 +116,7 @@ def validate_offline(python, target, config, directory):
     checks = (
         ('validate.py', 'R30 configuration and tool bindings'),
         ('replay.py', 'Print start, cassette transport and fault handling (simulation)'),
+        ('replay_nozzle_offsets.py', 'MCU nozzle calibration, recovery and shared save controls (simulation)'),
         ('replay_mesh.py', 'Five-pad mesh, Tune, tool changes and print transform (simulation)'),
         ('replay_spool.py', 'Tool card, cassette/spool service and interlocks (simulation)'),
         ('replay_oled.py', 'OLED menu, UART budget, sleep and Fluidd preview (simulation)'),
@@ -153,6 +155,8 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         raise ValueError('R30-Z-UART-R2 is required')
     if mcu['mcu_release'] != base.MCU_XY_STEP_R30_RELEASE:
         raise ValueError('Matched R30 MCU required')
+    if not restore and str(detected['mcu_constants'].get('INVENTURE_NOZZLE_OFFSETS_ABI')) != '1':
+        raise ValueError('Flash the R30 nozzle offset application (INVENTURE_NOZZLE_OFFSETS_ABI=1) before installing the host')
     if temperatures:
         require_temperature_mcu(detected)
     if trial_active:
@@ -193,17 +197,17 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         install_docs(base, target)
         for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_print_pause.py', 'inventure_spool_load.py',
                        'inventure_lighting.py', 'inventure_platform.py', 'inventure_mcu_temperature.py',
-                       'inventure_manual_extrusion.py', 'inventure_pad_mesh.py'):
+                       'inventure_manual_extrusion.py', 'inventure_pad_mesh.py', 'inventure_nozzle_offsets.py'):
             shutil.copyfile(HERE/module, target/'klippy/extras'/module)
         for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
                       'panel-controls.patch', 'print-pause.patch', 'runout-sd.patch',
                       'platform-down.patch', 'platform-keys.patch', 'platform-continuous.patch',
                       'material-menu.patch', 'manual-extrusion.patch', 'chamber-cooling.patch',
-                      'oled-temperature.patch', 'pad-mesh.patch'):
+                      'oled-temperature.patch', 'pad-mesh.patch', 'nozzle-offsets.patch'):
             subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                            cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')
-        from inventure_bootstrap_config import _read_tree, _copy_includes, _set_scalar
+        from inventure_bootstrap_config import _read_tree, _copy_includes, _set_scalar, _published_nozzle_pad_record
         config_module = base.updater.klipper_config_module(base_host)
         parsed, originals = _read_tree(config_module, config)
         mcu_temperature = temperatures or parsed.has_section('inventure_mcu_temperature')
@@ -252,9 +256,10 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
                 raise ValueError('The staged temperature includes must supply the Host CPU sensor and the Inventure MCU sensor')
         pad = config.with_name('inventure_nozzle_pad.json')
         originals[pad] = base.regular_bytes(pad)
-        if originals[pad] is None:
-            raise ValueError('Missing pad record')
-        (stage/pad.name).write_bytes(originals[pad])
+        # A fresh host can recover the print offsets from the MCU. Use the
+        # published contact fixture for offline replay if geometry is absent.
+        (stage/pad.name).write_bytes(originals[pad] if originals[pad] is not None
+                                     else _published_nozzle_pad_record()[0])
         validate_offline(live['argv'][0], target, stage/main.name, directory)
         updates.update(model_files(config.parent.parent/'gcodes'))
         argv = list(live['argv'])
@@ -268,6 +273,8 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
     transaction = base.InstallTransaction(directory,updates,unit,False,web_root)
     confirmed = base.idle_mcu()
     base.require_mcu(confirmed)
+    if not restore and str(confirmed['mcu_constants'].get('INVENTURE_NOZZLE_OFFSETS_ABI')) != '1':
+        raise ValueError('The R30 nozzle offsets MCU changed during staging')
     if mcu_temperature:
         require_temperature_mcu(confirmed)
     if base.discover()['pid'] != live['pid']:
@@ -294,6 +301,8 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
             if not {'BED_MESH', 'BED_MESH_CALIBRATE', 'BED_MESH_PROFILE', 'START_PRINT',
                     'INVENTURE_PAD_MESH_STATUS', 'INVENTURE_PAD_MESH_CANCEL'} <= commands.keys():
                 raise ValueError('Ready host did not register the Inventure pad mesh controls')
+            if 'INVENTURE_NOZZLE_OFFSETS' not in commands:
+                raise ValueError('Ready host did not register the Inventure MCU nozzle calibration controls')
         if web_source is not None:
             transaction.web_previous = base.fluidd_web.activate(web_source, web_root, base.fluidd_web.R30_TOOL_TAG)
             if not base.fluidd_web.same_build(web_source, web_root):

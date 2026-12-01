@@ -1,0 +1,167 @@
+"""Exercise the installed save commands and a wire-level MCU journal model."""
+from copy import deepcopy
+import json
+from pathlib import Path
+import shutil
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+
+from validate import read_config
+
+runtime, config = map(Path, sys.argv[1:3])
+sys.path.insert(0, str(runtime/'klippy'))
+import reactor
+from extras.inventure_nozzle_offsets import FIELDS, NM, QUERY, RESPONSE, WRITE, Offsets, pad_values
+from extras.inventure_nozzle_xy import xy_alignment_parameters
+from extras.inventure_nozzle_xyz import pad_xyz_candidate
+
+
+def exercise(printer, loop, temporary):
+    gc = printer.lookup_object('gcode')
+    board = printer.lookup_object('inventure_mcu')
+    tools = printer.lookup_object('inventure_tools')
+    owner = printer.lookup_object('inventure_nozzle_offsets')
+    printer.get_start_args()['config_file'] = str(temporary/config.name)
+    owner.root = temporary
+    owner.path = temporary/owner.path.name
+    pad = temporary/'inventure_nozzle_pad.json'
+    xy = temporary/'inventure_nozzle_xy.json'
+    shutil.copyfile(config.with_name(pad.name), pad)
+    original = json.loads(pad.read_text())
+    xy.write_text(json.dumps(dict(schema=1, residual_mm={'X':.21, 'Y':-.50})))
+    original_values = pad_values(original)
+    reports = []
+    gc.register_output_handler(reports.append)
+    gc._handle_ready()
+    run = gc.run_script_from_command
+
+    def reject(line, notice):
+        try:
+            run(line)
+        except printer.command_error as exc:
+            assert notice in str(exc), str(exc)
+        else:
+            raise AssertionError('Expected refusal for '+line)
+
+    memo = dict(revision=0, board_id=2314, values=(0, 0, 0, 0, 0, 0), writes=0, attempts=0)
+    admission, lost_reply = 'heater', False
+
+    def wire(args, *, write=False, retry=True):
+        nonlocal lost_reply
+        if write:
+            assert not retry
+            memo['attempts'] += 1
+            token, uid, revision, *values = args
+            assert uid == memo['board_id'] and revision == memo['revision']
+            Offsets.decode(values)
+            memo.update(revision=revision+1, values=tuple(values), writes=memo['writes']+1)
+            if lost_reply:
+                lost_reply = False
+                raise printer.command_error('Injected lost write response')
+        return dict(token=args[0], status=0, board_id=memo['board_id'], revision=memo['revision'],
+                    **dict(zip(FIELDS, memo['values'])))
+
+    def lookup(command, response, **kw):
+        assert command in (QUERY, WRITE) and response == RESPONSE and kw['is_async']
+        return SimpleNamespace(send=lambda args, **flags: wire(args, write=command == WRITE, **flags))
+
+    board.mcu.get_constants = lambda: dict(INVENTURE_NOZZLE_OFFSETS_ABI=1)
+    board.mcu.lookup_query_command = lookup
+    owner.connect()
+    owner.ready()
+    owner._write_blocker = lambda now: admission
+
+    def commit_tick():
+        return owner._tick(loop.monotonic())
+
+    commit_tick()
+    assert owner.path.is_file() and owner.get_status(0)['waiting'] == 'heater' and not memo['attempts']
+    try:
+        owner.for_print((1,))
+    except ValueError as exc:
+        assert 'pending MCU save' in str(exc)
+    else:
+        raise AssertionError('T1 accepted an unacknowledged installation')
+    assert owner.for_print((0,)) == (None, None, 0)
+    # Reconnect with the durable intent, then drop the first write reply.
+    owner.pending = None
+    owner.ready()
+    admission, lost_reply = None, True
+    commit_tick()
+    assert memo['writes'] == 1 and owner.path.is_file()
+    commit_tick()
+    assert memo['writes'] == 1 and not owner.path.exists()
+    assert owner.for_print((1,)) == (tuple(v/NM for v in original_values), 'PAD', 1)
+    assert memo['values'][-2:] == (210000, -500000)
+    assert json.loads(pad.read_text()) == original
+
+    # Simulate the end of the unchanged grating print. Exercise the exact
+    # operator menu selections that lead to the APPLY boundary.
+    old_xy = owner.xy_baseline()
+    board.nozzle_xy_run = dict(run_id='reviewed-pattern', phase='select', baseline=old_xy,
+        lines=dict(X=None, Y=None), candidate=None, params=xy_alignment_parameters({}, old_xy))
+    run('INVENTURE_NOZZLE_XY ACTION=LINE AXIS=Y LINE=2 RUN_ID=reviewed-pattern')
+    run('INVENTURE_NOZZLE_XY ACTION=LINE AXIS=X LINE=-1 RUN_ID=reviewed-pattern')
+    menu = board.zortrax
+    menu.active = dict(backend='nozzle_xy', object=board, run_id='reviewed-pattern', action='alignment')
+    menu._running_view()
+    for label in ('Review / save XY', 'Yes / Save'):
+        menu.view.selected = [text for text, _ in menu.view.options].index(label)
+        run(menu.panel_select_command(True))
+    assert owner.path.is_file() and menu.view.title == 'XY save queued'
+    assert not board.nozzle_xy_status()['coordinate_saved']
+    commit_tick()
+    assert board.nozzle_xy_status()['coordinate_saved'] and menu.view.title == 'XY alignment saved'
+    assert owner.for_print((0, 1)) == ((-11.06, .60, original_values[2]/NM), 'OEM', 2)
+    print('PASS OLED reviewed OEM XY saves to MCU, keeps independent PAD XYZ and supplies the print frame')
+
+    # Save a different repeatable FULL result via the installed Fluidd macro.
+    result = deepcopy(original)
+    result['run_id'] = 'reviewed-pad'
+    result['measurements']['T1']['center_xy_mm'][0] += .04
+    result['measurements']['T1']['z_release_mm_from_pe12'] -= .15
+    settings = result.setdefault('measurement_settings', dict(xy_repeat_mm=.08, z_repeat_mm=.05))
+    result['candidate'] = pad_xyz_candidate(result['measurements'], settings)
+    board.nozzle_pad_run = dict(result, phase='candidate', mode='FULL',
+        params=dict(prep=result['prep'], scan=result['scan']))
+    reject('INVENTURE_PAD_CALIBRATE ACTION=SAVE RUN_ID=reviewed-pad', 'PAD_RESULT_REVIEWED')
+    run('INVENTURE_PAD_CALIBRATE ACTION=SAVE RUN_ID=reviewed-pad ACK=PAD_RESULT_REVIEWED')
+    assert json.loads(pad.read_text()) == original and owner.path.is_file()
+    commit_tick()
+    shift = tuple(v/NM for v in pad_values(result))
+    assert json.loads(pad.read_text())['run_id'] == 'reviewed-pad'
+    assert owner.for_print((1,)) == (shift, 'PAD', 3)
+    assert owner.get_status(0)['oem_xy_residual_mm'] == (.26, -.60)
+    pad.unlink()
+    xy.unlink()
+    owner.last = None
+    owner.ready()
+    commit_tick()
+    assert owner.for_print((1,)) == (shift, 'PAD', 3)
+    run('INVENTURE_NOZZLE_OFFSETS')
+    assert any('INVENTURE_NOZZLE_OFFSETS' in line and '"revision": 3' in line for line in reports)
+
+    tools.print_start.pending = True
+    reject('INVENTURE_NOZZLE_OFFSETS ACTION=SELECT SOURCE=OEM', 'preparing a file')
+    tools.print_start.pending = False
+    run('INVENTURE_NOZZLE_OFFSETS ACTION=SELECT SOURCE=OEM')
+    memo['board_id'] += 1
+    attempts = memo['attempts']
+    commit_tick()
+    assert 'different MCU' in owner.error and memo['attempts'] == attempts
+    memo['board_id'] -= 1
+    commit_tick()
+    assert owner.for_print((1,)) == ((-11.06, .60, shift[2]), 'OEM', 4)
+    print('PASS FULL pad save, restart/readback without host mirrors, held save, lost reply and foreign MCU refusal')
+
+
+if __name__ == '__main__':
+    loop = reactor.Reactor()
+    printer = read_config(loop, config, 'offline-nozzle-nvm-replay')
+    try:
+        with TemporaryDirectory(prefix='inventure-offset-replay-') as name:
+            exercise(printer, loop, Path(name))
+    finally:
+        printer.lookup_object('aio_executor')._handle_disconnect()
+        loop.finalize()

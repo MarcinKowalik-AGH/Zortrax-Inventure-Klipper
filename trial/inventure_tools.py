@@ -10,9 +10,8 @@ from .inventure_print_pause import PrintPause
 from .inventure_print_start import PrintStart
 from .inventure_tools_core import LOGICAL_EXTRUDERS, e_inverted
 
-PAD = '23e7455115071b3f8500d94f658a8c87e40c25aee8abd6dff0b4ac6848b1d157'
 MODEL_SHA256 = '2a1abdfb72a5aaf5190f5e7565eaef7b80d0c5ef7346832c36f28284953852f1'
-OFFSETS = ((0., 0., 0.), (-10.95, .451562, 1.635287))
+T0_ORIGIN = (0., 0., 0.)
 
 
 class ModelTools:
@@ -24,7 +23,9 @@ class ModelTools:
         self.reference = self.bound_tool = self.file = None
         self.running = False
         self.xy_reference = ()
-        self.origin = list(OFFSETS[0])
+        self.origin = list(T0_ORIGIN)
+        self.offsets = (T0_ORIGIN, None)
+        self.offset_snapshot = None
         self.phase = 'idle'
         self.feed = {}
         self.first_path = set()
@@ -59,6 +60,7 @@ class ModelTools:
         self.head = obj('toolhead')
         self.gm = obj('gcode_move')
         self.mesh = obj('inventure_pad_mesh', None)
+        self.offset_store = obj('inventure_nozzle_offsets')
         self.shared = obj('extruder_stepper shared_e').extruder_stepper
         self.tools = [obj(name) for name in LOGICAL_EXTRUDERS]
         self.print_start.connect()
@@ -185,9 +187,9 @@ class ModelTools:
         return {t:self.jam.monitor.source(t) for t in ('T0','T1')}
 
     def validate_sources(self, required):
-        if 1 in required:
-            pad = Path(self.printer.get_start_args()['config_file']).with_name('inventure_nozzle_pad.json')
-            self.check(sha256(pad.read_bytes()).hexdigest() == PAD, 'Model and measured pad revision differ')
+        shift, source, revision = self.offset_store.for_print(required)
+        self.offsets = (T0_ORIGIN, shift)
+        self.offset_snapshot = dict(source=source, revision=revision, t1_carriage_mm=shift)
         sources = self.input_sources()
         for tool in required:
             name = 'T%d' % tool
@@ -195,7 +197,10 @@ class ModelTools:
                        'Set INVENTURE_JAM_SOURCE TOOL=%s SOURCE=CASSETTE or EXTERNAL' % name)
 
     def prepare(self, gcmd):
-        self.validate_sources((0, 1))
+        try:
+            self.validate_sources((0, 1))
+        except (OSError, ValueError) as exc:
+            raise gcmd.error(str(exc)) from exc
         self.home_for_print()
         gcmd.respond_info('Home confirmed T0. Start the dual PLA coupon in Fluidd.')
 
@@ -210,7 +215,7 @@ class ModelTools:
             self.check(self.gm.homing_position[:3] == self.origin, 'Unexpected tool offset after cancel')
             self.gcode.run_script_from_command('SET_GCODE_OFFSET X=0 Y=0 Z=0 MOVE=0')
             self.file = self.bound_tool = self.reference = None
-            self.origin = list(OFFSETS[0])
+            self.origin = list(T0_ORIGIN)
         self.check(all(v == 0 for v in self.gm.homing_position[:3]), 'Reset tool offsets before Home')
         self.bound_tool = self.reference = None
         self.shared.sync_to_extruder(None)
@@ -219,7 +224,7 @@ class ModelTools:
         self.xy_reference = tuple(self.home.xy_references[a] for a in 'XY' if a in self.home.xy_references)
         self.check(self.reference_valid(), 'Operator Home did not finish T0 and XYZ')
         self.home._require_native()
-        self.origin = list(OFFSETS[0])
+        self.origin = list(T0_ORIGIN)
         self.feed.clear()
         self.first_path.clear()
         self.phase = 'prepared'
@@ -312,6 +317,8 @@ class ModelTools:
             self.move((leg['x'],leg['y']),min(max_speed,leg['speed']),leg['e'],service=True)
 
     def select_tool(self, tool, program, *, bin_only=False, follow=None):
+        offset = self.offsets[tool]
+        self.check(offset is not None, 'T1 nozzle offset is unavailable from the MCU')
         self.jam.monitor.stop_recovery()
         self.running = True
         self.bound_tool = None
@@ -320,7 +327,7 @@ class ModelTools:
             route = program.position_bin() if bin_only else program.select_tool()
             follow = self.follow if follow is None else follow
             follow(self.route(route), 20., False)
-            self.origin = list(OFFSETS[tool])
+            self.origin = list(offset)
             self.gcode.run_script_from_command('SET_GCODE_OFFSET X=%s Y=%s Z=%s MOVE=0' % tuple(self.origin))
             self.bind(tool)
         finally:
@@ -380,7 +387,9 @@ class ModelTools:
                 if last == t:
                     return
             current = self.entry if last is None else self.head.get_position()[:3]
-            dest = [v + n - o for v,n,o in zip(current, OFFSETS[t], self.origin)]
+            offset = self.offsets[t]
+            self.check(offset is not None, 'T1 nozzle offset is unavailable from the MCU')
+            dest = [v + n - o for v,n,o in zip(current, offset, self.origin)]
             limits = self.home.kin.limits
             self.check(all(lo <= v <= hi for v,(lo,hi) in zip(dest, limits)), 'Return outside print area')
             self.check(self.tools[t].get_heater().can_extrude, 'Heat T%d before tool change' % t)
@@ -437,7 +446,7 @@ class ModelTools:
         self.shared.sync_to_extruder(None)
         self.bound_tool = self.reference = self.file = None
         self.gcode.run_script_from_command('SET_GCODE_OFFSET X=0 Y=0 Z=0 MOVE=0\nTURN_OFF_HEATERS')
-        self.origin = list(OFFSETS[0])
+        self.origin = list(T0_ORIGIN)
         self.phase = 'finished'
         self.cmd_feed_status(gcmd)
 
@@ -445,7 +454,7 @@ class ModelTools:
         return dict(bound_tool=self.bound_tool, running=self.running, prepared=self.reference_valid()
                     if self.reference is not None else False, phase=self.phase,
                     pause=self.print_pause.status() if hasattr(self, 'print_pause') else {'phase': 'idle'},
-                    cassette_feed=self.feed_status()['tools'])
+                    nozzle_offsets=self.offset_snapshot, cassette_feed=self.feed_status()['tools'])
 
 def load_config(config):
     return ModelTools(config)

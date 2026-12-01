@@ -1,0 +1,350 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Persist reviewed nozzle calibration on the Inventure MCU."""
+from dataclasses import dataclass, replace
+from hashlib import sha256
+import json
+import logging
+from pathlib import Path
+from secrets import randbits
+
+from .inventure_factory_core import defaults
+from .inventure_fluidd import require_idle
+from .inventure_info_store import _canonical, _read_regular, _sync_directory
+from .inventure_leveling_transport import platform_reference
+from .inventure_nozzle_xy import NOMINAL_SPACING_MM
+
+PAD, OEM = 1, 2
+LABELS = {PAD: 'PAD', OEM: 'OEM'}
+NM = 1000000
+SPACING = round(NOMINAL_SPACING_MM * NM)
+FILES = {PAD: 'inventure_nozzle_pad.json', OEM: 'inventure_nozzle_xy.json'}
+QUERY = 'inventure_nozzle_offsets_query token=%u'
+WRITE = ('inventure_nozzle_offsets_write token=%u board_id=%u expected=%u flags=%c'
+         ' px=%i py=%i pz=%i ox=%i oy=%i')
+RESPONSE = ('inventure_nozzle_offsets_state token=%u status=%c board_id=%u revision=%u flags=%c'
+            ' px=%i py=%i pz=%i ox=%i oy=%i')
+FIELDS = ('flags', 'px', 'py', 'pz', 'ox', 'oy')
+
+
+@dataclass(frozen=True)
+class Offsets:
+    flags: int
+    pad: tuple
+    oem: tuple
+
+    @classmethod
+    def decode(cls, values):
+        if (len(values) != 6 or any(type(v) is not int for v in values)
+                or not 0 <= values[0] <= 11):
+            raise ValueError('Invalid nozzle offset packet')
+        flags, px, py, pz, ox, oy = values
+        pad, oem = (px, py, pz), (ox, oy)
+        active = flags >> 2
+        if flags and (active not in LABELS or not flags & active):
+            raise ValueError('Invalid active nozzle offset calibration')
+        valid_pad = (-SPACING - 5 * NM <= px <= -SPACING + 5 * NM
+                     and abs(py) <= 5 * NM and abs(pz) <= 10 * NM) if flags & PAD else not any(pad)
+        valid_oem = max(map(abs, oem)) <= 5 * NM if flags & OEM else not any(oem)
+        if not valid_pad or not valid_oem:
+            raise ValueError('Nozzle offsets are outside the calibrated Inventure frame')
+        return cls(flags, pad, oem)
+
+    def encode(self):
+        return self.flags, *self.pad, *self.oem
+
+    def select(self, source):
+        if not self.flags & source:
+            raise ValueError('No stored %s nozzle calibration' % LABELS[source])
+        if not self.flags & PAD:
+            raise ValueError('Save a FULL nozzle pad calibration to establish T1 height')
+        return replace(self, flags=(self.flags & 3) | (source << 2))
+
+    def with_measurement(self, source, values):
+        flags = (self.flags & 3) | source | (source << 2)
+        return replace(self, flags=flags, **{'pad' if source == PAD else 'oem': values})
+
+    def carriage(self):
+        if not self.flags & PAD:
+            return None
+        px, py, pz = self.pad
+        if self.flags >> 2 == OEM:
+            px, py = -SPACING - self.oem[0], -self.oem[1]
+        return (px / NM, py / NM, pz / NM)
+
+
+def pad_values(record):
+    # Recompute the saved candidate using the same validated FULL data as the
+    # PC14 platform transport. The calibrated T0 center stays in that file.
+    platform_reference(record, defaults(0))
+    result = record['candidate']
+    t1 = result['t1_carriage_shift_mm']
+    return tuple(round(v * NM) for v in (t1['X'], t1['Y'], result['t1_lower_by_mm']))
+
+
+def oem_values(record):
+    if not isinstance(record, dict) or record.get('schema') != 1:
+        raise ValueError('Unsupported Inventure XY calibration file')
+    offsets = record.get('residual_mm')
+    if (not isinstance(offsets, dict) or set(offsets) != {'X', 'Y'}
+            or any(type(v) not in (int, float) or not -5. <= v <= 5. for v in offsets.values())):
+        raise ValueError('Invalid Inventure XY calibration residuals')
+    return tuple(round(offsets[axis] * NM) for axis in 'XY')
+
+
+class NozzleOffsets:
+    def __init__(self, config):
+        self.printer = printer = config.get_printer()
+        self.gcode = printer.lookup_object('gcode')
+        self.reactor = printer.get_reactor()
+        self.root = Path(printer.get_start_args()['config_file']).absolute().parent
+        self.path = self.root/'inventure_nozzle_offsets_pending.json'
+        self.token = randbits(32)
+        self.pending = self.load_error = self.error = self.waiting = None
+        self.last = None
+        self.board = None
+        self.commands = {}
+        self.timer = self.reactor.register_timer(self._tick)
+        self.gcode.register_command('INVENTURE_NOZZLE_OFFSET_CONTROL', self.command,
+                                    desc='Read and select the MCU nozzle offset calibration')
+        printer.register_event_handler('klippy:connect', self.connect)
+        printer.register_event_handler('klippy:ready', self.ready)
+
+    def connect(self):
+        self.board = self.printer.lookup_object('inventure_mcu')
+        self.board.nozzle_offsets = self
+        mcu = self.board.mcu
+        if str(mcu.get_constants().get('INVENTURE_NOZZLE_OFFSETS_ABI')) == '1':
+            for name, fmt in (('read', QUERY), ('write', WRITE)):
+                self.commands[name] = mcu.lookup_query_command(fmt, RESPONSE, is_async=True)
+
+    def ready(self):
+        try:
+            body = json.loads(_read_regular(self.path, 131072))
+            intent = body['intent']
+            if body['sha256'] != sha256(_canonical(intent)).hexdigest():
+                raise ValueError('Pending nozzle calibration checksum mismatch')
+            self._validate_intent(intent)
+            self.pending = intent
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            self.load_error = str(exc)
+        self.reactor.update_timer(self.timer, self.reactor.NOW)
+
+    def _exchange(self, kind, args):
+        if not self.commands:
+            raise ValueError('Update the MCU to R30 with INVENTURE_NOZZLE_OFFSETS_ABI=1')
+        self.token = (self.token + 1) & 0xffffffff
+        row = self.commands[kind].send([self.token, *args], retry=kind == 'read')
+        if row.get('token') != self.token:
+            raise ValueError('Nozzle offset reply did not match the request')
+        return row
+
+    def read(self):
+        row = self._exchange('read', ())
+        if row['status']:
+            raise ValueError('MCU nozzle calibration storage unavailable (status %d)' % row['status'])
+        board_id, revision = row['board_id'], row['revision']
+        values = Offsets.decode(tuple(row[name] for name in FIELDS))
+        if not 0 <= board_id <= 0xffffffff or not 0 <= revision <= 2048 or bool(revision) != bool(values.flags):
+            raise ValueError('Invalid MCU nozzle calibration revision')
+        self.last = board_id, revision, values
+        return self.last
+
+    def _validate_intent(self, intent):
+        if (not isinstance(intent, dict) or intent.keys() != {'board_id','expected','target','file','record'}
+                or type(intent['board_id']) is not int or not 0 <= intent['board_id'] <= 0xffffffff
+                or type(intent['expected']) is not int or not 0 <= intent['expected'] <= 2048
+                or intent['file'] not in (None, PAD, OEM)):
+            raise ValueError('Invalid pending nozzle calibration')
+        values = Offsets.decode(intent['target'])
+        source, record = intent['file'], intent['record']
+        if (source is None and record is not None or not values.flags
+                or source == PAD and pad_values(record) != values.pad
+                or source == OEM and oem_values(record) != values.oem):
+            raise ValueError('Pending nozzle calibration differs from its reviewed result')
+        return values
+
+    def _stage(self, current, values, source=None, record=None):
+        if self.load_error or self.pending is not None:
+            raise ValueError('Finish the pending MCU nozzle calibration first')
+        intent = dict(board_id=current[0], expected=current[1], target=list(values.encode()),
+                      file=source, record=record)
+        self._validate_intent(intent)
+        self.board._write_calibration_file(self.path,
+            dict(intent=intent, sha256=sha256(_canonical(intent)).hexdigest()))
+        _sync_directory(self.path)
+        self.pending = intent
+        self.reactor.update_timer(self.timer, self.reactor.NOW)
+
+    def _migrate(self, current):
+        if current[1]:
+            return
+        records = {}
+        for source, name in FILES.items():
+            try:
+                records[source] = json.loads(_read_regular(self.root/name, 65536))
+            except FileNotFoundError:
+                continue
+        values = current[2]
+        if OEM in records:
+            values = values.with_measurement(OEM, oem_values(records[OEM]))
+        # R30 previously used the FULL contact frame. Keep that selection on
+        # migration even on a host that also has an older printed pattern.
+        if PAD in records:
+            values = values.with_measurement(PAD, pad_values(records[PAD]))
+        if values.flags:
+            self._stage(current, values)
+
+    def _write_blocker(self, now):
+        info = self.printer.lookup_object('inventure_information', None)
+        if info is not None:
+            return info.blocker(now)
+        queued, estimated, empty = self.printer.lookup_object('toolhead').check_busy(now)
+        if not empty or queued > estimated:
+            return 'toolhead'
+        heaters = self.printer.lookup_object('heaters').heaters.values()
+        if any(heater.target_temp or heater.last_pwm_value for heater in heaters):
+            return 'heaters'
+        return None  # The MCU independently checks OFF, actuators and timers.
+
+    def _idle(self):
+        require_idle(self.board)
+        tools = self.printer.lookup_object('inventure_tools')
+        if tools.print_start.pending:
+            raise ValueError('PRINT_START is preparing a file')
+
+    def _flush(self, current):
+        intent = self.pending
+        values = self._validate_intent(intent)
+        uid, revision, saved = current
+        if uid != intent['board_id']:
+            raise ValueError('Pending nozzle calibration belongs to a different MCU')
+        if not intent['expected'] <= revision <= intent['expected'] + 1:
+            raise ValueError('MCU nozzle calibration changed since review')
+        if saved != values:
+            if revision != intent['expected']:
+                raise ValueError('MCU nozzle calibration changed since review')
+            self.waiting = self._write_blocker(self.reactor.monotonic())
+            if self.waiting:
+                return
+            row = self._exchange('write', (uid, revision, *values.encode()))
+            if row['status'] == 2:
+                self.waiting = 'MCU_OFF'
+                return
+            if row['status']:
+                raise ValueError('MCU nozzle calibration write returned status %d' % row['status'])
+            if self.read() != (uid, revision + 1, values):
+                raise ValueError('MCU nozzle calibration readback differs from the reviewed result')
+        source = intent['file']
+        if source is not None:
+            self.board._write_calibration_file(self.root/FILES[source], intent['record'])
+            _sync_directory(self.path)
+        self.path.unlink(missing_ok=True)
+        _sync_directory(self.path)
+        self.pending = self.waiting = self.error = None
+        if source is not None:
+            name = 'nozzle_pad_run' if source == PAD else 'nozzle_xy_run'
+            run = getattr(self.board, name, None)
+            if run is not None and run['run_id'] == intent['record'].get('run_id'):
+                run['mcu_save'] = 'verified_on_MCU'
+                run['saved_file'] = str(self.root/FILES[source])
+                menu = self.board.zortrax
+                view = menu.view
+                if (source == OEM and view is not None
+                        and (view.data.get('result') or {}).get('run_id') == run['run_id']):
+                    menu._info('XY alignment saved', 'Verified on MCU', result=self.board.nozzle_xy_status())
+        self.gcode.respond_info('Inventure nozzle offsets | Saved and verified on MCU')
+
+    def _tick(self, now):
+        if self.printer.is_shutdown() or self.load_error or not self.commands:
+            return self.reactor.NEVER
+        mutex = self.gcode.get_mutex()
+        if mutex.test():
+            return now + 5.
+        try:
+            with mutex:
+                self._idle()
+                current = self.read()
+                if self.pending is None:
+                    self._migrate(current)
+                if self.pending is not None:
+                    self._flush(current)
+        except (OSError, ValueError, KeyError, TypeError, self.printer.command_error) as exc:
+            if self.error != str(exc):
+                logging.warning('Inventure nozzle offsets: %s', exc)
+            self.error = str(exc)
+            return now + 5. if self.pending is not None else self.reactor.NEVER
+        return now + 5. if self.pending is not None else self.reactor.NEVER
+
+    def save(self, source, record, baseline=None):
+        self._idle()
+        current = self.read()
+        if source == OEM and self._residual(current[2]) != baseline:
+            raise ValueError('Stored XY offsets changed during calibration; print the pattern again')
+        values = pad_values(record) if source == PAD else oem_values(record)
+        self._stage(current, current[2].with_measurement(source, values), source, record)
+        return 'queued_for_MCU'
+
+    @staticmethod
+    def _residual(values):
+        if values.flags & OEM:
+            x, y = values.oem
+        elif values.flags & PAD:
+            x, y = -values.pad[0] - SPACING, -values.pad[1]
+        else:
+            x = y = 0
+        return {'X': x / NM, 'Y': y / NM}
+
+    def xy_baseline(self):
+        if self.pending or self.load_error:
+            raise ValueError('Finish the pending MCU nozzle calibration first')
+        return self._residual(self.read()[2])
+
+    def for_print(self, required):
+        try:
+            current = self.read()
+            if not self.pending and not self.load_error and not current[1]:
+                self._migrate(current)
+            if self.pending is not None or self.load_error:
+                raise ValueError('Use INVENTURE_NOZZLE_OFFSETS to check the pending MCU save')
+        except (OSError, ValueError, self.printer.command_error) as exc:
+            if 1 in required:
+                raise ValueError('T1 requires a confirmed MCU calibration. '+str(exc)) from exc
+            logging.info('T0-only print: T1 nozzle calibration unavailable: %s', exc)
+            return None, None, 0
+        _, revision, values = current
+        carriage = values.carriage()
+        if 1 in required and carriage is None:
+            raise ValueError('T1 requires a FULL nozzle pad calibration saved on MCU')
+        return carriage, LABELS.get(values.flags >> 2), revision
+
+    def get_status(self, eventtime):
+        _, revision, values = self.last or (None, 0, Offsets(0, (0, 0, 0), (0, 0)))
+        return dict(mcu_abi=int(bool(self.commands)), revision=revision,
+                    source=LABELS.get(values.flags >> 2), t1_carriage_mm=values.carriage(),
+                    pad_xyz_mm=tuple(v/NM for v in values.pad) if values.flags & PAD else None,
+                    oem_xy_residual_mm=tuple(v/NM for v in values.oem) if values.flags & OEM else None,
+                    pending=self.pending is not None, waiting=self.waiting, error=self.load_error or self.error)
+
+    def command(self, gcmd):
+        action = gcmd.get('ACTION', 'STATUS').upper()
+        try:
+            if action == 'SELECT':
+                self._idle()
+                source = next((key for key, name in LABELS.items() if name == gcmd.get('SOURCE', '').upper()), None)
+                if source is None:
+                    raise ValueError('Use ACTION=SELECT SOURCE=PAD or SOURCE=OEM')
+                current = self.read()
+                self._stage(current, current[2].select(source))
+            elif action == 'STATUS':
+                self.read()
+            else:
+                raise ValueError('Use ACTION=STATUS or ACTION=SELECT')
+        except (OSError, KeyError, TypeError, ValueError) as exc:
+            raise gcmd.error(str(exc)) from exc
+        gcmd.respond_info('INVENTURE_NOZZLE_OFFSETS '+json.dumps(self.get_status(self.reactor.monotonic()), sort_keys=True))
+
+
+def load_config(config):
+    return NozzleOffsets(config)

@@ -1,0 +1,85 @@
+diff --git a/klippy/extras/inventure_mcu.py b/klippy/extras/inventure_mcu.py
+index 50c46bd..af8f545 100644
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -1917,4 +1917,5 @@ class InventureMCU:
+             'nozzle_z_test_abi':getattr(self,'nozzle_z_test_abi',0),
+             'nozzle_z_dual_abi':getattr(self,'nozzle_z_dual_abi',0),
++            'nozzle_offsets_abi':self.mcu.get_constants().get('INVENTURE_NOZZLE_OFFSETS_ABI',0),
+             'nozzle_xy_abi':getattr(self,'nozzle_xy_abi',0),
+             'nozzle_pad_abi':getattr(self,'nozzle_pad_abi',0),
+@@ -3126,4 +3127,7 @@ class InventureMCU:
+
+     def _read_nozzle_xy_offsets(self):
++        store = getattr(self, 'nozzle_offsets', None)
++        if store is not None:
++            return store.xy_baseline()
+         path=self._nozzle_xy_path()
+         try:
+@@ -3141,10 +3145,14 @@ class InventureMCU:
+
+     def _save_nozzle_xy_offsets(self,run):
+-        if self._read_nozzle_xy_offsets()!=run['baseline']:
+-            raise ValueError('Stored XY offsets changed during calibration; print the pattern again')
+-        path=self._nozzle_xy_path()
+         record=dict(schema=1,residual_mm=run['candidate']['residual_mm'],
+                     lines=run['lines'],step_mm=run['params']['step_mm'],run_id=run['run_id'])
+-        self._write_calibration_file(path,record)
++        store = getattr(self, 'nozzle_offsets', None)
++        if store is not None:
++            from .inventure_nozzle_offsets import OEM
++            run['mcu_save'] = store.save(OEM, record, baseline=run['baseline'])
++            return
++        if self._read_nozzle_xy_offsets()!=run['baseline']:
++            raise ValueError('Stored XY offsets changed during calibration; print the pattern again')
++        self._write_calibration_file(self._nozzle_xy_path(),record)
+
+     @staticmethod
+@@ -3171,5 +3179,6 @@ class InventureMCU:
+         state['lines']=dict(run['lines'])
+         state['x_mode']=run['params']['x_mode']
+-        state['coordinate_saved']=run['phase']=='applied'
++        state['mcu_save'] = run.get('mcu_save')
++        state['coordinate_saved'] = run['phase'] == 'applied' and state['mcu_save'] != 'queued_for_MCU'
+         batch=getattr(self,'nozzle_z_context',None)
+         if run['phase']=='printing' and batch is not None and batch.get('alignment') is run:
+@@ -3281,5 +3290,5 @@ class InventureMCU:
+                    'candidate','measurement_target_c','sample_temperatures_c','hot_targets_c',
+                    'retract_e_steps','saved_file','xy_measurements','z_release_diagnostics',
+-                   'measurement_settings','elapsed_s')}
++                   'measurement_settings','elapsed_s','mcu_save')}
+             state.update(prep=run['params']['prep'],scan=run['params']['scan'])
+             if run.get('door_policy') is not None:state['door_policy']=run['door_policy']
+@@ -3368,8 +3377,15 @@ class InventureMCU:
+             record.update({key:run[key] for key in ('xy_measurements','z_release_diagnostics',
+                           'hot_targets_c','measurement_settings','elapsed_s') if key in run})
+-            record.update(prep=run['params']['prep'],scan=run['params']['scan'])
+-            try:self._write_calibration_file(path,dict(record,schema=1))
+-            except OSError as exc:raise gcmd.error(str(exc))
+-            run.update(phase='saved',saved_file=str(path))
++            record.update(prep=run['params']['prep'],scan=run['params']['scan'],schema=1)
++            store = getattr(self, 'nozzle_offsets', None)
++            try:
++                if store is None:
++                    self._write_calibration_file(path,record)
++                    run['saved_file'] = str(path)
++                else:
++                    from .inventure_nozzle_offsets import PAD
++                    run['mcu_save'] = store.save(PAD, record)
++            except (OSError,ValueError) as exc:raise gcmd.error(str(exc))
++            run['phase'] = 'saved'
+             self._nozzle_pad_emit(gcmd)
+             return
+diff --git a/klippy/extras/inventure_menu_service.py b/klippy/extras/inventure_menu_service.py
+index 22975fc..5ca31c4 100644
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -1132,5 +1132,7 @@ class ZortraxMenuService:
+                 candidate=detail.get('candidate')
+                 if phase=='applied' and candidate is not None:
+-                    return self._info('XY alignment saved','X %+.3f / Y %+.3f mm'%(
++                    title = ('XY save queued' if detail.get('mcu_save') == 'queued_for_MCU'
++                             else 'XY alignment saved')
++                    return self._info(title,'X %+.3f / Y %+.3f mm'%(
+                         candidate['x_mm'],candidate['y_mm']),result=detail)
+                 return self._info('XY alignment ended',detail.get('error') or detail.get('reason') or phase,result=detail)
