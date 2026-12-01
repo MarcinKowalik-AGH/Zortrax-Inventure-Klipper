@@ -206,6 +206,8 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
             require_temperature_mcu(detected)
         cfg = (trial_config_files(main.name, originals[main].decode('utf-8'))
                if trial_active else config_files(config))
+        if not parsed.has_section('respond'):
+            cfg[main.name] = before_save_block(cfg[main.name], '[respond]')
         temperature_config_files(main, parsed, originals, cfg, temperatures)
         display = stock_display_update(config, originals)
         if display is not None:

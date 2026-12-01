@@ -67,6 +67,9 @@ class ManualExtrusion:
         return heater.can_extrude and math.isfinite(actual) and actual >= heater.min_extrude_temp
 
     def available(self, tool, now):
+        # Fluidd reads this status on its own schedule. The jog takes fresh
+        # MCU readbacks before it binds the shared E motor, independent of
+        # the timing of the periodic GPIO and board reports.
         b = self.board
         slot = self.selection
         name = 'T%d' % tool
@@ -79,11 +82,7 @@ class ManualExtrusion:
                     and not getattr(self.tools.home, 'sequence_running', False)
                     and not self.printer.is_shutdown() and b.connected
                     and b.load_test_context is None and b.feeder_run_context is None
-                    and b.status_received is not None and 0 <= now-b.status_received < .75
-                    and not b.status.get('fault') and b.inputs_received is not None
-                    and 0 <= now-b.inputs_received < .75
-                    and b.inputs['raw'].get(name.lower()+'_a') == 1
-                    and self.hot(tool, now))
+                    and not b.status.get('fault') and self.hot(tool, now))
 
     def wrap_status(self, tool, previous):
         def status(now):
