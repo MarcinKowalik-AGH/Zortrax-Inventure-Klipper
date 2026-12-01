@@ -1,0 +1,20 @@
+{
+  "mcu_release": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224",
+  "step_timer_abi": 3,
+  "timer_hz": 60000000,
+  "timer_period_ticks": 224,
+  "high_ticks": 147,
+  "nominal_low_ticks": 77,
+  "low_floor_us": 0.75,
+  "dma_latency_allowance_us": 0.5,
+  "ramp_step_implementation": "Thumb-2",
+  "native_z_uart_window_abi": 1,
+  "rgb_pwm_abi": 1,
+  "rgb_error_cycle_ms": 1000,
+  "mcu_temperature_abi": 1,
+  "nozzle_offsets_abi": 1,
+  "pa7": "TIM3/TIM2 constant, TIM14 one-shot",
+  "pa6": "TIM6/DMA1 Stream1/TIM13",
+  "oled": "SPI2/DMA1 Stream4",
+  "hardware_tested": false
+}
