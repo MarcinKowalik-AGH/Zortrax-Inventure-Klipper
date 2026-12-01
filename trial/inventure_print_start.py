@@ -16,6 +16,7 @@ class PrintPlan:
     first: int
     targets: tuple
     auto_load: bool
+    mesh: str = 'AUTO'
 
     @property
     def tools(self):
@@ -23,9 +24,9 @@ class PrintPlan:
 
     @classmethod
     def parse(cls, args):
-        allowed = {'TOOL', 'T0_TEMP', 'T1_TEMP', 'LOAD'}
+        allowed = {'TOOL', 'T0_TEMP', 'T1_TEMP', 'LOAD', 'MESH'}
         if args.keys() - allowed or args.get('TOOL') not in ('0', '1'):
-            raise ValueError('PRINT_START expects TOOL=0 or TOOL=1, T0_TEMP/T1_TEMP and optional LOAD=0/1')
+            raise ValueError('PRINT_START expects TOOL=0 or TOOL=1, T0_TEMP/T1_TEMP and optional LOAD and MESH')
         first = int(args['TOOL'])
         load = args.get('LOAD', '0')
         if load not in ('0', '1'):
@@ -34,7 +35,10 @@ class PrintPlan:
                         for t in (0, 1))
         if targets[first] is None or any(v is not None and not math.isfinite(v) for v in targets):
             raise ValueError('Specify a finite first-layer temperature for the initial and each used tool')
-        return cls(first, targets, load == '1')
+        mesh = args.get('MESH', 'AUTO').upper()
+        if not re.fullmatch(r'[A-Z0-9][A-Z0-9_.-]{0,47}', mesh):
+            raise ValueError('Specify MESH=AUTO, MESH=NONE or a saved profile name')
+        return cls(first, targets, load == '1', mesh)
 
 
 # Orca may put redundant heater commands, the initial selection and progress
@@ -42,6 +46,7 @@ class PrintPlan:
 # R30 owner controls their order. Other leading commands belong to legacy files.
 PRELUDE = re.compile(r'^(?:M(?:73|104|106|107|109|140|141|190|191)|T[01])(?=\s|[A-Z]|$)', re.I)
 SETUP_MODES = {'G21', 'G90', 'M82', 'M83'}
+START_COMMANDS = {'PRINT_START', 'START_PRINT'}
 TOOLS = re.compile(r'^T(\d+)\s*$', re.I)
 RESET_E = re.compile(r'^G92\s*E\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)$', re.I)
 NOZZLE_TEMP = re.compile(r'^M(?:104|109)(?=\b|[ST])')
@@ -63,7 +68,7 @@ def find_marker(stream):
             continue
         if not dispatchable and code.lower().startswith(('<!doctype html', '<html', '404: not found')):
             raise ValueError('The selected file contains a web response. Select the G-code in R30 instead.')
-        if code.split(None, 1)[0].upper() == 'PRINT_START':
+        if code.split(None, 1)[0].upper() in START_COMMANDS:
             if not safe_prefix:
                 raise ValueError('Put PRINT_START before the first motion or custom command')
             return index
@@ -99,7 +104,7 @@ def prepare_file(raw):
         if not code:
             continue
         command = code.split(None, 1)[0]
-        if command == 'PRINT_START':
+        if command in START_COMMANDS:
             raise ValueError('Use one PRINT_START per file')
         if command == 'PRINT_END':
             if code != 'PRINT_END':
@@ -124,6 +129,8 @@ def prepare_file(raw):
                 or (re.match(r'^G92(?:\b|[A-Z])', code) and not RESET_E.fullmatch(code))
                 or command in ('SET_GCODE_OFFSET', 'SET_KINEMATIC_POSITION')):
             raise ValueError('Remove homing and coordinate offsets from the sliced file')
+        if command in ('BED_MESH', 'BED_MESH_CALIBRATE', 'BED_MESH_PROFILE', 'BED_MESH_CLEAR', 'BED_MESH_OFFSET'):
+            raise ValueError('Choose the print mesh via the PRINT_START MESH parameter')
     if set(plan.tools) != referenced:
         raise ValueError('PRINT_START temperatures must match tools selected in the file')
     if not finished:
@@ -144,16 +151,24 @@ class PrintStart:
         self.printer, self.gcode = tools.printer, tools.gcode
         self.reactor = self.printer.get_reactor()
         self.file = self.plan = None
+        self.mesh_profile = None
         self.pending = False
         self.started = False
         self.gcode.register_command('INVENTURE_PRINT_START', self.marker,
                                     desc='Heat and prime the tools from the prepared Orca file')
         self.printer.register_event_handler('virtual_sdcard:reset_file', self.reset)
+        self.printer.register_event_handler('virtual_sdcard:r30_error', self.reset)
 
     def connect(self):
         self.sd = self.tools.sd
         self.board = self.tools.board
         resume = self.sd.do_resume
+        cancel = self.sd.do_cancel
+
+        def cancel_print():
+            result = cancel()
+            self.reset()
+            return result
 
         def prepare_and_resume():
             if self.pending:
@@ -188,6 +203,8 @@ class PrintStart:
                 raw = self.sd.executor.submit(read_regular, root, name)
                 self.tools.check(current is self.sd.current_file, 'Print selection changed')
                 plan, text = prepare_file(raw)
+                mesh = self.tools.mesh
+                self.mesh_profile = mesh.resolve(plan.mesh) if mesh is not None else None
                 if cube and plan.tools != (int(cube[1]),):
                     raise ValueError('PRINT_START selects a different nozzle than the cube filename')
                 for tool in plan.tools:
@@ -211,9 +228,14 @@ class PrintStart:
                 raise self.gcode.error(message) from exc
 
         self.sd.do_resume = prepare_and_resume
+        self.sd.do_cancel = cancel_print
 
     def reset(self):
+        mesh = getattr(self.tools, 'mesh', None)
+        if mesh is not None:
+            mesh.release()
         self.file = self.plan = None
+        self.mesh_profile = None
         self.started = False
 
     def check_job(self, job):
@@ -323,11 +345,13 @@ class PrintStart:
                 self.tools.change(gcmd, tool)
             self.tools.require_binding()
             self.gcode.run_script_from_command('G90\nM220 S100\nM221 S100\nG92 E0')
+            if self.tools.mesh is not None:
+                self.tools.mesh.apply(self.mesh_profile, self.tools)
             self.started = True
             result = self.tools.reference
             logging.info('Inventure PRINT_START ready: tools=%s first=T%d T0 contact Z from PE12=%s mm',
                          plan.tools, plan.first, result.get('release_mm_from_bottom'))
-            gcmd.respond_info('PRINT_START | Ready T%d' % plan.first)
+            gcmd.respond_info('PRINT_START | Ready T%d | Mesh %s' % (plan.first, self.mesh_profile or 'NONE'))
         except Exception as exc:
             self.tools.abort(str(exc))
             raise gcmd.error(str(exc)) from exc

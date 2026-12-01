@@ -39,7 +39,7 @@ def before_save_block(text, fragment):
 
 def trial_config_files(main_name, body):
     files = {}
-    for name in (MODEL_START_CFG, 'inventure_spool_load.cfg', 'inventure_platform_keys.cfg'):
+    for name in (MODEL_START_CFG, 'inventure_spool_load.cfg', 'inventure_platform_keys.cfg', 'inventure_pad_mesh.cfg'):
         include = '[include %s]' % name
         if include not in body:
             body = before_save_block(body, include)
@@ -115,6 +115,7 @@ def validate_offline(python, target, config, directory):
     checks = (
         ('validate.py', 'R30 configuration and tool bindings'),
         ('replay.py', 'Print start, cassette transport and fault handling (simulation)'),
+        ('replay_mesh.py', 'Five-pad mesh, Tune, tool changes and print transform (simulation)'),
         ('replay_spool.py', 'Tool card, cassette/spool service and interlocks (simulation)'),
         ('replay_oled.py', 'OLED menu, UART budget, sleep and Fluidd preview (simulation)'),
         ('replay_platform.py', 'Manual platform lowering and PE12 stop (simulation)'),
@@ -192,13 +193,13 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         install_docs(base, target)
         for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_print_pause.py', 'inventure_spool_load.py',
                        'inventure_lighting.py', 'inventure_platform.py', 'inventure_mcu_temperature.py',
-                       'inventure_manual_extrusion.py'):
+                       'inventure_manual_extrusion.py', 'inventure_pad_mesh.py'):
             shutil.copyfile(HERE/module, target/'klippy/extras'/module)
         for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
                       'panel-controls.patch', 'print-pause.patch', 'runout-sd.patch',
                       'platform-down.patch', 'platform-keys.patch', 'platform-continuous.patch',
                       'material-menu.patch', 'manual-extrusion.patch', 'chamber-cooling.patch',
-                      'oled-temperature.patch'):
+                      'oled-temperature.patch', 'pad-mesh.patch'):
             subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                            cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')
@@ -290,6 +291,9 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
                 raise ValueError('Ready host did not register the Inventure print, filament and lighting controls')
             if mcu_temperature and 'INVENTURE_MCU_TEMPERATURE' not in commands:
                 raise ValueError('Ready host did not register INVENTURE_MCU_TEMPERATURE')
+            if not {'BED_MESH', 'BED_MESH_CALIBRATE', 'BED_MESH_PROFILE', 'START_PRINT',
+                    'INVENTURE_PAD_MESH_STATUS', 'INVENTURE_PAD_MESH_CANCEL'} <= commands.keys():
+                raise ValueError('Ready host did not register the Inventure pad mesh controls')
         if web_source is not None:
             transaction.web_previous = base.fluidd_web.activate(web_source, web_root, base.fluidd_web.R30_TOOL_TAG)
             if not base.fluidd_web.same_build(web_source, web_root):

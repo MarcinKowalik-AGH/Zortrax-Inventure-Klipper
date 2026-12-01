@@ -10,13 +10,13 @@ W profilu z dwoma filamentami przypisz pierwszy do fizycznej T0, drugi do T1. Ma
 W polu **Machine start G-code** użyj poniższego wywołania.
 
 ```gcode
-PRINT_START TOOL={initial_tool}{if is_extruder_used[0]} T0_TEMP={first_layer_temperature[0]}{endif}{if is_extruder_used[1]} T1_TEMP={first_layer_temperature[1]}{endif} LOAD=1
+PRINT_START TOOL={initial_tool}{if is_extruder_used[0]} T0_TEMP={first_layer_temperature[0]}{endif}{if is_extruder_used[1]} T1_TEMP={first_layer_temperature[1]}{endif} LOAD=1 MESH=AUTO
 ```
 
 Profil z jednym filamentem T0 używa krótszego wywołania.
 
 ```gcode
-PRINT_START TOOL=0 T0_TEMP={first_layer_temperature[0]} LOAD=1
+PRINT_START TOOL=0 T0_TEMP={first_layer_temperature[0]} LOAD=1 MESH=AUTO
 ```
 
 W **Machine end G-code** wpisz `PRINT_END`. Wyeksportuj plik tekstowy dla Klippera. Trasę i przypisanie filamentu rozpoznaje host na podstawie poleceń `T0` i `T1` w pliku. Zmianę narzędzia na początku i automatyczne polecenia grzania Orca przed znacznikiem przejmuje `PRINT_START`. Pozostałe fizyczne czynności przygotowania oraz wcześniejsze własne polecenia `G28` usuń ze startu profilu. Aktualny profil ma płytę bez grzałki.
@@ -30,6 +30,18 @@ W **Machine end G-code** wpisz `PRINT_END`. Wyeksportuj plik tekstowy dla Klippe
 `LOAD=1` uruchamia istniejące `INVENTURE_LOAD … INTERACTIVE=0` dla używanych kaset. Każda procedura serwisowa ma własne bazowanie, a robocza referencja XYZ jest pobierana po zakończeniu ładowania. `LOAD=0` służy do już załadowanych torów i tak ustawiono plik próbny. Dla szpuli zewnętrznej filament trzeba fizycznie doprowadzić do dyszy przed startem. Host sprawdza źródło, obecność i używa purge nad koszem. Pojedyncze źródła pozostają wybierane poleceniem `INVENTURE_JAM_SOURCE`.
 
 Po przygotowaniu i Home Klipper uruchamia plik. Makro parkuje nad koszem, nagrzewa używane dysze, wykonuje ich przygotowanie i ustawia wybraną pierwszą dyszę z właściwą kolejką E. Dopiero wtedy wykonywane są ruchy modelu. Błąd kasety, brak filamentu lub nieudane Home kończy przygotowanie. Bieżące etapy są widoczne w konsoli Fluidd. Podczas przygotowania z `LOAD=1` można przerwać pracę przyciskiem anulowania albo `INVENTURE_STOP`.
+
+## Bed Mesh w pięciu punktach
+
+1. Zakończ i zapisz standardowe **Platform leveling**. Użyj tacki przeznaczonej do druku i czystej dyszy T0. Jeśli poziomowanie tej tacki jest już zapisane, przejdź do pomiaru mesh.
+2. Na bezczynnej drukarce z wyłączonymi celami grzania wybierz **Tune → Bed Mesh Controls → Calibrate** w Fluidd, **Klipper → Control → Bed mesh (5 points) → Measure 5 pads** na OLED albo makro `BED_MESH`. Każde wejście uruchamia tę samą procedurę. Postęp i anulowanie dostępne są w Tune i na OLED.
+3. Po potwierdzonym zakończeniu profil `inventure_pads` pojawi się w Tune i zostanie wybrany do druku. Host zapisuje profil bez restartu w `inventure_pad_mesh.json`. `INVENTURE_PAD_MESH_STATUS` zwraca współrzędne i pięć odczytów, `BED_MESH_CALIBRATE PROFILE=pla` zapisuje pomiar pod własną nazwą, a `BED_MESH_PROFILE LOAD=pla` wybiera zapisany profil. **Clear Profile** usuwa podgląd z Tune do ponownego wczytania. Zapisany wybór `AUTO` pozostaje dostępny.
+
+Środek i cztery narożne pola tacki mierzy czujnik PC14 z dyszą T0. Siatka wykresu 21 × 21 jest interpolacją tych pięciu odczytów. Poza prostokątem pól używana jest najbliższa wartość z jego krawędzi. Pomiar korzysta z przygotowania, sterowania grzaniem, prześwitu i zakończenia fabrycznego poziomowania. Przy włączonej globalnej blokadzie drzwi obowiązują jej interlocki. Po zmianie tacki, śrub lub kalibracji dysz zmierz profil ponownie.
+
+`PRINT_START` i alias `START_PRINT` domyślnie używają `MESH=AUTO`. Korekcja zaczyna działać po aktualnym Home XYZ, przygotowaniu dysz nad koszem i przed pierwszym ruchem modelu. Zero siatki pokrywa się z punktem kontaktowym Home, a oba narzędzia korzystają z korekcji dla tej samej pozycji ścieżki na tacce. Przed pierwszym zapisem `AUTO` pozwala drukować z samą kalibracją mechaniczną. `MESH=NONE` wyłącza korekcję dla danego pliku, a `MESH=pla` wybiera konkretny profil. Profil z wcześniejszej zapisanej kalibracji płyty lub dysz wymaga ponownego pomiaru.
+
+Aktualizację hosta wraz z Tune wykonuje `python3 trial/install.py --apply --fluidd-github`. Procedura korzysta z obecnego MCU R30. Walidacja instalatora odtwarza wejścia OLED i Tune, zapis, interlocki i pięć odczytów oraz korekcję dla T0 i T1, pauzę, wznowienie i anulowanie. Pomiar i pierwsza warstwa wymagają potwierdzenia na drukarce.
 
 ## Pierwsza próba na płycie w Fluidd
 

@@ -374,7 +374,14 @@ class PrintPause(JamMotion):
         if not self.klipper_pause.is_paused or not self.klipper_pause.sd_paused or self.sd.is_active():
             raise FactoryError('Klipper did not settle at a paused SD file')
         self.head.wait_moves()
-        ctx.position = ctx.expected = tuple(ctx.saved_state['last_position'])
+        saved = tuple(ctx.saved_state['last_position'])
+        if self.tools.mesh is not None and self.tools.mesh.applied is not None:
+            # PAUSE_STATE stores nominal G-code coordinates. Parking and the
+            # selector operate on the actual, compensated carriage position.
+            if any(abs(a - b) > .0001 for a, b in zip(self.gm.position_with_transform(), saved)):
+                raise FactoryError('Compensated pause position does not match PAUSE_STATE')
+            saved = tuple(self.head.get_position())
+        ctx.position = ctx.expected = saved
         ctx.file_position = self.sd.file_position
         ctx.limits = tuple(self.head.get_kinematics().limits)
         ctx.tool = ctx.print_tool

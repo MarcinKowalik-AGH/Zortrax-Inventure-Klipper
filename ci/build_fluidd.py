@@ -15,7 +15,7 @@ UPSTREAM = 'b2edab5bc690f5265a5aa1e56ae3f67669053fd4'
 WEB = ROOT/'fluidd/inventure-ui'
 
 
-def package(checkout, archive, tag=fluidd_web.TAG):
+def package(checkout, archive, tag=fluidd_web.TAG, previous=None):
     dist = checkout/'dist'
     assert (dist/'sw.js').is_file() and b'assets/' in (dist/'index.html').read_bytes()
     content = b''.join(p.read_bytes() for p in (dist/'assets').glob('*.js'))
@@ -25,6 +25,11 @@ def package(checkout, archive, tag=fluidd_web.TAG):
     files = {str(p.relative_to(dist)):p.read_bytes() for p in dist.rglob('*') if p.is_file()}
     files['.inventure-fluidd-build'] = (tag+'\n').encode()
     files['LICENSE-Fluidd.txt'] = (checkout/'LICENSE').read_bytes()
+    if previous is not None:
+        # Reuse unchanged assets from the pinned previous Fluidd installation.
+        required = {'index.html', 'sw.js', 'manifest.webmanifest', '.inventure-fluidd-build'}
+        files = {name: data for name, data in files.items() if name in required
+                 or not (previous/name).is_file() or (previous/name).read_bytes() != data}
     archive.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(archive,'w') as bundle:
         for name in sorted(files):
@@ -39,6 +44,7 @@ if __name__ == '__main__':
     p.add_argument('archive', type=Path)
     p.add_argument('--built', action='store_true')
     p.add_argument('--r30-tool', action='store_true')
+    p.add_argument('--previous', type=Path, help='Build an overlay over the extracted previous Fluidd build')
     args = p.parse_args()
     checkout = args.checkout.resolve()
     if not args.built:
@@ -58,4 +64,4 @@ if __name__ == '__main__':
         specs = ['src/util/'+source.name for source in sorted((WEB/'util').glob('*.spec.ts'))]
         for task in (['install','--frozen-lockfile'], ['exec','vitest','run',*specs], ['run','type-check'], ['run','build']):
             subprocess.run(['corepack','pnpm@12.11.2',*task],cwd=checkout,check=True)
-    package(checkout, args.archive, fluidd_web.R30_TOOL_TAG if args.r30_tool else fluidd_web.TAG)
+    package(checkout, args.archive, fluidd_web.R30_TOOL_TAG if args.r30_tool else fluidd_web.TAG, args.previous)

@@ -880,3 +880,67 @@ index 18f2998..f6d186a 100644
    get showPressureAdvance (): boolean {
      return this.activeExtruder?.pressure_advance !== undefined
    }
+diff --git a/src/components/widgets/bedmesh/BedMeshCard.vue b/src/components/widgets/bedmesh/BedMeshCard.vue
+index ba2423a..1940493 100644
+--- a/src/components/widgets/bedmesh/BedMeshCard.vue
++++ b/src/components/widgets/bedmesh/BedMeshCard.vue
+@@ -14,4 +14,4 @@
+         class="me-1 my-1"
+-        :loading="hasWait($waits.onMeshCalibrate)"
+-        :disabled="printerBusy || !allHomed"
++        :loading="hasWait($waits.onMeshCalibrate) || !!inventureMesh?.busy"
++        :disabled="printerBusy || (inventureMesh ? inventureMesh.busy : !allHomed)"
+         @click="calibrate()"
+@@ -50,2 +50,3 @@
+     <v-card-text>
++      <p v-if="inventureMesh && hasMeshLoaded">Five contact pads. The surface between pads is interpolated.</p>
+       <bed-mesh-chart
+@@ -84,2 +85,6 @@ export default class BedMeshCard extends Mixins(StateMixin, ToolheadMixin, Brows
+
++  get inventureMesh () {
++    return this.$typedGetters['mesh/getInventurePadMesh']
++  }
++
+   get hasMeshLoaded () {
+diff --git a/src/components/widgets/bedmesh/BedMeshControls.vue b/src/components/widgets/bedmesh/BedMeshControls.vue
+index 3689ba9..9ec1f7b 100644
+--- a/src/components/widgets/bedmesh/BedMeshControls.vue
++++ b/src/components/widgets/bedmesh/BedMeshControls.vue
+@@ -20,2 +20,12 @@
+
++    <div v-if="inventureMesh?.busy" class="d-flex align-center justify-space-between px-4 py-2">
++      <span>Measured {{ inventureMesh.measured }} / {{ inventureMesh.total }} pads</span>
++      <app-btn small @click="sendGcode('INVENTURE_PAD_MESH_CANCEL')">
++        {{ $t('app.general.btn.cancel') }}
++      </app-btn>
++    </div>
++    <div v-else-if="inventureMesh?.error" class="px-4 py-2 error--text">
++      {{ inventureMesh.error }}
++    </div>
++
+     <template v-if="bedMeshProfiles.length > 0">
+@@ -126,4 +136,4 @@
+                 class="mb-2"
+-                :loading="hasWait($waits.onMeshCalibrate)"
+-                :disabled="printerBusy || !allHomed"
++                :loading="hasWait($waits.onMeshCalibrate) || !!inventureMesh?.busy"
++                :disabled="printerBusy || (inventureMesh ? inventureMesh.busy : !allHomed)"
+                 v-on="on"
+@@ -340,2 +350,6 @@ export default class BedMesh extends Mixins(StateMixin, ToolheadMixin) {
+   // The available meshes.
++  get inventureMesh () {
++    return this.$typedGetters['mesh/getInventurePadMesh']
++  }
++
+   get bedMeshProfiles (): BedMeshProfileListEntry[] {
+diff --git a/src/store/mesh/getters.ts b/src/store/mesh/getters.ts
+index 9f27a04..6cdba61 100644
+--- a/src/store/mesh/getters.ts
++++ b/src/store/mesh/getters.ts
+@@ -20,2 +20,6 @@ export const getters = {
+
++  getInventurePadMesh: (state, getters, rootState) => {
++    return rootState.printer.printer.inventure_pad_mesh
++  },
++
+   getLegacyBedMeshProfiles: (state, getters, rootState, rootGetters) => {

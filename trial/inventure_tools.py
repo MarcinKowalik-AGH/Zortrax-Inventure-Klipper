@@ -58,6 +58,7 @@ class ModelTools:
         self.sd = obj('virtual_sdcard')
         self.head = obj('toolhead')
         self.gm = obj('gcode_move')
+        self.mesh = obj('inventure_pad_mesh', None)
         self.shared = obj('extruder_stepper shared_e').extruder_stepper
         self.tools = [obj(name) for name in LOGICAL_EXTRUDERS]
         self.print_start.connect()
@@ -162,12 +163,16 @@ class ModelTools:
         return raw
 
     def reference_valid(self):
+        transform = self.gm.move_transform
+        mesh = self.mesh
         return (self.reference is not None and self.home.last_result is self.reference
                 and self.reference.get('coordinate_saved') and self.reference.get('terminal') == 'done'
                 and len(self.xy_reference) == 2 and all(self.home.xy_references.get(a) is ref
                     for a,ref in zip('XY',self.xy_reference))
                 and self.head.get_kinematics().get_status(0.)['homed_axes'] == 'xyz'
-                and self.gm.move_transform is None and not self.printer.is_shutdown())
+                and (transform is None or (mesh is not None and transform is mesh.bed and mesh.applied is not None
+                      and self.file is not None and self.file is self.sd.current_file))
+                and not self.printer.is_shutdown())
 
     def require_binding(self):
         t = self.bound_tool
@@ -227,6 +232,8 @@ class ModelTools:
         self.printer.send_event('extruder:activate_extruder')
         self.shared.sync_to_extruder(LOGICAL_EXTRUDERS[t])
         self.gm.extrude_factor = factor
+        if self.mesh is not None:
+            self.mesh.tool_offset(self.origin)
         self.gm.reset_last_position()
         self.gm.base_position[3] = self.head.get_position()[3] - logical_e * factor
         self.bound_tool = t
@@ -424,6 +431,8 @@ class ModelTools:
         self.check(self.sd.current_file is self.file and self.sd.is_cmd_from_sd(), 'No active trial')
         self.phase = 'finishing'
         self.head.wait_moves()
+        if self.mesh is not None:
+            self.mesh.release()
         self.jam.monitor.reset()
         self.shared.sync_to_extruder(None)
         self.bound_tool = self.reference = self.file = None

@@ -1,0 +1,174 @@
+diff --git a/klippy/extras/inventure_leveling_transport.py b/klippy/extras/inventure_leveling_transport.py
+index f6faff8..36e40b7 100644
+--- a/klippy/extras/inventure_leveling_transport.py
++++ b/klippy/extras/inventure_leveling_transport.py
+@@ -249,7 +249,7 @@ def _initial_bin(initial_tool, t0, t1):
+     return (x, y)
+
+
+-def start(board, gcmd, run):
++def start(board, gcmd, run, *, transport=PlatformLevelTransport):
+     import json
+     from pathlib import Path
+     if not available(board):
+@@ -312,7 +312,7 @@ def start(board, gcmd, run):
+         elif kin.get_status(board.reactor.monotonic()).get('homed_axes'):
+             raise ValueError('Cannot clear the Klipper homing state before SERVICE motion')
+     board._enter_operator_service()
+-    program = PlatformLevelTransport(p, settings, center, release, run, initial_bin)
++    program = transport(p, settings, center, release, run, initial_bin)
+     program.dual_heaters = dual_heaters
+     board._factory_start(gcmd, operation='PLATFORM_LEVEL', nozzle_parameters=(p, settings),
+                          platform=program)
+diff --git a/klippy/extras/inventure_menu_core.py b/klippy/extras/inventure_menu_core.py
+index 41a521c..e28574b 100644
+--- a/klippy/extras/inventure_menu_core.py
++++ b/klippy/extras/inventure_menu_core.py
+@@ -35,7 +35,7 @@ SERVICE_ACTIONS = {
+     'manual_unload_t0':('MANUAL',0),'manual_unload_t1':('MANUAL',1),
+ }
+ CHOICE_ACTIONS = frozenset(('sd_browser','spool_catalog_model','spool_catalog_support',
+-    'heat','maintenance_t0','maintenance_t1','move_platform','fan_test','filament_jam'))
++    'heat','maintenance_t0','maintenance_t1','move_platform','fan_test','filament_jam','bed_mesh'))
+ DISPLAY_ACTIONS = frozenset(('oled_brightness','oled_timers','oled_idle','oled_notice',
+     'oled_dim','oled_sleep','oled_sleep_mode','oled_sleep_light','led_brightness'))
+ HOME_ACTIONS = {'home_' + axes.lower(): axes for axes in ('X','Y','Z','XY','XYZ')}
+diff --git a/klippy/extras/inventure_menu_service.py b/klippy/extras/inventure_menu_service.py
+index 2551319..22975fc 100644
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -454,6 +454,10 @@ class ZortraxMenuService:
+                 available = available and 'oled_sleep_light' in getattr(self.board,'commands',{})
+             return dict(available=available, backend='display' if available else None,
+                         reason=None if available else 'Inventure display capability unavailable')
++        if action == 'bed_mesh':
++            mesh = self._obj('inventure_pad_mesh')
++            return dict(available=mesh is not None, backend='inventure_pad_mesh',
++                        reason=None if mesh is not None else 'Bed mesh is not configured')
+         if action in READ_ACTIONS or action in CHOICE_ACTIONS or action.startswith(('sort_','language_')) or action in ('back','go_status','cancel_no','question_no'):
+             return dict(available=True,backend='host_view',reason=None)
+         if action=='alignment' and self._xy_available():
+@@ -569,6 +573,11 @@ class ZortraxMenuService:
+     def open(self,action,**params):
+         if self.stopped:raise MenuError('Menu lifecycle ended; reconnect first')
+         if not isinstance(action,str) or not action:raise MenuError('Specify a stable menu ACTION identifier')
++        if action == 'bed_mesh':
++            mesh = self._obj('inventure_pad_mesh')
++            if mesh is None:
++                raise MenuError('Bed mesh is not configured')
++            return mesh.menu_view(self, progress=mesh.measuring)
+         pause = self._print_pause()
+         if action in ('unload_t0', 'unload_t1'):
+             if self.active is not None:
+@@ -1248,6 +1257,10 @@ class ZortraxMenuService:
+         self._info('Operation cancelled','Current owner stopped; no recovery movement requested')
+
+     def _dispatch_choice(self,verb,args):
++        if verb == 'pad_mesh':
++            self.gcode.run_script_from_command(args['command'])
++            mesh = self._obj('inventure_pad_mesh')
++            return mesh.menu_view(self, progress=mesh.measuring)
+         if verb == 'platform_key':
+             from .inventure_platform import platform_motion
+             held = getattr(self, '_platform_held', None)
+@@ -1582,6 +1595,14 @@ class ZortraxMenuService:
+         if self.stopped:return self.reactor.NEVER
+         self.refresh_pending=False
+         try:
++            mesh = self._obj('inventure_pad_mesh')
++            if mesh is not None and not self.executing:
++                if mesh.measuring:
++                    self.active = None
++                    mesh.menu_view(self, progress=True)
++                    return self.reactor.monotonic() + .25
++                if self.view is not None and self.view.data.get('pad_mesh_progress'):
++                    mesh.menu_view(self, progress=True)
+             filament=self._obj('inventure_filament')
+             ctx=getattr(self.board,'load_test_context',None)
+             spool = getattr(self.board, 'spool_load', None)
+diff --git a/klippy/extras/inventure_oem_menu.py b/klippy/extras/inventure_oem_menu.py
+index e4d70a7..a81b012 100644
+--- a/klippy/extras/inventure_oem_menu.py
++++ b/klippy/extras/inventure_oem_menu.py
+@@ -38,6 +38,7 @@ MENU = {
+     Item('Diagnostics','service_tests')]),
+  'klipper_control':('Control',None,[
+     *[Item('Home '+axes,action='home_'+axes.lower()) for axes in ('X','Y','Z','XY','XYZ')],
++    Item('Bed mesh (5 points)',action='bed_mesh'),
+     Item('Move the platform',action='move_platform'),
+     Item('Heat the extruder',action='heat'),
+     Item('Turn off heaters',action='heaters_off')]),
+diff --git a/klippy/extras/inventure_platform_level.py b/klippy/extras/inventure_platform_level.py
+index 7e29e11..cc8ff2a 100644
+--- a/klippy/extras/inventure_platform_level.py
++++ b/klippy/extras/inventure_platform_level.py
+@@ -162,6 +162,8 @@ def adjustment_text(instruction):
+
+ def notice(board, run):
+     board.printer.send_event('inventure:procedure_display')
++    if run.get('_mesh_capture'):
++        return
+     phase = run['phase']
+     if phase == 'await_knobs':
+         message = 'Tighten the three knobs under the platform.'
+diff --git a/klippy/extras/virtual_sdcard.py b/klippy/extras/virtual_sdcard.py
+index b7e1eb8..fb9010e 100644
+--- a/klippy/extras/virtual_sdcard.py
++++ b/klippy/extras/virtual_sdcard.py
+@@ -245,6 +245,7 @@ class VirtualSD:
+         except:
+             logging.exception("virtual_sdcard seek")
+             self.work_timer = None
++            self.printer.send_event("virtual_sdcard:r30_error")
+             return self.reactor.NEVER
+         self.print_stats.note_start()
+         gcode_mutex = self.gcode.get_mutex()
+@@ -252,6 +253,7 @@ class VirtualSD:
+         partial_input = ""
+         lines = []
+         error_message = None
++        failed = False
+         while not self.must_pause_work:
+             if not lines:
+                 # Read more data
+@@ -259,6 +261,7 @@ class VirtualSD:
+                     data = self.current_file.read(8192)
+                 except:
+                     logging.exception("virtual_sdcard read")
++                    failed = True
+                     break
+                 if not data:
+                     # End of file
+@@ -294,6 +297,7 @@ class VirtualSD:
+                     self.gcode.run_script_from_command(line)
+             except self.gcode.error as e:
+                 error_message = str(e)
++                failed = True
+                 try:
+                     self.gcode.run_script(self.on_error_gcode.render())
+                 except:
+@@ -301,6 +305,7 @@ class VirtualSD:
+                 break
+             except:
+                 logging.exception("virtual_sdcard dispatch")
++                failed = True
+                 break
+             self.cmd_from_sd = False
+             self.file_position = self.next_file_position
+@@ -311,12 +316,16 @@ class VirtualSD:
+                 except:
+                     logging.exception("virtual_sdcard seek")
+                     self.work_timer = None
++                    self.cmd_from_sd = False
++                    self.printer.send_event("virtual_sdcard:r30_error")
+                     return self.reactor.NEVER
+                 lines = []
+                 partial_input = ""
+         logging.info("Exiting SD card print (position %d)", self.file_position)
+         self.work_timer = None
+         self.cmd_from_sd = False
++        if failed:
++            self.printer.send_event("virtual_sdcard:r30_error")
+         if error_message is not None:
+             self.print_stats.note_error(error_message)
+         elif self.current_file is not None:

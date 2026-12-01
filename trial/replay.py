@@ -9,6 +9,7 @@ sys.path.insert(0,str(runtime/'klippy'))
 import reactor
 from toolhead import Move
 from extras.inventure_print_start import prepare_file
+from extras.inventure_pad_mesh import DEFAULT, build_mesh
 
 
 class CassetteIO:
@@ -91,7 +92,7 @@ class CassetteIO:
 
 
 def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=(), paused=None,
-           filename='model.gcode', rejected=None):
+           filename='model.gcode', rejected=None, mesh_heights=None):
     loop = reactor.Reactor()
     printer = read_config(loop, config, 'offline-model-replay')
     t = printer.lookup_object('inventure_tools')
@@ -171,6 +172,21 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 assert mon.latched and (shutdown if failure == 'printing_monitor' else t.print_pause.pending_filament)
     head.move = move
     gm._handle_ready()
+    expected_mesh = None
+    if mesh_heights is not None:
+        mesh = t.mesh
+        mesh.board = b
+        mesh.bed.handle_connect()
+        refs = dict(pad='a' * 64, level='b' * 64)
+        mesh._references = lambda: refs
+        center = [t.home.pad_x, t.home.pad_y]
+        record = dict(center_xy=center, heights_steps=mesh_heights, references=refs)
+        mesh.records = {DEFAULT: record}
+        mesh.selected = DEFAULT
+        mesh._update_profiles()
+        mesh._show(DEFAULT)
+        assert gm.move_transform is None
+        expected_mesh = build_mesh(record, DEFAULT)
     mon = t.jam.monitor
     mon.source = lambda name: (source if name in ('T%d' % i for i in expected_tools)
                                or print_file is None else 'UNKNOWN')
@@ -314,6 +330,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     exercise(paused, t, raw, io, moves, messages, background)
                     if paused in ('cancel', 'runout_cancel'):
                         assert stats.state == 'cancelled' and not t.sd.current_file and not shutdown
+                        assert t.mesh is None or t.mesh.applied is None and gm.move_transform is None
                         return
                     t.sd.work_handler(io.now)
                 assert not shutdown and stats.state == 'complete'
@@ -323,6 +340,19 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 emitted = {tool for tool, pos, _, e in positions if pos[1] < 100 and e > 0}
                 assert emitted == set(expected_tools)
                 assert t.first_path == emitted
+                if expected_mesh is not None:
+                    from extras.inventure_tools import OFFSETS
+                    correction = 'MESH=NONE' not in print_file
+                    paths = [(tool, pos) for tool, pos, _, delta in positions if pos[1] < 100 and delta > 0]
+                    for tool, pos in paths:
+                        dx, dy, dz = OFFSETS[tool]
+                        adjust = expected_mesh.calc_z(pos[0] - dx, pos[1] - dy) if correction else 0.
+                        assert abs(pos[2] - (.35 + dz + adjust)) < .000001, (tool, pos, adjust)
+                    assert gm.move_transform is None and t.mesh.applied is None
+                    assert ('// PRINT_START | Ready T%d | Mesh %s' %
+                            (expected_tools[0], DEFAULT if correction else 'NONE')) in messages
+                    print('PASS native print mesh %s through T%s' % (DEFAULT if correction else 'NONE',
+                                                                    '/T'.join(map(str, expected_tools))))
                 if filename.startswith('R30/'):
                     paths = [(b[:3], round(b[3]-a[3], 5)) for a, b in moves
                              if b[1] < 100 and b[3] > a[3] and b[:2] != a[:2]]
@@ -449,3 +479,14 @@ for data, error in (('', 'No complete G-code'), ('; only a preview\n', 'No compl
                     ('<html>GitHub</html>\n', 'web response'), ('G1 X50\n', 'missing PRINT_START'),
                     (first_layer.replace('TOOL=0 T0_TEMP', 'TOOL=1 T1_TEMP'), 'different nozzle')):
     replay(print_file=data, filename='Inventure_R30_Kostka20_PLA_T0.gcode', rejected=error)
+
+mesh_test = 'START_PRINT TOOL=0 T0_TEMP=210 T1_TEMP=210 MESH=AUTO\n' + test_pass
+mesh_test += 'T1\n' + test_pass + 'T0\n' + test_pass + 'PRINT_END\n'
+mesh_heights = [181, -121, 0, 281, 85]
+replay(print_file=mesh_test, expected_tools=(0, 1), mesh_heights=mesh_heights)
+replay(print_file=mesh_test.replace('MESH=AUTO', 'MESH=NONE'), expected_tools=(0, 1), mesh_heights=mesh_heights)
+replay(print_file=mesh_test.replace('MESH=AUTO', 'MESH=MISSING'), expected_tools=(0, 1),
+       mesh_heights=mesh_heights, rejected='Mesh profile missing is unavailable')
+paused_mesh_test = 'PRINT_START TOOL=1 T1_TEMP=210\n' + test_pass + 'PAUSE\nG1 Y57 E0.05 F600\nM400\nPRINT_END\n'
+replay(print_file=paused_mesh_test, expected_tools=(1,), paused='plain', mesh_heights=mesh_heights)
+replay(print_file=paused_mesh_test, expected_tools=(1,), paused='cancel', mesh_heights=mesh_heights)
