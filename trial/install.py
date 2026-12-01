@@ -155,7 +155,7 @@ def validate_offline(python, target, config, directory):
 
 
 def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=False,
-            temperatures=False, nozzle_pid=None):
+            temperatures=False, nozzle_pid=None, power_led_probe=None):
     live = base.discover()
     host, config = live['host'], live['config']
     base_host = Path.home()/'klipper-inventure-r38.6'
@@ -240,6 +240,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         if previous_start is not None:
             cfg[MODEL_START_CFG] = previous_start.decode()
         panel_config.migrate(main, cfg, originals)
+        panel_config.update_power_led(main, cfg, originals, power_led_probe)
         stage = directory/'config'
         stage.mkdir()
         _copy_includes(originals, config.parent, stage)
@@ -261,7 +262,8 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
             after = value.encode()
             if before == after:
                 continue
-            migrated = name == MODEL_START_CFG and previous_start == before and trial_active
+            migrated = (trial_active and name in (MODEL_START_CFG, panel_config.POWER_LED)
+                        and originals.get(path) == before)
             if before is not None and name != DISPLAY_CFG and not migrated and (not trial_active or path != main):
                 raise ValueError('Existing trial config differs: '+str(path))
             updates[path] = (before, after)
@@ -311,6 +313,11 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         if not restore:
             status = base.api('/printer/objects/query?' + '&'.join(PANEL_STATUS_FIELDS))['status']
             require_panel_status(status)
+            if power_led_probe is not None:
+                status = base.api('/printer/objects/query?configfile=settings')['status']
+                probe_active = panel_config.LED_PROBE in status['configfile']['settings']
+                if probe_active != (power_led_probe == 'on'):
+                    raise ValueError('Ready Klipper did not load the requested Power LED probe state')
             help_data = base.api('/printer/gcode/help')
             commands = help_data.get('help', help_data)
             if not {'PRINT_START', 'PRINT_END', 'INVENTURE_MODEL_FEED_STATUS',
@@ -350,6 +357,8 @@ if __name__ == '__main__':
     profile = parser.add_mutually_exclusive_group()
     profile.add_argument('--restore', action='store_true')
     profile.add_argument('--temperatures', action='store_true', help='Enable the Host and MCU temperature includes')
+    profile.add_argument('--power-led-probe', choices=('on', 'off'),
+                         help='Apply or remove the OEM PG13 HIGH check for the V9 Power button')
     profile.add_argument('--cleanup', action='store_true',
                          help='Repair Moonraker docs and archive obsolete installed R30 runtimes')
     fluidd_source = parser.add_mutually_exclusive_group()
@@ -375,4 +384,4 @@ if __name__ == '__main__':
             stack.enter_context(base.bootstrap.procedure_profile('operator-home-r24'))
             stack.enter_context(base.bootstrap.xy_step_timers('r30'))
             install(args.apply, args.restore, args.fluidd_zip, args.fluidd_root, fluidd_github=args.fluidd_github,
-                    temperatures=args.temperatures, nozzle_pid=args.nozzle_pid)
+                    temperatures=args.temperatures, nozzle_pid=args.nozzle_pid, power_led_probe=args.power_led_probe)

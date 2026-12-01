@@ -1,6 +1,7 @@
 """Migrate and audit the installed R30 Klipper include tree."""
 from collections import Counter, defaultdict
 from glob import glob
+from hashlib import sha256
 from pathlib import Path
 
 from inventure_config_layout import HEADER, OPTION, active_klipper, blocks
@@ -12,10 +13,16 @@ BASE = 'inventure_base.cfg'
 MODEL_BASE = 'inventure_model_base.cfg'
 DISPLAY = 'inventure_display.cfg'
 OLED = 'inventure_oled.cfg'
+POWER_LED = 'inventure_power_led.cfg'
+LED_OUTPUT = 'output_pin inventure_power_led'
+LED_PROBE = 'static_digital_output inventure_power_led_probe'
+LED_PROBE_CONFIG = '\n[' + LED_PROBE + ']\npins: PG13\n'
+# Stock macro shipped in a727dc5 through 1256efc. Preserve edited macros.
+LEGACY_LED_MACRO_SHA = '74c8eb8a8813dcc3e1d98338deb396e1029a69b49fe6fcb896a21f4fe2969355'
 ROLES = {
     OLED: 'inventure_oled',
     'inventure_chamber_rgb.cfg': 'inventure_lighting',
-    'inventure_power_led.cfg': 'gcode_macro INVENTURE_POWER_LED',
+    POWER_LED: 'gcode_macro INVENTURE_POWER_LED',
     'inventure_panel_buttons.cfg': 'inventure_panel_buttons',
 }
 
@@ -74,6 +81,33 @@ def migrate(main, files, originals):
         files[name] = (HERE / name).read_text()
 
 
+def update_power_led(main, files, originals, probe):
+    previous = originals.get(main.with_name(POWER_LED))
+    if POWER_LED not in files and previous is None:
+        raise ValueError('Missing active ' + POWER_LED)
+    body = files[POWER_LED] if POWER_LED in files else previous.decode('utf-8')
+    sections = {name: (start, end, section) for name, start, end, section in blocks(body)}
+    macro = ROLES[POWER_LED]
+    if macro in sections:
+        start, end, section = sections[macro]
+        old = section.rstrip()
+        if sha256(old.encode()).hexdigest() == LEGACY_LED_MACRO_SHA:
+            template = (HERE / POWER_LED).read_text()
+            new = next(text for name, _, _, text in blocks(template) if name == macro)
+            body = body[:start] + new.rstrip() + section[len(old):] + body[end:]
+    if probe == 'on':
+        if LED_OUTPUT in sections:
+            raise ValueError('A Power button LED output is already configured')
+        if LED_PROBE not in sections:
+            body = body.rstrip() + '\n' + LED_PROBE_CONFIG
+    elif probe == 'off' and LED_PROBE in sections:
+        if LED_PROBE_CONFIG not in body:
+            raise ValueError('Remove the edited PG13 probe section from ' + POWER_LED)
+        body = body.replace(LED_PROBE_CONFIG, '', 1)
+    if body.encode() != previous:
+        files[POWER_LED] = body
+
+
 def audit(module, main):
     parsed, paths = active_klipper(module, main, {})
     counts = Counter(paths)
@@ -98,9 +132,13 @@ def audit(module, main):
     if (counts[main.with_name(PANEL)] != 1 or PANEL not in tree[main.name]
             or not set(ROLES) <= set(tree[PANEL]) or DISPLAY not in tree[OLED]):
         raise ValueError('The R30 root must include each panel role through '+PANEL)
-    if (parsed.has_section('output_pin inventure_power_led')
-            and sections['output_pin inventure_power_led'] != ['inventure_power_led.cfg']):
+    led_output = parsed.has_section(LED_OUTPUT)
+    if led_output and sections[LED_OUTPUT] != [POWER_LED]:
         raise ValueError('Place the Power button LED output in inventure_power_led.cfg')
+    led_probe = parsed.has_section(LED_PROBE)
+    if led_probe and (led_output or sections[LED_PROBE] != [POWER_LED]
+                      or parsed.get(LED_PROBE, 'pins', fallback='').strip() != 'PG13'):
+        raise ValueError('The V9 Power LED probe requires exclusive PG13 HIGH in ' + POWER_LED)
 
     saved = [line[5:-1] for line in main.read_text().splitlines()
              if line.startswith('#*# [') and line.endswith(']')]
@@ -112,5 +150,5 @@ def audit(module, main):
                                   for (section, option), owners in sorted(options.items())
                                   if len(owners) > 1],
                 panel_section_owners={section: filename for filename, section in panel_roles.items()},
-                power_led_output_configured=parsed.has_section('output_pin inventure_power_led'),
+                power_led_output_configured=led_output, power_led_probe_pin='PG13' if led_probe else None,
                 saved_sections=saved)

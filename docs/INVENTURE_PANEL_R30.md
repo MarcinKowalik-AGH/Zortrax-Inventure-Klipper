@@ -30,7 +30,13 @@ Aktywny `inventure_model_trial.cfg` dołącza `inventure_panel.cfg`. W **Klipper
 | `inventure_power_led.cfg` | Niebieska dioda symbolu Power. **Power button LED** udostępnia On i Off po skonfigurowaniu potwierdzonego wyjścia. |
 | `inventure_panel_buttons.cfg` | **Panel buttons** obejmuje Up, Down, OK i Power oraz czasy przytrzymania i powtarzania. |
 
-`INVENTURE_POWER_LED ACTION=STATUS` odczytuje diodę przycisku, a `INVENTURE_PANEL_BUTTONS_STATUS` raportuje ostatnią świeżą próbkę czterech przycisków. Te polecenia odczytują stan także przy wygaszonym OLED. Wyjście diody ma własną, opcjonalną sekcję `[output_pin inventure_power_led]` w jej pliku. Z potwierdzonym pinem `value: 1` ustawia światło przy starcie, a `shutdown_value: 0` je gasi po wyłączeniu wyjść Klippera. W R30 polecenie statusu domyślnie zwraca `Awaiting verified pin`.
+`INVENTURE_POWER_LED ACTION=STATUS` pokazuje stan konfiguracji i żądany stan wyjścia. `INVENTURE_PANEL_BUTTONS_STATUS` raportuje ostatnią świeżą próbkę czterech przycisków. Oba polecenia działają przy wygaszonym OLED. Po potwierdzeniu połączenia i polaryzacji LED można użyć `[output_pin inventure_power_led]` w pliku diody. `value: 1` wtedy żąda jej włączenia po starcie, a `shutdown_value: 0` wyłączenia przy błędzie MCU.
+
+### Próba PG13 na płycie V9
+
+Aplikacja fabryczna r0323 (`SHA-256 9b980ba04531fac4425b77a23969076d24d8f25629fc2a501ac05d262c142268`) konfiguruje PG13 jako wyjście push-pull w `0x08012AC4`. Funkcja `0x08012AFC` zapisuje maskę `0x2000` do dolnej połowy `GPIOG_BSRR` (`0x40021818`), co ustawia stan wysoki. Wołają ją start (`0x08018DE0`) i ścieżka wybudzania (`0x08018D0E`). Weryfikacji na płycie wymaga połączenie PG13 z diodą przycisku.
+
+Na postoju z wyłączonymi celami grzania uruchom `python3 trial/install.py --apply --power-led-probe on`. Po **Ready** sprawdź, czy symbol Power świeci. `INVENTURE_POWER_LED ACTION=STATUS` i **Settings → Power button LED** pokażą tryb próby. Natywne `[static_digital_output]` ustawia wyłącznie fabryczny stan HIGH podczas konfiguracji MCU. Powrót do zwykłego ustawienia zapewnia `python3 trial/install.py --apply --power-led-probe off`. Zmiana konfiguracji pinu powoduje automatyczne ponowne skonfigurowanie STM32. Oba tryby korzystają z obecnego IVB R30.
 
 ## Przedni przycisk Power
 

@@ -12,6 +12,7 @@ from extras.inventure_lighting import LightingSettings, RGB_STATE
 from extras.inventure_menu_core import SettingsStore
 from extras.inventure_power import HOLD_TIME
 
+PROBE = 'static_digital_output inventure_power_led_probe'
 
 def exercise_power(replay, calls, tick):
     oled, board, menu = replay.oled, replay.board, replay.menu
@@ -167,10 +168,21 @@ def exercise_panel_roles(replay):
     replay.press('Power button LED')
     assert menu.view.title == 'Power button LED'
     if lookup('output_pin inventure_power_led', None) is None:
-        assert menu.view.data['reason'] == 'Awaiting verified V9 pin'
+        probe = lookup(PROBE, None) is not None
+        expected = 'PG13 HIGH probe active' if probe else 'PG13 probe available'
+        assert menu.view.data['reason'] == expected
+        setup = lookup('mcu')._config_helper._config_cmds
+        pg13 = [cmd for cmd in setup if 'pin=PG13 ' in cmd]
+        assert pg13 == (['set_digital_out pin=PG13 value=1'] if probe else [])
         replay.run('INVENTURE_POWER_LED')
-        assert replay.messages[-1].endswith('Awaiting verified pin')
-        replay.reject('INVENTURE_POWER_LED ACTION=ON', 'Configure the verified output')
+        expected = 'Probe active: PG13 HIGH. Observe the button' if probe else 'Use --power-led-probe on'
+        assert replay.messages[-1].endswith(expected)
+        replay.run('INVENTURE_POWER_LED ACTION=ON')
+        assert replay.messages[-1].endswith(expected)
+        replay.run('INVENTURE_POWER_LED ACTION=OFF')
+        assert replay.messages[-1].endswith('--power-led-probe off' if probe else expected)
+        assert [cmd for cmd in setup if 'pin=PG13 ' in cmd] == pg13
+        print('PASS Power LED Fluidd and OLED status and PG13 setup:', 'HIGH probe' if probe else 'unassigned')
     replay.press('Back')
     print('PASS separate OLED, chamber RGB and front panel key owners and shared Settings entries')
 
@@ -432,8 +444,9 @@ if __name__ == '__main__':
             copytree(config.parent, model)
             led_config = model/config.name
             # PG13 here is a simulated output, never written to the printer.
-            with (model/'inventure_power_led.cfg').open('a') as output:
-                output.write('\n[output_pin inventure_power_led]\npin: PG13\nvalue: 1\nshutdown_value: 0\n')
+            led_include = model/'inventure_power_led.cfg'
+            body = led_include.read_text().replace('\n[' + PROBE + ']\npins: PG13\n', '')
+            led_include.write_text(body + '\n[output_pin inventure_power_led]\npin: PG13\nvalue: 1\nshutdown_value: 0\n')
         replay = SpoolReplay(path/'led_sources.json', led_config)
         try:
             exercise_led_output(replay)

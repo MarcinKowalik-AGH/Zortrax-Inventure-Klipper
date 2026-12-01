@@ -94,14 +94,16 @@
      'pause':'inventure_cycle','resume':'inventure_cycle','cancel_yes':'inventure_cycle',
 --- a/klippy/extras/inventure_menu_service.py
 +++ b/klippy/extras/inventure_menu_service.py
-@@ -635,6 +635,21 @@
+@@ -635,6 +635,23 @@
              return self._info('Fan test active','End the fan-test session before starting another menu operation')
          if action in ('go_status','back','cancel_no','question_no'):self.view=None;return
          if action=='question_yes':return self._info('Confirmation','No bound question is active; open the intended operation')
 +        if action == 'power_led':
 +            led = self._status('output_pin inventure_power_led')
 +            if not led:
-+                return self._info('Power button LED', 'Awaiting verified V9 pin')
++                probe = self._obj('static_digital_output inventure_power_led_probe')
++                reason = 'PG13 HIGH probe active' if probe is not None else 'PG13 probe available'
++                return self._info('Power button LED', reason)
 +            return self._set_view('choice', 'Power button LED', [('Back', ('close', {})),
 +                ('State: ' + ('On' if led['value'] else 'Off'), None),
 +                ('On', ('power_led', {'action': 'ON'})), ('Off', ('power_led', {'action': 'OFF'}))])
@@ -116,7 +118,7 @@
          if action == 'light':
              cap = self.capability(action)
              if not cap['available']:
-@@ -1302,6 +1317,9 @@
+@@ -1302,6 +1319,9 @@
          if verb == 'set_light':
              self._call(self.board, 'cmd_rgb', MASK=args['mask'])
              return self._info('Light', 'White' if args['mask'] else 'Off')
