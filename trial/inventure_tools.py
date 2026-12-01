@@ -5,6 +5,7 @@ import logging
 from pathlib import Path
 from hashlib import sha256
 from .inventure_factory_core import FactoryProgram, delta32, parameters
+from .inventure_manual_extrusion import ManualExtrusion, PRINT_DISTANCE
 from .inventure_print_pause import PrintPause
 from .inventure_print_start import PrintStart
 from .inventure_tools_core import LOGICAL_EXTRUDERS, e_inverted
@@ -61,9 +62,15 @@ class ModelTools:
         self.tools = [obj(name) for name in LOGICAL_EXTRUDERS]
         self.print_start.connect()
         self.print_pause = PrintPause(self)
+        self.manual_extrusion = ManualExtrusion(self)
         for tool, ex in enumerate(self.tools):
             original = ex.check_move
             def guarded(move, idx, original=original, tool=tool):
+                if self.manual_extrusion.owns_move(tool, move):
+                    return original(move, idx)
+                if ((not any(move.axes_d[:2]) or move.axes_r[idx] < 0.)
+                        and abs(move.axes_d[idx]) > PRINT_DISTANCE):
+                    raise self.printer.command_error('R30 print extrusion or retract exceeds 5 mm')
                 self.require_binding()
                 if self.print_pause.owns_extrusion(tool):
                     original(move, idx)

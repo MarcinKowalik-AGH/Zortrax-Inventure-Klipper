@@ -96,6 +96,10 @@ Fluidd domyślnie tworzy przyciski `T0` i `T1` z poleceń zmiany dyszy. W wersji
 
 Przy bezczynnej drukarce po zakończeniu automatycznej sekwencji kasetowej użyj **Finish / heaters off** w Fluidd albo na OLED. Dostępne są też porcje **Feed 5 mm** i **Retract 5 mm**. Podczas ruchu wydruku przyciski serwisowe są blokowane. Po anulowaniu potwierdzenie z poprzedniego okna traci ważność.
 
+Po poprawnym załadunku przy bezczynnej drukarce **Tool** pokazuje ostatnią fizycznie wybraną dyszę. W **Extrude Length** możesz wpisać od 0,1 do 100 mm. **Extrude** i **Retract** używają tej dyszy po osiągnięciu jej skonfigurowanego `min_extrude_temp`. Jeśli po załadunku dysza ostygła, podgrzej odpowiednio **Extruder 0** lub **Extruder 1** w Fluidd. Sterownik sprawdza aktualny odczyt temperatury i obecność filamentu przed kolejnymi krótkimi odcinkami E. Dla kasety podawanie używa istniejącego trybu na żądanie, a cofanie trybu cofania kasety.
+
+Jeśli filament był załadowany przed restartem, wybierz dyszę przed rozgrzaniem, np. `INVENTURE_PROCEDURE ACTION=SELECT TOOL=T1 SPEED_PROFILE=OEM`. Mechaniczny wybór ustawia również dyszę dla ręcznego ruchu w Fluidd. Pole **Extrude Length** korzysta z konfiguracji Klippera, więc wystarcza aktualizacja hosta przez `python3 trial/install.py --apply`.
+
 Po pobraniu aktualnego commita gałęzi R30 uruchom na Orange Pi `python3 trial/install.py --apply --fluidd-github`. Instalator pobierze przypięte archiwa karty Tool z GitHuba i sprawdzi ich SHA-256 przed aktywacją. Aktualizuj przy bezczynnej drukarce i wyłączonym grzaniu. Gdy na hoście jest kilka witryn Fluidd, podaj właściwy katalog przez `--fluidd-root`. Po komunikacie **Ready** odśwież Fluidd. Aktualizacja korzysta z MCU R30 zgodnego z PANEL2. [Build Fluidd](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/tree/b51d914967c2a99318ac7037c808dabef8092094)
 
 ## Opuszczenie stołu po restarcie lub po błędzie wydruku

@@ -39,6 +39,9 @@ def check_config(printer):
     assert tools.home.board is tools.board and tools.shared.motion_queue is None
     assert len(set(ex.heater for ex in tools.tools)) == 2
     assert abs(1./tools.shared.stepper.get_step_dist()-960.) < 1e-6
+    settings = printer.lookup_object('configfile').get_status(0.)['settings']
+    for extruder in tools.tools:
+        assert extruder.max_e_dist == settings[extruder.get_name()]['max_extrude_only_distance'] == 100.
     print('PASS: two native heaters, three cooling mappings, shared E, R30 Home owner')
 
     lookup = printer.lookup_object

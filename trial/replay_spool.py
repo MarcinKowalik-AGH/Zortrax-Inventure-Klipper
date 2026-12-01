@@ -2,6 +2,7 @@
 from itertools import product
 import json
 from pathlib import Path
+from types import SimpleNamespace
 import sys
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -476,6 +477,132 @@ class SpoolReplay:
         self.result('Done', 0)
         print('PASS direct cassette macro saves the source and displays its own result after a late refresh')
 
+    def verify_fluidd_jog(self):
+        from extras.inventure_tools_core import LOGICAL_EXTRUDERS, e_inverted
+        from toolhead import Move
+
+        tools = self.printer.lookup_object('inventure_tools')
+        tools.connect()
+        head, monitor = tools.head, tools.jam.monitor
+        head.flush_step_generation = head.wait_moves = lambda: None
+        self.board._fresh_board_status = self.refresh
+        moves, feeder = [], []
+        transport = dict(tool=None, mode=0, fault=0, clock=0)
+
+        def mode(args):
+            tool, operation, _ = args
+            assert tool == transport['tool']
+            transport['mode'] = operation
+            feeder.append(operation)
+
+        def query(args):
+            index = transport['tool']
+            transport['clock'] += 1000
+            monitor._deliver(dict(channel=index, clock=transport['clock'], live=1, a=1, b=1, pulses=0, starts=0,
+                                  mode=transport['mode'], running=0, direction=0, retry=0,
+                                  fault=transport['fault'], budget=96000, forward=0, reverse=0,
+                                  last_pulse_clock=0, assist=0, locks=0), self.now, self.now)
+
+        for key, handler in (('select', lambda args: transport.update(tool=args[0])),
+                             ('mode', mode), ('profile', lambda _: None), ('lease', lambda _: None),
+                             ('query', query)):
+            monitor.commands[key] = SimpleNamespace(send=handler, send_wait_ack=handler)
+        monitor.clock_hz = 120000000.
+
+        def move(position, speed):
+            move = Move(head, head.get_position(), position, speed)
+            extruder = head.get_extruder()
+            assert not any(move.axes_d[:3])
+            assert tools.shared.motion_queue == extruder.get_name()
+            tool = LOGICAL_EXTRUDERS.index(extruder.get_name())
+            assert tools.shared.stepper.get_dir_inverted()[0] == e_inverted(tool)
+            extruder.check_move(move, 3)
+            assert 0 < speed <= min(10., extruder.max_e_velocity)
+            moves.append((tool, move.axes_d[3]))
+            head.commanded_pos[:] = position
+            extruder.last_position = position[3]
+
+        head.move = move
+
+        def jog(length):
+            return ('SAVE_GCODE_STATE NAME=_ui_retract\nM83\nG1 E%g F300\n'
+                    'RESTORE_GCODE_STATE NAME=_ui_retract' % length)
+
+        self.reject(jog(1), 'Finish loading filament')
+        for tool, source in product((0, 1), ('CASSETTE', 'EXTERNAL')):
+            name = 'T%d' % tool
+            feeder.clear()
+            self.device.a = 1
+            if source == 'CASSETTE':
+                self.run('INVENTURE_LOAD TOOL=%s TEMP=210' % name)
+                for _ in range(2000):
+                    self.tick()
+                    context = self.board.load_test_context
+                    if context and context['factory'].get('material_prompt') is not None:
+                        break
+                else:
+                    raise AssertionError('No cassette waste-bin prompt')
+                self.run(self.button('Finish / heaters off'))
+            else:
+                self.run('INVENTURE_LOAD_SPOOL TOOL=%s TEMP=210' % name)
+                self.until('FLOW')
+                self.run(self.button('Filament is flowing'))
+                self.until('FINISH')
+                self.run(self.button('Material removed'))
+            self.until(None)
+            assert tools.manual_extrusion.selection == (tool, source)
+            assert head.get_extruder() is tools.tools[tool]
+            config = self.printer.lookup_object('configfile').get_status(self.now)['settings']
+            assert config[LOGICAL_EXTRUDERS[tool]]['max_extrude_only_distance'] == 100
+            heater = tools.tools[tool].heater
+            heater.can_extrude = True
+            reading = [heater.min_extrude_temp - 1.]
+            heater.get_temp = lambda _: (reading[0], 0.)
+            assert not tools.tools[tool].get_status(self.now)['can_extrude']
+            self.reject(jog(1), 'Heat the selected nozzle')
+            reading[0] = 210.
+            self.refresh()
+            assert tools.tools[tool].get_status(self.now)['can_extrude']
+            self.run('ACTIVATE_EXTRUDER EXTRUDER='+LOGICAL_EXTRUDERS[1-tool])
+            self.reject(jog(1), 'Choose the nozzle identified by the last load')
+            self.run('ACTIVATE_EXTRUDER EXTRUDER='+LOGICAL_EXTRUDERS[tool])
+            self.reject(jog(100.01), '0.1 to 100 mm')
+            self.enabled = 1
+            self.doors = 1
+            self.reject(jog(1), 'Close the front door and top cover')
+            self.enabled = self.doors = 0
+            self.board.status['armed'] = 1
+            for distance in (100., -100.):
+                moves.clear()
+                before_xyz = head.get_position()[:3]
+                self.run(jog(distance))
+                assert moves and {nozzle for nozzle, _ in moves} == {tool}
+                assert abs(sum(mm for _, mm in moves)-distance) < 1e-8
+                assert head.get_position()[:3] == before_xyz and tools.shared.motion_queue is None
+                assert monitor.owned_tool is None
+            if source == 'CASSETTE':
+                assert feeder == [1, 0, 4, 0]
+                moves.clear()
+                before_feed = len(feeder)
+                def cool_after_first_move():
+                    if moves:
+                        reading[0] = heater.min_extrude_temp - 1.
+                with patch.object(head, 'wait_moves', cool_after_first_move):
+                    self.reject(jog(100), 'Heat the selected nozzle')
+                assert moves == [(tool, 10.)]
+                assert feeder[before_feed:] == [1, 0]
+                assert monitor.owned_tool is None and tools.shared.motion_queue is None
+            self.run('INVENTURE_STOP')
+            assert tools.manual_extrusion.selection is None
+            self.reject(jog(1), 'Finish loading filament')
+        self.run('INVENTURE_PROCEDURE ACTION=SELECT TOOL=T1 SPEED_PROFILE=OEM')
+        self.until(None)
+        assert tools.manual_extrusion.selection == (1, 'EXTERNAL')
+        assert head.get_extruder() is tools.tools[1]
+        self.printer.send_event('inventure:before_home')
+        assert head.get_extruder() is tools.tools[0] and tools.shared.motion_queue is None
+        print('PASS Fluidd Extrude/Retract 100 mm on T0/T1 cassette and spool, nozzle, cold and door guards')
+
     def verify_menu_telemetry(self):
         self.board.temperatures[0] = 25.
         self.run('INVENTURE_LOAD_TEST ACTION=HEAT TOOL=T0 TARGET=210')
@@ -510,6 +637,7 @@ if __name__ == '__main__':
             replay.verify_cassette_refusal()
             replay.verify_direct_cassette()
             replay.verify_menu_telemetry()
+            replay.verify_fluidd_jog()
         finally:
             executor = replay.printer.lookup_object('aio_executor', None)
             if executor is not None:

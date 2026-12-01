@@ -13,6 +13,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 DISPLAY_CFG = 'inventure_display.cfg'
+MODEL_START_CFG = 'inventure_model_start.cfg'
 TEMPERATURE_CONFIGS = {
     'inventure_host_temperature.cfg': 'temperature_sensor Host',
     'inventure_mcu_temperature.cfg': 'inventure_mcu_temperature',
@@ -37,7 +38,7 @@ def before_save_block(text, fragment):
 
 def trial_config_files(main_name, body):
     files = {}
-    for name in ('inventure_model_start.cfg', 'inventure_spool_load.cfg', 'inventure_platform_keys.cfg'):
+    for name in (MODEL_START_CFG, 'inventure_spool_load.cfg', 'inventure_platform_keys.cfg'):
         include = '[include %s]' % name
         if include not in body:
             body = before_save_block(body, include)
@@ -187,16 +188,17 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         target = directory/'model-runtime'
         shutil.copytree(base_host, target, symlinks=True)
         for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_print_pause.py', 'inventure_spool_load.py',
-                       'inventure_lighting.py', 'inventure_platform.py', 'inventure_mcu_temperature.py'):
+                       'inventure_lighting.py', 'inventure_platform.py', 'inventure_mcu_temperature.py',
+                       'inventure_manual_extrusion.py'):
             shutil.copyfile(HERE/module, target/'klippy/extras'/module)
         for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
                       'panel-controls.patch', 'print-pause.patch', 'runout-sd.patch',
                       'platform-down.patch', 'platform-keys.patch', 'platform-continuous.patch',
-                      'material-menu.patch'):
+                      'material-menu.patch', 'manual-extrusion.patch'):
             subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                            cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')
-        from inventure_bootstrap_config import _read_tree, _copy_includes
+        from inventure_bootstrap_config import _read_tree, _copy_includes, _set_scalar
         config_module = base.updater.klipper_config_module(base_host)
         parsed, originals = _read_tree(config_module, config)
         mcu_temperature = temperatures or parsed.has_section('inventure_mcu_temperature')
@@ -208,20 +210,29 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         display = stock_display_update(config, originals)
         if display is not None:
             cfg[DISPLAY_CFG] = display
+        previous_start = originals.get(config.with_name(MODEL_START_CFG))
+        if previous_start is not None:
+            cfg[MODEL_START_CFG] = previous_start.decode()
+        stage = directory/'config'
+        stage.mkdir()
+        _copy_includes(originals, config.parent, stage)
+        for name,value in cfg.items():
+            (stage/name).write_text(value)
+        if previous_start is not None:
+            start_profile = stage/MODEL_START_CFG
+            for extruder in ('extruder', 'extruder1'):
+                _set_scalar(config_module, start_profile, extruder, 'max_extrude_only_distance', 100)
+            cfg[MODEL_START_CFG] = start_profile.read_text()
         for name, value in cfg.items():
             path = config.with_name(name)
             before = base.regular_bytes(path)
             after = value.encode()
             if before == after:
                 continue
-            if before is not None and name != DISPLAY_CFG and (not trial_active or path != main):
+            migrated = name == MODEL_START_CFG and previous_start == before and trial_active
+            if before is not None and name != DISPLAY_CFG and not migrated and (not trial_active or path != main):
                 raise ValueError('Existing trial config differs: '+str(path))
             updates[path] = (before, after)
-        stage = directory/'config'
-        stage.mkdir()
-        _copy_includes(originals, config.parent, stage)
-        for name,value in cfg.items():
-            (stage/name).write_text(value)
         if temperatures:
             staged, _ = _read_tree(config_module, stage/main.name)
             if (not staged.has_section('inventure_mcu_temperature')

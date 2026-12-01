@@ -1,0 +1,99 @@
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -2124,6 +2124,8 @@
+     def _motion_query_locked(self, action=0, counts=(0,0,0,0), rate=400, pulse=10,
+                       max_ms=30000, stop_mask=0, stop_value=0, hold_ms=0, owner=None,
+                       timer_tool=None):
++        if action == 1 and owner is None and any(counts[:2]):
++            self.printer.send_event('inventure:factory_start')
+         directions=sum(1<<i for i,n in enumerate(counts) if n>0)
+         token=self._control_next_token() if action==1 else 0
+         args=[action,directions,*[abs(n) for n in counts],
+@@ -3825,6 +3827,7 @@
+         elif nozzle_test:self.cmd_load_test(HeatCommand(),nozzle_test=True)
+         else:self.cmd_load_test(HeatCommand())
+         context=self.load_test_context;now=self.reactor.monotonic()
++        self.printer.send_event('inventure:factory_start')
+         context['factory_preparing']=True;context['deadline']=now+timeout
+         context['factory']=dict(parameters=p,program=program,action=None,move=None,
+             resume=None,phase='HOME',history=[],position=[0.,0.,0.],reference_valid=False,
+@@ -4761,6 +4764,11 @@
+             self._load_test_cancel('factory_load_completed' if f['operation']=='AUTO'
+                 else 'factory_procedure_completed',phase='done')
+             if not any(key in f for key in ('xy_budget','pad_budget','platform_level_run','native_homing','spool_run')):self._control_abort()
++            if (self.load_test_context is None and f['selection_commanded']
++                    and action.get('success') is True
++                    and (f['operation'], action.get('terminal')) in (
++                        ('AUTO', 'L1'), ('AUTO', 'L4'), ('SPOOL_LOAD', 'SPOOL_LOAD'), ('SELECT', 'SELECT'))):
++                self.printer.send_event('inventure:factory_selected', context['tool'])
+             return None
+         raise ValueError('Unknown factory action '+kind)
+
+--- a/klippy/extras/inventure_native_z.py
++++ b/klippy/extras/inventure_native_z.py
+@@ -739,6 +739,8 @@
+             if hot:
+                 if not operator and axes == 'Z' and not all(axis in status for axis in 'xy'):
+                     raise FactoryError('Home both X and Y first or use INVENTURE_HOME_ALL')
++                if not review:
++                    self.printer.send_event('inventure:before_home')
+                 z_command = self._z_macro_command(options)
+                 heater, target = self._validate_z_macro(z_command, require_ack=not review)
+                 if (operator and int(self.board.mcu.get_constants().get(
+--- a/klippy/extras/inventure_operator_home.py
++++ b/klippy/extras/inventure_operator_home.py
+@@ -285,6 +285,7 @@
+                 require_idle(self.board)
+                 select_native_control(self.board,native_control_state(self.board))
+             self._require_native()
++            self.printer.send_event('inventure:before_home')
+             self._operator_clearance(clearance)
+             for axis in 'YX':
+                 if axis in axes:
+--- a/klippy/extras/inventure_jam_monitor.py
++++ b/klippy/extras/inventure_jam_monitor.py
+@@ -130,6 +130,9 @@
+         tools = self._obj('inventure_tools')
+         if not getattr(tools, 'enabled', False) or tools.running:
+             return None
++        manual = getattr(tools, 'manual_extrusion', None)
++        if manual is not None and manual.owner is not None:
++            return manual.transport_tool()
+         try:
+             tools.require_binding()
+         except self.printer.command_error:
+@@ -253,7 +256,7 @@
+         self.allowances[idx] = sampled
+         return sampled, prev
+
+-    def _start(self, tool, recover):
++    def _start(self, tool, recover, *, manual=False):
+         self._ensure_native(tool)
+         idx = _index(tool)
+         legacy = self._p13()
+@@ -301,7 +304,9 @@
+             self.lease_error = None
+             # The feeder is stopped here. Capture C before either print AUTO
+             # or a manual repair can start its first portion.
+-            self._print_sample(tool, self.sample(tool), before_auto=True)
++            first = self.sample(tool)
++            if not manual:
++                self._print_sample(tool, first, before_auto=True)
+         except Exception:
+             if epoch == self.epoch:
+                 self.stop_recovery()
+@@ -358,6 +363,14 @@
+         self.stop_recovery()
+         self.print_tool = self.lease_error = None
+         self.latched = False
++
++    def begin_manual_jog(self, tool):
++        from .inventure_fluidd import require_idle
++        require_idle(self.board)
++        tools = self._obj('inventure_tools')
++        if tools.manual_extrusion.transport_tool() != tool or self.owned_tool is not None:
++            raise ValueError('The manual jog does not own the native cassette tool')
++        self._start(tool, True, manual=True)
+
+     def begin_recovery(self, tool):
+         sd = self._obj('virtual_sdcard')
