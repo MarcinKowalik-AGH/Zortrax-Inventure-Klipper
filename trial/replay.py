@@ -1,11 +1,12 @@
 """Dispatch the coupon in R30 Klippy with modeled Home/IO. No hardware connection."""
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-import sys
+from validate import read_config
 runtime, config = map(Path, sys.argv[1:3])
 sys.path.insert(0,str(runtime/'klippy'))
-import klippy, reactor
+import reactor
 from toolhead import Move
 from extras.inventure_print_start import prepare_file
 
@@ -92,9 +93,7 @@ class CassetteIO:
 def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=(), paused=None,
            filename='model.gcode', rejected=None):
     loop = reactor.Reactor()
-    printer = klippy.Printer(loop,None,dict(config_file=str(config),debuginput=True,start_reason='startup',
-                                            software_version='offline-model-replay'))
-    printer._read_config()
+    printer = read_config(loop, config, 'offline-model-replay')
     t = printer.lookup_object('inventure_tools')
     t.connect()
     head, kin, gm, gc = t.head, t.head.get_kinematics(), t.gm, t.gcode

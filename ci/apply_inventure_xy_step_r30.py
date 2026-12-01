@@ -7,7 +7,7 @@ from apply_inventure_xy_step_r29 import RELEASE as PREVIOUS, overlay as parent_o
 RELEASE = 'RC8-CONTROL-R7-HOME-R30-XY-STEP-224'
 
 
-def overlay(destination, *, native_z_uart=False, panel_controls=False):
+def overlay(destination, *, native_z_uart=False, panel_controls=False, mcu_temperature=False):
     source = parent_overlay(destination)
     for path in source.iterdir():
         if path.suffix in ('.c', '.inc', '.h', '.py'):
@@ -104,7 +104,36 @@ _Static_assert(INVENTURE_XY_SETUP <= INVENTURE_XY_MIN_PERIOD - INVENTURE_XY_FAST
         install_native_z_uart(source)
     if panel_controls:
         install_panel_controls(source)
+    if mcu_temperature:
+        script.write_text(replace(
+            script.read_text(), '    base.apply_rc7(root, original, expected)\n',
+            '    base.apply_rc7(root, original, expected)\n'
+            f'    sys.path.insert(0, {str(ROOT/"ci")!r})\n'
+            '    from apply_inventure_xy_step_r30 import patch_temperature_adc\n'
+            '    patch_temperature_adc(root)\n'))
+        script.write_text(replace(
+            script.read_text(), "    provenance['version'] = MCU_RELEASE\n",
+            "    provenance['version'] = MCU_RELEASE\n"
+            "    provenance['patched_sha256']['src/stm32/adc.c'] = "
+            "base.sha((root/'src/stm32/adc.c').read_bytes())\n"))
     return source
+
+
+def patch_temperature_adc(root):
+    adc = root/'src/stm32/adc.c'
+    text = replace(adc.read_text(), '''    if (pin == ADC_TEMPERATURE_PIN) {
+#if CONFIG_MACH_STM32F401''', '''    if (pin == ADC_TEMPERATURE_PIN) {
+#if CONFIG_MACH_STM32F207
+        // ADC1_IN16 needs >= 10 us of acquisition (DS6329, Table 69).
+        // 480 cycles at 30 MHz give 16 us. Preserve the other ADC channels.
+        adc->SMPR1 |= ADC_SMPR1_SMP16;
+        ADC123_COMMON->CCR |= ADC_CCR_TSVREFE;
+#elif CONFIG_MACH_STM32F401''')
+    adc.write_text(text + '''
+#if CONFIG_MACH_STM32F207
+DECL_CONSTANT("INVENTURE_MCU_TEMPERATURE_ABI", 1);
+#endif
+''')
 
 
 def install_panel_controls(source):

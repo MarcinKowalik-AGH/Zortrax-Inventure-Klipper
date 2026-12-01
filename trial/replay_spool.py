@@ -5,11 +5,11 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from validate import read_config
 
 runtime, config = map(Path, sys.argv[1:])
 sys.path.insert(0, str(runtime/'klippy'))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tests'))
-import klippy
 import reactor
 from test_orange_pi_door_policy import policy
 from test_orange_pi_factory_host import FactoryDevice, support
@@ -18,11 +18,9 @@ from test_orange_pi_factory_host import FactoryDevice, support
 class SpoolReplay:
     def __init__(self, state_path):
         self.loop = reactor.Reactor()
+        self.printer = read_config(self.loop, config, 'offline-spool-replay')
         self.now = self.loop.monotonic()
         self.loop.monotonic = lambda: self.now
-        self.printer = klippy.Printer(self.loop, None, dict(config_file=str(config), debuginput=True,
-            start_reason='startup', software_version='offline-spool-replay'))
-        self.printer._read_config()
         self.board = board = self.printer.lookup_object('inventure_mcu')
         self.oled = self.printer.lookup_object('inventure_oled')
         self.menu = board.zortrax

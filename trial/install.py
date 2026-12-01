@@ -13,6 +13,10 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 DISPLAY_CFG = 'inventure_display.cfg'
+TEMPERATURE_CONFIGS = {
+    'inventure_host_temperature.cfg': 'temperature_sensor Host',
+    'inventure_mcu_temperature.cfg': 'inventure_mcu_temperature',
+}
 CUBE_HASHES = (
     '79ed7a05fade66212e87a0c6a52459120913564948647bc7a98f5a9f32503c7c',
     '3474dea87eddc43f917ebf44598f08cc29ae3de52d7fa82fd190690e5005564b',
@@ -39,6 +43,23 @@ def trial_config_files(main_name, body):
             body = before_save_block(body, include)
         files[name] = (HERE/name).read_text()
     return {main_name: body, **files}
+
+def temperature_config_files(main, parsed, originals, files, enable):
+    for name, section in TEMPERATURE_CONFIGS.items():
+        path = main.with_name(name)
+        if path not in originals:
+            existing = base.regular_bytes(path)
+            if existing is None:
+                files[name] = (HERE/name).read_text()
+            else:
+                originals[path] = existing
+        if enable and not parsed.has_section(section):
+            files[main.name] = before_save_block(files[main.name], '[include %s]' % name)
+
+def require_temperature_mcu(detected):
+    constants = detected['mcu_constants']
+    if constants.get('MCU') != 'stm32f207xx' or str(constants.get('INVENTURE_MCU_TEMPERATURE_ABI')) != '1':
+        raise ValueError('MCU temperature requires the R30-PANEL2 temperature firmware (INVENTURE_MCU_TEMPERATURE_ABI=1)')
 
 def config_files(config):
     heaters = (config.parent/'inventure_heaters.cfg').read_text()
@@ -115,7 +136,7 @@ def validate_offline(python, target, config, directory):
     print('Offline validation log '+str(log_path), flush=True)
 
 
-def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=False):
+def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=False, temperatures=False):
     live = base.discover()
     host, config = live['host'], live['config']
     base_host = Path.home()/'klipper-inventure-r38.6'
@@ -128,6 +149,8 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         raise ValueError('R30-Z-UART-R2 is required')
     if mcu['mcu_release'] != base.MCU_XY_STEP_R30_RELEASE:
         raise ValueError('Matched R30 MCU required')
+    if temperatures:
+        require_temperature_mcu(detected)
     if trial_active:
         check_trial_heaters()
         saved = base.regular_bytes(host.parent/'base-service.conf')
@@ -151,6 +174,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         web_source = base.fluidd_web.release_bundle(
             directory, fluidd_zip, tag=base.fluidd_web.R30_TOOL_TAG, asset=base.fluidd_web.R30_TOOL_ASSET)
     updates = {}
+    mcu_temperature = False
     if restore:
         if not trial_active:
             raise ValueError('The trial is not active')
@@ -163,7 +187,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         target = directory/'model-runtime'
         shutil.copytree(base_host, target, symlinks=True)
         for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_print_pause.py', 'inventure_spool_load.py',
-                       'inventure_lighting.py', 'inventure_platform.py'):
+                       'inventure_lighting.py', 'inventure_platform.py', 'inventure_mcu_temperature.py'):
             shutil.copyfile(HERE/module, target/'klippy/extras'/module)
         for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
                       'panel-controls.patch', 'print-pause.patch', 'runout-sd.patch',
@@ -173,9 +197,14 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
                            cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')
         from inventure_bootstrap_config import _read_tree, _copy_includes
-        _, originals = _read_tree(base.updater.klipper_config_module(base_host), config)
+        config_module = base.updater.klipper_config_module(base_host)
+        parsed, originals = _read_tree(config_module, config)
+        mcu_temperature = temperatures or parsed.has_section('inventure_mcu_temperature')
+        if mcu_temperature:
+            require_temperature_mcu(detected)
         cfg = (trial_config_files(main.name, originals[main].decode('utf-8'))
                if trial_active else config_files(config))
+        temperature_config_files(main, parsed, originals, cfg, temperatures)
         display = stock_display_update(config, originals)
         if display is not None:
             cfg[DISPLAY_CFG] = display
@@ -193,6 +222,11 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         _copy_includes(originals, config.parent, stage)
         for name,value in cfg.items():
             (stage/name).write_text(value)
+        if temperatures:
+            staged, _ = _read_tree(config_module, stage/main.name)
+            if (not staged.has_section('inventure_mcu_temperature')
+                    or staged.get('temperature_sensor Host', 'sensor_type', fallback=None) != 'temperature_host'):
+                raise ValueError('The staged temperature includes must supply the Host CPU sensor and the Inventure MCU sensor')
         pad = config.with_name('inventure_nozzle_pad.json')
         originals[pad] = base.regular_bytes(pad)
         if originals[pad] is None:
@@ -209,7 +243,10 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         return
     subprocess.run(['sudo','-v'],check=True)
     transaction = base.InstallTransaction(directory,updates,unit,False,web_root)
-    base.require_mcu(base.idle_mcu())
+    confirmed = base.idle_mcu()
+    base.require_mcu(confirmed)
+    if mcu_temperature:
+        require_temperature_mcu(confirmed)
     if base.discover()['pid'] != live['pid']:
         raise ValueError('Klipper restarted while staging')
     if not restore and any(base.regular_bytes(p) != data for p,data in originals.items()):
@@ -229,6 +266,8 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
                     'INVENTURE_UNLOAD_SPOOL', 'INVENTURE_TOOL_MATERIAL', 'INVENTURE_PAUSE_MATERIAL',
                     'INVENTURE_LED_BRIGHTNESS', 'INVENTURE_LIGHT_STATUS'} <= commands.keys():
                 raise ValueError('Ready host did not register the Inventure print, filament and lighting controls')
+            if mcu_temperature and 'INVENTURE_MCU_TEMPERATURE' not in commands:
+                raise ValueError('Ready host did not register INVENTURE_MCU_TEMPERATURE')
         if web_source is not None:
             transaction.web_previous = base.fluidd_web.activate(web_source, web_root, base.fluidd_web.R30_TOOL_TAG)
             if not base.fluidd_web.same_build(web_source, web_root):
@@ -250,7 +289,9 @@ def check_trial_heaters():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apply',action='store_true')
-    parser.add_argument('--restore',action='store_true')
+    profile = parser.add_mutually_exclusive_group()
+    profile.add_argument('--restore', action='store_true')
+    profile.add_argument('--temperatures', action='store_true', help='Enable the Host and MCU temperature includes')
     fluidd_source = parser.add_mutually_exclusive_group()
     fluidd_source.add_argument('--fluidd-github', action='store_true',
                                help='Fetch the pinned R30 Tool web build from the GitHub origin')
@@ -264,4 +305,5 @@ if __name__ == '__main__':
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         stack.enter_context(base.bootstrap.procedure_profile('operator-home-r24'))
         stack.enter_context(base.bootstrap.xy_step_timers('r30'))
-        install(args.apply, args.restore, args.fluidd_zip, args.fluidd_root, fluidd_github=args.fluidd_github)
+        install(args.apply, args.restore, args.fluidd_zip, args.fluidd_root, fluidd_github=args.fluidd_github,
+                temperatures=args.temperatures)

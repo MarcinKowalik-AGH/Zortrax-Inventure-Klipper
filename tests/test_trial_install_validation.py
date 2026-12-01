@@ -1,5 +1,6 @@
 """Verify the installer transcript for simulated rejections and real test failures."""
 from contextlib import redirect_stderr, redirect_stdout
+from configparser import ConfigParser
 import importlib.util
 import io
 from pathlib import Path
@@ -82,6 +83,34 @@ class OfflineValidationTests(unittest.TestCase):
         self.assertIn('configuration loaded', log)
         self.assertIn('AssertionError: unexpected motion', log)
         self.assertNotIn('spool replay executed', log)
+
+
+class TemperatureInstallTests(unittest.TestCase):
+    def test_includes_preserve_existing_settings_and_autosave(self):
+        parsed = ConfigParser()
+        parsed.add_section('temperature_sensor Host')
+        with tempfile.TemporaryDirectory() as temp:
+            main = Path(temp)/'inventure_model_trial.cfg'
+            host = main.with_name('inventure_host_temperature.cfg')
+            host.write_text('[temperature_sensor Host]\nsensor_type: temperature_host\nsensor_path: /cpu/temp\n')
+            save = '#*# <---------------------- SAVE_CONFIG ---------------------->\n#*#'
+            body = '[include operator_host.cfg]\n\n'+save
+            for enable in (False, True):
+                files, originals = {main.name: body}, {}
+                installer.temperature_config_files(main, parsed, originals, files, enable)
+                self.assertEqual(originals, {host: host.read_bytes()})
+                self.assertNotIn(host.name, files)
+                self.assertIn('inventure_mcu_temperature.cfg', files)
+                self.assertEqual('[include inventure_mcu_temperature.cfg]' in files[main.name], enable)
+                self.assertNotIn('[include inventure_host_temperature.cfg]', files[main.name])
+                self.assertTrue(files[main.name].endswith(save))
+
+    def test_requires_matching_die_telemetry_abi(self):
+        constants = {'MCU': 'stm32f207xx'}
+        with self.assertRaisesRegex(ValueError, 'INVENTURE_MCU_TEMPERATURE_ABI=1'):
+            installer.require_temperature_mcu({'mcu_constants': constants})
+        constants['INVENTURE_MCU_TEMPERATURE_ABI'] = 1
+        installer.require_temperature_mcu({'mcu_constants': constants})
 
 
 if __name__ == '__main__':

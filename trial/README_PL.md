@@ -49,6 +49,27 @@ Po aktualizacji wybierz w Fluidd folder **R30** i plik **Inventure_R30_Kostka20_
 
 Oba pliki przeszły kolejno w jednej sesji Klippera z modelowanymi czujnikami, grzaniem i ruchem. Walidacja potwierdziła 3586 ruchów odkładania materiału dla każdej dyszy, 100 wysokości warstw, kierunek E i wyłączenie grzałek przez `PRINT_END`. Przyczepność pierwszej warstwy sprawdza wydruk na drukarce.
 
+## Temperatura MCU i hosta
+
+| Seria w Fluidd | Źródło i częstotliwość |
+| --- | --- |
+| **Host** | Czujnik CPU Orange Pi z `/sys/class/thermal/thermal_zone0/temp`. Standardowy `temperature_host` odczytuje milistopnie i pokazuje °C co sekundę. |
+| **MCU** | Wewnętrzny czujnik STM32F207 na ADC1_IN16. Co 5 sekund Klipper otrzymuje wynik oparty na ośmiu próbkach z natywnego ADC. |
+
+Odczyt MCU korzysta z nominalnej charakterystyki F207, 0,76 V przy 25°C i 2,5 mV/°C. To orientacyjna temperatura struktury układu. Firmware ustawia próbkowanie ADC1_IN16 na 480 cykli, czyli 16 µs przy zegarze ADC 30 MHz. Dla tej aplikacji limit okresu raportowania wynosi 15 s ze względu na okno zegara STM32. [Rozwiązanie M300](https://github.com/MarcinKowalik-AGH/Zortrax-m300-Klipper/blob/3c578a9/HOST_TEMPERATURE_PL.md) · [Karta STM32F207, tabela 69](https://www.st.com/resource/en/datasheet/stm32f207vg.pdf#page=127)
+
+Na postoju z wyłączonymi grzałkami wgraj obraz z karty FAT32 przez InventureBoot 1.7. Obok obrazu jest `SHA256SUMS`. Po uruchomieniu drukarki wykonaj `FIRMWARE_RESTART` w Fluidd, poczekaj na **Ready** i na Orange Pi uruchom `python3 trial/install.py --apply --temperatures` z tej wersji repozytorium. Instalator włącza dwa standardowe include nad `SAVE_CONFIG`. Przy zwykłej aktualizacji oba pliki są dostępne do osobnego włączenia. Jeśli CPU hosta znajduje się w innej strefie, ustaw `sensor_path` w `inventure_host_temperature.cfg`. [INVENTUR.IVB](../mcu/r30-panel2-temperature/INVENTUR.IVB)
+
+Po uruchomieniu Klippera i odebraniu pierwszej próbki wpisz w konsoli Fluidd:
+
+```gcode
+INVENTURE_MCU_TEMPERATURE
+```
+
+`state=READY` oraz `sample_age` potwierdzają świeży pomiar. Przy utracie próbek wartość temperatury MCU staje się `null`. W `inventure_mcu_temperature.cfg` można ustawić napięcie odniesienia `adc_voltage` i zmierzoną korektę `temperature_offset`. `show_on_graph: False` pozostawia diagnostykę w konsoli. Aby wyłączyć pomiar, zakomentuj odpowiedni include w aktywnym `inventure_model_trial.cfg` i wykonaj `FIRMWARE_RESTART`.
+
+Walidacja objęła dwie identyczne kompilacje ARM, zmianę ustawienia ADC1_IN16 w skompilowanym kodzie i 400 przebiegów procedury Z z transmisją UART. Klipper na konfiguracji testowej sprawdził oba obiekty wykresu, poprawne przeliczenie próbki, odczyt przez konsolę, przepełnienie zegara i odrzucanie starych próbek. Temperatury na fizycznej drukarce wymagają odczytu po aktualizacji.
+
 ## Menu materiału na OLED i w Fluidd
 
 Na panelu wybierz **Zortrax Inventure → Material**. W Fluidd wpisz `INVENTURE_MATERIAL_MENU`. W obu miejscach **Model** oznacza T0, a **Support** oznacza T1. W trakcie zaparkowanej pauzy do tego menu prowadzi **Change material**.

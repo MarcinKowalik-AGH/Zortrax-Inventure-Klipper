@@ -17,9 +17,10 @@ STEP_CONSTANTS = {
 }
 
 
-def build(kit, destination, *, native_z_uart=False, panel_controls=False):
+def build(kit, destination, *, native_z_uart=False, panel_controls=False, mcu_temperature=False):
     parent.RELEASE = RELEASE
-    parent.overlay = partial(overlay, native_z_uart=native_z_uart, panel_controls=panel_controls)
+    parent.overlay = partial(overlay, native_z_uart=native_z_uart, panel_controls=panel_controls,
+                             mcu_temperature=mcu_temperature)
     parent.build(kit, destination)
     dictionary = json.loads((destination/'klipper.dict').read_text())
     for key, expected in STEP_CONSTANTS.items():
@@ -36,6 +37,11 @@ def build(kit, destination, *, native_z_uart=False, panel_controls=False):
             'inventure_rgb_error active=%c',
     } <= dictionary['commands'].keys():
         raise RuntimeError('Unexpected R30 panel controls ABI')
+    temperature_abi = dictionary['config'].get('INVENTURE_MCU_TEMPERATURE_ABI', 0)
+    if temperature_abi != int(mcu_temperature) or mcu_temperature and (
+            dictionary['config'].get('ADC_MAX') != 4095
+            or dictionary['enumerations']['pin'].get('ADC_TEMPERATURE') != 254):
+        raise RuntimeError('Unexpected R30 internal ADC capability')
     transport = destination/'R26_TRANSPORT_BUILD.json'
     report = json.loads(transport.read_text())
     report['motion_sources_unchanged'] = False
@@ -45,6 +51,7 @@ def build(kit, destination, *, native_z_uart=False, panel_controls=False):
         timer_period_ticks=224, high_ticks=147, nominal_low_ticks=77,
         low_floor_us=.75, dma_latency_allowance_us=.50, ramp_step_implementation='Thumb-2',
         native_z_uart_window_abi=uart_window, rgb_pwm_abi=rgb_pwm, rgb_error_cycle_ms=rgb_error_ms,
+        mcu_temperature_abi=temperature_abi,
         pa7='TIM3/TIM2 constant, TIM14 one-shot', pa6='TIM6/DMA1 Stream1/TIM13',
         oled='SPI2/DMA1 Stream4', hardware_tested=False), indent=2)+'\n')
 
@@ -55,6 +62,7 @@ if __name__ == '__main__':
     parser.add_argument('destination', type=Path)
     parser.add_argument('--native-z-uart', action='store_true')
     parser.add_argument('--panel-controls', action='store_true')
+    parser.add_argument('--mcu-temperature', action='store_true')
     args = parser.parse_args()
     build(args.kit.resolve(), args.destination.resolve(), native_z_uart=args.native_z_uart,
-          panel_controls=args.panel_controls)
+          panel_controls=args.panel_controls, mcu_temperature=args.mcu_temperature)
