@@ -76,6 +76,12 @@ W R30 żądanie grzania dowolnej strefy komory uruchamia również F0. F0, F2 i 
 
 Jeśli restart skasował oczekujący wynik strojenia dysz, `trial/install.py --apply --nozzle-pid` przyjmuje sześć wartości z zakończonych prób tej drukarki w kolejności T0 Kp, Ki, Kd, potem T1 Kp, Ki, Kd. Instalator zapisuje je w kopii konfiguracji metodą Klippera, sprawdza ponowny odczyt i aktywuje razem z hostem. Na końcu `PID_STATUS` pokazuje oba regulatory dysz w trybie `pid`.
 
+## Temperatura na ekranie głównym OLED
+
+Cztery pola OLED pokazują dysze T0 i T1 oraz lewy i prawy bok komory. Każde pole zmienia liczbę, gdy świeży pomiar odchyla się o więcej niż 1,5°C od ostatniej wyświetlonej wartości. Brak ważnego odczytu od razu pokazuje `--`. W karcie **Chamber** Fluidd oraz w `INVENTURE_CHAMBER_STATUS` główna temperatura pochodzi ze środkowego czujnika PA4.
+
+Histerezę cyfr można ustawić w sekcji `[inventure_display]` pliku `inventure_display.cfg` przez `temperature_hysteresis: 1.5`. Wartość `0` przywraca zwykłe zaokrąglanie. Podgląd OLED w Fluidd używa tej samej klatki co panel. Regulatory, zabezpieczenia i wykresy Fluidd korzystają z odczytów źródłowych.
+
 ## Menu materiału na OLED i w Fluidd
 
 Na panelu wybierz **Zortrax Inventure → Material**. W Fluidd wpisz `INVENTURE_MATERIAL_MENU`. W obu miejscach **Model** oznacza T0, a **Support** oznacza T1. W trakcie zaparkowanej pauzy do tego menu prowadzi **Change material**.

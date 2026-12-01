@@ -3,13 +3,14 @@ from collections import deque
 from pathlib import Path
 import sys
 from types import SimpleNamespace
+from unittest.mock import patch
 
 runtime = Path(sys.argv[1])
 sys.path.insert(0, str(runtime/'klippy'))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tests'))
 from extras.inventure_oem_menu import MENU, OEMMenu
 from extras.inventure_oled import InventureOLED
-from extras.inventure_oled_graphics import menu_wire, sleep_wire
+from extras.inventure_oled_graphics import KlipperStatus, menu_wire, sleep_wire
 from extras.inventure_oled_preview import encode_frame
 from extras.inventure_oled_render import sleep_wire as m300_sleep_wire
 from extras.inventure_oled_uifast_transport import FastOledStream, OledStream
@@ -147,6 +148,49 @@ def verify_startup_contrast():
             assert stream.display_contrast == expected
 
 
+def verify_temperature_hysteresis():
+    printer = Printer()
+    config = Config(printer)
+    oled = InventureOLED(config)
+    oled.connected = True
+    oled.recovery_state = 'ready'
+    oled.stream = stream = ready_stream(bytes(8192))
+    oled.oem_menu = OEMMenu('en', root_page='launcher', operational=True)
+    group = SimpleNamespace(show=lambda *args: None)
+    with patch('extras.display.display.lookup_display_templates') as lookup:
+        lookup.return_value.get_display_data_groups.return_value = {KlipperStatus.layout: group}
+        oled.native_status = KlipperStatus(config)
+    oled.wire_state = dict(configured=1, active=1, latched=0, fault=0, reset=1,
+                           generation_hi=stream.generation>>32, generation_lo=stream.generation&0xffffffff)
+    lcd = oled.native_status.lcd_chip
+    panel = Panel()
+
+    def present(now, readings, expected):
+        printer.board.panel_temperature = lambda i, _: (readings[i], 'sample')
+        oled.state_received = printer.reactor.now = now
+        oled._render(now)
+        assert oled._rendered_screen == 'klipper_status'
+        for row, column, index, _, _ in oled.native_status.thermal_fields:
+            start = column + 11
+            for page in range(2):
+                digits = b''.join(lcd.font[ord(c)][page] for c in expected[index])
+                assert lcd.vram[row*2+page][start:start+24] == digits
+        _, _, operations = run_frame(stream, now, panel)
+        assert oled.preview.get_status(now)['image_base64'] == encode_frame(bytes(panel.ram))
+        return operations
+
+    unchanged = ('149', '150', ' 46', ' 47')
+    assert present(1., (149.39, 149.60, 45.52, 46.74), unchanged)
+    assert not present(1.25, (149.9, 151.36, 46., 47.), unchanged)
+    assert not present(1.5, (150.5, 149.60, 47., 46.), unchanged)
+    assert present(1.75, (153.26, 151.36, 48.2, 45.4), ('153', '150', ' 48', ' 45'))
+    assert present(2., (None, float('nan'), 48.2, 45.4), (' --', ' --', ' 48', ' 45'))
+    assert present(2.25, (152.1, 151.3, 48.2, 45.4), ('152', '151', ' 48', ' 45'))
+    oled.native_status.temperature_hysteresis = 0.
+    assert present(2.5, (152.1, 151.3, 46.49, 45.4), ('152', '151', ' 46', ' 45'))
+    assert present(2.75, (152.1, 151.3, 46.51, 45.4), ('152', '151', ' 47', ' 45'))
+
+
 def verify_sleep_preview(policy):
     printer = Printer()
     oled = InventureOLED(Config(printer))
@@ -272,6 +316,8 @@ def main():
     verify_controls_and_ack_clock()
     verify_startup_contrast()
     print('PASS starting contrast before display-on at all 16 levels on both transports')
+    verify_temperature_hysteresis()
+    print('PASS OLED temperature hysteresis, invalid readings, Fluidd mirror and unchanged-frame traffic')
     for policy in ('inventure', 'minutes'):
         verify_sleep_preview(policy)
     print('PASS OLED sleep under both timer policies, live Fluidd preview, wake and link loss')

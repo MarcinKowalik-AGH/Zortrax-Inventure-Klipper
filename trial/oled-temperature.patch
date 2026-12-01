@@ -1,0 +1,86 @@
+diff --git a/klippy/extras/inventure_oled_render.py b/klippy/extras/inventure_oled_render.py
+--- a/klippy/extras/inventure_oled_render.py
++++ b/klippy/extras/inventure_oled_render.py
+@@ -13,6 +13,7 @@
+ import base64
+ import zlib
+ from functools import lru_cache
++from math import isfinite
+ from pathlib import Path
+
+ WIDTH, HEIGHT = 256, 64
+@@ -110,6 +111,7 @@
+     """Native Klipper status with four compact Inventure thermal fields."""
+
+     layout = '_default_16x4'
++    temperature_hysteresis = 1.5
+     thermal_fields = (
+         (0, 0, 0, 'extruder', 'extruder'),
+         (0, 40, 1, 'extruder1', 'extruder'),
+@@ -131,6 +133,7 @@
+         self.draw_text = PrinterLCD.draw_text.__get__(self)
+         self.draw_progress_bar = PrinterLCD.draw_progress_bar.__get__(self)
+         self._previous = self._wire = None
++        self._displayed_temperatures = {}
+
+     @staticmethod
+     def send(*args, **kwargs):
+@@ -147,8 +150,17 @@
+             self._previous = pages
+         return self._wire
+
++    def _temperature_for_display(self, index, value):
++        if value is None or not isfinite(value):
++            self._displayed_temperatures.pop(index, None)
++            return None
++        shown = self._displayed_temperatures.get(index)
++        if shown is None or abs(value - shown) > self.temperature_hysteresis:
++            shown = self._displayed_temperatures[index] = round(value)
++        return shown
++
+     def _draw_thermal_field(self, row, column, glyph, value):
+-        digits = ' --' if value is None else '%3.0f' % value
++        digits = ' --' if value is None else '%3d' % value
+         font = self.lcd_chip.font
+         for i, (icon, degree) in enumerate(zip(_THERMAL_ICONS[glyph], _THERMAL_DEGREE)):
+             text = b''.join(font[ord(digit)][i] for digit in digits)
+@@ -179,7 +191,8 @@
+                 heater = heater_map.get(name)
+             if heater is not None and heater.get_temp(now)[1] > 0.:
+                 glyph += '_heat%d' % phase
+-            self._draw_thermal_field(row, column, glyph, read_temperature(index))
++            value = self._temperature_for_display(index, read_temperature(index))
++            self._draw_thermal_field(row, column, glyph, value)
+         duty = fan(1, now) if fan is not None else None
+         if duty is not None or self.printer.lookup_object('fan', None) is None:
+             value = ' --' if duty is None else '%3.0f' % (100*duty/255)
+diff --git a/klippy/extras/inventure_display.py b/klippy/extras/inventure_display.py
+--- a/klippy/extras/inventure_display.py
++++ b/klippy/extras/inventure_display.py
+@@ -3,11 +3,18 @@
+ import math
+
+ from .inventure_lighting import InventureLighting
++from .inventure_oled_render import KlipperStatus
+
+
+ class InventureDisplay:
+     def __init__(self, config):
+         self.panel = panel = config.get_printer().load_object(config, 'inventure_oled')
++        self.temperature_hysteresis = config.getfloat(
++            'temperature_hysteresis', KlipperStatus.temperature_hysteresis, minval=0., maxval=5.)
++        if not math.isfinite(self.temperature_hysteresis):
++            raise config.error('OLED temperature hysteresis must be finite')
++        if panel.native_status is not None:
++            panel.native_status.temperature_hysteresis = self.temperature_hysteresis
+         # Seconds in the shared layout. Keep legacy separate minute choices,
+         # including a stored DIM > SLEEP (the Inventure scheduler caps dim at sleep).
+         panel.configured_dim_s = config.getfloat('timeout', panel.configured_dim_min * 60.,
+@@ -42,6 +49,7 @@
+         panel = self.panel
+         return dict(timer_policy='minutes' if panel.minute_timers else 'inventure',
+                     idle_timeout=panel.configured_sleep, timeout=panel.configured_dim_s,
++                    temperature_hysteresis=self.temperature_hysteresis,
+                     sleep_timeout=panel.configured_off_s, notice_seconds=panel.configured_notice,
+                     normal_contrast=panel.configured_normal, dim_contrast=panel.configured_dim,
+                     brightness=panel.stream.awake_level + 1, sleep_light=panel.sleep_light,
