@@ -19,6 +19,16 @@ spec.loader.exec_module(installer)
 from trial import maintenance
 
 
+class NozzleFirmwareTests(unittest.TestCase):
+    def test_requires_flash_timer_resume_before_installing(self):
+        constants = dict(INVENTURE_NOZZLE_OFFSETS_ABI=1, INVENTURE_NOZZLE_OFFSETS_BANKS_ABI=1)
+        detected = dict(mcu_constants=constants)
+        with self.assertRaisesRegex(ValueError, 'INVENTURE_NVM_TIMER_RESUME_ABI=1'):
+            installer.require_nozzle_offset_mcu(detected)
+        constants['INVENTURE_NVM_TIMER_RESUME_ABI'] = 1
+        installer.require_nozzle_offset_mcu(detected)
+
+
 class CleanupTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -144,6 +154,8 @@ class OfflineValidationTests(unittest.TestCase):
         self.enterContext(redirect_stdout(self.stdout))
         self.enterContext(redirect_stderr(self.stderr))
         (self.directory/'validate.py').write_text("print('configuration loaded')\n")
+        (self.directory/'replay_nozzle_offsets.py').write_text("print('nozzle offsets replay executed')\n")
+        (self.directory/'replay_mesh.py').write_text("print('mesh replay executed')\n")
         (self.directory/'replay_spool.py').write_text("print('spool replay executed')\n")
         (self.directory/'replay_oled.py').write_text("print('OLED replay executed')\n")
         (self.directory/'replay_platform.py').write_text("print('platform replay executed')\n")
@@ -157,7 +169,7 @@ class OfflineValidationTests(unittest.TestCase):
         (self.directory/'replay.py').write_text(
             "import logging\nlogging.error('injected cassette fault')\nprint('PASS injected fault')\n")
         self.run_validation()
-        self.assertEqual(self.stdout.getvalue().count('PASS '), 6)
+        self.assertEqual(self.stdout.getvalue().count('PASS '), 8)
         self.assertNotIn('injected cassette fault', self.stdout.getvalue())
         self.assertEqual(self.stderr.getvalue(), '')
         self.assertIn(str(self.log), self.stdout.getvalue())

@@ -14,6 +14,7 @@
   "mcu_temperature_abi": 1,
   "nozzle_offsets_abi": 1,
   "nozzle_offsets_banks_abi": 1,
+  "nvm_timer_resume_abi": 1,
   "pa7": "TIM3/TIM2 constant, TIM14 one-shot",
   "pa6": "TIM6/DMA1 Stream1/TIM13",
   "oled": "SPI2/DMA1 Stream4",
