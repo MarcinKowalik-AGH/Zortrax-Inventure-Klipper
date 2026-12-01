@@ -257,3 +257,9 @@ class InventureLighting:
                 and not getattr(self.panel, '_home_pixels_paused', lambda: False)()):
             status['mcu'] = {k: v for k, v in self.query.send([]).items() if not k.startswith('#')}
         gcmd.respond_info('INVENTURE_LIGHT ' + json.dumps(status, sort_keys=True))
+
+
+def load_config(config):
+    panel = config.get_printer().load_object(config, 'inventure_oled')
+    panel.lighting = InventureLighting(panel)
+    return panel.lighting

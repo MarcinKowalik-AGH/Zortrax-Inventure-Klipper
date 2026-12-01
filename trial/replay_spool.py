@@ -17,9 +17,9 @@ from test_orange_pi_factory_host import FactoryDevice, support
 
 
 class SpoolReplay:
-    def __init__(self, state_path):
+    def __init__(self, state_path, config_path=config):
         self.loop = reactor.Reactor()
-        self.printer = read_config(self.loop, config, 'offline-spool-replay')
+        self.printer = read_config(self.loop, config_path, 'offline-spool-replay')
         self.now = self.loop.monotonic()
         self.loop.monotonic = lambda: self.now
         self.board = board = self.printer.lookup_object('inventure_mcu')

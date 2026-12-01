@@ -1,0 +1,128 @@
+--- a/klippy/extras/inventure_oled.py
++++ b/klippy/extras/inventure_oled.py
+@@ -83,6 +83,8 @@
+             config.getfloat('refresh_interval',.2,minval=.2,maxval=10.))
+         self.page='home';self.selection=0;self.message=None
+         self.last_buttons=0;self.pressed_at={};self.repeat_at={}
++        self.key_repeat_delay = .300
++        self.key_repeat_interval = .101
+         self.connected=False;self.render_at=0.
+         self.last_nav_press=-1.;self.last_ok_press=-1.
+         # Button actions bypass periodic refresh throttling, but are coalesced
+@@ -114,7 +116,8 @@
+         self.printer.register_event_handler('klippy:shutdown',self._shutdown)
+         self.printer.register_event_handler('klippy:disconnect',self._disconnect)
+         self.printer.register_event_handler('gcode:request_restart',self._restart)
+-        self.printer.register_event_handler('inventure:menu_buttons',self._buttons)
++        if not config.has_section('inventure_panel_buttons'):
++            self.printer.register_event_handler('inventure:menu_buttons',self._buttons)
+         self.gcode.register_command('INVENTURE_DISPLAY_CONTROL', self.cmd_display_control)
+         self.gcode.register_command('INVENTURE_OLED_REINIT',self.cmd_reinit)
+         self.gcode.register_command('INVENTURE_OLED_TEXT',self.cmd_text)
+@@ -406,6 +409,7 @@
+         original=endpoints.get('gcode/script')
+         if original is None:return
+         passive={'INVENTURE_OLED_STATUS','INVENTURE_OLED_SLEEP','INVENTURE_MENU_STATUS','INVENTURE_LIGHT_STATUS',
++                 'INVENTURE_POWER_LED','INVENTURE_PANEL_BUTTONS_STATUS',
+                  'INVENTURE_PANEL_IO_STATUS','INVENTURE_STATUS','INVENTURE_VERSION',
+                  'INVENTURE_BENCH_STATUS','ZORTRAX_FANS','ZORTRAX_TEMPERATURES',
+                  'TEST_INVENTURE_STATUS'}
+@@ -982,7 +986,7 @@
+                         new_view = self._input_receipt()
+                         if new_view != previous_view:
+                             self._navigation_event = (new_view, received)
+-                    self.repeat_at[bit]=now+.300
++                    self.repeat_at[bit] = now + self.key_repeat_delay
+                 elif bit==2:
+                     if now-self.last_ok_press>.200:
+                         self._select(now);self.last_ok_press=now
+@@ -1037,7 +1041,8 @@
+             if sampled is not None and now-sampled>.750:
+                 self.repeat_at.pop(bit,None);continue
+             if bit in self.repeat_at and now>=self.repeat_at[bit]:
+-                self._navigate(-1 if bit==0 else 1,now);self.repeat_at[bit]=now+.101
++                self._navigate(-1 if bit==0 else 1,now)
++                self.repeat_at[bit] = now + self.key_repeat_interval
+         self.power.probe(now)
+
+     def cmd_reinit(self,gcmd):
+--- a/klippy/extras/inventure_display.py
++++ b/klippy/extras/inventure_display.py
+@@ -43,7 +43,10 @@
+         panel.configured_policy = config.getchoice('timer_policy',
+             {s:s for s in ('inventure','minutes')}, panel.configured_policy)
+         panel.sleep_timeout, panel.sleep_notice = panel.configured_sleep, panel.configured_notice
+-        panel.lighting = self.lighting = InventureLighting(panel)
++        if config.has_section('inventure_lighting'):
++            self.lighting = config.get_printer().load_object(config, 'inventure_lighting')
++        else:
++            panel.lighting = self.lighting = InventureLighting(panel)
+
+     def get_status(self, eventtime):
+         panel = self.panel
+--- a/klippy/extras/inventure_oem_menu.py
++++ b/klippy/extras/inventure_oem_menu.py
+@@ -47,6 +47,8 @@
+     Item('Sleep mode',action='oled_sleep_mode'),
+     Item('OLED brightness',action='oled_brightness'),
+     Item('LED brightness',action='led_brightness'),
++    Item('Power button LED',action='power_led'),
++    Item('Panel buttons',action='panel_buttons'),
+     Item('OLED timers',action='oled_timers'),
+     Item('Configuration: Fluidd',action='settings_info'),
+     Item('Panel and OLED',action='oled_info')]),
+@@ -190,6 +192,8 @@
+                      language, sorting,
+                      Item('OLED brightness', action='oled_brightness'),
+                      Item('LED brightness', action='led_brightness'),
++                     Item('Power button LED', action='power_led'),
++                     Item('Panel buttons', action='panel_buttons'),
+                      Item('OLED dim time', action='oled_dim'), Item('OLED sleep time', action='oled_sleep'),
+                      Item('OLED timers', action='oled_timers'),
+                      *native_settings,
+--- a/klippy/extras/inventure_menu_core.py
++++ b/klippy/extras/inventure_menu_core.py
+@@ -19,7 +19,8 @@
+     (17,'Z-SUPPORT Premium'),(23,'BASF Ultrafuse BVOH'),(127,'External Support'))
+
+ READ_ACTIONS = frozenset(('version','printer_info','help','job_info','thermal_info',
+-    'settings_info','current_procedure','oled_info','oled_icons','mcu_info','uart_info','fans_info','adc_info','rfid_info',
++    'settings_info','current_procedure','oled_info','oled_icons','power_led','panel_buttons',
++    'mcu_info','uart_info','fans_info','adc_info','rfid_info',
+     'save_print','language_pl','motion_disabled','homing_disabled','heating_disabled'))
+ NATIVE_ACTIONS = {'leveling':'inventure_leveling', 'alignment':'inventure_alignment',
+     'pause':'inventure_cycle','resume':'inventure_cycle','cancel_yes':'inventure_cycle',
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -635,6 +635,21 @@
+             return self._info('Fan test active','End the fan-test session before starting another menu operation')
+         if action in ('go_status','back','cancel_no','question_no'):self.view=None;return
+         if action=='question_yes':return self._info('Confirmation','No bound question is active; open the intended operation')
++        if action == 'power_led':
++            led = self._status('output_pin inventure_power_led')
++            if not led:
++                return self._info('Power button LED', 'Awaiting verified V9 pin')
++            return self._set_view('choice', 'Power button LED', [('Back', ('close', {})),
++                ('State: ' + ('On' if led['value'] else 'Off'), None),
++                ('On', ('power_led', {'action': 'ON'})), ('Off', ('power_led', {'action': 'OFF'}))])
++        if action == 'panel_buttons':
++            keys = self._status('inventure_panel_buttons')
++            if not keys:
++                return self._info('Panel buttons', 'Using OLED input settings')
++            return self._set_view('choice', 'Panel buttons', [('Back', ('close', {})),
++                ('Up / Down: navigate', None), ('OK: select / wake', None),
++                ('Power tap: go back', None),
++                ('Power hold: %d ms' % keys['power']['hold_ms'], None)], data=keys)
+         if action == 'light':
+             cap = self.capability(action)
+             if not cap['available']:
+@@ -1302,6 +1317,9 @@
+         if verb == 'set_light':
+             self._call(self.board, 'cmd_rgb', MASK=args['mask'])
+             return self._info('Light', 'White' if args['mask'] else 'Off')
++        if verb == 'power_led':
++            self.gcode.run_script_from_command('INVENTURE_POWER_LED ACTION=' + args['action'])
++            return self._info('Power button LED', args['action'].title() + ' requested')
+         if verb == 'display_edit':
+             return self._display_editor(**args)
+         if verb == 'display_save':

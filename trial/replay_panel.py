@@ -1,13 +1,16 @@
 """Exercise the installed Klippy menu and the R30 lighting command boundary."""
+import json
 from pathlib import Path
+from shutil import copytree
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from replay_spool import SpoolReplay
+from replay_spool import SpoolReplay, config
 from extras.inventure_jam_monitor import classify
 from extras.inventure_lighting import LightingSettings, RGB_STATE
 from extras.inventure_menu_core import SettingsStore
+from extras.inventure_power import HOLD_TIME
 
 
 def exercise_power(replay, calls, tick):
@@ -48,6 +51,8 @@ def exercise_power(replay, calls, tick):
             patch.object(replay.loop, 'register_async_callback', lambda cb: cb(replay.now)):
         # A latched key on host startup or missing sequence cannot grant a hold.
         sample(8)
+        replay.run('INVENTURE_PANEL_BUTTONS_STATUS')
+        assert json.loads(replay.messages[-1].split('INVENTURE_PANEL_BUTTONS ', 1)[1])['pressed'] == ['Power']
         sample(8, .32)
         sample(0, .01)
         assert not pending and power.last_action is None
@@ -147,12 +152,64 @@ def exercise_power(replay, calls, tick):
     print('PASS PA15 back, 300 ms hold, sleep/wake, RGB, stale input, print binding and both filament stops')
 
 
+def exercise_panel_roles(replay):
+    oled, menu = replay.oled, replay.menu
+    lookup = replay.printer.lookup_object
+    keys = lookup('inventure_panel_buttons')
+    assert keys.panel is oled and lookup('inventure_lighting') is oled.lighting
+    assert replay.printer.event_handlers['inventure:menu_buttons'].count(oled._buttons) == 1
+    replay.run('INVENTURE_SETTINGS')
+    replay.press('Panel buttons')
+    assert menu.view.title == 'Panel buttons'
+    assert menu.view.data['pins'] == {'Up': 'PD7', 'Down': 'PD6', 'OK': 'PD5', 'Power': 'PA15'}
+    assert menu.view.data['power']['hold_ms'] == round(oled.power.hold_time * 1000)
+    replay.press('Back')
+    replay.press('Power button LED')
+    assert menu.view.title == 'Power button LED'
+    if lookup('output_pin inventure_power_led', None) is None:
+        assert menu.view.data['reason'] == 'Awaiting verified V9 pin'
+        replay.run('INVENTURE_POWER_LED')
+        assert replay.messages[-1].endswith('Awaiting verified pin')
+        replay.reject('INVENTURE_POWER_LED ACTION=ON', 'Configure the verified output')
+    replay.press('Back')
+    print('PASS separate OLED, chamber RGB and front panel key owners and shared Settings entries')
+
+
+def exercise_led_output(replay):
+    oled, menu = replay.oled, replay.menu
+    lookup = replay.printer.lookup_object
+    led = lookup('output_pin inventure_power_led')
+    writes = []
+    before_rgb = oled.lighting.requested
+    # Use Klipper's real SET_PIN handler and digital output translation. The
+    # connection and lookahead queue boundary are simulated.
+    with patch.object(led.gcrq, 'queue_gcode_request', lambda value: led._set_pin(replay.now, value)), \
+            patch.object(led.mcu_pin, 'set_digital', lambda when, value: writes.append(value)):
+        replay.run('INVENTURE_POWER_LED ACTION=ON')
+        oled._observe_external_activity()
+        webhook = lookup('webhooks')._endpoints['gcode/script']
+        oled.sleep_phase = 'off'
+        webhook(SimpleNamespace(get_str=lambda key: 'INVENTURE_POWER_LED ACTION=OFF'))
+        assert oled.sleep_phase == 'off' and writes[-1] == 0.
+        replay.run('INVENTURE_OLED_WAKE')
+        oled.wake_wait = False
+        replay.run('INVENTURE_SETTINGS')
+        replay.press('Power button LED')
+        replay.press('On')
+        assert menu.view.title == 'Power button LED' and writes[-1] == 1.
+        replay.run('INVENTURE_ZORTRAX OP=OPEN ACTION=power_led PROMPT=1')
+        replay.run(replay.button('Off'))
+        assert writes[-3:] == [0., 1., 0.] and oled.lighting.requested == before_rgb
+    print('PASS Power button LED uses native SET_PIN from Fluidd and OLED independently of sleep and chamber RGB')
+
+
 def exercise(replay, path):
     oled, board, menu = replay.oled, replay.board, replay.menu
     light = oled.lighting
     menu.settings = SettingsStore(path/'inventure_menu_settings.json')
     light.settings = LightingSettings(path/'inventure_lighting.json')
     oled._apply_display_settings()
+    exercise_panel_roles(replay)
     calls = []
     reads = []
     errors = []
@@ -339,13 +396,16 @@ def exercise(replay, path):
     webhook = replay.printer.lookup_object('webhooks')._endpoints['gcode/script']
     oled.sleep_phase = 'off'
     idle_since = oled.last_activity = replay.now - 1000.
-    webhook(SimpleNamespace(get_str=lambda key: 'INVENTURE_OLED_STATUS\nINVENTURE_LIGHT_STATUS'))
-    assert 'V9_OLED ' in replay.messages[-2] and 'INVENTURE_LIGHT ' in replay.messages[-1]
+    webhook(SimpleNamespace(get_str=lambda key: 'INVENTURE_OLED_STATUS\nINVENTURE_LIGHT_STATUS\n'
+                            'INVENTURE_POWER_LED\nINVENTURE_PANEL_BUTTONS_STATUS'))
+    assert [line.split()[1] for line in replay.messages[-4:]] == [
+        'V9_OLED', 'INVENTURE_LIGHT', 'Power', 'INVENTURE_PANEL_BUTTONS']
     assert oled.sleep_phase == 'off' and oled.last_activity == idle_since
     webhook(SimpleNamespace(get_str=lambda key: 'INVENTURE_OLED_WAKE'))
     assert oled.sleep_phase == 'awake' and oled.last_activity == replay.now
 
-    exercise_power(replay, calls, tick)
+    with patch.object(oled.power, 'hold_time', HOLD_TIME):
+        exercise_power(replay, calls, tick)
 
     light._shutdown()
     assert light.timer.waketime == replay.loop.NEVER
@@ -357,10 +417,26 @@ if __name__ == '__main__':
     with TemporaryDirectory() as temp:
         path = Path(temp)
         replay = SpoolReplay(path/'inventure_jam_sources.json')
+        configure_led = replay.printer.lookup_object('output_pin inventure_power_led', None) is None
         try:
             exercise(replay, path)
         finally:
             executor = replay.printer.lookup_object('aio_executor', None)
             if executor is not None:
                 executor._handle_disconnect()
+            replay.loop.finalize()
+
+        led_config = config
+        if configure_led:
+            model = path/'config'
+            copytree(config.parent, model)
+            led_config = model/config.name
+            # PG13 here is a simulated output, never written to the printer.
+            with (model/'inventure_power_led.cfg').open('a') as output:
+                output.write('\n[output_pin inventure_power_led]\npin: PG13\nvalue: 1\nshutdown_value: 0\n')
+        replay = SpoolReplay(path/'led_sources.json', led_config)
+        try:
+            exercise_led_output(replay)
+        finally:
+            replay.printer.send_event('klippy:disconnect')
             replay.loop.finalize()

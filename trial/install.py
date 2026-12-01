@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from hashlib import sha256
 import fcntl
 import importlib.util
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -26,6 +27,7 @@ spec = importlib.util.spec_from_file_location('r30_installer', ROOT/'install-new
 base = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
 from trial.maintenance import clean_installation, install_docs
+from trial import panel_config
 
 def one(data, old, new):
     if data.count(old) != 1:
@@ -208,13 +210,14 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_print_pause.py', 'inventure_spool_load.py',
                        'inventure_lighting.py', 'inventure_platform.py', 'inventure_mcu_temperature.py',
                        'inventure_manual_extrusion.py', 'inventure_pad_mesh.py', 'inventure_nozzle_offsets.py',
-                       'inventure_power.py'):
+                       'inventure_power.py', 'inventure_panel_buttons.py'):
             shutil.copyfile(HERE/module, target/'klippy/extras'/module)
         for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
                       'panel-controls.patch', 'print-pause.patch', 'runout-sd.patch',
                       'platform-down.patch', 'platform-keys.patch', 'platform-continuous.patch',
                       'material-menu.patch', 'manual-extrusion.patch', 'chamber-cooling.patch',
-                      'oled-temperature.patch', 'pad-mesh.patch', 'nozzle-offsets.patch', 'front-power.patch'):
+                      'oled-temperature.patch', 'pad-mesh.patch', 'nozzle-offsets.patch', 'front-power.patch',
+                      'panel-config.patch'):
             subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                            cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')
@@ -235,6 +238,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         previous_start = originals.get(config.with_name(MODEL_START_CFG))
         if previous_start is not None:
             cfg[MODEL_START_CFG] = previous_start.decode()
+        panel_config.migrate(main, cfg, originals)
         stage = directory/'config'
         stage.mkdir()
         _copy_includes(originals, config.parent, stage)
@@ -265,6 +269,10 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
             if (not staged.has_section('inventure_mcu_temperature')
                     or staged.get('temperature_sensor Host', 'sensor_type', fallback=None) != 'temperature_host'):
                 raise ValueError('The staged temperature includes must supply the Host CPU sensor and the Inventure MCU sensor')
+        report = panel_config.audit(config_module, stage/main.name)
+        report_path = directory/'klipper-config-audit.json'
+        report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')
+        print('Klipper include audit '+str(report_path), flush=True)
         pad = config.with_name('inventure_nozzle_pad.json')
         originals[pad] = base.regular_bytes(pad)
         # A fresh host can recover the print offsets from the MCU. Use the
@@ -306,7 +314,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
                     'INVENTURE_LOAD_SPOOL', 'INVENTURE_SPOOL_LOAD',
                     'INVENTURE_UNLOAD_SPOOL', 'INVENTURE_TOOL_MATERIAL', 'INVENTURE_PAUSE_MATERIAL',
                     'INVENTURE_LED_BRIGHTNESS', 'INVENTURE_LIGHT_STATUS', 'INVENTURE_OLED_SLEEP',
-                    'INVENTURE_OLED_WAKE'} <= commands.keys():
+                    'INVENTURE_OLED_WAKE', 'INVENTURE_POWER_LED', 'INVENTURE_PANEL_BUTTONS_STATUS'} <= commands.keys():
                 raise ValueError('Ready host did not register the Inventure print, filament and panel controls')
             if mcu_temperature and 'INVENTURE_MCU_TEMPERATURE' not in commands:
                 raise ValueError('Ready host did not register INVENTURE_MCU_TEMPERATURE')

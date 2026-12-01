@@ -13,6 +13,7 @@ from toolhead import Move
 from extras.inventure_print_start import prepare_file
 from extras.inventure_pad_mesh import DEFAULT, build_mesh
 from extras.inventure_nozzle_offsets import FIELDS
+from extras.inventure_power import HOLD_TIME
 
 
 class CassetteIO:
@@ -285,9 +286,10 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
             previous = oled.power.sample
             offset = previous[0] if previous is not None else 0
             expected = 'paused_material' if t.print_pause.context is not None else 'pause'
-            for sequence, mask, delay in ((offset, 0, 0.), (offset + 1, 8, .01), (offset + 2, 0, .31)):
-                tick(io.now + delay)
-                oled._buttons(io.now, mask, sequence)
+            with patch.object(oled.power, 'hold_time', HOLD_TIME):
+                for sequence, mask, delay in ((offset, 0, 0.), (offset + 1, 8, .01), (offset + 2, 0, .31)):
+                    tick(io.now + delay)
+                    oled._buttons(io.now, mask, sequence)
             assert len(background) == 1
             # At this SD line boundary the fixture owns the G-code mutex.
             # Execute the scheduled panel callback here in the modeled reactor.

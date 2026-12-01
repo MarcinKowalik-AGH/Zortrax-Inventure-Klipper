@@ -17,6 +17,7 @@ class InventurePower:
         self.printer = panel.printer
         self.reactor = panel.reactor
         self.gcode = panel.gcode
+        self.hold_time = HOLD_TIME
         self.sample = self.press = None
         self.probe_at = self.reactor.NEVER
         self.released_at = -self.reactor.NEVER
@@ -92,7 +93,7 @@ class InventurePower:
             action, owner = ('wake', None) if guarded else self._target()
             scope = self.panel._input_receipt()[:2]
             self.press = received, action, owner, scope if not guarded else None
-            self.probe_at = received + HOLD_TIME
+            self.probe_at = received + self.hold_time
             if not guarded:
                 self.panel._display_activity(now)
             self.panel._wake()
@@ -100,10 +101,10 @@ class InventurePower:
         if self.press is None:
             return
         began, action, owner, scope = self.press
-        if received >= began + HOLD_TIME:
+        if received >= began + self.hold_time:
             self._clear_press()
             self._hold(now, action, owner, bool(mask))
-        elif not mask and received > previous_release + HOLD_TIME:
+        elif not mask and received > previous_release + self.hold_time:
             current = self.panel._input_receipt()[:2]
             if (scope == current and (receipt is None or receipt[:2] == current)
                     and not self._guarded() and self.panel._base_live(now)):
@@ -194,6 +195,6 @@ class InventurePower:
         gcmd.respond_info('Inventure front panel in standby')
 
     def get_status(self):
-        return dict(hold_ms=int(HOLD_TIME * 1000), standby=self.standby,
+        return dict(hold_ms=round(self.hold_time * 1000), standby=self.standby,
                     pressed=self.sample is not None and bool(self.sample[2] & POWER),
                     last_action=self.last_action)

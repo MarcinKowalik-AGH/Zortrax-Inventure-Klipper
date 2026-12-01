@@ -311,6 +311,7 @@ class Config:
     def getint(self,name,default=None,**kw):return default
     def getfloat(self,name,default=None,**kw):return default
     def getboolean(self,name,default=None):return default
+    def has_section(self,name):return False
     def error(self,msg):return RuntimeError(msg)
 
 

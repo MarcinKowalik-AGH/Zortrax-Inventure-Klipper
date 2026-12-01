@@ -19,6 +19,19 @@ Na płycie Inventure RGB używa PE3, PE2 i PE4. Lokalny PWM 100 Hz obsługuje ws
 
 Wybory OLED nadal zapisuje dotychczasowy plik ustawień menu. Wybory LED zapisuje osobny plik z końcówką `.lighting.json`, dzięki czemu wcześniejszy host odczytuje swój dotychczasowy format po powrocie. Piny i reakcję awaryjną obsługuje ta sama warstwa MCU.
 
+## Sekcje panelu w konfiguracji Klippera
+
+Aktywny `inventure_model_trial.cfg` dołącza `inventure_panel.cfg`. W **Klipper → Settings** i **Zortrax Inventure → Settings** OLED i Fluidd używają tych samych akcji. [Audyt konfiguracji R30](INVENTURE_R30_CONFIG_AUDIT_PL.md)
+
+| Plik | Odpowiedzialność |
+| --- | --- |
+| `inventure_oled.cfg` → `inventure_display.cfg` | Transport i ustawienia obrazu OLED, w tym jasność, kontrast i timery |
+| `inventure_chamber_rgb.cfg` | Sterowanie listwami RGB w komorze i sygnalizacja błędu |
+| `inventure_power_led.cfg` | Niebieska dioda symbolu Power. **Power button LED** udostępnia On i Off po skonfigurowaniu potwierdzonego wyjścia. |
+| `inventure_panel_buttons.cfg` | **Panel buttons** obejmuje Up, Down, OK i Power oraz czasy przytrzymania i powtarzania. |
+
+`INVENTURE_POWER_LED ACTION=STATUS` odczytuje diodę przycisku, a `INVENTURE_PANEL_BUTTONS_STATUS` raportuje ostatnią świeżą próbkę czterech przycisków. Te polecenia odczytują stan także przy wygaszonym OLED. Wyjście diody ma własną, opcjonalną sekcję `[output_pin inventure_power_led]` w jej pliku. Z potwierdzonym pinem `value: 1` ustawia światło przy starcie, a `shutdown_value: 0` je gasi po wyłączeniu wyjść Klippera. W R30 polecenie statusu domyślnie zwraca `Awaiting verified pin`.
+
 ## Przedni przycisk Power
 
 Przycisk korzysta z raportów PA15 i progu 300 ms. Pauza wywołuje wspólne `PAUSE`, używane również przez Fluidd i OLED. R30 obniża stół i parkuje nad koszem zgodnie z przyjętą procedurą. Wznowienie, zatrzymanie i wymiana materiału są dostępne w menu pauzy.
@@ -33,7 +46,7 @@ Przycisk korzysta z raportów PA15 i progu 300 ms. Pauza wywołuje wspólne `PAU
 
 Ręczne uśpienie w R30 obejmuje panel i światło komory. Chłodzenie i napędy nadal obsługują dotychczasowe procedury. Automatyczny sen używa własnego czasu i ustawienia **Sleep lighting**. Błąd ma pierwszeństwo i sygnalizuje się co sekundę. W Fluidd te same akcje panelu można wywołać jako `INVENTURE_OLED_SLEEP` i `INVENTURE_OLED_WAKE`.
 
-Oryginalny r0323 obsługuje krótkie puszczenie w `0x08015B48`, a przytrzymanie w `0x08015BAC`. Próg odpowiada 300 taktom SysTick skonfigurowanego na 1 kHz. Ścieżka pauzy ustawia magentę przez `0x0801AC60`, wejście do menu przywraca biel przez `0x0801AC3C`, a właściwy sen gasi RGB przez `0x0801AC88`. Analiza potwierdza wyjścia PE3/PE2/PE4 dla oświetlenia komory. Przypisanie ewentualnej osobnej diody w samym przycisku wymaga ustalenia połączeń panelu. Warunkowa gałąź resetu OEM jest związana z wewnętrznym stanem 8, którego wejście z normalnego menu nadal wymaga potwierdzenia. [Audyt OLED, Power i RGB](https://docs.google.com/document/d/1BD4Gxa2wBT-RkAxm1g2zZN8KKvB3RmWT/edit) · [Audyt pauzy, materiału i snu](https://docs.google.com/document/d/15-eMOJ9YpZTnF0kWe-_DXJNCMjnTLDrQ/edit)
+Oryginalny r0323 obsługuje krótkie puszczenie w `0x08015B48`, a przytrzymanie w `0x08015BAC`. Próg odpowiada 300 taktom SysTick skonfigurowanego na 1 kHz. Ścieżka pauzy ustawia magentę przez `0x0801AC60`, wejście do menu przywraca biel przez `0x0801AC3C`, a właściwy sen gasi RGB przez `0x0801AC88`. Analiza potwierdza wyjścia PE3/PE2/PE4 dla oświetlenia komory. Zdjęcie Zortraxa pokazuje niebieską diodę symbolu Power. Przypisanie tej diody do wyjścia płyty V9 wymaga potwierdzenia połączenia. Warunkowa gałąź resetu OEM jest związana z wewnętrznym stanem 8, którego wejście z normalnego menu nadal wymaga potwierdzenia. [Audyt OLED, Power i RGB](https://docs.google.com/document/d/1BD4Gxa2wBT-RkAxm1g2zZN8KKvB3RmWT/edit) · [Zdjęcie producenta, strona 2](https://zortrax.com/wp-content/uploads/2018/08/Zortrax_Inventure_Product_Brochure_14.08.18-1.pdf#page=2) · [Audyt pauzy, materiału i snu](https://docs.google.com/document/d/15-eMOJ9YpZTnF0kWe-_DXJNCMjnTLDrQ/edit)
 
 ## Instalacja i kontrola
 
