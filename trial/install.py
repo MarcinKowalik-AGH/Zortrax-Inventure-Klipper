@@ -70,6 +70,9 @@ def require_nozzle_offset_mcu(detected):
     if any(str(constants.get(name)) != '1' for name in (
             'INVENTURE_NOZZLE_OFFSETS_ABI', 'INVENTURE_NOZZLE_OFFSETS_BANKS_ABI')):
         raise ValueError('Flash the R30 factory-bank nozzle calibration image (INVENTURE_NOZZLE_OFFSETS_BANKS_ABI=1)')
+    if str(constants.get('INVENTURE_NVM_TIMER_RESUME_ABI')) != '1':
+        raise ValueError('Flash the R30 factory-bank image with ADC timing recovery '
+                         '(INVENTURE_NVM_TIMER_RESUME_ABI=1)')
 
 def config_files(config):
     heaters = (config.parent/'inventure_heaters.cfg').read_text()

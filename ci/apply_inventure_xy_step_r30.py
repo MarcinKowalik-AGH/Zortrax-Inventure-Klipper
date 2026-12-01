@@ -133,13 +133,58 @@ _Static_assert(INVENTURE_XY_SETUP <= INVENTURE_XY_MIN_PERIOD - INVENTURE_XY_FAST
          &&*(volatile uint16_t*)0x1fff7a22u==1024u);''',
             ''' unsigned kib = *(volatile uint16_t*)0x1fff7a22u;
  return ((*(volatile uint32_t*)0xe0042000u&0xfffu)==0x411u && (kib==256u || kib==1024u));''')
-        info.write_text(replace(text, 'if(info_request.active||!info_idle()',
-                                'if(info_request.active||offset_write_pending||!info_idle()'))
+        text = replace(text, 'if(info_request.active||!info_idle()',
+                       'if(info_request.active||offset_write_pending||!info_idle()')
+        # TIM2 belongs to the R30 XY pulse counter. Like the M300 Flash
+        # worker, time BSY from the free-running core clock in SRAM.
+        info.write_text(replace(text, 'volatile uint32_t *clock=(void*)0x40000024u;',
+                                'volatile uint32_t *clock=&DWT->CYCCNT;'))
         script = source/'build_thermal_test.py'
         anchor = "'inventure_factory_info.h', 'inventure_information.inc',"
-        script.write_text(replace(script.read_text(), anchor, anchor + '\n                 '
-                                  + ', '.join(map(repr, names)) + ','))
+        text = replace(script.read_text(), anchor, anchor + '\n                 '
+                       + ', '.join(map(repr, names)) + ',')
+        anchor = '    patch_scheduler(root)\n'
+        script.write_text(replace(text, anchor, anchor
+            + '    from apply_inventure_xy_step_r30 import patch_flash_resume\n'
+            + '    patch_flash_resume(root)\n'
+            + "    provenance['patched_sha256']['src/adccmds.c'] = "
+              "base.sha((root/'src/adccmds.c').read_bytes())\n"))
     return source
+
+
+def patch_flash_resume(root):
+    adc = root/'src/adccmds.c'
+    anchor = 'void\ncommand_config_analog_in(uint32_t *args)\n'
+    adc.write_text(replace(adc.read_text(), anchor, '''// The Flash writer has masked dispatch. The ADC callback rebuilds
+// waketime from this separate sample epoch at the end of each burst.
+void
+inventure_adc_rebase_timer(struct timer *timer, uint32_t elapsed)
+{
+    if (timer->func == analog_in_event) {
+        struct analog_in *a = container_of(timer, struct analog_in, timer);
+        a->next_begin_time += elapsed;
+    }
+}
+
+''' + anchor))
+    scheduler = root/'src/sched.c'
+    text = replace(scheduler.read_text(), 'void sched_inventure_flash_rebase(uint32_t started) {',
+                   '''extern void inventure_adc_rebase_timer(struct timer *timer, uint32_t elapsed);
+DECL_CONSTANT("INVENTURE_NVM_TIMER_RESUME_ABI", 1);
+void sched_inventure_flash_rebase(uint32_t started) {''')
+    text = replace(text, '        t->waketime+=elapsed;', '''        t->waketime+=elapsed;
+        inventure_adc_rebase_timer(t, elapsed);''')
+    scheduler.write_text(replace(text, '    }\n    timer_kick();\n}\n', '''    }
+    // As on M300, consume the forced IRQ with the scheduler's no-op.
+    // The first real callback must wait for its adjusted deadline.
+    if (SchedStatus.timer_list != &deleted_timer) {
+        deleted_timer.next = SchedStatus.timer_list;
+        SchedStatus.timer_list = &deleted_timer;
+    }
+    deleted_timer.waketime = timer_read_time();
+    timer_kick();
+}
+'''))
 
 
 def patch_temperature_adc(root):
