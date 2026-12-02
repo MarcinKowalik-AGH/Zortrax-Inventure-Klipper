@@ -14,10 +14,18 @@ export function homeCommand (settings: Record<string, unknown>, axes: HomeAxes):
 const pads = ['Front right', 'Front left', 'Center', 'Rear right', 'Rear left']
 const order = [4, 3, 2, 1, 0]
 const titles: Record<string, string> = {
-  idle: 'Ready', preparing: 'Preparing platform', await_knobs: 'Tighten all three knobs',
-  heating: 'Heating nozzles', reference: 'Finding reference', measuring: 'Measuring platform',
-  adjust: 'Adjust platform', finishing: 'Finishing', candidate: 'Result ready to save',
-  saved: 'Saved', cancelled: 'Cancelled', failed: 'Failed'
+  idle: 'Ready',
+  preparing: 'Preparing platform',
+  await_knobs: 'Tighten all three knobs',
+  heating: 'Heating nozzles',
+  reference: 'Finding reference',
+  measuring: 'Measuring platform',
+  adjust: 'Adjust platform',
+  finishing: 'Finishing',
+  candidate: 'Result ready to save',
+  saved: 'Saved',
+  cancelled: 'Cancelled',
+  failed: 'Failed'
 }
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' ? value as Record<string, unknown> : undefined
@@ -30,10 +38,15 @@ export function platformStatus (printer: unknown) {
   const finished = run.phase === 'candidate' || run.phase === 'saved'
   return {
     phase: titles[run.phase],
+    inProgress: ['preparing', 'await_knobs', 'heating', 'reference', 'measuring', 'adjust', 'finishing', 'candidate'].includes(run.phase),
     pads: order.map(id => {
       const steps = heights?.[id]
-      return { id, name: pads[id], height: integer(steps) ? steps / 802 : null,
-        active: run.phase === 'measuring' && run.next_point === id }
+      return {
+        id,
+        name: pads[id],
+        height: integer(steps) ? steps / 802 : null,
+        active: run.phase === 'measuring' && run.next_point === id
+      }
     }),
     depth: finished && integer(run.candidate_depth_um) ? run.candidate_depth_um / 1000 : null,
     deviation: finished && integer(run.center_error_steps) ? run.center_error_steps / 802 : null,

@@ -809,22 +809,10 @@ index 159d0ec..0089919 100644
      'extruder'
    ]
 diff --git a/src/views/Tune.vue b/src/views/Tune.vue
-index 7edad45..7c5b6e5 100644
+index 7edad45..00d219d 100644
 --- a/src/views/Tune.vue
 +++ b/src/views/Tune.vue
-@@ -3,21 +3,40 @@
-     v-if="klippyReady"
-     :dense="$vuetify.breakpoint.smAndDown"
-   >
-+    <v-col
-+      v-if="hasInventurePlatform"
-+      cols="12"
-+      md="8"
-+    >
-+      <inventure-platform-status />
-+    </v-col>
-     <v-col
-       v-if="supportsBedMesh"
+@@ -8,16 +8,32 @@
        cols="12"
        md="8"
      >
@@ -833,6 +821,10 @@ index 7edad45..7c5b6e5 100644
 +        class="mb-2 mb-md-4"
 +      />
        <bed-mesh-card fullscreen />
++      <inventure-platform-status
++        v-if="inventurePlatformInProgress"
++        class="mt-2 mt-md-4"
++      />
      </v-col>
      <v-col
        cols="12"
@@ -853,7 +845,7 @@ index 7edad45..7c5b6e5 100644
 
        <end-stops-card
          v-if="supportsEndStops"
-@@ -43,6 +62,11 @@
+@@ -43,6 +59,11 @@
  import { Component, Mixins } from 'vue-property-decorator'
  import StateMixin from '@/mixins/state'
 
@@ -865,7 +857,7 @@ index 7edad45..7c5b6e5 100644
  import BedMeshCard from '@/components/widgets/bedmesh/BedMeshCard.vue'
  import BedMeshControls from '@/components/widgets/bedmesh/BedMeshControls.vue'
  import EndStopsCard from '@/components/widgets/endstops/EndStopsCard.vue'
-@@ -51,6 +75,10 @@ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
+@@ -51,6 +72,10 @@ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
 
  @Component({
    components: {
@@ -876,7 +868,7 @@ index 7edad45..7c5b6e5 100644
      BedMeshCard,
      BedMeshControls,
      EndStopsCard,
-@@ -59,6 +87,18 @@ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
+@@ -59,6 +84,18 @@ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
    }
  })
  export default class Tune extends Mixins(StateMixin) {
@@ -888,8 +880,8 @@ index 7edad45..7c5b6e5 100644
 +    return !!this.$typedGetters['mesh/getInventurePadMesh']
 +  }
 +
-+  get hasInventurePlatform (): boolean {
-+    return !!platformStatus(this.$typedState.printer.printer)
++  get inventurePlatformInProgress (): boolean {
++    return platformStatus(this.$typedState.printer.printer)?.inProgress === true
 +  }
 +
    get supportsBedMesh (): boolean {

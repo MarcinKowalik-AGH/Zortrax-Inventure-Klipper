@@ -111,8 +111,14 @@ def check_nozzle_offsets(page, tune):
     offsets.get_by_role('button', name='Set up FULL calibration').click()
     expect(offsets.get_by_label('T0 pad X (mm)', exact=True)).to_have_value('81.7')
     start = offsets.get_by_role('button', name='Start FULL calibration')
-    expect(start).to_be_disabled()
-    offsets.get_by_role('switch', name='Filament loaded in the nozzles').press('Space')
+    expect(start).to_be_enabled()
+    start.click()
+    expect(offsets.get_by_text('Complete the marked calibration fields before starting.', exact=True)).to_be_visible()
+    expect(offsets.get_by_text('Choose how the nozzles are prepared', exact=True)).to_be_visible()
+    assert page.evaluate('nozzleCommands') == []
+    offsets.get_by_role('radio', name='Filament loaded · retract first').press('Space')
+    expect(offsets.get_by_label('T0 retraction temp. (°C)', exact=True)).to_be_visible()
+    offsets.get_by_role('radio', name='Both nozzles empty').press('Space')
     offsets.get_by_label('T0 Z ceiling (mm)', exact=True).fill('139,50')
     offsets.get_by_label('T1 Z ceiling (mm)', exact=True).fill('137.95')
     start.click()
@@ -311,6 +317,8 @@ def check(dist, chromium=None):
             expect(level.locator('[aria-current="step"]')).to_contain_text('Rear left')
             expect(level).to_contain_text('0.500 mm')
             assert page.evaluate('testCommands') == []
+            page.evaluate("notify('inventure_mcu', {platform_level:{phase:'idle'}})")
+            expect(level).to_have_count(0)
             page.evaluate("""() => {
               notify('toolhead', {homed_axes:'xyz', axis_minimum:[0,0,0], axis_maximum:[150,150,140]})
               notify('motion_report', {live_position:[32,45,5]})
@@ -324,15 +332,30 @@ def check(dist, chromium=None):
             expect(marker).to_have_attribute('cx', '32')
             expect(marker).to_have_attribute('cy', '105')
             expect(tune_view.get_by_role('row').filter(has_text='Chamber right')).to_contain_text('45.0 °C')
+            expect(tune_view).not_to_contain_text('$temperature')
+            page.evaluate('''() => {
+              notify('toolhead', {axis_maximum:[138,138,140]})
+              const pads = [[141.7,15.84375],[21.7,15.84375],[81.7,68.34375],
+                [141.7,120.84375],[21.7,120.84375]].map(xy => ({xy, height:.02}))
+              notify('inventure_pad_mesh', {...meshState, tune:{pads, next_pad:null, service:null}})
+            }''')
+            expect(position.locator('.contact.measured')).to_have_count(5)
+            assert position.evaluate('''svg => {
+              const box = svg.querySelector('.contact-layout').getBBox()
+              const points = [...svg.querySelectorAll('.contact')].map(dot => [dot.cx.baseVal.value, dot.cy.baseVal.value])
+              return points.every(([x,y]) => x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height) &&
+                Math.abs(points[2][0] - box.x - box.width / 2) < 0.001 &&
+                Math.abs(points[2][1] - box.y - box.height / 2) < 0.001
+            }''')
             page.evaluate("""() => {
-              notify('toolhead', {homed_axes:''})
+              notify('toolhead', {homed_axes:'', axis_maximum:[150,150,140]})
               window.tuneService = {head_xy:[40,153], limits_xy:[-5,0,155,155],
                 nozzles:[{actual:193,target:200},{actual:null,target:0}]}
               notify('inventure_pad_mesh', {...meshState, busy:true, tune:{pads:[{xy:[70,65],height:null}], next_pad:0, service:tuneService}})
             }""")
             expect(marker).to_have_attribute('cx', '40')
             expect(marker).to_have_attribute('cy', '-3')
-            expect(position).to_have_attribute('viewBox', '-20 -10 180 172')
+            expect(position).to_have_attribute('viewBox', '-20 -10 190 175')
             assert marker.evaluate("el => getComputedStyle(el).transitionProperty.includes('cx')")
             expect(position.locator('.next-pad')).to_have_count(1)
             expect(tune_view.get_by_role('row', name=re.compile(r'^T0 '))).to_contain_text('193.0 °C')
@@ -365,8 +388,7 @@ def check(dist, chromium=None):
             controls.get_by_role('button', name=re.compile(r'^all$', re.I)).click()
             assert page.evaluate('testCommands.slice(-2)') == ['INVENTURE_HOME_Z', 'INVENTURE_HOME_ALL']
             page.evaluate("notify('inventure_mcu',{platform_level:{phase:'saved', candidate_depth_um:138349,center_error_steps:25}})")
-            expect(level).to_contain_text('Platform depth 138.349 mm')
-            expect(level).to_contain_text('Center deviation 0.031 mm')
+            expect(level).to_have_count(0)
             page.evaluate("notify('inventure_chamber chamber',{temperature:null,left:null,sensors_valid:false})")
             expect(row.locator('.temp-actual')).to_have_text('-')
             check_tool_card(page, dashboard)

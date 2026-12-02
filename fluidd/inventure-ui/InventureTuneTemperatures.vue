@@ -1,7 +1,7 @@
 <template>
   <collapsable-card
     title="Temperatures"
-    icon="$temperature"
+    icon="$thermometer"
   >
     <v-simple-table dense>
       <thead><tr><th>Sensor</th><th>Actual</th><th>Target</th></tr></thead>

@@ -1,5 +1,23 @@
 export type XY = [number, number]
 
+export interface XYBounds {
+  left: number
+  bottom: number
+  right: number
+  top: number
+}
+
+// OEM contact layout: X=7.5..127.5 and Y=13..118 around (67.5, 65.5).
+// Translate its drawing by the measured T0 center, just like the contact points.
+export function contactBounds (center: XY): XYBounds {
+  return { left: center[0] - 67.5, bottom: center[1] - 65.5, right: center[0] + 67.5, top: center[1] + 65.5 }
+}
+
+export function axisTicks (min: number, max: number): number[] {
+  const first = Math.ceil(min / 30) * 30
+  return Array.from({ length: Math.max(0, Math.floor((max - first) / 30) + 1) }, (_, index) => first + 30 * index)
+}
+
 export interface Temperature {
   actual: number | null
   target: number | null

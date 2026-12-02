@@ -120,13 +120,24 @@
         v-if="setupOpen && !calibration.busy"
         @submit.prevent="startPad"
       >
-        <p>Enter the checked contact point and the Z ceiling above PE12 for each nozzle. Use the same clean contact pad for both tools.</p>
-        <v-switch
+        <p>Check both contact points and enter each nozzle’s measured Z ceiling from PE12.</p>
+        <v-radio-group
           v-model="loaded"
           dense
-          hide-details
-          label="Filament loaded in the nozzles"
-        />
+          label="Nozzle preparation"
+          :error-messages="showErrors && loaded === null ? ['Choose how the nozzles are prepared'] : []"
+          hide-details="auto"
+          class="mb-3"
+        >
+          <v-radio
+            label="Both nozzles empty"
+            :value="false"
+          />
+          <v-radio
+            label="Filament loaded · retract first"
+            :value="true"
+          />
+        </v-radio-group>
         <fieldset
           v-for="(row, index) in setup"
           :key="index"
@@ -135,48 +146,28 @@
           <legend>T{{ index }}</legend>
           <div class="tune-offset-fields">
             <v-text-field
-              v-model="row.x"
+              v-for="[key, , label] in fields"
+              :key="key"
+              v-model="row[key]"
               dense
-              hide-details
+              hide-details="auto"
               inputmode="decimal"
-              :label="`T${index} pad X (mm)`"
+              :label="`T${index} ${label}`"
+              :error-messages="showErrors ? validation.errors[index]?.[key] : undefined"
             />
-            <v-text-field
-              v-model="row.y"
-              dense
-              hide-details
-              inputmode="decimal"
-              :label="`T${index} pad Y (mm)`"
-            />
-            <v-text-field
-              v-model="row.z"
-              dense
-              hide-details
-              inputmode="decimal"
-              :label="`T${index} Z ceiling (mm)`"
-            />
-            <template v-if="loaded">
-              <v-text-field
-                v-model="row.temperature"
-                dense
-                hide-details
-                inputmode="decimal"
-                :label="`T${index} retraction temperature (°C)`"
-              />
-              <v-text-field
-                v-model="row.retraction"
-                dense
-                hide-details
-                inputmode="decimal"
-                :label="`T${index} retraction (mm)`"
-              />
-            </template>
           </div>
         </fieldset>
+        <div
+          v-if="showErrors && !validation.command"
+          role="alert"
+          class="error--text mb-2"
+        >
+          Complete the marked calibration fields before starting.
+        </div>
         <app-btn
           small
           type="submit"
-          :disabled="!canChange || !startCommand"
+          :disabled="!canChange"
         >
           Start FULL calibration
         </app-btn>
@@ -211,7 +202,7 @@
 <script lang="ts">
 import { Component, Mixins } from 'vue-property-decorator'
 import StateMixin from '@/mixins/state'
-import { padSave, padStart, type NozzleOffsetsStatus, type NozzleSetup, type OffsetSource } from '@/util/inventure-nozzle-offsets'
+import { nozzleFields, padSave, padSetup, type NozzleOffsetsStatus, type NozzleSetup, type OffsetSource } from '@/util/inventure-nozzle-offsets'
 
 const emptySetup = (): NozzleSetup => ({ x: '', y: '', z: '', temperature: '', retraction: '' })
 const idle: NozzleOffsetsStatus['calibration'] = {
@@ -236,13 +227,15 @@ const idle: NozzleOffsetsStatus['calibration'] = {
 export default class InventureNozzleOffsets extends Mixins(StateMixin) {
   setup = [emptySetup(), emptySetup()]
   setupOpen = false
-  loaded = true
+  loaded: boolean | null = null
+  showErrors = false
 
   get status () { return this.$typedState.printer.printer.inventure_nozzle_offsets }
   get calibration () { return this.status?.calibration ?? idle }
   get pad () { return this.calibration.pad }
   get xyActive () { return ['printing', 'select'].includes(this.calibration.xy.phase) }
-  get startCommand () { return padStart(this.setup, this.loaded) }
+  get fields () { return nozzleFields(this.loaded) }
+  get validation () { return padSetup(this.setup, this.loaded) }
 
   get canChange () {
     return this.klippyReady && !this.printerBusy && !!this.status?.mcu_abi && !this.status.pending && !this.calibration.busy
@@ -258,14 +251,16 @@ export default class InventureNozzleOffsets extends Mixins(StateMixin) {
       this.setup = geometry.map(([x, y, z]) => ({ ...emptySetup(), x: String(x), y: String(y), z: z === null ? '' : String(z) }))
     }
     this.setupOpen = !this.setupOpen
+    this.showErrors = false
   }
 
   async startPad () {
-    const command = this.startCommand
+    this.showErrors = true
+    const command = this.validation.command
     if (!this.canChange || !command) return
     const filament = this.loaded ? 'Check both temperatures and retraction distances.' : 'Confirm both nozzles are empty.'
     const accepted = await this.$confirm(`Check the tray, contact points and both Z ceilings. ${filament}`, { title: 'Start FULL pad calibration?' })
-    if (accepted && this.canChange && this.startCommand === command) this.sendGcode(command)
+    if (accepted && this.canChange && this.validation.command === command) this.sendGcode(command)
   }
 
   async savePad () {
@@ -302,5 +297,5 @@ export default class InventureNozzleOffsets extends Mixins(StateMixin) {
 
 <style scoped>
 .tune-offset-setup { border: 0; padding: 0; min-width: 0; }
-.tune-offset-fields { display: grid; column-gap: 12px; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.tune-offset-fields { display: grid; column-gap: 12px; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
 </style>

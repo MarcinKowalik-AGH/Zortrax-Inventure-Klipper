@@ -38,22 +38,37 @@ export interface NozzleSetup {
   retraction: string
 }
 
-export function padStart (setup: NozzleSetup[], loaded: boolean): string | null {
+type Field = [keyof NozzleSetup, string, string, number, number]
+
+const geometry: Field[] = [
+  ['x', 'PAD_X', 'pad X (mm)', -50, 250],
+  ['y', 'PAD_Y', 'pad Y (mm)', -50, 250],
+  ['z', 'Z_MAX', 'Z ceiling (mm)', 21, 150]
+]
+const retraction: Field[] = [
+  ['temperature', 'TARGET', 'retraction temp. (°C)', 170, 310],
+  ['retraction', 'RETRACT_MM', 'retraction (mm)', 0.1, 100]
+]
+
+export function nozzleFields (loaded: boolean | null) {
+  return loaded ? [...geometry, ...retraction] : geometry
+}
+
+export function padSetup (setup: NozzleSetup[], loaded: boolean | null) {
   const command = ['INVENTURE_PAD_CALIBRATE ACTION=START MODE=FULL SCAN=SWEEP',
     loaded ? 'PREP=RETRACT' : 'PREP=EMPTY', 'ACK=PAD_GEOMETRY_MEASURED']
-  for (const [index, nozzle] of setup.entries()) {
-    const fields: Array<[string, string, number, number]> = [
-      ['PAD_X', nozzle.x, -50, 250], ['PAD_Y', nozzle.y, -50, 250], ['Z_MAX', nozzle.z, 21, 150]
-    ]
-    if (loaded) fields.push(['TARGET', nozzle.temperature, 170, 310], ['RETRACT_MM', nozzle.retraction, 0.1, 100])
-    for (const [name, raw, min, max] of fields) {
-      if (!/^-?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(raw.trim())) return null
-      const value = Number(raw.trim().replace(',', '.'))
-      if (!Number.isFinite(value) || value < min || value > max) return null
-      command.push(`T${index}_${name}=${value}`)
+  const errors = setup.map((nozzle, index) => {
+    const invalid: Partial<Record<keyof NozzleSetup, string>> = {}
+    for (const [key, name, , min, max] of nozzleFields(loaded)) {
+      const raw = nozzle[key].trim()
+      const value = /^-?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(raw) ? Number(raw.replace(',', '.')) : NaN
+      if (!raw) invalid[key] = 'Required'
+      else if (!Number.isFinite(value) || value < min || value > max) invalid[key] = `${min} to ${max}`
+      else command.push(`T${index}_${name}=${value}`)
     }
-  }
-  return command.join(' ')
+    return invalid
+  })
+  return { errors, command: loaded !== null && errors.every(fields => !Object.keys(fields).length) ? command.join(' ') : null }
 }
 
 export function padSave (runId: string | null): string | null {
