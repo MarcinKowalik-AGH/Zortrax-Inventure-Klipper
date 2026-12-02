@@ -361,9 +361,11 @@ class PadMesh:
         service = None
         if factory:
             service = dict(head_xy=None, nozzles=None, limits_xy=None)
-            if level_run is not None or 'native_homing' in factory:
+            reports_position = level_run is not None or 'native_homing' in factory
+            if reports_position:
                 service['limits_xy'] = [factory['parameters'][key] for key in ('min_x', 'min_y', 'max_x', 'max_y')]
                 service['head_xy'] = service_head_xy(factory, context.get('motion') or {})
+            if reports_position or 'pad_run_id' in context:
                 targets = [0., 0.]
                 if factory['heat_started']:
                     if 'dual_heaters' in factory:

@@ -385,6 +385,23 @@ def check(dist, chromium=None):
             page.evaluate("notify('inventure_pad_mesh',{tune:{service:{...tuneService,head_xy:null}}})")
             expect(marker).to_have_count(0)
             assert page.evaluate('testCommands') == []
+            page.evaluate('''() => {
+              notify('extruder', {temperature:100,target:100})
+              notify('extruder1', {temperature:100,target:100})
+              window.calibrationTemperatures = (t0, t1, target0, target1) => {
+                const service = {head_xy:null, limits_xy:null,
+                  nozzles:[{actual:t0,target:target0},{actual:t1,target:target1}]}
+                notify('inventure_pad_mesh', {...meshState, tune:{...meshState.tune, service}})
+              }
+              calibrationTemperatures(229,234,230,235)
+            }''')
+            t0_row = tune_view.get_by_role('row', name=re.compile(r'^T0 '))
+            t1_row = tune_view.get_by_role('row', name=re.compile(r'^T1 '))
+            expect(t0_row.get_by_role('cell')).to_have_text(['229.0 °C', '230.0 °C'])
+            expect(t1_row.get_by_role('cell')).to_have_text(['234.0 °C', '235.0 °C'])
+            page.evaluate('calibrationTemperatures(200,201,100,100)')
+            expect(t0_row.get_by_role('cell')).to_have_text(['200.0 °C', '100.0 °C'])
+            expect(t1_row.get_by_role('cell')).to_have_text(['201.0 °C', '100.0 °C'])
             print('PASS Tune live XY, SERVICE handoff, pad target, temperatures, and observation without commands')
             page.evaluate("notify('inventure_pad_mesh', meshState)")
             check_nozzle_offsets(page, tune_view)

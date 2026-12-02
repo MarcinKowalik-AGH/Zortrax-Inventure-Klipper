@@ -170,13 +170,26 @@ def exercise(printer, loop, temporary):
     tune = mesh.get_status(loop.monotonic())['tune']
     assert tune['service'] is None and tune['next_pad'] is None
     assert [pad['height'] for pad in tune['pads']] == [step / STEPS_PER_MM for step in heights]
+    heaters = [dict(tool=0, target=230.), dict(tool=1, target=235.)]
+    calibration = dict(heat_started=False, dual_heaters=heaters)
+    board.load_test_context = dict(pad_run_id='nozzle-xyz', factory=calibration)
+    for heating, targets in ((False, (0., 0.)), (True, (230., 235.)), (True, (100., 100.))):
+        calibration['heat_started'] = heating
+        if heating:
+            for heater, target in zip(heaters, targets):
+                heater['target'] = target
+        tune = mesh.get_status(loop.monotonic())['tune']
+        assert tune['service'] == dict(head_xy=None, limits_xy=None, nozzles=[
+            dict(actual=198., target=targets[0]), dict(actual=176., target=targets[1])])
+        assert tune['next_pad'] is None
+    board.load_test_context = None
     board.platform_level_run = dict(run_id='separate-leveling', phase='candidate',
                                     heights_steps={2: 8, 4: 20}, t0_center_xy_mm=[81.7, 68.34375])
     tune = mesh.get_status(loop.monotonic())['tune']
     assert tune['next_pad'] is None
     assert [pad['height'] for pad in tune['pads']] == [None, None, 8 / STEPS_PER_MM, None, 20 / STEPS_PER_MM]
     board.platform_level_run = None
-    print('PASS Tune live CoreXY SERVICE position, native heater targets, invalid reference and saved pad heights')
+    print('PASS Tune live CoreXY SERVICE position, nozzle calibration heating and cooldown targets, saved pad heights')
     print('PASS Tune Calibrate, five signed PC14 measurements, T0, safe finish and native bed_mesh data')
 
     run('BED_MESH_PROFILE SAVE=pla')

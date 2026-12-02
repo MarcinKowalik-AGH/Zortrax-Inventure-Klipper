@@ -51,6 +51,8 @@ We Fluidd otwórz **Tune → Nozzle offsets**. **FULL with hot cleaning** przyjm
 
 **FULL with empty nozzles** uruchamia `PREP=EMPTY` i wykonuje przetarcie przy 100°C bez cofania filamentu. Oba warianty używają współrzędnych wejściowych, limitów PE12, prześwitu i tolerancji z próby R23. Przed startem potwierdź stan obu dysz oraz sprawdzoną geometrię tacki i dysz. Po pomiarze sprawdź wynik oraz powtarzalność T0 i użyj **Review / save PAD**. Karta pokazuje, kiedy STM32 potwierdzi zapis.
 
+Podczas FULL karta **Tune → Temperatures** odczytuje temperatury i cele z aktywnego sterowania SERVICE. Przy gorącym przygotowaniu pokazuje osobne cele retrakcji T0 i T1, a po przetarciu cel pomiarowy 100°C. `INVENTURE_PAD_CALIBRATE ACTION=STATUS` zwraca też wybrany wariant i początkowe cele w polach `prep` i `hot_targets_c`.
+
 **Nozzle alignment calibration** otwiera wspólny z OLED kreator wydruku i wyboru linii OEM XY. **Use PAD** oraz **Use OEM XY** wybierają zapisane wyniki po potwierdzeniu. OEM XY korzysta z wysokości T1 zapisanej w PAD. Otwarcie Tune wyświetla aktualny stan, a ruch uruchamia dopiero zatwierdzenie procedury. [Geometria pola i warunki przygotowania](../docs/NOZZLE_PAD_CALIBRATION.md)
 
 | Zatwierdzony wynik | Zapis i wykorzystanie |
