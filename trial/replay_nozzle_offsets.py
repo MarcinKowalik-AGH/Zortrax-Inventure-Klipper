@@ -256,23 +256,50 @@ def exercise(printer, loop, temporary):
 
     # Save a different repeatable FULL result via the installed Fluidd macro.
     result = deepcopy(original)
-    result['run_id'] = 'reviewed-pad'
+    recovered_id = 'a' * 32
+    result['run_id'] = recovered_id
     result['measurements']['T1']['center_xy_mm'][0] += .04
     result['measurements']['T1']['z_release_mm_from_pe12'] -= .15
     settings = result.setdefault('measurement_settings', dict(xy_repeat_mm=.08, z_repeat_mm=.05))
     result['candidate'] = pad_xyz_candidate(result['measurements'], settings)
-    board.nozzle_pad_run = dict(result, phase='candidate', mode='FULL',
-        params=dict(prep=result['prep'], scan=result['scan']))
+    past = dict(result, phase='candidate', mode='FULL')
+    board.nozzle_pad_run = dict(past, params=dict(prep=result['prep'], scan=result['scan']))
+    archived = owner.get_status(0)
+    board.nozzle_pad_run = None
+    uid = 'A' * 24
+    info_status = dict(identity_verified=True, mcu_uid=uid)
+    info = SimpleNamespace(executor=SimpleNamespace(submit=lambda fn, *args: fn(*args)),
+                           get_status=lambda now: info_status)
+    log = temporary/'klippy.log'
+    log.write_text('Args: old\nV9_NOZZLE_PAD '+json.dumps(past)
+                   +'\nINVENTURE_NOZZLE_OFFSETS '+json.dumps(archived)
+                   +'\nINVENTURE_INFO '+json.dumps(info_status)+'\nArgs: new\n')
+    recover = f'INVENTURE_NOZZLE_OFFSETS ACTION=RECOVER_LOG RUN_ID={recovered_id}'
+    with patch.dict(printer.get_start_args(), log_file=str(log)), \
+            patch.dict(printer.objects, inventure_information=info), \
+            patch.object(info, 'get_status', return_value=info_status) as info_read:
+        info_read.return_value = dict(info_status, mcu_uid='B' * 24)
+        reject(recover, 'No matching FULL candidate')
+        info_read.return_value = info_status
+        memo['revision'] += 1
+        reject(recover, 'differ from the logged PAD baseline')
+        memo['revision'] -= 1
+        run(recover)
+    assert not owner.path.exists() and memo['writes'] == 2 and json.loads(pad.read_text()) == original
     candidate = owner.get_status(0)['calibration']['pad']
-    assert candidate['phase'] == 'candidate' and candidate['run_id'] == 'reviewed-pad'
+    assert candidate['phase'] == 'candidate' and candidate['run_id'] == recovered_id
     assert candidate['carriage_mm'] == [v/NM for v in pad_values(result)]
     reject('INVENTURE_PAD_CALIBRATE ACTION=SAVE RUN_ID=old-pad ACK=PAD_RESULT_REVIEWED', 'RUN_ID')
-    reject('INVENTURE_PAD_CALIBRATE ACTION=SAVE RUN_ID=reviewed-pad', 'PAD_RESULT_REVIEWED')
-    run('INVENTURE_PAD_CALIBRATE ACTION=SAVE RUN_ID=reviewed-pad ACK=PAD_RESULT_REVIEWED')
+    save_pad = f'INVENTURE_PAD_CALIBRATE ACTION=SAVE RUN_ID={recovered_id}'
+    reject(save_pad, 'PAD_RESULT_REVIEWED')
+    memo['revision'] += 1
+    reject(save_pad+' ACK=PAD_RESULT_REVIEWED', 'changed after the logged result was reviewed')
+    memo['revision'] -= 1
+    run(save_pad+' ACK=PAD_RESULT_REVIEWED')
     assert json.loads(pad.read_text()) == original and owner.path.is_file()
     commit_tick()
     shift = tuple(v/NM for v in pad_values(result))
-    assert json.loads(pad.read_text())['run_id'] == 'reviewed-pad'
+    assert json.loads(pad.read_text())['run_id'] == recovered_id
     assert owner.for_print((1,)) == (shift, 'PAD', 3)
     assert owner.get_status(0)['oem_xy_residual_mm'] == (.26, -.60)
     pad.unlink()
@@ -295,7 +322,7 @@ def exercise(printer, loop, temporary):
     memo['board_id'] -= 1
     commit_tick()
     assert owner.for_print((1,)) == ((-11.06, .60, shift[2]), 'OEM', 4)
-    print('PASS FULL pad save, restart/readback without host mirrors, held save, lost reply and foreign MCU refusal')
+    print('PASS logged FULL review, identity/revision checks, explicit save and restart/readback without host mirrors')
 
 
 if __name__ == '__main__':

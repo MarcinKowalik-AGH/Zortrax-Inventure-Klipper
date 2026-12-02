@@ -65,7 +65,7 @@ index 50c46bd..af8f545 100644
 +                    run['saved_file'] = str(path)
 +                else:
 +                    from .inventure_nozzle_offsets import PAD
-+                    run['mcu_save'] = store.save(PAD, record)
++                    run['mcu_save'] = store.save(PAD, record, baseline=run.get('recovery_baseline'))
 +            except (OSError,ValueError) as exc:raise gcmd.error(str(exc))
 +            run['phase'] = 'saved'
              self._nozzle_pad_emit(gcmd)

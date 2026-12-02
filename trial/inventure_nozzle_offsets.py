@@ -2,9 +2,12 @@
 """Persist reviewed nozzle calibration on the Inventure MCU."""
 from dataclasses import dataclass, replace
 from hashlib import sha256
+from io import BytesIO
+from itertools import chain
 import json
 import logging
 from pathlib import Path
+import re
 from secrets import randbits
 
 from .inventure_factory_core import defaults
@@ -112,6 +115,33 @@ def reviewed_geometry(record):
         z = limits[index] if isinstance(limits, (list, tuple)) and len(limits) == 2 else None
         geometry.append([round(x, 4), round(y, 4), z if type(z) in (int, float) and 20. <= z <= 150. else None])
     return geometry
+
+
+def read_logged_pad(log_file, run_id, uid):
+    log = BytesIO(_read_regular(log_file, 32 * 1024 * 1024))
+    run = offsets = identity = None
+    for line in chain(log, (b'Args: ',)):
+        if line.startswith((b'Args: ', b'Start printer at ')):
+            if run is not None and offsets is not None and identity == uid:
+                values = pad_values(dict(run, schema=1))
+                if [v / NM for v in values] != offsets['calibration']['pad'].get('carriage_mm'):
+                    raise ValueError('Logged PAD review disagrees with the measurements')
+                return run, offsets
+            run = offsets = identity = None
+        elif line.startswith(b'V9_NOZZLE_PAD '):
+            entry = json.loads(line.partition(b' ')[2])
+            if entry.get('run_id') == run_id:
+                run = entry if (entry.get('phase') == 'candidate' and entry.get('mode') == 'FULL'
+                                and entry.get('error') is None and entry.get('mcu_save') is None) else None
+        elif line.startswith(b'INVENTURE_NOZZLE_OFFSETS '):
+            entry = json.loads(line.partition(b' ')[2])
+            pad = entry['calibration']['pad']
+            if pad.get('run_id') == run_id and pad.get('phase') == 'candidate':
+                offsets = entry if entry.get('pending') is False and entry.get('storage_status') == 0 else None
+        elif line.startswith(b'INVENTURE_INFO '):
+            entry = json.loads(line.partition(b' ')[2])
+            identity = entry.get('mcu_uid') if entry.get('identity_verified') is True else None
+    raise ValueError('No matching FULL candidate, MCU identity and PAD readback in the same Klipper log session')
 
 
 class NozzleOffsets:
@@ -329,6 +359,8 @@ class NozzleOffsets:
         current = self.read()
         if source == OEM and self._residual(current[2]) != baseline:
             raise ValueError('Stored XY offsets changed during calibration; print the pattern again')
+        if source == PAD and baseline is not None and current[:2] != baseline:
+            raise ValueError('Stored nozzle calibration changed after the logged result was reviewed')
         values = pad_values(record) if source == PAD else oem_values(record)
         self._stage(current, current[2].with_measurement(source, values), source, record)
         return 'queued_for_MCU'
@@ -396,6 +428,35 @@ class NozzleOffsets:
                     storage=self.storage, storage_status=self.storage_status,
                     calibration=self._calibration_status())
 
+    def recover_pad(self, run_id):
+        if not re.fullmatch('[a-f0-9]{32}', run_id):
+            raise ValueError('RECOVER_LOG requires the full FULL calibration RUN_ID')
+        self._idle()
+        if self.pending is not None or self.load_error:
+            raise ValueError('Finish the pending MCU nozzle calibration first')
+        live = getattr(self.board, 'nozzle_pad_run', None) or {}
+        if live.get('phase') == 'candidate':
+            raise ValueError('A FULL pad result already awaits review')
+        info = self.printer.lookup_object('inventure_information', None)
+        if info is None:
+            raise ValueError('Log recovery requires the Inventure Information service')
+        now = self.reactor.monotonic()
+        status = info.get_status(now)
+        if status.get('identity_verified') is not True or not status.get('mcu_uid'):
+            raise ValueError('Wait for a verified factory MCU identity')
+        log_file = self.printer.get_start_args().get('log_file')
+        if not log_file:
+            raise ValueError('Klipper did not configure a log file')
+        run, offsets = info.executor.submit(read_logged_pad, log_file, run_id, status['mcu_uid'])
+        self._idle()
+        current = self.read()
+        status = self.get_status(now)
+        keys = ('revision', 'source', 'pad_xyz_mm', 'oem_xy_residual_mm')
+        if any(_canonical(status[key]) != _canonical(offsets[key]) for key in keys):
+            raise ValueError('Current nozzle offsets differ from the logged PAD baseline')
+        self.board.nozzle_pad_run = dict(run, params=dict(prep=run['prep'], scan=run['scan']),
+                                         recovery_baseline=current[:2])
+
     def command(self, gcmd):
         action = gcmd.get('ACTION', 'STATUS').upper()
         try:
@@ -406,6 +467,8 @@ class NozzleOffsets:
                     raise ValueError('Use ACTION=SELECT SOURCE=PAD or SOURCE=OEM')
                 current = self.read()
                 self._stage(current, current[2].select(source))
+            elif action == 'RECOVER_LOG':
+                self.recover_pad(gcmd.get('RUN_ID', ''))
             elif action == 'STATUS':
                 if 'storage' in self.commands:
                     row = self._exchange('storage', ())
@@ -419,7 +482,7 @@ class NozzleOffsets:
                     if self.pending is None:
                         self.error = None
             else:
-                raise ValueError('Use ACTION=STATUS or ACTION=SELECT')
+                raise ValueError('Use ACTION=STATUS, ACTION=SELECT or ACTION=RECOVER_LOG')
         except (OSError, KeyError, TypeError, ValueError) as exc:
             raise gcmd.error(str(exc)) from exc
         gcmd.respond_info('INVENTURE_NOZZLE_OFFSETS '+json.dumps(self.get_status(self.reactor.monotonic()), sort_keys=True))
