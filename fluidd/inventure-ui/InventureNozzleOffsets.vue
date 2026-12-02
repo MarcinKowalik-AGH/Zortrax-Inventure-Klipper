@@ -83,9 +83,17 @@
           small
           class="me-2 mb-2"
           :disabled="!canChange"
-          @click="startPad"
+          @click="hotSetupOpen = !hotSetupOpen"
         >
-          Start FULL calibration
+          {{ hotSetupOpen ? 'Close hot cleaning setup' : 'FULL with hot cleaning' }}
+        </app-btn>
+        <app-btn
+          small
+          class="me-2 mb-2"
+          :disabled="!canChange"
+          @click="startEmptyPad"
+        >
+          FULL with empty nozzles
         </app-btn>
         <app-btn
           v-if="pad.phase === 'candidate' && pad.mode === 'FULL'"
@@ -116,6 +124,42 @@
         </app-btn>
       </div>
 
+      <form
+        v-if="hotSetupOpen && !calibration.busy"
+        @submit.prevent="startHotPad"
+      >
+        <p>Enter the retraction settings for both loaded materials. T0 and T1 retract over the bin and wipe hot, then cool to 100°C for measurement.</p>
+        <v-row
+          v-for="(tool, index) in hotSettings"
+          :key="index"
+          dense
+        >
+          <v-col
+            v-for="{ key, label } in hotFields"
+            :key="key"
+            cols="12"
+            sm="6"
+          >
+            <v-text-field
+              v-model="tool[key]"
+              dense
+              hide-details="auto"
+              inputmode="decimal"
+              :label="`T${index} ${label}`"
+              :error-messages="showHotErrors ? hotSetup.errors[index]?.[key] : undefined"
+            />
+          </v-col>
+        </v-row>
+        <app-btn
+          small
+          type="submit"
+          class="mt-2"
+          :disabled="!canChange"
+        >
+          Start FULL calibration
+        </app-btn>
+      </form>
+
       <v-divider class="my-3" />
       <h3 class="text-subtitle-2">
         OEM nozzle alignment (XY)
@@ -145,7 +189,7 @@
 <script lang="ts">
 import { Component, Mixins } from 'vue-property-decorator'
 import StateMixin from '@/mixins/state'
-import { fullPadStart, padSave, type NozzleOffsetsStatus, type OffsetSource } from '@/util/inventure-nozzle-offsets'
+import { emptyPadStart, hotPadFields, hotPadSetup, padSave, type HotPadSettings, type NozzleOffsetsStatus, type OffsetSource } from '@/util/inventure-nozzle-offsets'
 const idle: NozzleOffsetsStatus['calibration'] = {
   busy: false,
   geometry: null,
@@ -166,10 +210,19 @@ const idle: NozzleOffsetsStatus['calibration'] = {
 
 @Component
 export default class InventureNozzleOffsets extends Mixins(StateMixin) {
+  hotSetupOpen = false
+  showHotErrors = false
+  hotFields = hotPadFields
+  hotSettings: [HotPadSettings, HotPadSettings] = [
+    { temperature: '', distance: '' },
+    { temperature: '', distance: '' }
+  ]
+
   get status () { return this.$typedState.printer.printer.inventure_nozzle_offsets }
   get calibration () { return this.status?.calibration ?? idle }
   get pad () { return this.calibration.pad }
   get xyActive () { return ['printing', 'select'].includes(this.calibration.xy.phase) }
+  get hotSetup () { return hotPadSetup(this.hotSettings) }
 
   get canChange () {
     return this.klippyReady && !this.printerBusy && !!this.status?.mcu_abi && !this.status.pending && !this.calibration.busy
@@ -179,14 +232,31 @@ export default class InventureNozzleOffsets extends Mixins(StateMixin) {
   caption (value: string) { return value.replaceAll('_', ' ') }
   sourceLabel (source: OffsetSource | null) { return source === 'OEM' ? 'OEM XY + PAD Z' : source ?? '—' }
 
-  async startPad () {
+  startEmptyPad () {
+    return this.startPad(emptyPadStart, 'Confirm both nozzles are empty.')
+  }
+
+  startHotPad () {
+    this.showHotErrors = true
+    const command = this.hotSetup.command
+    if (!command) return
+    const settings = this.hotSettings.map(({ temperature, distance }, tool) =>
+      `T${tool} ${temperature.trim()}°C / ${distance.trim()} mm`).join(', ')
+    return this.startPad(command, `Confirm both nozzles are loaded for hot retraction and cleaning. ${settings}.`)
+  }
+
+  async startPad (command: string, preparation: string) {
     if (!this.canChange) return
     const accepted = await this.$confirm(
-      'Confirm both nozzles are empty and the tested contact tray and nozzle geometry are fitted. ' +
+      preparation + ' Confirm the tested contact tray and nozzle geometry are fitted. ' +
       'The T0 → T1 → T0 run uses the checked Z ceilings of 139.50 and 137.95 mm from PE12.',
-      { title: 'Repeat FULL pad calibration?' }
+      { title: 'Start FULL pad calibration?' }
     )
-    if (accepted && this.canChange) this.sendGcode(fullPadStart)
+    if (accepted && this.canChange) {
+      this.sendGcode(command)
+      this.hotSetupOpen = false
+      this.showHotErrors = false
+    }
   }
 
   async savePad () {

@@ -108,7 +108,7 @@ def check_nozzle_offsets(page, tune):
     expect(offsets).to_contain_text('Active: PAD · Revision 1')
     expect(offsets).to_contain_text('X -10.950 / Y 0.452 / Z 1.635 mm')
     assert page.evaluate('nozzleCommands') == []
-    start = offsets.get_by_role('button', name='Start FULL calibration')
+    start = offsets.get_by_role('button', name='FULL with empty nozzles')
     expect(start).to_be_enabled()
     start.click()
     expect(page.get_by_text(re.compile(r'^Confirm both nozzles are empty'))).to_be_visible()
@@ -122,6 +122,28 @@ def check_nozzle_offsets(page, tune):
              'ACK=PAD_GEOMETRY_MEASURED T0_PAD_X=81.70 T0_PAD_Y=68.20 T1_PAD_X=70.80 T1_PAD_Y=68.70 '
              'T0_Z_MAX=139.50 T1_Z_MAX=137.95 Z_CLEARANCE_MM=1 EDGE_TOLERANCE_MM=0.1 PROCEDURE_TIMEOUT=3600')
     assert page.evaluate('nozzleCommands') == [entry]
+    open_hot = offsets.get_by_role('button', name='FULL with hot cleaning')
+    open_hot.click()
+    submit_hot = offsets.get_by_role('button', name='Start FULL calibration')
+    expect(submit_hot).to_be_enabled()
+    submit_hot.click()
+    expect(offsets.get_by_text('Required', exact=True)).to_have_count(4)
+    assert page.evaluate('nozzleCommands') == [entry]
+    for label, value in (('T0 target (°C)', '230'),
+                         ('T0 retract (mm)', '25,5'),
+                         ('T1 target (°C)', '235'),
+                         ('T1 retract (mm)', '35')):
+        offsets.get_by_label(label, exact=True).fill(value)
+    submit_hot.click()
+    expect(page.get_by_text(re.compile(r'^Confirm both nozzles are loaded'))).to_contain_text(
+        'T0 230°C / 25,5 mm, T1 235°C / 35 mm')
+    page.get_by_role('button', name='No', exact=True).click()
+    assert page.evaluate('nozzleCommands') == [entry]
+    submit_hot.click()
+    page.get_by_role('button', name='Yes', exact=True).click()
+    page.wait_for_function('nozzleCommands.length === 2')
+    hot_entry = entry.replace('PREP=EMPTY', 'PREP=RETRACT') + (
+        ' T0_TARGET=230 T0_RETRACT_MM=25.5 T1_TARGET=235 T1_RETRACT_MM=35')
     page.evaluate("setOffsets({busy:true, pad:{...padRun, mode:'FULL', phase:'running', tool:'T1', can_stop:true}})")
     expect(start).to_be_disabled()
     offsets.get_by_role('button', name='Stop pad calibration').click()
@@ -131,7 +153,7 @@ def check_nozzle_offsets(page, tune):
     }''')
     offsets.get_by_role('button', name='Review / save PAD').click()
     page.get_by_role('button', name='Yes', exact=True).click()
-    page.wait_for_function('nozzleCommands.length === 3')
+    page.wait_for_function('nozzleCommands.length === 4')
     page.evaluate("setOffsets({}, {pending:true, waiting:'MCU_OFF'})")
     expect(offsets).to_contain_text('MCU save pending')
     expect(offsets.get_by_role('button', name='Use OEM XY')).to_be_disabled()
@@ -139,15 +161,15 @@ def check_nozzle_offsets(page, tune):
     offsets.get_by_role('button', name='Nozzle alignment calibration').click()
     offsets.get_by_role('button', name='Use OEM XY').click()
     page.get_by_role('button', name='Yes', exact=True).click()
-    page.wait_for_function('nozzleCommands.length === 5')
-    assert page.evaluate('nozzleCommands') == [entry, 'INVENTURE_PAD_CALIBRATE ACTION=STOP',
+    page.wait_for_function('nozzleCommands.length === 6')
+    assert page.evaluate('nozzleCommands') == [entry, hot_entry, 'INVENTURE_PAD_CALIBRATE ACTION=STOP',
         f'INVENTURE_PAD_CALIBRATE ACTION=SAVE RUN_ID={"c" * 32} ACK=PAD_RESULT_REVIEWED',
         'INVENTURE_ZORTRAX OP=OPEN ACTION=alignment PROMPT=1',
         'INVENTURE_NOZZLE_OFFSETS ACTION=SELECT SOURCE=OEM']
     page.evaluate("notify('print_stats',{state:'printing'}); notify('idle_timeout',{state:'Printing'})")
     expect(offsets.get_by_role('button', name='Use OEM XY')).to_be_disabled()
     page.evaluate("notify('print_stats',{state:'standby'}); notify('idle_timeout',{state:'Idle'})")
-    print('PASS compiled Tune nozzle offsets: geometry, confirmation, FULL start/stop/save, OEM menu and print lockout')
+    print('PASS compiled Tune nozzle offsets: empty and hot FULL commands, input and confirmation, stop/save, OEM menu and print lockout')
 
 
 def check(dist, chromium=None):

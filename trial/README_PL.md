@@ -47,7 +47,9 @@ Aktualizację hosta wraz z Tune wykonuje `python3 trial/install.py --apply --flu
 
 ## Kalibracja położenia dysz w MCU
 
-We Fluidd otwórz **Tune → Nozzle offsets**. Karta pokazuje źródło, rewizję i aktywne przesunięcie karetki T1. **Start FULL calibration** powtarza przyjęty przebieg `T0 → T1 → T0` na polu kontaktowym w 100°C. Potwierdź puste dysze i sprawdzoną geometrię tacki oraz dysz. Przycisk używa współrzędnych wejściowych, limitów PE12, prześwitu i tolerancji z udokumentowanej próby R23. Po pomiarze sprawdź wynik oraz powtarzalność T0 i użyj **Review / save PAD**. Karta pokazuje, kiedy STM32 potwierdzi zapis. [Parametry przebiegu R23](../docs/INVENTURE_PAD_XYZ_R23.md#pełna-próba-przy-pustych-dyszach)
+We Fluidd otwórz **Tune → Nozzle offsets**. **FULL with hot cleaning** przyjmuje temperaturę i długość retrakcji osobno dla każdego załadowanego materiału. Istniejąca procedura `PREP=RETRACT` cofa filament nad koszem i czyści kolejno T0 i T1. Po schłodzeniu do 100°C wykonuje przetarcia i pomiar `T0 → T1 → T0`. Fizyczne zapisy R23 potwierdzają przebiegi dla pustych dysz. [Przygotowanie załadowanych dysz](../docs/NOZZLE_PAD_CALIBRATION.md) · [Zapisy R23](../docs/acceptance/INVENTURE_PAD_R23_2026-11-19.md)
+
+**FULL with empty nozzles** uruchamia `PREP=EMPTY` i wykonuje przetarcie przy 100°C bez cofania filamentu. Oba warianty używają współrzędnych wejściowych, limitów PE12, prześwitu i tolerancji z próby R23. Przed startem potwierdź stan obu dysz oraz sprawdzoną geometrię tacki i dysz. Po pomiarze sprawdź wynik oraz powtarzalność T0 i użyj **Review / save PAD**. Karta pokazuje, kiedy STM32 potwierdzi zapis.
 
 **Nozzle alignment calibration** otwiera wspólny z OLED kreator wydruku i wyboru linii OEM XY. **Use PAD** oraz **Use OEM XY** wybierają zapisane wyniki po potwierdzeniu. OEM XY korzysta z wysokości T1 zapisanej w PAD. Otwarcie Tune wyświetla aktualny stan, a ruch uruchamia dopiero zatwierdzenie procedury. [Geometria pola i warunki przygotowania](../docs/NOZZLE_PAD_CALIBRATION.md)
 
