@@ -1,0 +1,74 @@
+diff --git a/klippy/extras/inventure_mcu.py b/klippy/extras/inventure_mcu.py
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -2894,8 +2894,9 @@
+         if type(counter) is not int:raise ValueError('Missing F0 hotend fan tachometer')
+         if counter!=context['fan_counter']:
+             context['fan_counter']=counter;context['fan_deadline']=now+10.
+-        dual_heaters=(context.get('factory') or {}).get('dual_heaters')
+-        if max(values[:2])>40 or context['duty'] or any(h['duty'] for h in dual_heaters or ()):
++        dual_heaters=factory.get('dual_heaters')
++        # The MCU compares its truncated whole-degree nozzle readings to 40 C.
++        if max(values[:2])>=41. or context['duty'] or any(h['duty'] for h in dual_heaters or ()):
+             if now>=context['fan_deadline']:raise ValueError('No F0 hotend cooling fan pulses for 10 seconds')
+         else:context['fan_deadline']=now+10.
+         if not context['reached_target'] and not context.get('factory_preparing',False):
+diff --git a/klippy/extras/inventure_counter_sync.py b/klippy/extras/inventure_counter_sync.py
+--- a/klippy/extras/inventure_counter_sync.py
++++ b/klippy/extras/inventure_counter_sync.py
+@@ -71,6 +71,14 @@
+     return True
+
+
++def _same_pending_credit(first, second):
++    """A different bank snapshot may carry exactly the same absolute intent."""
++    left, right = first['pending'], second['pending']
++    return (left is not None and right is not None
++            and all(first[key] == second[key] for key in JOURNAL_KEYS - {'pending'})
++            and all(left[key] == right[key] for key in ('expected', 'target')))
++
++
+ class CounterJournal:
+     def __init__(self, store):
+         self.path = store.path + '.runtime-sync'
+@@ -99,6 +107,11 @@
+         if _can_follow(first, second):
+             return second
+         if _can_follow(second, first):
++            return first
++        if _same_pending_credit(first, second):
++            # The primary is replaced first. A break between renames can
++            # leave two bank snapshots for one unchanged credit. Every
++            # attempt still compares the chosen snapshot with the live bank.
+             return first
+         raise ValueError('factory counter journal and checkpoint have conflicting histories')
+
+@@ -140,7 +153,8 @@
+     def save(self, data):
+         _validate_journal(data)
+         previous = self.load()
+-        if previous is not None and not _can_follow(previous, data):
++        if (previous is not None and not _can_follow(previous, data)
++                and not _same_pending_credit(previous, data)):
+             raise ValueError('factory counter journal update would discard accounted minutes')
+         # Both atomic replacements and directory syncs finish before commit.
+         # A cut between them leaves comparable records with an absolute target.
+@@ -264,6 +278,17 @@
+             save(data)
+             self.pending = True
+         elif state == 1 and (source, minutes, crc) not in (before, after):
+-            raise ValueError('factory counter changed during a pending transaction')
++            if not runtime or minutes != pending['expected']:
++                raise ValueError('factory counter changed during a pending transaction')
++            if not allow_new:
++                self.status = 'AWAITING_IDLE'
++                return
++            # A normalized bank at the original minute count proves the
++            # pending increment is still absent. Keep the absolute target
++            # and persist the fresh bank and settings checksum before writing.
++            pending = dict(pending, source=source, settings_crc=crc)
++            data = dict(data, pending=pending)
++            save(data)
++            self.display_blocked = False
+         elif state == 0:
+             raise CounterRecoveryError('pending transaction has no recoverable MCU bank')

@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import sys
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from validate import read_config
 
@@ -12,6 +13,30 @@ runtime, config = map(Path, sys.argv[1:3])
 sys.path.insert(0, str(runtime/'klippy'))
 import reactor
 from extras.inventure_pad_mesh import DEFAULT, GRID_COUNT, POINTS, STEPS_PER_MM, raw_point, service_head_xy
+
+
+def check_fan_feedback(board, now):
+    heaters = [dict(duty=0), dict(duty=0)]
+    context = dict(tool=0, target=200., limit=220., duty=0, fan_counter=10,
+                   deadline=now+30., hold_started=None, reached_target=False,
+                   factory_preparing=True, factory=dict(dual_heaters=heaters))
+    with patch.multiple(board, _feeder_service_preflight=lambda **kwargs: None,
+                        status_received=now, status=dict(cable=0, fault=0, p0=10),
+                        load_test_context=context):
+        for raw, duty, must_stop in ((249, 0, False), (254, 0, False), (255, 0, True), (249, 60, True)):
+            # At raw 249–254 the host sees 40.x C, while the MCU sees 40 C.
+            temperature = raw * 660. / 4095
+            context['fan_deadline'] = now - 1.
+            heaters[1]['duty'] = duty
+            with patch.object(board, 'panel_temperature',
+                              side_effect=lambda tool, _: (temperature if tool == 0 else 39., 'valid')):
+                try:
+                    board._load_test_safety(context)
+                except ValueError as exc:
+                    assert must_stop and 'No F0 hotend cooling fan pulses' in str(exc)
+                else:
+                    assert not must_stop and context['fan_deadline'] > now
+    print('PASS SERVICE mesh fan demand matches ADC rounding and still stops on missing tachometer during heating')
 
 
 def exercise(printer, loop, temporary):
@@ -43,6 +68,7 @@ def exercise(printer, loop, temporary):
     actions, jobs = [], []
     raw = dict(tray=0, bin=0, nozzle_contact=1, z_bottom=1)
     board.connected = board.allow_actuators = board.door_policy_global = True
+    check_fan_feedback(board, loop.monotonic())
     board.nozzle_z_dual_abi = 1
     board.commands['factory_session'] = object()
     board._z_home_mcu_available = lambda: True

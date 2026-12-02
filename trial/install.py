@@ -218,7 +218,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
                       'platform-down.patch', 'platform-keys.patch', 'platform-continuous.patch',
                       'material-menu.patch', 'manual-extrusion.patch', 'chamber-cooling.patch',
                       'oled-temperature.patch', 'pad-mesh.patch', 'nozzle-offsets.patch', 'front-power.patch',
-                      'panel-config.patch'):
+                      'panel-config.patch', 'calibration-recovery.patch'):
             subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                            cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')

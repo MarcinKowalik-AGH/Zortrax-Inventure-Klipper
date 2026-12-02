@@ -13,13 +13,69 @@ from validate import read_config
 runtime, config = map(Path, sys.argv[1:3])
 sys.path.insert(0, str(runtime/'klippy'))
 import reactor
+from extras.inventure_counter_sync import CounterJournal, CounterSync
+from extras.inventure_info_store import InfoStore
 from extras.inventure_nozzle_offsets import (DUMP, FIELDS, NM, QUERY, RECOVERING, RESPONSE,
                                            STORAGE_RESPONSE, WRITE, Offsets, pad_values)
 from extras.inventure_nozzle_xy import xy_alignment_parameters
 from extras.inventure_nozzle_xyz import pad_xyz_candidate
 
 
+def check_counter_recovery(temporary):
+    journal = CounterJournal(InfoStore(temporary/'factory-info.json'))
+    record = dict(serial='Z00001234', machine_id='r30-fixture', committed=0, last_minutes=82780,
+                  pending=dict(source=0, expected=82780, target=82783, settings_crc=42))
+    journal.save(record)
+    state = dict(serial=0x1234, state=1, source=1, print_minutes=82780, settings_crc=96)
+    snapshot = dict(identity=dict(machine_id=record['machine_id']), counters=dict(print_seconds=185.))
+    calls = []
+
+    def commit(args):
+        calls.append(args)
+        serial, source, expected, target, crc = args
+        assert (serial, source, expected, crc) == (0x1234, 1, 82780, 96)
+        state.update(source=1-source, print_minutes=target)
+        return dict(status=0)
+
+    sync = CounterSync()
+    state['print_minutes'] += 1
+    try:
+        sync.run(snapshot, journal.load, journal.save, lambda: state.copy(), commit, runtime=True)
+    except ValueError as exc:
+        assert 'counter changed during a pending transaction' in str(exc)
+    else:
+        raise AssertionError('Changed factory minute count allowed an ambiguous write')
+    state['print_minutes'] -= 1
+    sync.run(snapshot, journal.load, journal.save, lambda: state.copy(), commit, runtime=True, allow_new=False)
+    assert sync.status == 'AWAITING_IDLE' and sync.pending and not calls and journal.load() == record
+    atomic_replace = journal.atomic_replace
+
+    def interrupted(path, raw):
+        atomic_replace(path, raw)
+        if path == journal.path:
+            raise OSError('Interrupted after the primary journal rename')
+
+    with patch.object(journal, 'atomic_replace', side_effect=interrupted):
+        try:
+            sync.run(snapshot, journal.load, journal.save, lambda: state.copy(), commit, runtime=True)
+        except OSError as exc:
+            assert 'Interrupted' in str(exc)
+        else:
+            raise AssertionError('Failed durable receipt allowed an MCU write')
+    assert not calls and journal._read(journal.checkpoint) == record
+    assert journal.load()['pending'] == dict(source=1, expected=82780, target=82783, settings_crc=96)
+    sync = CounterSync()
+    sync.run(snapshot, lambda: journal.load_for_sync(True), journal.save, lambda: state.copy(), commit, runtime=True)
+    assert sync.status == 'SYNCED' and not sync.pending and sync.committed_seconds == 180
+    assert journal.load() == dict(record, last_minutes=82783, committed=3, pending=None)
+    assert journal._read(journal.path) == journal._read(journal.checkpoint)
+    sync.run(snapshot, journal.load, journal.save, lambda: state.copy(), commit, runtime=True)
+    assert len(calls) == 1
+    print('PASS queued factory minutes survive a bank/CRC change, interrupted journal rename and restart')
+
+
 def exercise(printer, loop, temporary):
+    check_counter_recovery(temporary)
     gc = printer.lookup_object('gcode')
     board = printer.lookup_object('inventure_mcu')
     tools = printer.lookup_object('inventure_tools')
