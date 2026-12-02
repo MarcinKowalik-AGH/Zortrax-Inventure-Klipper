@@ -30,46 +30,10 @@ export interface NozzleOffsetsStatus {
   }
 }
 
-export interface NozzleSetup {
-  x: string
-  y: string
-  z: string
-  temperature: string
-  retraction: string
-}
-
-type Field = [keyof NozzleSetup, string, string, number, number]
-
-const geometry: Field[] = [
-  ['x', 'PAD_X', 'pad X (mm)', -50, 250],
-  ['y', 'PAD_Y', 'pad Y (mm)', -50, 250],
-  ['z', 'Z_MAX', 'Z ceiling (mm)', 21, 150]
-]
-const retraction: Field[] = [
-  ['temperature', 'TARGET', 'retraction temp. (°C)', 170, 310],
-  ['retraction', 'RETRACT_MM', 'retraction (mm)', 0.1, 100]
-]
-
-export function nozzleFields (loaded: boolean | null) {
-  return loaded ? [...geometry, ...retraction] : geometry
-}
-
-export function padSetup (setup: NozzleSetup[], loaded: boolean | null) {
-  const command = ['INVENTURE_PAD_CALIBRATE ACTION=START MODE=FULL SCAN=SWEEP',
-    loaded ? 'PREP=RETRACT' : 'PREP=EMPTY', 'ACK=PAD_GEOMETRY_MEASURED']
-  const errors = setup.map((nozzle, index) => {
-    const invalid: Partial<Record<keyof NozzleSetup, string>> = {}
-    for (const [key, name, , min, max] of nozzleFields(loaded)) {
-      const raw = nozzle[key].trim()
-      const value = /^-?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(raw) ? Number(raw.replace(',', '.')) : NaN
-      if (!raw) invalid[key] = 'Required'
-      else if (!Number.isFinite(value) || value < min || value > max) invalid[key] = `${min} to ${max}`
-      else command.push(`T${index}_${name}=${value}`)
-    }
-    return invalid
-  })
-  return { errors, command: loaded !== null && errors.every(fields => !Object.keys(fields).length) ? command.join(' ') : null }
-}
+// Reproduce the accepted R23 FULL sequence for the documented reference tray.
+export const fullPadStart = 'INVENTURE_PAD_CALIBRATE ACTION=START MODE=FULL SCAN=SWEEP PREP=EMPTY ' +
+  'ACK=PAD_GEOMETRY_MEASURED T0_PAD_X=81.70 T0_PAD_Y=68.20 T1_PAD_X=70.80 T1_PAD_Y=68.70 ' +
+  'T0_Z_MAX=139.50 T1_Z_MAX=137.95 Z_CLEARANCE_MM=1 EDGE_TOLERANCE_MM=0.1 PROCEDURE_TIMEOUT=3600'
 
 export function padSave (runId: string | null): string | null {
   return runId && /^[a-f0-9]{32}$/.test(runId)

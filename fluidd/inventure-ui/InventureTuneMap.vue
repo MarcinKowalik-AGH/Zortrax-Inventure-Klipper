@@ -1,9 +1,25 @@
 <template>
   <collapsable-card
-    title="Contact map"
+    :title="platform ? 'Five-point platform leveling' : 'Five-point contact map'"
     icon="$bedMesh"
   >
-    <v-card-text v-if="bounds">
+    <v-card-text
+      v-if="bounds"
+      aria-label="Inventure five-point map"
+    >
+      <div
+        v-if="platform"
+        role="status"
+        class="mb-2"
+      >
+        {{ platform.phase }}
+        <template v-if="platform.depth !== null">
+          · Depth {{ platform.depth.toFixed(3) }} mm
+        </template>
+        <template v-if="platform.deviation !== null">
+          · Center deviation {{ platform.deviation.toFixed(3) }} mm
+        </template>
+      </div>
       <svg
         :viewBox="viewBox"
         role="img"
@@ -62,6 +78,8 @@
         <g
           v-for="(pad, index) in pads"
           :key="index"
+          :data-pad="labels[index]"
+          :aria-current="index === activePad ? 'step' : undefined"
         >
           <title>{{ names[index] }}{{ pad.height === null ? '' : `, ${pad.height.toFixed(3)} mm` }}</title>
           <rect
@@ -97,8 +115,9 @@
         </g>
         <circle
           v-if="visibleHead"
-          :cx="visibleHead[0]"
-          :cy="screenY(visibleHead[1])"
+          :style="{ transform: `translate(${visibleHead[0]}px, ${screenY(visibleHead[1])}px)` }"
+          :data-x="visibleHead[0]"
+          :data-y="screenY(visibleHead[1])"
           r="2.4"
           class="toolhead"
         />
@@ -119,6 +138,7 @@
 <script lang="ts">
 import { Component, Mixins } from 'vue-property-decorator'
 import StateMixin from '@/mixins/state'
+import { platformStatus } from '@/util/inventure-platform'
 import { axisTicks, contactBounds, liveHeadXY } from '@/util/inventure-tune'
 
 @Component
@@ -129,6 +149,11 @@ export default class InventureTuneMap extends Mixins(StateMixin) {
   get mesh () { return this.$typedState.printer.printer.inventure_pad_mesh }
   get pads () { return this.mesh?.tune?.pads ?? this.mesh?.points ?? [] }
   get activePad () { return this.mesh?.tune?.next_pad ?? null }
+
+  get platform () {
+    const status = platformStatus(this.$typedState.printer.printer)
+    return status?.inProgress ? status : null
+  }
 
   get travel () {
     const { axis_minimum: [left, bottom], axis_maximum: [right, top] } = this.$typedState.printer.printer.toolhead
@@ -192,7 +217,11 @@ text { fill: #c9d3df; font: 5px sans-serif; }
 .pad-label { fill: #f0f6ff; font: 4px monospace; }
 .contact { fill: #8294a8; stroke: #141b23; stroke-width: .5; }
 .measured { fill: #65e79b; }
-.next-pad { fill: none; stroke: #ffbd59; stroke-width: 1; }
-.toolhead { fill: #49c8ff; stroke: #fff; stroke-width: .7; transition: cx 180ms linear, cy 180ms linear; }
-@media (prefers-reduced-motion: reduce) { .toolhead { transition: none; } }
+.next-pad { fill: none; stroke: #ffbd59; stroke-width: 1; animation: pad-pulse 1.2s ease-in-out infinite; }
+.toolhead { fill: #49c8ff; stroke: #fff; stroke-width: .7; transition: transform 180ms linear; }
+@keyframes pad-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .next-pad { animation: none; }
+  .toolhead { transition: none; }
+}
 </style>

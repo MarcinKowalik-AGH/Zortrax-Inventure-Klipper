@@ -119,8 +119,8 @@ def exercise(printer, loop, temporary):
     # macro for FULL. Exercise both entry points without starting real motion.
     menu = board.zortrax
     start_full = ('INVENTURE_PAD_CALIBRATE ACTION=START MODE=FULL SCAN=SWEEP PREP=EMPTY '
-                  'ACK=PAD_GEOMETRY_MEASURED T0_PAD_X=81.7 T0_PAD_Y=68.2 T0_Z_MAX=139.5 '
-                  'T1_PAD_X=70.8 T1_PAD_Y=68.7 T1_Z_MAX=137.95')
+                  'ACK=PAD_GEOMETRY_MEASURED T0_PAD_X=81.70 T0_PAD_Y=68.20 T1_PAD_X=70.80 T1_PAD_Y=68.70 '
+                  'T0_Z_MAX=139.50 T1_Z_MAX=137.95 Z_CLEARANCE_MM=1 EDGE_TOLERANCE_MM=0.1 PROCEDURE_TIMEOUT=3600')
     board.nozzle_pad_abi = board.nozzle_pad_sweep_abi = board.nozzle_pad_sweep_timeout_abi = 1
     board.nozzle_pad_measurement_band_c = (90., 110.)
     start = []
@@ -130,6 +130,8 @@ def exercise(printer, loop, temporary):
         assert selected == (0, 1) and params['prep'] == 'EMPTY' and params['scan'] == 'SWEEP'
         assert params['z_max_mm'] == (139.5, 137.95)
         assert params['retract_mm'] == (0., 0.)
+        assert params['z_clearance_mm'] == 1. and params['edge_tolerance_mm'] == .1
+        assert float(gcmd.get('PROCEDURE_TIMEOUT')) == 3600.
         return {tool: (dict(target=100., procedure_timeout=3600.),
             dict(z_probe_x=float(gcmd.get(f'T{tool}_PAD_X')), z_probe_y=float(gcmd.get(f'T{tool}_PAD_Y'))))
                 for tool in selected}

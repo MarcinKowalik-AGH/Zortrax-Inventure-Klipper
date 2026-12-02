@@ -108,31 +108,22 @@ def check_nozzle_offsets(page, tune):
     expect(offsets).to_contain_text('Active: PAD · Revision 1')
     expect(offsets).to_contain_text('X -10.950 / Y 0.452 / Z 1.635 mm')
     assert page.evaluate('nozzleCommands') == []
-    offsets.get_by_role('button', name='Set up FULL calibration').click()
-    expect(offsets.get_by_label('T0 pad X (mm)', exact=True)).to_have_value('81.7')
     start = offsets.get_by_role('button', name='Start FULL calibration')
     expect(start).to_be_enabled()
     start.click()
-    expect(offsets.get_by_text('Complete the marked calibration fields before starting.', exact=True)).to_be_visible()
-    expect(offsets.get_by_text('Choose how the nozzles are prepared', exact=True)).to_be_visible()
+    expect(page.get_by_text(re.compile(r'^Confirm both nozzles are empty'))).to_be_visible()
     assert page.evaluate('nozzleCommands') == []
-    offsets.get_by_role('radio', name='Filament loaded · retract first').press('Space')
-    expect(offsets.get_by_label('T0 retraction temp. (°C)', exact=True)).to_be_visible()
-    offsets.get_by_role('radio', name='Both nozzles empty').press('Space')
-    offsets.get_by_label('T0 Z ceiling (mm)', exact=True).fill('139,50')
-    offsets.get_by_label('T1 Z ceiling (mm)', exact=True).fill('137.95')
-    start.click()
     page.get_by_role('button', name='No', exact=True).click()
     assert page.evaluate('nozzleCommands') == []
     start.click()
     page.get_by_role('button', name='Yes', exact=True).click()
     page.wait_for_function('nozzleCommands.length === 1')
     entry = ('INVENTURE_PAD_CALIBRATE ACTION=START MODE=FULL SCAN=SWEEP PREP=EMPTY '
-             'ACK=PAD_GEOMETRY_MEASURED T0_PAD_X=81.7 T0_PAD_Y=68.2 T0_Z_MAX=139.5 '
-             'T1_PAD_X=70.8 T1_PAD_Y=68.7 T1_Z_MAX=137.95')
+             'ACK=PAD_GEOMETRY_MEASURED T0_PAD_X=81.70 T0_PAD_Y=68.20 T1_PAD_X=70.80 T1_PAD_Y=68.70 '
+             'T0_Z_MAX=139.50 T1_Z_MAX=137.95 Z_CLEARANCE_MM=1 EDGE_TOLERANCE_MM=0.1 PROCEDURE_TIMEOUT=3600')
     assert page.evaluate('nozzleCommands') == [entry]
     page.evaluate("setOffsets({busy:true, pad:{...padRun, mode:'FULL', phase:'running', tool:'T1', can_stop:true}})")
-    expect(offsets.get_by_role('button', name='Close setup')).to_be_disabled()
+    expect(start).to_be_disabled()
     offsets.get_by_role('button', name='Stop pad calibration').click()
     page.evaluate('''() => {
       window.runId = 'c'.repeat(32)
@@ -301,7 +292,7 @@ def check(dist, chromium=None):
               window.testCommands = []
               const card = new view({parent:app})
               card.sendGcode = cmd => testCommands.push(cmd)
-              notify('inventure_mcu', {platform_level:{phase:'measuring', next_point:4, heights_steps:{0:401}}})
+              notify('inventure_mcu', {platform_level:{phase:'idle'}})
               const settings = {...app.$store.state.printer.printer.configfile.settings,
                 bed_mesh:{}, inventure_mcu:{}, 'gcode_macro inventure_home_xy':{}, 'gcode_macro inventure_home_z':{},
                 'gcode_macro inventure_home_all':{}}
@@ -312,13 +303,9 @@ def check(dist, chromium=None):
               section.appendChild(card.$el); document.body.prepend(section)
               window.testTune = card
             }""", tune)
-            level = page.locator('#test-tune').get_by_label('Inventure platform leveling')
-            expect(level).to_contain_text('Five-point platform leveling')
-            expect(level.locator('[aria-current="step"]')).to_contain_text('Rear left')
-            expect(level).to_contain_text('0.500 mm')
-            assert page.evaluate('testCommands') == []
-            page.evaluate("notify('inventure_mcu', {platform_level:{phase:'idle'}})")
-            expect(level).to_have_count(0)
+            tune_view = page.locator('#test-tune')
+            five_point = tune_view.get_by_label('Inventure five-point map', exact=True)
+            expect(tune_view.get_by_label('Inventure platform leveling', exact=True)).to_have_count(0)
             page.evaluate("""() => {
               notify('toolhead', {homed_axes:'xyz', axis_minimum:[0,0,0], axis_maximum:[150,150,140]})
               notify('motion_report', {live_position:[32,45,5]})
@@ -326,18 +313,17 @@ def check(dist, chromium=None):
               window.meshState = {busy:false, measured:0, total:5, error:null, points:[], tune:{pads:[], next_pad:null, service:null}}
               notify('inventure_pad_mesh', meshState)
             }""")
-            tune_view = page.locator('#test-tune')
-            position = tune_view.locator('svg.inventure-tune-map')
+            position = five_point.locator('svg.inventure-tune-map')
             marker = position.locator('circle.toolhead')
-            expect(marker).to_have_attribute('cx', '32')
-            expect(marker).to_have_attribute('cy', '105')
+            expect(marker).to_have_attribute('data-x', '32')
+            expect(marker).to_have_attribute('data-y', '105')
             expect(tune_view.get_by_role('row').filter(has_text='Chamber right')).to_contain_text('45.0 °C')
             expect(tune_view).not_to_contain_text('$temperature')
             page.evaluate('''() => {
               notify('toolhead', {axis_maximum:[138,138,140]})
-              const pads = [[141.7,15.84375],[21.7,15.84375],[81.7,68.34375],
+              window.tunePads = [[141.7,15.84375],[21.7,15.84375],[81.7,68.34375],
                 [141.7,120.84375],[21.7,120.84375]].map(xy => ({xy, height:.02}))
-              notify('inventure_pad_mesh', {...meshState, tune:{pads, next_pad:null, service:null}})
+              notify('inventure_pad_mesh', {...meshState, tune:{pads:tunePads, next_pad:null, service:null}})
             }''')
             expect(position.locator('.contact.measured')).to_have_count(5)
             assert position.evaluate('''svg => {
@@ -351,12 +337,25 @@ def check(dist, chromium=None):
               notify('toolhead', {homed_axes:'', axis_maximum:[150,150,140]})
               window.tuneService = {head_xy:[40,153], limits_xy:[-5,0,155,155],
                 nozzles:[{actual:193,target:200},{actual:null,target:0}]}
-              notify('inventure_pad_mesh', {...meshState, busy:true, tune:{pads:[{xy:[70,65],height:null}], next_pad:0, service:tuneService}})
+              notify('inventure_mcu', {platform_level:{phase:'measuring', next_point:4, heights_steps:{0:401}}})
+              window.liveLevel = {pads:tunePads.map((pad,i) => ({...pad,height:i===0 ? .5 : null})), next_pad:4, service:tuneService}
+              notify('inventure_pad_mesh', {...meshState, tune:liveLevel})
             }""")
-            expect(marker).to_have_attribute('cx', '40')
-            expect(marker).to_have_attribute('cy', '-3')
-            expect(position).to_have_attribute('viewBox', '-20 -10 190 175')
-            assert marker.evaluate("el => getComputedStyle(el).transitionProperty.includes('cx')")
+            expect(five_point.get_by_role('status')).to_contain_text('Measuring platform')
+            expect(tune_view).to_contain_text('Five-point platform leveling')
+            expect(marker).to_have_attribute('data-x', '40')
+            expect(marker).to_have_attribute('data-y', '-16.3125')
+            expect(five_point.locator('[aria-current="step"]')).to_have_attribute('data-pad', 'RL')
+            expect(five_point).to_contain_text('FR 0.500')
+            page.wait_for_function("new DOMMatrix(getComputedStyle(document.querySelector('#test-tune .toolhead')).transform).m41 === 40")
+            assert page.evaluate('''async () => {
+              const marker = document.querySelector('#test-tune .toolhead')
+              notify('inventure_pad_mesh', {tune:{...liveLevel, service:{...tuneService, head_xy:[75,110]}}})
+              await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+              return marker === document.querySelector('#test-tune .toolhead') &&
+                marker.getAnimations().some(animation => animation.transitionProperty === 'transform')
+            }''')
+            expect(marker).to_have_attribute('data-x', '75')
             expect(position.locator('.next-pad')).to_have_count(1)
             expect(tune_view.get_by_role('row', name=re.compile(r'^T0 '))).to_contain_text('193.0 °C')
             expect(tune_view.get_by_role('row', name=re.compile(r'^T0 '))).to_contain_text('200.0 °C')
@@ -388,7 +387,8 @@ def check(dist, chromium=None):
             controls.get_by_role('button', name=re.compile(r'^all$', re.I)).click()
             assert page.evaluate('testCommands.slice(-2)') == ['INVENTURE_HOME_Z', 'INVENTURE_HOME_ALL']
             page.evaluate("notify('inventure_mcu',{platform_level:{phase:'saved', candidate_depth_um:138349,center_error_steps:25}})")
-            expect(level).to_have_count(0)
+            expect(tune_view).not_to_contain_text('Five-point platform leveling')
+            expect(five_point).to_have_count(1)
             page.evaluate("notify('inventure_chamber chamber',{temperature:null,left:null,sensors_valid:false})")
             expect(row.locator('.temp-actual')).to_have_text('-')
             check_tool_card(page, dashboard)

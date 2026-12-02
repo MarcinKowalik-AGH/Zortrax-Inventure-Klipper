@@ -343,12 +343,16 @@ class PadMesh:
         context = getattr(self.board, 'load_test_context', None) or {}
         factory = context.get('factory') or {}
         level_run = factory.get('platform_level_run')
-        run = level_run if level_run is not None else run
+        mechanical = getattr(self.board, 'platform_level_run', None) or {}
+        reviewing = mechanical.get('phase') == 'candidate'
+        run = level_run if level_run is not None else mechanical if reviewing else run
         preview = self.records.get(self.preview, {})
         measuring = self.measuring or level_run is not None
-        live = bool(run) and (measuring or run.get('phase') in ('failed', 'cancelled'))
-        center = (run.get('t0_center_xy_mm') if live else None) or preview.get('center_xy')
-        heights = run.get('heights_steps', {}) if live and run.get('t0_center_xy_mm') else dict(
+        live = bool(run) and (measuring or reviewing or run.get('phase') in ('failed', 'cancelled'))
+        geometry = getattr(getattr(self.board, 'nozzle_offsets', None), 'pad_geometry', None)
+        live_center = run.get('t0_center_xy_mm') if live else None
+        center = live_center or preview.get('center_xy') or (geometry[0][:2] if geometry else None)
+        heights = run.get('heights_steps', {}) if live_center is not None else dict(
             enumerate(preview.get('heights_steps', ())))
         pads = [] if center is None else [
             dict(xy=raw_point(point, center), height=heights[i] / STEPS_PER_MM if i in heights else None)

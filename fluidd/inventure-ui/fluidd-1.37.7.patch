@@ -809,10 +809,10 @@ index 159d0ec..0089919 100644
      'extruder'
    ]
 diff --git a/src/views/Tune.vue b/src/views/Tune.vue
-index 7edad45..00d219d 100644
+index 7edad45..01442d1 100644
 --- a/src/views/Tune.vue
 +++ b/src/views/Tune.vue
-@@ -8,16 +8,32 @@
+@@ -8,16 +8,28 @@
        cols="12"
        md="8"
      >
@@ -821,10 +821,6 @@ index 7edad45..00d219d 100644
 +        class="mb-2 mb-md-4"
 +      />
        <bed-mesh-card fullscreen />
-+      <inventure-platform-status
-+        v-if="inventurePlatformInProgress"
-+        class="mt-2 mt-md-4"
-+      />
      </v-col>
      <v-col
        cols="12"
@@ -845,30 +841,27 @@ index 7edad45..00d219d 100644
 
        <end-stops-card
          v-if="supportsEndStops"
-@@ -43,6 +59,11 @@
+@@ -43,6 +55,9 @@
  import { Component, Mixins } from 'vue-property-decorator'
  import StateMixin from '@/mixins/state'
 
-+import InventurePlatformStatus from '@/components/common/InventurePlatformStatus.vue'
 +import InventureNozzleOffsets from '@/components/widgets/bedmesh/InventureNozzleOffsets.vue'
 +import InventureTuneMap from '@/components/widgets/bedmesh/InventureTuneMap.vue'
 +import InventureTuneTemperatures from '@/components/widgets/bedmesh/InventureTuneTemperatures.vue'
-+import { platformStatus } from '@/util/inventure-platform'
  import BedMeshCard from '@/components/widgets/bedmesh/BedMeshCard.vue'
  import BedMeshControls from '@/components/widgets/bedmesh/BedMeshControls.vue'
  import EndStopsCard from '@/components/widgets/endstops/EndStopsCard.vue'
-@@ -51,6 +72,10 @@ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
+@@ -51,6 +66,9 @@ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
 
  @Component({
    components: {
-+    InventurePlatformStatus,
 +    InventureNozzleOffsets,
 +    InventureTuneMap,
 +    InventureTuneTemperatures,
      BedMeshCard,
      BedMeshControls,
      EndStopsCard,
-@@ -59,6 +84,18 @@ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
+@@ -59,6 +77,14 @@ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
    }
  })
  export default class Tune extends Mixins(StateMixin) {
@@ -878,10 +871,6 @@ index 7edad45..00d219d 100644
 +
 +  get hasInventureMesh (): boolean {
 +    return !!this.$typedGetters['mesh/getInventurePadMesh']
-+  }
-+
-+  get inventurePlatformInProgress (): boolean {
-+    return platformStatus(this.$typedState.printer.printer)?.inProgress === true
 +  }
 +
    get supportsBedMesh (): boolean {
