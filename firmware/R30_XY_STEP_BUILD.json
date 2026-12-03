@@ -1,5 +1,5 @@
 {
-  "mcu_release": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224",
+  "mcu_release": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR",
   "step_timer_abi": 3,
   "timer_hz": 60000000,
   "timer_period_ticks": 224,
