@@ -1,6 +1,8 @@
 """Dispatch the coupon in R30 Klippy with modeled Home/IO. No hardware connection."""
 from contextlib import nullcontext
+from functools import reduce
 from itertools import groupby
+from operator import xor
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -103,6 +105,16 @@ def sd_closed(tools):
     return (tools.sd.current_file is None and tools.file is None and tools.print_start.file is None
             and tools.bound_tool is None and tools.shared.motion_queue is None
             and not tools.jam.monitor.owned_tool and tools.gm.homing_position[:3] == [0., 0., 0.])
+
+
+def numbered_file(program):
+    lines = []
+    for number, line in enumerate(program.splitlines(), 1):
+        code, separator, comment = line.partition(';')
+        command = f'N{number} {code.rstrip()}'
+        checksum = reduce(xor, command.encode('ascii'), 0)
+        lines.append(f'{command}*{checksum}{separator}{comment}\n')
+    return ''.join(lines)
 
 
 def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=(), paused=None,
@@ -407,16 +419,22 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     return
                 before_print = [('load', tool) for tool in expected_load] + ['home']
                 assert stages == before_print and t.sd.is_active()
+                if failure == 'cancel_open_door':
+                    b._door_policy_query = lambda: dict(enabled=True, front_door_closed=False,
+                                                       lid_closed=True, reject=None)
                 t.sd.work_handler(io.now)
-                if failure in ('cancel_running', 'oled_stop', 'stop_running', 'no_cancel_park'):
+                if failure in ('cancel_running', 'oled_stop', 'stop_running', 'no_cancel_park', 'cancel_open_door'):
                     assert not shutdown and stats.state == 'cancelled' and sd_closed(t), (
                         failure, stats.state, shutdown, messages[-24:])
                     assert not t.print_pause.context and not t.sd.is_active()
                     assert (t.mesh is None or t.mesh.applied is None) and gm.move_transform is None
                     assert all(ex.heater.target_temp == 0 for ex in t.tools)
-                    if failure == 'no_cancel_park':
-                        assert any('Park skipped or stopped' in message for message in messages)
+                    blocker = {'no_cancel_park': 'Insufficient Z clearance',
+                               'cancel_open_door': 'Close the front door'}.get(failure)
+                    if blocker:
+                        assert any('Park skipped or stopped: '+blocker in message for message in messages)
                         assert not any('Parked over the waste bin' in message for message in messages)
+                        assert moves[-1][1][:3] == (80., 56., 138. if failure == 'no_cancel_park' else .35)
                     else:
                         assert any('Parked over the waste bin' in message for message in messages)
                     print('PASS cancel/stop retires the file, both heaters, E, offsets and cassette AUTO:', failure)
@@ -609,7 +627,8 @@ for pause_case, selected, filament_source in (
                rfid_material=True)
 
 for scenario, command in (('cancel_running', 'CANCEL_PRINT'), ('oled_stop', 'REPLAY_OLED_JOB_ACTION'),
-                          ('stop_running', 'INVENTURE_STOP'), ('no_cancel_park', 'CANCEL_PRINT')):
+                          ('stop_running', 'INVENTURE_STOP'), ('no_cancel_park', 'CANCEL_PRINT'),
+                          ('cancel_open_door', 'CANCEL_PRINT')):
     layer = test_pass if scenario != 'no_cancel_park' else test_pass.replace('Z0.35', 'Z138')
     replay(scenario, source='CASSETTE', print_file='PRINT_START TOOL=0 T0_TEMP=210\n'
            +layer+command+'\nPRINT_END\n', expected_tools=(0,))
@@ -624,6 +643,15 @@ replay(print_file=start.replace('210', '210 PRIME=0')+test_pass+'PRINT_END\n',
 replay(print_file='PRINT_START TOOL=1 T0_TEMP=210 T1_TEMP=210\n'+test_pass+'T0\n'+test_pass+'PRINT_END\n',
        expected_tools=(1, 0), mesh_heights=[181, -121, 0, 281, 85])
 print('PASS one native prime line per declared nozzle, mesh and tool offsets, both orders, alternate or blocked lanes')
+
+relative_front = ('G90\nM83\nG1 Z5 F240\nG1 X23 Y6 F1200\nG91\nG1 Z-4.7 F180\n'
+                  'G1 X8 E.25 F600 ; skirt\nG90\n')
+replay(print_file=numbered_file('M109 T0 S210\n'+start+relative_front+test_pass+'M600\n'
+                               +test_pass+'PRINT_END\n'),
+       expected_tools=(0,), paused='m600', prime_lane=PRIME_LANES[1])
+replay(print_file=numbered_file(start+'G28 X\n'+test_pass+'PRINT_END\n'),
+       expected_tools=(0,), rejected='Remove homing and coordinate offsets')
+print('PASS numbered absolute and relative moves protect the prime lane and keep preflight and M600 active')
 
 for selected, scenario, source in ((0, 'runout_inlet', 'EXTERNAL'), (1, 'runout_monitor', 'EXTERNAL'),
                                    (0, 'runout_cassette', 'CASSETTE')):

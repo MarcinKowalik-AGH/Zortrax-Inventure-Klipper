@@ -23,6 +23,8 @@ W **Machine end G-code** wpisz `PRINT_END`. Klipper przejmuje bazowanie, wybór 
 
 Odcinek ma 40 mm. Położenie to X18–58 albo X77–117, zależnie od ścieżek pliku przy przedniej krawędzi. Sprawdzane są proste ruchy XY przy powierzchni, z uwzględnieniem obrzeża, podpór i przejazdów zawartych w pliku. Gdy oba miejsca są zajęte albo przebiegu nie można ocenić, start wyświetli informację o pominięciu kresek. `PRIME=0` wyłącza rozbieg dla pliku z własną kreską lub szczególną geometrią.
 
+Ruchy w liniach z numeracją `N` i sumą kontrolną są sprawdzane na tych samych współrzędnych, na których wykona je VirtualSD. Host usuwa numerację i sumy tylko z kopii roboczej pliku.
+
 ## Pauza i wymiana filamentu
 
 1. **Pause** w Fluidd, na OLED lub `PAUSE` zapamiętuje plik, pozycję i stan G-code. Po opróżnieniu kolejki ruchu dysza drukująca wykonuje dotychczasową retrakcję 1 mm, jeśli jest rozgrzana. Stół odsuwa się o co najmniej 5 mm, do Z co najmniej 20 mm w zakresie osi, a głowica parkuje nad koszem. Przy braku prześwitu można anulować lub wznowić zwykłą pauzę, a serwis nad koszem wymaga udanego parkowania.
@@ -48,5 +50,7 @@ R30 wykorzystuje organizację przebiegu M300 Classic i przyjęte trasy Inventure
 ## Sprawdzone scenariusze
 
 Osiem grup walidacji offline R30 przeszło ze zmienionym hostem. Próby objęły T0, T1, oba warianty dyszy startowej Dual, mesh, zamianę toru rozbiegowego i pominięcie rozbiegu. Sprawdzono rzeczywiste polecenia panelu i makr, pauzę po `M600`, powrót do zapisanego XYZ i E, Stop w czasie ładowania, Cancel w pauzie i podczas druku oraz uruchomienie kolejnego pliku w tej samej sesji. W obu kostkach wznowienie po braku materiału odtworzyło 100 warstw i 3586 ruchów odkładania modelu.
+
+W próbie z numeracją i ruchem względnym obrzeże w lewym przednim obszarze przesunęło kreskę na X77–117. Ten sam plik przeszedł wymianę po `M600` i wznowienie. Numerowany `G28` został odrzucony przed ruchem. Cancel wyłączył grzanie i zamknął zadanie bez przejazdu do kosza przy otwartych drzwiach z włączoną blokadą oraz przy zbyt małym zapasie Z.
 
 Symulowane uruchomienia instalacji KIAUH i aktualizacji istniejącego R30 osiągnęły **Ready**. Przyczepność nowych linii oraz nowy park po zakończeniu wymagają próby na drukarce.

@@ -56,6 +56,8 @@ TOOLS = re.compile(r'^T(\d+)\s*$', re.I)
 RESET_E = re.compile(r'^G92\s*E\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)$', re.I)
 NOZZLE_TEMP = re.compile(r'^M(?:104|109)(?=\b|[ST])')
 END_PROGRESS = re.compile(r'^M(?:73|107)(?=\b|[A-Z])')
+LINE_NUMBER = re.compile(r'^[ \t]*N[ \t]*[+-]?[0-9]+[ \t]*(?=[A-Z])', re.I)
+LINE_CHECKSUM = re.compile(r'[ \t]*\*[0-9]+[ \t]*$')
 LINEAR_MOVE = re.compile(r'^G0?[01](?=[A-Z\s]|$)')
 CURVED_MOVE = re.compile(r'^G0?[235](?=[A-Z\s]|$)')
 # Two alternative positions on the front of the 135 mm Orca profile.
@@ -69,13 +71,22 @@ def gcode_line(line):
     return line.split(';', 1)[0].strip()
 
 
+def without_line_number(line):
+    number = LINE_NUMBER.match(line)
+    if number is None:
+        return line
+    code, separator, comment = line[number.end():].removesuffix('\n').partition(';')
+    ending = '\n' if line.endswith('\n') else ''
+    return LINE_CHECKSUM.sub('', code) + separator + comment + ending
+
+
 def find_marker(stream):
     safe_prefix = True
     dispatchable = False
     for index, line in enumerate(stream):
         if index == 0:
             line = line.removeprefix('\ufeff')
-        code = gcode_line(line)
+        code = gcode_line(without_line_number(line))
         if not code:
             continue
         if not dispatchable and code.lower().startswith(('<!doctype html', '<html', '404: not found')):
@@ -95,7 +106,9 @@ def find_marker(stream):
 
 def prepare_file(raw):
     text = raw.decode('utf-8-sig').replace('\r\n', '\n').replace('\r', '\n')
-    lines = text.splitlines(keepends=True)
+    # Keep one checked command stream for the preflight, prime lane scan and
+    # VirtualSD. The original uploaded file remains available to Moonraker.
+    lines = [without_line_number(line) for line in text.splitlines(keepends=True)]
     marker = find_marker(lines)
     if marker is None:
         raise ValueError('Put PRINT_START before the first motion or custom command')
