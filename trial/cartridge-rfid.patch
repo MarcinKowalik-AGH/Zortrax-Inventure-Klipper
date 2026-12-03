@@ -76,7 +76,7 @@ diff --git a/klippy/extras/inventure_mcu.py b/klippy/extras/inventure_mcu.py
 +        raw = self.inputs['raw']
          def deliver(eventtime):
              if generation!=self.adc_generation:return
-+            self.printer.send_event('inventure:filament_inputs',raw)
++            self.printer.send_event('inventure:filament_inputs',raw,received_at)
              menu=getattr(self,'zortrax',None)
              if menu is not None:
                  self.printer.send_event('inventure:menu_buttons',self.reactor.monotonic(),buttons,sequence,

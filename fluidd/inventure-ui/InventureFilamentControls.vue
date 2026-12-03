@@ -29,42 +29,38 @@
       <div
         v-for="source in sources"
         :key="source.value"
-        class="inventure-filament-row"
+        class="inventure-filament-entry"
       >
-        <div>
+        <div class="inventure-filament-row">
           <div>{{ source.label }}</div>
-          <div
-            v-if="source.value === 'CASSETTE' && cassetteStatus(tool)"
-            class="inventure-cassette-status"
+          <app-btn
+            v-for="action in actions"
+            :key="action.value"
+            :aria-label="`${tool} ${source.label} ${action.label}`"
+            :disabled="controlsDisabled"
+            class="px-2"
+            min-width="0"
+            small
+            @click="openService(tool, source.value, action.value)"
           >
-            <div class="inventure-cassette-name">{{ cassetteStatus(tool) }}</div>
-            <div>{{ tagDetails(cassetteTag(tool)) }}</div>
+            {{ action.label }}
+          </app-btn>
+        </div>
+        <div
+          v-if="source.value === 'CASSETTE'"
+          class="inventure-cassette-status inventure-filament-details"
+        >
+          <div :title="cassetteStatus(tool)">
+            <span v-if="cassetteStatus(tool)" class="inventure-cassette-name">{{ cassetteStatus(tool) }}</span>
+          </div>
+          <div :title="cassetteDetails(tool)">
+            {{ cassetteDetails(tool) }}
           </div>
         </div>
-        <app-btn
-          v-for="action in actions"
-          :key="action.value"
-          :aria-label="`${tool} ${source.label} ${action.label}`"
-          :disabled="controlsDisabled"
-          class="px-2"
-          min-width="0"
-          small
-          @click="openService(tool, source.value, action.value)"
-        >
-          {{ action.label }}
-        </app-btn>
       </div>
-      <div
-        v-if="channels[tool]?.filament_at_inlet"
-        class="inventure-loaded-material mt-2"
-      >
-        <template v-if="channels[tool]?.loaded_material">
-          <div>Loaded material: {{ channels[tool]?.loaded_material?.material }}</div>
-          <div v-if="cassetteTag(tool)?.identity_sha256 !== channels[tool]?.loaded_material?.identity_sha256">
-            {{ tagDetails(channels[tool]?.loaded_material, true) }}
-          </div>
-        </template>
-        <div v-else>Material at inlet: Unknown</div>
+      <div class="inventure-loaded-material inventure-filament-details mt-2">
+        <div :title="loadedLabel(tool)">{{ loadedLabel(tool) }}</div>
+        <div :title="loadedDetails(tool)">{{ loadedDetails(tool) }}</div>
       </div>
     </div>
   </section>
@@ -104,6 +100,7 @@ export default class InventureFilamentControls extends Mixins(StateMixin) {
 
   cassetteTag (tool: Tool): TagDetails | null {
     const channel = this.channels[tool]
+    if (channel?.display) return channel.display.tag
     return channel?.ready ? channel.tag : null
   }
 
@@ -112,17 +109,43 @@ export default class InventureFilamentControls extends Mixins(StateMixin) {
     if (!channel) return ''
     const material = this.cassetteTag(tool)?.material
     if (material) return material
-    if (channel.error?.code === 'NO_TAG') return 'No tag detected'
-    if (channel.error) return 'RFID unavailable'
-    return channel.busy ? 'Reading RFID…' : 'Waiting for RFID'
+    const error = channel.display ? channel.display.error : channel.error?.code
+    if (error === 'NO_TAG') return 'No tag detected'
+    return error ? 'RFID unavailable' : 'Waiting for RFID'
+  }
+
+  cassetteDetails (tool: Tool): string {
+    return this.tagDetails(this.cassetteTag(tool), this.channels[tool]?.display?.tag_current === false)
+  }
+
+  filamentAtInlet (tool: Tool): boolean | null | undefined {
+    const channel = this.channels[tool]
+    return channel?.display ? channel.display.filament_at_inlet : channel?.filament_at_inlet
+  }
+
+  loadedMaterial (tool: Tool): TagDetails | null | undefined {
+    const channel = this.channels[tool]
+    return channel?.display ? channel.display.loaded_material : channel?.loaded_material
+  }
+
+  loadedLabel (tool: Tool): string {
+    if (this.filamentAtInlet(tool) !== true) return ''
+    const material = this.loadedMaterial(tool)
+    return material ? `Loaded material: ${material.material}` : 'Material at inlet: Unknown'
+  }
+
+  loadedDetails (tool: Tool): string {
+    const material = this.loadedMaterial(tool)
+    if (!material || this.cassetteTag(tool)?.identity_sha256 === material.identity_sha256) return ''
+    return this.tagDetails(material, true)
   }
 
   inletStatus (tool: Tool): string {
-    const channel = this.channels[tool]
-    if (!channel) return ''
-    if (channel.filament_at_inlet === false) return 'Inlet empty'
-    if (channel.filament_at_inlet !== true) return 'Inlet status unavailable'
-    return channel.loaded_material ? 'Loaded' : 'Filament at inlet'
+    if (!this.channels[tool]) return ''
+    const inlet = this.filamentAtInlet(tool)
+    if (inlet === false) return 'Inlet empty'
+    if (inlet !== true) return 'Inlet status unavailable'
+    return this.loadedMaterial(tool) ? 'Loaded' : 'Filament at inlet'
   }
 
   tagDetails (tag: TagDetails | null | undefined, previous = false): string {
@@ -180,21 +203,34 @@ export default class InventureFilamentControls extends Mixins(StateMixin) {
   gap: 4px;
 }
 
-.inventure-filament-row + .inventure-filament-row {
+.inventure-filament-entry + .inventure-filament-entry {
   margin-top: 4px;
 }
 
 .inventure-filament-heading {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 4px;
 }
 
-.inventure-cassette-status,
-.inventure-loaded-material,
+.inventure-filament-details,
 .inventure-inlet-status {
   font-size: 0.75rem;
   line-height: 1.2;
-  overflow-wrap: anywhere;
+}
+
+.inventure-filament-details {
+  display: grid;
+  grid-template-rows: repeat(2, 1.2em);
+  min-width: 0;
+}
+
+.inventure-filament-details > div,
+.inventure-inlet-status {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 </style>

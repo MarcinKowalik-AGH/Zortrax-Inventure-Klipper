@@ -74,6 +74,22 @@ def check_tool_card(page, dashboard):
     expect(t1.locator('.inventure-cassette-name')).to_have_text('BASF Ultrafuse BVOH')
     expect(t1.locator('.inventure-inlet-status')).to_have_text('Loaded')
     expect(t1.locator('.inventure-loaded-material')).to_have_text('Loaded material: BASF Ultrafuse BVOH')
+    geometry = '''el => [...el.children].map(card => [
+      card.getBoundingClientRect().height,
+      ...[...card.querySelectorAll('button')].map(button =>
+        button.getBoundingClientRect().top - card.getBoundingClientRect().top)
+    ])'''
+    initial_geometry = controls.evaluate(geometry)
+    page.evaluate("""setCassetteTags([
+      {...cassetteT0, ready:false, tag:null, busy:'scan',
+        display:{filament_at_inlet:false,loaded_material:null,tag:cassetteT0.tag,tag_current:true,error:null}},
+      {...cassetteT1, ready:false, tag:null, filament_at_inlet:null, loaded_material:null, busy:'scan',
+        display:{filament_at_inlet:true,loaded_material:cassetteT1.tag,tag:cassetteT1.tag,tag_current:false,error:null}}
+    ])""")
+    expect(t1.locator('.inventure-inlet-status')).to_have_text('Loaded')
+    expect(t1.locator('.inventure-cassette-status')).to_contain_text('9.6 m last read')
+    expect(material).to_have_text(['Z-PETG', 'BASF Ultrafuse BVOH'])
+    assert controls.evaluate(geometry) == initial_geometry
     page.evaluate("""setCassetteTags([
       {...cassetteT0, ready:false, error:{code:'NO_TAG'}},
       {...cassetteT1, ready:false, error:{code:'MODULE_SELFTEST'}}
@@ -85,12 +101,13 @@ def check_tool_card(page, dashboard):
       {...cassetteT0, ready:false, busy:'scan', tag:null},
       {...cassetteT1, tag:{material:'Z-SUPPORT-PLUS',uid:'11223344',identity_sha256:'new'}}
     ])""")
-    expect(material).to_have_text(['Reading RFID…', 'Z-SUPPORT-PLUS'])
+    expect(material).to_have_text(['Waiting for RFID', 'Z-SUPPORT-PLUS'])
     expect(t1.locator('.inventure-loaded-material')).to_contain_text('Loaded material: BASF Ultrafuse BVOH')
     expect(t1.locator('.inventure-loaded-material')).to_contain_text('9.6 m last read')
     page.evaluate('setCassetteTags([cassetteT0, {...cassetteT1, loaded_material:null}])')
     expect(t1.locator('.inventure-inlet-status')).to_have_text('Filament at inlet')
     expect(t1.locator('.inventure-loaded-material')).to_have_text('Material at inlet: Unknown')
+    assert controls.evaluate(geometry) == initial_geometry
     commands = []
     for nozzle in ('T0', 'T1'):
         controls.get_by_role('button', name=f'Select nozzle {nozzle}', exact=True).click()

@@ -793,6 +793,9 @@ def exercise_rfid(replay):
                     replay.run('INVENTURE_RFID_SCAN CHANNEL=%d' % slot)
                     status = reader.get_status(replay.now)['channels'][slot]
                     assert status['tag'] is None and status['filament_at_inlet'] is True
+                    assert status['display']['tag']['uid'] == saved_tag[0].hex()
+                    replay.run('INVENTURE_RFID_SCAN CHANNEL=%d' % slot)
+                    assert reader.get_status(replay.now)['channels'][slot]['display']['tag'] is None
                     assert status['loaded_material']['uid'] == saved_tag[0].hex()
                     assert status['loaded_material']['remaining_mm'] == counters[slot]
                 before_tx = uart[slot]['sent']
@@ -822,6 +825,18 @@ def exercise_rfid(replay):
                 if action == 'LOAD':
                     loaded = reader.loaded_tag(slot)
                     assert loaded and loaded.uid == saved_tag[0]
+                    raw = dict(board.inputs['raw'])
+                    now = replay.now
+                    replay.printer.send_event('inventure:filament_inputs', raw, now)
+                    replay.printer.send_event('inventure:filament_inputs', {**raw, inlet:0}, now + .05)
+                    replay.printer.send_event('inventure:filament_inputs', raw, now + .10)
+                    board.status_received = now - 1.
+                    status = reader.get_status(now + .10)['channels'][slot]
+                    assert status['filament_at_inlet'] is None
+                    assert status['display']['filament_at_inlet'] is True
+                    assert status['display']['loaded_material']['uid'] == saved_tag[0].hex()
+                    assert reader.get_status(now + 3.)['channels'][slot]['display']['filament_at_inlet'] is None
+                    replay.refresh()
                 else:
                     assert uart[slot]['sent'] == before_tx
                     assert reader.loaded[slot] is None

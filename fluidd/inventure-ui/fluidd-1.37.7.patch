@@ -760,7 +760,7 @@ diff --git a/src/typings/klipper.d.ts b/src/typings/klipper.d.ts
 index 75ad05d..9260e3f 100644
 --- a/src/typings/klipper.d.ts
 +++ b/src/typings/klipper.d.ts
-@@ -145,6 +145,33 @@ declare namespace Klipper {
+@@ -145,6 +145,40 @@ declare namespace Klipper {
 
        z_calibration: KalicoZCalibrationState;
 
@@ -788,6 +788,13 @@ index 75ad05d..9260e3f 100644
 +          filament_at_inlet?: boolean | null;
 +          source?: string;
 +          loaded_material?: { material: string; color: string; uid: string; identity_sha256: string; remaining_mm: number } | null;
++          display?: {
++            filament_at_inlet: boolean | null;
++            tag_current: boolean;
++            tag: { material: string; color: string; uid: string; identity_sha256: string; remaining_mm: number } | null;
++            loaded_material: { material: string; color: string; uid: string; identity_sha256: string; remaining_mm: number } | null;
++            error: string | null;
++          };
 +        }>;
 +      };
 +
