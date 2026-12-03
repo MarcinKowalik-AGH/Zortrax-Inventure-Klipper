@@ -35,6 +35,11 @@ def review_rows(tag):
 
 
 class CartridgeRFID(InventureRFID):
+    # r0323 sends this 24-byte wake burst from 0x08027556 on both UARTs.
+    # It includes the SAM normal-mode request used by the stock readers.
+    WAKE_SEQUENCE = bytes.fromhex('55 55 00 00 00 00 00 ff 03 fd d4 14 01 17 00 00 ff 03 fd d4 14 01 17 00')
+    SAM_CONFIGURATION = b'\x01'
+
     def __init__(self, config):
         super().__init__(config)
         if self.allow_writes:
@@ -175,5 +180,6 @@ class CartridgeRFID(InventureRFID):
             channels.append(dict(channel=i, tool='T%d' % i, busy=state['busy'],
                                  module_ok=state['module_ok'], firmware=state['firmware'],
                                  error=state['error'], tag=data, ready=tag is not None,
+                                 uart=dict(self.board.uart_status[i]),
                                  transport=self.links[i].status()))
         return dict(enabled=self.enabled, allow_writes=False, channels=channels)

@@ -1,7 +1,31 @@
 diff --git a/klippy/extras/inventure_rfid.py b/klippy/extras/inventure_rfid.py
 --- a/klippy/extras/inventure_rfid.py
 +++ b/klippy/extras/inventure_rfid.py
-@@ -227,11 +227,14 @@
+@@ -12,4 +12,7 @@
+ class InventureRFID:
++    WAKE_SEQUENCE = b'\x55'
++    SAM_CONFIGURATION = b'\x01\x00\x00'
++
+     def __init__(self,config):
+         self.printer=config.get_printer();self.reactor=self.printer.get_reactor();self.gcode=self.printer.lookup_object('gcode')
+         self.board=self.printer.load_object(config,'inventure_mcu')
+@@ -124,13 +127,13 @@
+     def selftest(self,channel):
+         c=self.channels[channel];last=None
+         self.board.commands['uart_status'].send([channel])
+-        self.send(channel,b'\x55');self.reactor.pause(self.reactor.monotonic()+self.quiet)
++        self.send(channel,self.WAKE_SEQUENCE);self.reactor.pause(self.reactor.monotonic()+self.quiet)
+         for attempt in range(5):
+             c['attempts']=attempt+1
+             try:
+                 data=self.links[channel].exchange(0x02)
+                 if len(data)!=4 or data[0]!=0x32 or not data[3]&1:raise RFIDError('FIRMWARE_VERSION',domain='module')
+-                if self.links[channel].exchange(0x14,b'\x01\x00\x00'):raise RFIDError('SAM_CONFIGURATION',domain='module')
++                if self.links[channel].exchange(0x14,self.SAM_CONFIGURATION):raise RFIDError('SAM_CONFIGURATION',domain='module')
+                 if self.links[channel].exchange(0x32,b'\x05\xff\x01\x00'):raise RFIDError('RF_CONFIGURATION',domain='module')
+                 c['module_ok']=True;c['firmware']=data.hex();return
+             except RFIDError as exc:
+@@ -227,11 +230,14 @@
              # Definite unchanged old block: retry is safe; ambiguous writes never retry.
              self.recover_wire(channel)
          raise RFIDError('WRITE_REJECTED','ten confirmed unchanged readbacks')
@@ -17,7 +41,7 @@ diff --git a/klippy/extras/inventure_rfid.py b/klippy/extras/inventure_rfid.py
          done=c['done']
          def run(now):
              success=False
-@@ -320,4 +323,8 @@
+@@ -320,4 +326,8 @@
          for i in range(0,len(raw),1800):
              gcmd.respond_info('V9_RFID_PART %d/%d %s'%(i//1800+1,(len(raw)+1799)//1800,raw[i:i+1800]));self.reactor.pause(self.reactor.monotonic()+.005)
  

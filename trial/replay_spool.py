@@ -681,20 +681,38 @@ def exercise_rfid(replay):
     tags = {0: (b'A001', 5, 0), 1: (b'B001', 13, 1)}
     counters = [15000, 12000]
     broken = set()
+    awake = set()
+    # Bytes from the r0323 image, independent of the installed host module.
+    wake = bytes.fromhex('55 55 00 00 00 00 00 ff 03 fd d4 14 01 17 00 00 ff 03 fd d4 14 01 17 00')
+    uart = [dict(channel=slot, sent=0, received=0, errors=0) for slot in (0, 1)]
 
     def checked(data):
         return data + bytes([crc8(data)])
 
+    def reply_frame(channel, opcode, response=b''):
+        reply = ACK + frame(opcode + 1, response, tfi=0xd5)
+        uart[channel]['received'] += len(reply)
+        for offset in range(0, len(reply), 7):
+            board._uart_rx(dict(channel=channel, data=reply[offset:offset+7]))
+
     def wire(args):
         channel, payload = args
-        if payload in (ACK, b'\x55'):
+        uart[channel]['sent'] += len(payload)
+        if payload == wake:
+            awake.add(channel)
+            reply_frame(channel, 0x14)
+            return
+        if payload == ACK or channel not in awake:
             return
         assert payload[5] == 0xd4
         opcode = payload[6]
         tag = tags.get(channel)
         if opcode == 2:
             response = b'\x32\x01\x06\x07'
-        elif opcode in (0x14, 0x32):
+        elif opcode == 0x14:
+            assert payload == frame(0x14, b'\x01')
+            response = b''
+        elif opcode == 0x32:
             response = b''
         elif opcode == 0x4a:
             response = b'\x00' if tag is None else b'\x01\x01\x00\x04\x08\x04' + tag[0]
@@ -708,9 +726,7 @@ def exercise_rfid(replay):
                 blocks = {4: checked(meta), 5: color[:16], 6: color[16:], 8: counter_block(counters[channel])}
                 block = payload[9]
                 response += blocks[block] if (channel, block) not in broken else bytes(15) + b'\xff'
-        reply = ACK + frame(opcode + 1, response, tfi=0xd5)
-        for offset in range(0, len(reply), 7):
-            board._uart_rx(dict(channel=channel, data=reply[offset:offset+7]))
+        reply_frame(channel, opcode, response)
 
     class Completion:
         value = None
@@ -728,12 +744,23 @@ def exercise_rfid(replay):
     def callback(fn, waketime=None):
         fn(replay.now)
 
-    board.commands.update(uart=support.Wire(wire), uart_status=support.Wire(lambda _: None))
+    board.commands.update(uart=support.Wire(wire),
+                          uart_status=support.Wire(lambda args: board._uart_status(uart[args[0]])))
     board.adc_accepting = True
     reader._connect()
     with patch.object(replay.loop, 'completion', Completion), patch.object(replay.loop, 'pause', pause), \
             patch.object(replay.loop, 'register_callback', callback), \
             patch.object(replay.loop, 'register_async_callback', callback):
+        for slot in (0, 1):
+            with patch.object(reader, 'WAKE_SEQUENCE', b'\x55'):
+                replay.run('INVENTURE_RFID_SELFTEST CHANNEL=%d' % slot)
+            assert reader.channels[slot]['error']['detail'] == 'MODULE_SELFTEST: ACK_TIMEOUT'
+            assert slot not in awake and uart[slot]['received'] == 0
+            replay.run('INVENTURE_RFID_SCAN CHANNEL=%d' % slot)
+            assert reader.channels[slot]['module_ok'] and slot in awake
+        for status in reader.get_status(replay.now)['channels']:
+            assert status['uart']['sent'] > 0 and status['uart']['received'] > 0
+        print('PASS both cold readers require the r0323 wake burst before ACK and expose MCU UART counters')
         for slot, material, target, distances in ((0, 'Z-PETG', 245, (50, 50)),
                                                     (1, 'Z-SUPPORT-PLUS', 240, (30, 70))):
             for action in ('LOAD', 'UNLOAD'):
