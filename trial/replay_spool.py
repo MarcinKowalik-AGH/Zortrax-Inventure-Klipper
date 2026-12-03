@@ -831,11 +831,20 @@ def exercise_rfid(replay):
                     replay.printer.send_event('inventure:filament_inputs', {**raw, inlet:0}, now + .05)
                     replay.printer.send_event('inventure:filament_inputs', raw, now + .10)
                     board.status_received = now - 1.
-                    status = reader.get_status(now + .10)['channels'][slot]
-                    assert status['filament_at_inlet'] is None
-                    assert status['display']['filament_at_inlet'] is True
-                    assert status['display']['loaded_material']['uid'] == saved_tag[0].hex()
-                    assert reader.get_status(now + 3.)['channels'][slot]['display']['filament_at_inlet'] is None
+                    with patch.object(replay.loop, 'monotonic', return_value=now + .10):
+                        for sample_time in (now, now + 3., now + 5.):
+                            status = reader.get_status(sample_time)['channels'][slot]
+                            assert status['filament_at_inlet'] is None
+                            assert status['display']['filament_at_inlet'] is True
+                            assert status['display']['loaded_material']['uid'] == saved_tag[0].hex()
+                        stale = reader.get_status(now + 5.2)['channels'][slot]['display']
+                        assert stale['filament_at_inlet'] is None and stale['loaded_material'] is None
+                        with patch.dict(board.status, fault=1):
+                            faulted = reader.get_status(now + .10)['channels'][slot]['display']
+                            assert faulted['filament_at_inlet'] is None and faulted['loaded_material'] is None
+                        with patch.object(board, 'connected', False):
+                            disconnected = reader.get_status(now + .10)['channels'][slot]['display']
+                            assert disconnected['filament_at_inlet'] is None and disconnected['loaded_material'] is None
                     replay.refresh()
                 else:
                     assert uart[slot]['sent'] == before_tx

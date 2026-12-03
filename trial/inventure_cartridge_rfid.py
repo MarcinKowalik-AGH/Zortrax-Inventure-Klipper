@@ -11,7 +11,9 @@ from .inventure_rfid_core import RFIDError
 
 ACCEPT_USED = 'ACCEPT_REUSED_CARTRIDGE'
 HEAT_OPERATIONS = {'LOAD': 'AUTO', 'UNLOAD': 'UNLOAD'}
-INLET_DISPLAY_MAX_AGE = 2.5
+# Keep the last confirmed state through short reporting gaps in the operator UI.
+# The mechanism and raw diagnostics use the stricter monitor in inlet_present().
+INLET_DISPLAY_MAX_AGE = 5.
 INLET_CHANGE_MIN_S = .10
 INLET_CHANGE_MAX_S = .75
 
@@ -266,6 +268,9 @@ class CartridgeRFID(InventureRFID):
         self.cmd_status(gcmd)
 
     def get_status(self, now):
+        # A sample delivered in the current reactor cycle can be newer than the
+        # timestamp passed by the Moonraker subscription timer.
+        display_now = max(now, self.reactor.monotonic())
         channels = []
         for i, state in enumerate(self.channels):
             tag = self.visible_tag(i)
@@ -277,7 +282,7 @@ class CartridgeRFID(InventureRFID):
                                  module_ok=state['module_ok'], firmware=state['firmware'],
                                  error=state['error'], tag=data, ready=tag is not None,
                                  filament_at_inlet=inlet, source=source, loaded_material=displayed_material(loaded),
-                                 display=self._display_status(i, now, source),
+                                 display=self._display_status(i, display_now, source),
                                  uart=dict(self.board.uart_status[i]),
                                  transport=self.links[i].status()))
         return dict(enabled=self.enabled, allow_writes=False, channels=channels)

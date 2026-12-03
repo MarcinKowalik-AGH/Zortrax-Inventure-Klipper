@@ -104,18 +104,31 @@ export default class InventureFilamentControls extends Mixins(StateMixin) {
     return channel?.ready ? channel.tag : null
   }
 
-  cassetteStatus (tool: Tool): string {
+  cassetteError (tool: Tool): string | null | undefined {
     const channel = this.channels[tool]
-    if (!channel) return ''
+    return channel?.display ? channel.display.error : channel?.error?.code
+  }
+
+  lastLoadedTag (tool: Tool): TagDetails | null | undefined {
+    if (this.cassetteError(tool) || this.filamentAtInlet(tool) !== true) return null
+    return this.loadedMaterial(tool)
+  }
+
+  cassetteStatus (tool: Tool): string {
+    if (!this.channels[tool]) return ''
     const material = this.cassetteTag(tool)?.material
     if (material) return material
-    const error = channel.display ? channel.display.error : channel.error?.code
+    const error = this.cassetteError(tool)
     if (error === 'NO_TAG') return 'No tag detected'
-    return error ? 'RFID unavailable' : 'Waiting for RFID'
+    if (error) return 'RFID unavailable'
+    const lastMaterial = this.lastLoadedTag(tool)?.material
+    return lastMaterial ? `Last RFID read: ${lastMaterial}` : 'Waiting for RFID'
   }
 
   cassetteDetails (tool: Tool): string {
-    return this.tagDetails(this.cassetteTag(tool), this.channels[tool]?.display?.tag_current === false)
+    const tag = this.cassetteTag(tool)
+    if (!tag) return this.tagDetails(this.lastLoadedTag(tool), true)
+    return this.tagDetails(tag, this.channels[tool]?.display?.tag_current === false)
   }
 
   filamentAtInlet (tool: Tool): boolean | null | undefined {
@@ -136,7 +149,8 @@ export default class InventureFilamentControls extends Mixins(StateMixin) {
 
   loadedDetails (tool: Tool): string {
     const material = this.loadedMaterial(tool)
-    if (!material || this.cassetteTag(tool)?.identity_sha256 === material.identity_sha256) return ''
+    const cassette = this.cassetteTag(tool) ?? this.lastLoadedTag(tool)
+    if (!material || cassette?.identity_sha256 === material.identity_sha256) return ''
     return this.tagDetails(material, true)
   }
 

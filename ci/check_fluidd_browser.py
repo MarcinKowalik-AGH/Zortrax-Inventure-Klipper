@@ -90,6 +90,35 @@ def check_tool_card(page, dashboard):
     expect(t1.locator('.inventure-cassette-status')).to_contain_text('9.6 m last read')
     expect(material).to_have_text(['Z-PETG', 'BASF Ultrafuse BVOH'])
     assert controls.evaluate(geometry) == initial_geometry
+    page.evaluate("""() => {
+      const loaded = {...cassetteT0.tag, identity_sha256:'loaded-t0'}
+      window.t0DuringT1Load = {...cassetteT0, ready:false, tag:null,
+        display:{filament_at_inlet:true,loaded_material:loaded,tag:null,tag_current:false,error:null}}
+      window.t1DuringLoad = {...cassetteT1, ready:false, tag:null, loaded_material:null}
+      setCassetteTags([t1DuringLoad, t0DuringT1Load])
+    }""")
+    expect(t0.locator('.inventure-inlet-status')).to_have_text('Loaded')
+    expect(t0.locator('.inventure-cassette-name')).to_have_text('Last RFID read: Z-PETG')
+    expect(t0.locator('.inventure-cassette-status')).to_contain_text('Black · RFID AABBCCDD · 15.3 m last read')
+    expect(t0.locator('.inventure-loaded-material')).to_have_text('Loaded material: Z-PETG')
+    expect(t1.locator('.inventure-cassette-name')).to_have_text('Waiting for RFID')
+    expect(t1.locator('.inventure-inlet-status')).to_have_text('Filament at inlet')
+    assert controls.evaluate(geometry) == initial_geometry
+    page.evaluate("""() => {
+      const gap = channel => ({...channel, filament_at_inlet:null, loaded_material:null,
+        display:{filament_at_inlet:true,loaded_material:channel.tag,tag:channel.tag,tag_current:true,error:null}})
+      setCassetteTags([gap(cassetteT0), gap(cassetteT1)])
+    }""")
+    expect(controls.locator('.inventure-inlet-status')).to_have_text(['Loaded', 'Loaded'])
+    expect(material).to_have_text(['Z-PETG', 'BASF Ultrafuse BVOH'])
+    assert controls.evaluate(geometry) == initial_geometry
+    page.evaluate("""setCassetteTags([
+      {...t0DuringT1Load, display:{...t0DuringT1Load.display,error:'NO_TAG'}},
+      t1DuringLoad
+    ])""")
+    expect(t0.locator('.inventure-cassette-name')).to_have_text('No tag detected')
+    expect(t0.locator('.inventure-loaded-material')).to_contain_text('RFID AABBCCDD · 15.3 m last read')
+    assert page.evaluate('toolCommands') == []
     page.evaluate("""setCassetteTags([
       {...cassetteT0, ready:false, error:{code:'NO_TAG'}},
       {...cassetteT1, ready:false, error:{code:'MODULE_SELFTEST'}}
@@ -141,7 +170,7 @@ def check_tool_card(page, dashboard):
     expect(tool.locator('.controls-wrapper .v-select')).to_have_count(1)
     for nozzle in ('T0', 'T1'):
         expect(tool.get_by_role('button', name=nozzle, exact=True)).to_be_visible()
-    print('PASS compiled Tool card: live T0/T1 RFID, removal and reader error, eight literal service commands, pause and stock fallback')
+    print('PASS compiled Tool card: live T0/T1 RFID, T0 loaded during T1 load, inlet gaps, removal and reader error, eight literal service commands, pause and stock fallback')
 
 
 def check_nozzle_offsets(page, tune):
