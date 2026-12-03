@@ -31,7 +31,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create v1.0.0-rc.1 "$RUNNER_TEMP/rc-assets/"* \
+          tag=v1.0.0-rc.1
+          notes=releases/rc-1.0/README.md
+          if gh release view "$tag" --json tagName >/dev/null; then
+            published_sha=$(git ls-remote origin "refs/tags/$tag" | cut -f1)
+            test "$published_sha" = 64c16ba8ebacaf48da9849309f5c95c42ce72ff2
+            gh release edit "$tag" --notes-file "$notes"
+            exit 0
+          fi
+          gh release create "$tag" "$RUNNER_TEMP/rc-assets/"* \
             --target "$GITHUB_SHA" --prerelease --latest=false \
             --title 'Zortrax Inventure R30 — RC 1.0' \
-            --notes-file releases/rc-1.0/README.md
+            --notes-file "$notes"

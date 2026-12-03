@@ -28,7 +28,7 @@ git switch --detach v1.0.0-rc.1 &&
 python3 trial/install.py --apply --temperatures --fluidd-github
 ```
 
-Instalator zachowuje lokalną konfigurację, PID, `SAVE_CONFIG`, kalibracje i logi. Opcja `--fluidd-zip /ścieżka/INVENTURE_FLUIDD_WEB_R30_TOOL.zip` z `SHA256SUMS` w tym samym katalogu umożliwia użycie pobranego pakietu. Ścieżka przejścia z istniejącego hosta opiera się na przygotowaniu [bazowego hosta R30](../../docs/INVENTURE_XY_STEP_R30.md), a następnie [instalatorze wersji Dual](../../trial/README_PL.md). Kopia polowa zawiera dane jednej drukarki i tacki. Na innym egzemplarzu zastosuj własną kalibrację.
+Instalator zachowuje lokalną konfigurację, PID, `SAVE_CONFIG`, kalibracje i logi. Opcja `--fluidd-zip /ścieżka/INVENTURE_FLUIDD_WEB_R30_TOOL.zip` z `SHA256SUMS` w tym samym katalogu umożliwia użycie pobranego pakietu. Jeśli przygotowujesz bazowy host R30 z obsługiwanego wcześniejszego hosta, przełącz repozytorium na `v1.0.0-rc.1` i uruchom `python3 install-new-host.py --repair-home-procedures --with-xy-step-timers --serial /dev/ttyS5 --baud 750000 --apply`. Potem użyj instalatora wersji Dual. Kopia polowa zawiera dane jednej drukarki i tacki. Na innym egzemplarzu zastosuj własną kalibrację. [Bazowy host R30](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/blob/v1.0.0-rc.1/docs/INVENTURE_XY_STEP_R30.md) · [Instalator Dual](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/blob/v1.0.0-rc.1/trial/README_PL.md)
 
 ## Stan pomiarów i walidacja
 
