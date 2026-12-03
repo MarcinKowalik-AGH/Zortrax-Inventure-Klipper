@@ -48,6 +48,9 @@ class ModelTools:
         previous_start = self.jam._start
         def on_filament_event(event):
             if self.file is not None and self.sd.current_file is self.file:
+                if event['reason'] == 'REPLACE_FILAMENT':
+                    self.gcode.run_script_from_command('M600')
+                    return
                 if self.print_pause.filament_event(event):
                     return
                 detail = event.get('detail') or event.get('evidence') or event.get('trigger')
@@ -311,10 +314,10 @@ class ModelTools:
                 raise self.printer.command_error('Unsupported factory action '+kind)
             reply = unused_snapshot
 
-    def follow(self, legs, max_speed, allow_e):
+    def follow(self, legs, max_speed, allow_e, *, guard=None):
         for leg in legs:
             self.check(not leg['e'] or allow_e, 'Unexpected extrusion during selection')
-            self.move((leg['x'],leg['y']),min(max_speed,leg['speed']),leg['e'],service=True)
+            self.move((leg['x'],leg['y']),min(max_speed,leg['speed']),leg['e'],service=True,guard=guard)
 
     def select_tool(self, tool, program, *, bin_only=False, follow=None):
         offset = self.offsets[tool]
@@ -435,19 +438,65 @@ class ModelTools:
     def t1(self, gcmd):
         self.change(gcmd, 1)
 
+    def outputs_off(self):
+        self.gcode.run_script_from_command('TURN_OFF_HEATERS')
+        # A configured print fan is separate from the automatic heater fans.
+        if self.printer.lookup_object('fan', None) is not None:
+            self.gcode.run_script_from_command('M107')
+
+    def park_finished_job(self):
+        """Use the accepted bin route only with a valid native reference."""
+        try:
+            def guard():
+                self.require_binding()
+                self.inputs()
+
+            self.home._require_native()
+            self.board._fresh_inputs()
+            guard()
+            door = self.board._door_policy_query()
+            self.check(not door['reject'] and (not door['enabled']
+                         or door['front_door_closed'] and door['lid_closed']),
+                       'Close the front door and top cover while Door lock is enabled')
+            x, y, z = self.head.get_position()[:3]
+            low, high = self.head.get_kinematics().limits[2]
+            clearance = max(20., z + 5.)
+            self.check(low <= clearance <= high, 'Insufficient Z clearance to park')
+            program = FactoryProgram(self.geometry(self.bound_tool), 'CLEAN')
+            program.xy = (x, y)
+            self.move((None, None, clearance), 4., guard=guard)
+            self.follow(self.route(program.park()), 20., False, guard=guard)
+        except (ValueError, self.printer.command_error) as exc:
+            self.gcode.respond_info('Inventure | Park skipped or stopped: '+str(exc))
+        else:
+            self.gcode.respond_info('Inventure | Parked over the waste bin')
+
+    def close_job(self, phase):
+        self.phase = phase
+        self.print_start.reset()
+        try:
+            self.jam.monitor.reset()
+        finally:
+            self.bound_tool = self.reference = self.file = None
+            self.running = False
+            if not self.printer.is_shutdown():
+                self.shared.sync_to_extruder(None)
+                self.gm.reset_last_position()
+                if self.origin != list(T0_ORIGIN):
+                    self.gcode.run_script_from_command('SET_GCODE_OFFSET X=0 Y=0 Z=0 MOVE=0')
+            self.origin = list(T0_ORIGIN)
+
     def finish(self, gcmd):
         self.require_binding()
         self.check(self.sd.current_file is self.file and self.sd.is_cmd_from_sd(), 'No active trial')
         self.phase = 'finishing'
-        self.head.wait_moves()
-        if self.mesh is not None:
-            self.mesh.release()
-        self.jam.monitor.reset()
-        self.shared.sync_to_extruder(None)
-        self.bound_tool = self.reference = self.file = None
-        self.gcode.run_script_from_command('SET_GCODE_OFFSET X=0 Y=0 Z=0 MOVE=0\nTURN_OFF_HEATERS')
-        self.origin = list(T0_ORIGIN)
-        self.phase = 'finished'
+        try:
+            self.head.wait_moves()
+            self.outputs_off()
+            self.jam.monitor.stop_recovery()
+            self.park_finished_job()
+        finally:
+            self.close_job('finished')
         self.cmd_feed_status(gcmd)
 
     def get_status(self, now):

@@ -1,0 +1,52 @@
+# R30 Dual. Start, pauza, wymiana filamentu i zakończenie druku
+
+## Start i rozbieg
+
+W Orca w **Machine start G-code** użyj wspólnego startu. Przekazywane są temperatury dysz użytych w zadaniu. Wywołanie `TOOL=1` z samym `T1_TEMP` jest startem jednodyszowym T1.
+
+```gcode
+PRINT_START TOOL={initial_tool}{if is_extruder_used[0]} T0_TEMP={first_layer_temperature[0]}{endif}{if is_extruder_used[1]} T1_TEMP={first_layer_temperature[1]}{endif} LOAD=1 MESH=AUTO
+```
+
+W **Machine end G-code** wpisz `PRINT_END`. Klipper przejmuje bazowanie, wybór dyszy i przygotowanie filamentu.
+
+1. Po starcie z Fluidd host sprawdza plik, deklaracje dysz, tackę, kosz i źródła filamentu. `LOAD=1` może uruchomić przyjętą procedurę ładowania kasety. `LOAD=0` sprawdza już załadowane tory.
+2. Po ewentualnym ładowaniu wykonywany jest roboczy Home XYZ. Kontakt Z mierzy dysza T0. Nad koszem drukarka nagrzewa używane dysze i wykonuje przyjęte podanie oraz przetarcie każdej dyszy.
+3. Każda używana dysza wykonuje po jednej linii rozbiegowej. W druku Dual najpierw przygotowywana jest druga dysza, następnie dysza startowa. Układ kończy na dyszy zadeklarowanej przez `TOOL`.
+4. Rozbieg korzysta z offsetu dyszy, kontroli filamentu i aktywnego mesha. Stan G-code po rozbiegu jest przywracany, a logiczna współrzędna E zaczyna model od zera.
+
+| Tryb | Linie rozbiegowe |
+|---|---|
+| T0 | Jedna linia na Y6 |
+| T1 | Jedna linia na Y9 |
+| Dual | Obie linie, na Y6 i Y9 |
+
+Odcinek ma 40 mm. Położenie to X18–58 albo X77–117, zależnie od ścieżek pliku przy przedniej krawędzi. Sprawdzane są proste ruchy XY przy powierzchni, z uwzględnieniem obrzeża, podpór i przejazdów zawartych w pliku. Gdy oba miejsca są zajęte albo przebiegu nie można ocenić, start wyświetli informację o pominięciu kresek. `PRIME=0` wyłącza rozbieg dla pliku z własną kreską lub szczególną geometrią.
+
+## Pauza i wymiana filamentu
+
+1. **Pause** w Fluidd, na OLED lub `PAUSE` zapamiętuje plik, pozycję i stan G-code. Po opróżnieniu kolejki ruchu dysza drukująca wykonuje dotychczasową retrakcję 1 mm, jeśli jest rozgrzana. Stół odsuwa się o co najmniej 5 mm, do Z co najmniej 20 mm w zakresie osi, a głowica parkuje nad koszem. Przy braku prześwitu można anulować lub wznowić zwykłą pauzę, a serwis nad koszem wymaga udanego parkowania.
+2. **Change material** w menu wydruku na OLED, `INVENTURE_CHANGE` w Fluidd i `M600` kierują do tego samego serwisu. `M600` wybiera aktualnie drukującą dyszę. `M600 T0` lub `M600 T1` wybiera tor używany w pliku. Polecenie można umieścić w G-code w miejscu planowanej wymiany.
+3. Wybierz kasetę lub szpulę. Użyj **Unload**, potwierdź wyjęcie filamentu, użyj **Load** i potwierdź **Filament is flowing**. Kaseta używa ustalonych sekwencji L1–L4 i U0–U3. Szpulę można obsługiwać porcjami do 20 mm. Po ładowaniu host sprawdza wejście i czyści dyszę nad koszem. Wyładunek kasety działa także po jej wyjęciu.
+4. **Resume** wymaga potwierdzenia wypływu na torze objętym wymianą i filamentu na wejściach używanych torów. Przywraca drukującą dyszę i temperatury, wznawia tryb AUTO dla drukującej kasety, wraca najpierw w XY, potem w Z i kontynuuje plik od zapisanej komendy. Standardowy limit bezczynności może wyłączyć grzanie. Napędy trzymają pozycję zaparkowanego wydruku, a wznowienie ponownie nagrzewa dyszę.
+
+W obsługiwanym przypadku braku filamentu ten sam serwis otwiera się automatycznie dla właściwej dyszy. `INVENTURE_PAUSE_MATERIAL ACTION=STATUS` pokazuje parkowanie, tor oraz wymagane potwierdzenia.
+
+## Koniec, Cancel i Stop
+
+| Polecenie lub przycisk | Przebieg |
+|---|---|
+| `PRINT_END` | Dokańcza bufor ruchu, wyłącza grzałki i skonfigurowany wentylator wydruku, zatrzymuje AUTO kasety, opuszcza stół i parkuje nad koszem przy prawidłowej referencji i prześwicie. Zwalnia kolejkę E, mesh i offset dyszy. |
+| **Cancel** w Fluidd, **Stop this print** na OLED, `CANCEL_PRINT` | Wyłącza cele grzania, zamyka plik, przerywa należące do niego przygotowanie lub serwis i zwalnia zasoby wydruku. Po zatrzymaniu zwykłego druku wykonuje ten sam park, jeśli stan osi i czujników oraz prześwit na to pozwalają. |
+| `INVENTURE_STOP` | Podczas zarządzanego wydruku R30 wywołuje jego anulowanie. Poza wydrukiem nadal zatrzymuje dotychczasowe operacje sterownika. |
+| `M112` | Awaryjnie zatrzymuje Klippera. Park serwisowy jest częścią kontrolowanego zakończenia. |
+
+Anulowanie z konsoli lub panelu jest wykonywane przy granicy bieżącego polecenia G-code. Jeżeli drukarka jest już zaparkowana albo procedura jest w trakcie przełączania lub utraciła ważną referencję, anulowanie kończy zadanie w bieżącym położeniu.
+
+R30 wykorzystuje organizację przebiegu M300 Classic i przyjęte trasy Inventure nad kosz. [Start i zakończenie M300 Classic](https://github.com/MarcinKowalik-AGH/Zortrax-m300-Klipper/blob/d1616a9e7007b44dda2a737cc0297b7f66a77b63/host/klippy/extras/m300_print_control.py) · [Przyjęte bazowanie Inventure](INVENTURE_HOME_R24.md)
+
+## Sprawdzone scenariusze
+
+Osiem grup walidacji offline R30 przeszło ze zmienionym hostem. Próby objęły T0, T1, oba warianty dyszy startowej Dual, mesh, zamianę toru rozbiegowego i pominięcie rozbiegu. Sprawdzono rzeczywiste polecenia panelu i makr, pauzę po `M600`, powrót do zapisanego XYZ i E, Stop w czasie ładowania, Cancel w pauzie i podczas druku oraz uruchomienie kolejnego pliku w tej samej sesji. W obu kostkach wznowienie po braku materiału odtworzyło 100 warstw i 3586 ruchów odkładania modelu.
+
+Symulowane uruchomienia instalacji KIAUH i aktualizacji istniejącego R30 osiągnęły **Ready**. Przyczepność nowych linii oraz nowy park po zakończeniu wymagają próby na drukarce.

@@ -49,6 +49,7 @@ class PausedPrint:
     entered: bool = False
     retracted: float = 0.
     filament_message: str = ''
+    change_tool: int | None = None
     needs_flow: set = field(default_factory=set)
     material: MaterialOperation | None = None
 
@@ -79,6 +80,9 @@ class PrintPause(JamMotion):
         self.original_clear = self._replace('CLEAR_PAUSE', self.cmd_clear)
         self.original_m25 = self._replace('M25', self.cmd_m25)
         self.original_m24 = self._replace('M24', self.cmd_m24)
+        self.original_m600 = self._replace('M600', self.cmd_m600, add=True)
+        self.original_stop = self._replace('INVENTURE_STOP', self.cmd_stop)
+        self.original_filament_jam = self._replace('INVENTURE_FILAMENT_JAM', self.cmd_filament_jam)
         self._protect_motion()
         self.gcode.register_command('INVENTURE_PAUSE_MATERIAL', self.cmd_material,
                                     desc='Inspect paused print or open filament service')
@@ -108,15 +112,17 @@ class PrintPause(JamMotion):
         for event in ('virtual_sdcard:reset_file', 'klippy:shutdown', 'klippy:disconnect'):
             self.printer.register_event_handler(event, self._clear)
 
-    def _replace(self, name, command):
+    def _replace(self, name, command, *, add=False):
+        when_not_ready = name in self.gcode.base_gcode_handlers
         previous = self.gcode.register_command(name, None)
-        if previous is not None:
+        if previous is not None or add:
             def checked(gcmd):
                 try:
                     return command(gcmd)
                 except (ValueError, OSError) as exc:
                     raise gcmd.error(str(exc)) from exc
-            self.gcode.register_command(name, checked, desc='Inventure R30 ' + name)
+            self.gcode.register_command(name, checked, when_not_ready=when_not_ready,
+                                        desc='Inventure R30 ' + name)
         return previous
 
     def _protect_motion(self):
@@ -134,6 +140,17 @@ class PrintPause(JamMotion):
             previous = self.gcode.register_command(name, None)
             if previous is not None:
                 self.gcode.register_command(name, protect(previous))
+        def hold_drives(command):
+            def guarded(gcmd):
+                if self.context is not None:
+                    return gcmd.respond_info('Inventure | Holding the paused position. Cancel the file to disable drives.')
+                return command(gcmd)
+            return guarded
+
+        for name in ('M18', 'M84'):
+            previous = self.gcode.register_command(name, None)
+            if previous is not None:
+                self.gcode.register_command(name, hold_drives(previous))
 
     def _show_state(self, ctx, phase, message):
         ctx.phase, ctx.message = phase, message
@@ -295,6 +312,54 @@ class PrintPause(JamMotion):
             return self.cmd_resume(gcmd)
         return self.original_m24(gcmd)
 
+    def owns_job(self):
+        job = self.sd.current_file
+        return job is not None and (job is self.tools.file or job is self.tools.print_start.file)
+
+    def required_tools(self):
+        plan = self.tools.print_start.plan
+        return plan.tools if plan is not None else (0, 1)
+
+    def can_resume(self, ctx):
+        return (ctx.phase == 'paused' and ctx.material is None
+                and not ctx.needs_flow.intersection(self.required_tools()))
+
+    def request_change(self, tool=None):
+        ctx = self.context
+        if tool is None:
+            tool = ctx.print_tool if ctx is not None else self.tools.bound_tool
+        if tool not in self.required_tools():
+            raise FactoryError('Select a nozzle used by the current print')
+        if ctx is None:
+            command = self.gcode.create_gcode_command('PAUSE', 'PAUSE', {})
+            return self.cmd_pause(command, change_tool=tool)
+        self._material_context()
+        if self.busy or ctx.material is not None:
+            raise FactoryError('Finish or cancel the current filament operation first')
+        ctx.change_tool = tool
+        ctx.needs_flow.add(tool)
+        return self.open_material(self.board.zortrax, tool=tool)
+
+    def cmd_m600(self, gcmd):
+        if not self.owns_job():
+            if self.original_m600 is not None:
+                return self.original_m600(gcmd)
+            raise FactoryError('M600 requires an active Inventure print')
+        params = gcmd.get_command_parameters()
+        if params.keys() - {'M', 'T'} or params.get('T') not in (None, '0', '1'):
+            raise FactoryError('Use M600, M600 T0 or M600 T1')
+        tool = int(params['T']) if 'T' in params else None
+        return self.request_change(tool)
+
+    def cmd_filament_jam(self, gcmd):
+        if (self.owns_job() and not self.tools.printer.is_shutdown()
+                and gcmd.get('ACTION', '').upper() == 'EXCHANGE'):
+            tool = gcmd.get('TOOL', '').upper()
+            if tool not in ('', 'T0', 'T1'):
+                raise FactoryError('Select TOOL=T0 or T1')
+            return self.request_change(int(tool[1]) if tool else None)
+        return self.original_filament_jam(gcmd)
+
     def filament_event(self, event):
         reason = {'RUNOUT': 'filament runout', 'MATERIAL_MISSING': 'filament missing',
                   'CARTRIDGE_ERROR': 'cartridge error'}.get(event['reason'])
@@ -348,7 +413,7 @@ class PrintPause(JamMotion):
         self.cmd_pause(self.gcode.create_gcode_command('PAUSE', 'PAUSE', {}))
         return True
 
-    def cmd_pause(self, gcmd):
+    def cmd_pause(self, gcmd, change_tool=None):
         if self.context is not None:
             gcmd.respond_info('The print is already paused')
             return
@@ -366,6 +431,9 @@ class PrintPause(JamMotion):
             ctx.filament_message = message
             ctx.message = message + ' - parking over the waste bin'
             ctx.needs_flow.add(tool)
+        if change_tool is not None:
+            ctx.change_tool = change_tool
+            ctx.needs_flow.add(change_tool)
         self.original_pause(gcmd)
         ctx.saved_state = deepcopy(self.gm.saved_states['PAUSE_STATE'])
         self.context = ctx
@@ -408,6 +476,8 @@ class PrintPause(JamMotion):
                          + 'Parked over the waste bin')
         if ctx.filament_message:
             self.open_material(self.board.zortrax, tool=ctx.print_tool)
+        elif ctx.change_tool is not None:
+            self.open_material(self.board.zortrax, tool=ctx.change_tool)
 
     def _wait_heat(self, ctx, tool, target):
         heater = self.heaters[tool]
@@ -432,8 +502,7 @@ class PrintPause(JamMotion):
             return self.original_resume(gcmd)
         if self.busy or ctx.phase != 'paused' or ctx.material is not None:
             raise gcmd.error('Wait for parking or finish the filament operation first')
-        plan = self.tools.print_start.plan
-        required = plan.tools if plan is not None else (0, 1)
+        required = self.required_tools()
         if ctx.needs_flow.intersection(required):
             raise gcmd.error('Load filament and confirm flow before resuming')
         raw = self.validate(ctx)
@@ -486,8 +555,39 @@ class PrintPause(JamMotion):
         return self.original_clear(gcmd)
 
     def cmd_cancel(self, gcmd):
-        self._clear()
-        return self.original_cancel(gcmd)
+        if not self.owns_job():
+            self._clear()
+            return self.original_cancel(gcmd)
+        job = self.sd.current_file
+        tools = self.tools
+        park = (self.context is None and not self.busy
+                and tools.phase in ('T0 printing', 'T1 printing'))
+        self.sd.must_pause_work = True
+        tools.phase = 'cancelling'
+        try:
+            tools.outputs_off()
+            self._clear()
+            tools.print_start.stop_loading()
+            self.original_cancel(gcmd)
+            if self.sd.current_file is job:
+                # The stock Cancel skips the file while preparation is
+                # pending and the SD worker has yet to start.
+                self.sd.do_cancel()
+                self.sd.print_stats.state = 'cancelled'
+                self.sd.print_stats.error_message = ''
+            if park and not self.tools.printer.is_shutdown():
+                self.head.wait_moves()
+                self.monitor.stop_recovery()
+                tools.park_finished_job()
+        finally:
+            if self.sd.current_file is job:
+                self.sd.do_cancel()
+            tools.close_job('cancelled')
+
+    def cmd_stop(self, gcmd):
+        if self.owns_job() and not self.tools.printer.is_shutdown():
+            return self.gcode.run_script_from_command('CANCEL_PRINT')
+        return self.original_stop(gcmd)
 
     def status(self):
         ctx = self.context
@@ -497,6 +597,7 @@ class PrintPause(JamMotion):
                     print_tool='T%d' % ctx.print_tool, tool='T%d' % ctx.tool if ctx.tool >= 0 else None,
                     file_position=ctx.file_position, material=ctx.material.prompt if ctx.material else None,
                     filament_message=ctx.filament_message or None,
+                    can_resume=self.can_resume(ctx),
                     needs_flow=['T%d' % tool for tool in sorted(ctx.needs_flow)])
 
     def cmd_material(self, gcmd):
@@ -532,13 +633,14 @@ class PrintPause(JamMotion):
         ctx = self._material_context()
         if ctx.material is not None:
             return self._material_view(ctx)
-        if (source is None and ctx.filament_message and tool == ctx.print_tool
-                and tool in ctx.needs_flow):
+        if (source is None and tool in ctx.needs_flow
+                and (tool == ctx.change_tool or ctx.filament_message and tool == ctx.print_tool)):
             rows = [('Back to print', ('request', dict(action='job_info')))]
             for name, label in (('CASSETTE', 'Cassette'), ('EXTERNAL', 'Spool')):
                 for act in ('LOAD', 'UNLOAD'):
                     rows.append(self._option(label+' '+act.lower(), ctx, 'MENU', tool=tool, source=name, action=act))
-            return self._view(menu, ctx, ctx.filament_message, rows)
+            title = ctx.filament_message if tool == ctx.print_tool and ctx.filament_message else 'T%d change filament' % tool
+            return self._view(menu, ctx, title, rows)
         if source is None:
             page = 'material' if tool is None else ('support_material' if tool else 'model_material')
             menu._obj('inventure_oled').oem_menu.open_page(page)

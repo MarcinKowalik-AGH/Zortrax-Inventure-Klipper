@@ -108,7 +108,7 @@
 +_SUBMENU_ACTIONS = frozenset(('request', 'display_edit', 'preview', 'fan_page', 'exchange_steps',
 +                              'jam_test', 'jam_test_temperature', 'jam_test_confirm',
 +                              'jam_report', 'jam_source_menu', 'spool_temperature',
-+                              'paused_material'))
++                              'paused_material', 'print_change', 'print_stop_confirm'))
 +
 +
 +def menu_icon(icon):

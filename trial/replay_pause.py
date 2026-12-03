@@ -12,6 +12,7 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
     baseline = len(moves)
     runout = scenario.startswith('runout_')
     quick_change = scenario in ('runout_inlet', 'runout_cassette')
+    explicit_change = scenario in ('m600', 'm600_t1', 'oled_change', 'fluidd_change', 'pause_then_change')
 
     def work():
         assert len(callbacks) == 1
@@ -78,7 +79,7 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
                 else:
                     choose('Back', oled=True)
                 assert menu.view.title == expected
-        else:
+        elif not explicit_change:
             assert menu.view.kind == 'job' and any(label == 'Change material' for label, _ in menu.view.options)
         assert ctx.expected[:2] == (ctx.params['center_x'], ctx.params['center_y'])
         crossed = [(a, b) for a, b in moves[baseline:] if a[:2] != b[:2]]
@@ -93,9 +94,10 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
     else:
         raise AssertionError('Virtual SD bypassed parked resume')
 
-    if scenario in ('cancel', 'runout_cancel'):
-        run('CANCEL_PRINT')
+    if scenario in ('cancel', 'runout_cancel', 'stop_parked'):
+        run('INVENTURE_STOP' if scenario == 'stop_parked' else 'CANCEL_PRINT')
         assert pause.context is None and not pause.monitor.owned_tool
+        assert all(not heater.target_temp for heater in pause.heaters)
         print('PASS R30 parked cancel releases the job and turns off the heaters')
         return
 
@@ -110,12 +112,28 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
         choose('OK', oled=True)
         print('PASS PA15 cancels the parked filament operation and retains the paused job')
 
-    if scenario in ('external', 'cassette', 'other_tool') or runout:
-        service_tool = 1-print_tool if scenario == 'other_tool' else print_tool
+    if scenario == 'plain':
+        run('TURN_OFF_HEATERS\nM84')
+        assert all(heater.target_temp == 0 for heater in pause.heaters)
+        assert tuple(tools.head.get_kinematics().limits) == ctx.limits
+        assert tuple(tools.head.get_position()) == ctx.expected
+        print('PASS idle heater cutoff retains the parked XYZ reference')
+
+    if explicit_change:
+        if scenario == 'pause_then_change':
+            run('INVENTURE_CHANGE')
+            assert pause.context is ctx and not callbacks
+        assert menu.view.title == 'T%d change filament' % ctx.change_tool
+        assert ctx.needs_flow == {ctx.change_tool} and ctx.retracted == 1.
+        assert not pause.status()['can_resume']
+        reject('RESUME', 'confirm flow')
+
+    if scenario in ('external', 'cassette', 'other_tool') or runout or explicit_change:
+        service_tool = 1-print_tool if scenario in ('other_tool', 'm600_t1') else print_tool
         name = 'T%d' % service_tool
         source = 'CASSETTE' if scenario in ('cassette', 'runout_cassette') else 'EXTERNAL'
         raw_key = name.lower()+'_a'
-        oled = scenario not in ('external', 'runout_inlet')
+        oled = not explicit_change and scenario not in ('external', 'runout_inlet')
         role = 'Support' if service_tool else 'Model'
         for action in ('UNLOAD', 'LOAD'):
             if quick_change and action == 'UNLOAD':
@@ -186,6 +204,7 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
     assert menu.view is None or menu.view.data.get('print_pause') != ctx.token
     assert sd.is_active() and sd.current_file is job and sd.file_position == cursor
     assert tuple(tools.head.get_position()[:3]) == ctx.position[:3]
+    assert tuple(heater.target_temp for heater in pause.heaters) == ctx.targets
     assert tools.gm.homing_position == saved['homing_position']
     assert tools.gm.absolute_coord == saved['absolute_coord']
     assert tools.gm.allow_absolute_extrude == saved['allow_absolute_extrude']

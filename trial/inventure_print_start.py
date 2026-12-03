@@ -18,6 +18,7 @@ class PrintPlan:
     targets: tuple
     auto_load: bool
     mesh: str = 'AUTO'
+    prime: bool = True
 
     @property
     def tools(self):
@@ -25,13 +26,16 @@ class PrintPlan:
 
     @classmethod
     def parse(cls, args):
-        allowed = {'TOOL', 'T0_TEMP', 'T1_TEMP', 'LOAD', 'MESH'}
+        allowed = {'TOOL', 'T0_TEMP', 'T1_TEMP', 'LOAD', 'MESH', 'PRIME'}
         if args.keys() - allowed or args.get('TOOL') not in ('0', '1'):
-            raise ValueError('PRINT_START expects TOOL=0 or TOOL=1, T0_TEMP/T1_TEMP and optional LOAD and MESH')
+            raise ValueError('PRINT_START expects TOOL=0 or TOOL=1, T0_TEMP/T1_TEMP and optional LOAD, MESH and PRIME')
         first = int(args['TOOL'])
         load = args.get('LOAD', '0')
         if load not in ('0', '1'):
             raise ValueError('PRINT_START LOAD must be 0 or 1')
+        prime = args.get('PRIME', '1')
+        if prime not in ('0', '1'):
+            raise ValueError('PRINT_START PRIME must be 0 or 1')
         targets = tuple(float(args['T%d_TEMP' % t]) if 'T%d_TEMP' % t in args else None
                         for t in (0, 1))
         if targets[first] is None or any(v is not None and not math.isfinite(v) for v in targets):
@@ -39,7 +43,7 @@ class PrintPlan:
         mesh = args.get('MESH', 'AUTO').upper()
         if not re.fullmatch(r'[A-Z0-9][A-Z0-9_.-]{0,47}', mesh):
             raise ValueError('Specify MESH=AUTO, MESH=NONE or a saved profile name')
-        return cls(first, targets, load == '1', mesh)
+        return cls(first, targets, load == '1', mesh, prime == '1')
 
 
 # Orca may put redundant heater commands, the initial selection and progress
@@ -52,6 +56,13 @@ TOOLS = re.compile(r'^T(\d+)\s*$', re.I)
 RESET_E = re.compile(r'^G92\s*E\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)$', re.I)
 NOZZLE_TEMP = re.compile(r'^M(?:104|109)(?=\b|[ST])')
 END_PROGRESS = re.compile(r'^M(?:73|107)(?=\b|[A-Z])')
+LINEAR_MOVE = re.compile(r'^G0?[01](?=[A-Z\s]|$)')
+CURVED_MOVE = re.compile(r'^G0?[235](?=[A-Z\s]|$)')
+# Two alternative positions on the front of the 135 mm Orca profile.
+# Keep both tools clear of the pad row and inside the shared travel range.
+PRIME_LANES = ((18., 58.), (77., 117.))
+PRIME_Y = (6., 9.)
+PRIME_MARGIN = 2.
 
 
 def gcode_line(line):
@@ -146,6 +157,46 @@ def prepare_file(raw):
     return plan, prepared
 
 
+def clear_prime_lane(stream, plan, entry):
+    """Choose a lane outside the low model, skirt and travel moves."""
+    candidates = list(PRIME_LANES)
+    if not plan.prime:
+        return None
+    position = tuple(entry)
+    absolute = True
+    in_body = False
+    for line_number, line in enumerate(stream.splitlines(), 1):
+        code = gcode_line(line).upper()
+        if not in_body:
+            in_body = code.split(None, 1)[0] in START_COMMANDS if code else False
+            continue
+        if code in ('G90', 'G91'):
+            absolute = code == 'G90'
+            continue
+        if CURVED_MOVE.match(code):
+            return None
+        move = LINEAR_MOVE.match(code)
+        if not move:
+            continue
+        try:
+            axes = _parameters(code[move.end():], line_number)
+        except ValueError:
+            return None
+        previous, position = position, tuple(
+            old if axis not in axes else axes[axis] if absolute else old+axes[axis]
+            for axis, old in zip('XYZ', position))
+        if min(previous[2], position[2]) > 1.:
+            continue
+        xlo, xhi = sorted((previous[0], position[0]))
+        ylo, yhi = sorted((previous[1], position[1]))
+        if any(ylo - PRIME_MARGIN <= PRIME_Y[t] <= yhi + PRIME_MARGIN for t in plan.tools):
+            candidates = [(left, right) for left, right in candidates
+                          if xhi + PRIME_MARGIN < left or xlo - PRIME_MARGIN > right]
+            if not candidates:
+                return None
+    return candidates[0]
+
+
 class PrintStart:
     def __init__(self, tools):
         self.tools = tools
@@ -153,6 +204,8 @@ class PrintStart:
         self.reactor = self.printer.get_reactor()
         self.file = self.plan = None
         self.mesh_profile = None
+        self.prime_lane = None
+        self.active_load = None
         self.pending = False
         self.started = False
         self.gcode.register_command('INVENTURE_PRINT_START', self.marker,
@@ -237,6 +290,7 @@ class PrintStart:
             mesh.release()
         self.file = self.plan = None
         self.mesh_profile = None
+        self.prime_lane = None
         self.started = False
 
     def check_job(self, job):
@@ -273,6 +327,7 @@ class PrintStart:
             self.tools.check(context is not None and context['tool'] == tool
                              and context['factory']['operation'] == 'AUTO', 'Cassette loader did not start')
         factory = context['factory']
+        self.active_load = context
         try:
             while self.board.load_test_context is context:
                 self.check_job(job)
@@ -280,8 +335,10 @@ class PrintStart:
                 self.tools.check(now < factory['total_deadline'], name+' cassette load timed out')
                 self.reactor.pause(now + .10)
         finally:
-            if self.board.load_test_context is context:
-                self.board._control_abort()
+            try:
+                self.stop_loading()
+            finally:
+                self.active_load = None
         self.check_job(job)
         result = factory.get('result') or {}
         reported = getattr(self.board, 'load_test_last', {})
@@ -290,6 +347,10 @@ class PrintStart:
                          '%s cassette load failed: %s' % (name, reported.get('reason') or 'no terminal result'))
         self.tools.check(self.board._fresh_inputs()['raw'].get(name.lower()+'_a') == 1,
                          'Filament missing after '+name+' cassette load')
+
+    def stop_loading(self):
+        if self.active_load is not None and self.board.load_test_context is self.active_load:
+            self.board._control_abort()
 
     def prepare(self, job, plan, resume):
         try:
@@ -325,20 +386,61 @@ class PrintStart:
                 self.tools.home_for_print()
                 self.check_job(job)
                 self.check_inputs(plan)
+                self.prime_lane = clear_prime_lane(job.getvalue(), plan, self.tools.head.get_position()[:3])
                 resume()
         except Exception as exc:
             logging.warning('Inventure PRINT_START failed: %s', exc, exc_info=True)
             if self.sd.current_file is job:
                 self.sd.do_cancel()
+                if not self.printer.is_shutdown():
+                    self.tools.outputs_off()
                 # VirtualSD has not called note_start() yet. Publish a
                 # preparation error as the M300 launcher does.
                 self.sd.print_stats.state = 'error'
                 self.sd.print_stats.error_message = str(exc)
-                self.tools.phase = 'preparation_failed'
+                self.tools.close_job('preparation_failed')
                 self.gcode.respond_info('PRINT_START | '+str(exc))
-                self.reset()
         finally:
             self.pending = False
+
+    def lay_prime(self, tool):
+        left, right = self.prime_lane
+        y = PRIME_Y[tool]
+        nozzle = self.tools.tools[tool]
+        height = min(.30, .75 * nozzle.nozzle_diameter)
+        width = 1.35 * nozzle.nozzle_diameter
+        bead_area = (width-height) * height + math.pi * height**2 / 4.
+        amount = (right-left) * bead_area / nozzle.filament_area
+        gm = self.tools.gm
+        x0, y0, z0 = gm.get_status(self.reactor.monotonic())['gcode_position'][:3]
+        lift = max(3., z0)
+        name = '_INVENTURE_PRIME_STATE'
+        run = self.gcode.run_script_from_command
+        self.tools.phase = 'T%d prime line' % tool
+        run('SAVE_GCODE_STATE NAME='+name)
+        try:
+            # Use the same move transform and material supervision as the
+            # sliced first layer. Return to the accepted tool-change entry.
+            for command in ('G90', 'M83', 'M220 S100', 'M221 S100',
+                            'G1 Z%.8f F240' % lift,
+                            'G1 X%g Y%g F1200' % (left, y),
+                            'G1 Z%g F180' % height,
+                            'G1 X%g E%.8f F720' % (right, amount),
+                            'G1 Z%.8f F240' % lift,
+                            'G1 X%.8f Y%.8f F1200' % (x0, y0),
+                            'G1 Z%.8f F240' % z0):
+                self.tools.live()
+                run(command)
+            self.tools.head.wait_moves()
+            self.tools.live()
+        finally:
+            try:
+                if not self.printer.is_shutdown():
+                    run('RESTORE_GCODE_STATE NAME='+name+' MOVE=0')
+            finally:
+                gm.saved_states.pop(name, None)
+        self.tools.phase = 'T%d printing' % tool
+        self.gcode.respond_info('PRINT_START | T%d prime line X%g to %g at Y%g' % (tool, left, right, y))
 
     def marker(self, gcmd):
         self.tools.check(self.file is not None and self.file is self.sd.current_file
@@ -358,12 +460,20 @@ class PrintStart:
                 self.tools.live()
             # Prime the other nozzle first so the file starts with the
             # intended nozzle physically selected and its E queue attached.
-            for tool in (*[t for t in plan.tools if t != plan.first], plan.first):
+            order = tuple(t for t in plan.tools if t != plan.first) + (plan.first,)
+            mesh = self.tools.mesh
+            for tool in order:
                 self.tools.change(gcmd, tool)
+                if self.prime_lane is not None:
+                    if mesh is not None and tool == order[0]:
+                        mesh.apply(self.mesh_profile, self.tools)
+                    self.lay_prime(tool)
             self.tools.require_binding()
             self.gcode.run_script_from_command('G90\nM220 S100\nM221 S100\nG92 E0')
-            if self.tools.mesh is not None:
-                self.tools.mesh.apply(self.mesh_profile, self.tools)
+            if mesh is not None and self.prime_lane is None:
+                mesh.apply(self.mesh_profile, self.tools)
+            if plan.prime and self.prime_lane is None:
+                gcmd.respond_info('PRINT_START | Prime lines skipped because the front lanes could not be verified clear')
             self.started = True
             result = self.tools.reference
             logging.info('Inventure PRINT_START ready: tools=%s first=T%d T0 contact Z from PE12=%s mm',

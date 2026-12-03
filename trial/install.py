@@ -193,6 +193,7 @@ def require_running_features(mcu_temperature, installed_rfid, operator_rfid, pow
     help_data = base.api('/printer/gcode/help')
     commands = help_data.get('help', help_data)
     if not {'PRINT_START', 'PRINT_END', 'INVENTURE_MODEL_FEED_STATUS',
+            'PAUSE', 'RESUME', 'CANCEL_PRINT', 'INVENTURE_STOP', 'M600',
             'INVENTURE_LOAD_SPOOL', 'INVENTURE_SPOOL_LOAD',
             'INVENTURE_UNLOAD_SPOOL', 'INVENTURE_TOOL_MATERIAL', 'INVENTURE_PAUSE_MATERIAL',
             'INVENTURE_LED_BRIGHTNESS', 'INVENTURE_LIGHT_STATUS', 'INVENTURE_OLED_SLEEP',

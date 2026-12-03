@@ -1,5 +1,6 @@
 """Dispatch the coupon in R30 Klippy with modeled Home/IO. No hardware connection."""
 from contextlib import nullcontext
+from itertools import groupby
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -12,7 +13,7 @@ import reactor
 from toolhead import Move
 from extras.inventure_cartridge_rfid import cassette_reader
 from extras.inventure_factory_core import FactoryError
-from extras.inventure_print_start import prepare_file
+from extras.inventure_print_start import PRIME_LANES, PRIME_Y, prepare_file
 from extras.inventure_pad_mesh import DEFAULT, build_mesh
 from extras.inventure_nozzle_offsets import FIELDS
 from extras.inventure_power import HOLD_TIME
@@ -98,8 +99,15 @@ class CassetteIO:
         self.first_purge_seen |= before_first_wipe
 
 
+def sd_closed(tools):
+    return (tools.sd.current_file is None and tools.file is None and tools.print_start.file is None
+            and tools.bound_tool is None and tools.shared.motion_queue is None
+            and not tools.jam.monitor.owned_tool and tools.gm.homing_position[:3] == [0., 0., 0.])
+
+
 def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=(), paused=None,
-           filename='model.gcode', rejected=None, mesh_heights=None, oem=False, rfid_material=False):
+           filename='model.gcode', rejected=None, mesh_heights=None, oem=False, rfid_material=False,
+           prime_lane=PRIME_LANES[0]):
     loop = reactor.Reactor()
     printer = read_config(loop, config, 'offline-model-replay')
     rfid = cassette_reader(printer)
@@ -152,10 +160,13 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     def home(cmd):
         assert not t.sd.is_active()
         stages.append('home')
+        head.commanded_pos[:3] = [80., 65., 5.]
+        gm.reset_last_position()
         t.home.last_result = dict(coordinate_saved=True,terminal='done')
     gc.gcode_handlers['G28'] = home
     job = Path(__file__).with_name('Inventure_R30_PLA_Dual.gcode')
     positions = []
+    primes = []
     moves = []
     messages = []
     gc.register_output_handler(messages.append)
@@ -173,7 +184,10 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
             if m.axes_d[3]:
                 head.get_extruder().check_move(m,3)
                 head.get_extruder().last_position = pos[3]
-                positions.append((t.bound_tool, list(pos), t.shared.stepper.get_dir_inverted()[0], m.axes_d[3]))
+                if t.phase.endswith(' prime line'):
+                    primes.append((len(moves)-1, t.bound_tool))
+                else:
+                    positions.append((t.bound_tool, list(pos), t.shared.stepper.get_dir_inverted()[0], m.axes_d[3]))
                 if source == 'CASSETTE' or paused:
                     io.extrude(m.axes_d[3])
         if failure == 'supply' and pos[1] < 100 and t.bound_tool == 1:
@@ -218,6 +232,16 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     busy = False
     next_poll = io.now
     load_request = None
+
+    def abort_load():
+        nonlocal load_request
+        assert b.load_test_context is t.print_start.active_load
+        b.load_test_context = None
+        load_request = None
+
+    if failure == 'stop_loading':
+        b._control_abort = abort_load
+
     def service_load(gcmd, operation, enter_service=False, **kwargs):
         nonlocal load_request
         assert operation == 'AUTO' and enter_service and not t.sd.is_active()
@@ -238,6 +262,8 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
         nonlocal busy, next_poll, load_request
         io.now = max(io.now, waketime)
         refresh()
+        if failure == 'stop_loading' and load_request is not None:
+            gc.run_script_from_command('INVENTURE_STOP')
         if load_request is not None and io.now >= load_request:
             factory = b.load_test_context['factory']
             success = failure != 'load_refused'
@@ -292,14 +318,20 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     printer.lookup_object('heaters').set_temperature = heat
     gc.gcode_handlers['M400'] = lambda cmd: drain()
     gc.gcode_handlers['TURN_OFF_HEATERS'] = lambda cmd: [heat(ex.heater,0) for ex in t.tools]
-    if paused == 'cassette':
-        def request_pause_from_panel(gcmd):
+    if paused in ('cassette', 'oled_change') or failure == 'oled_stop':
+        def act_on_panel(gcmd):
             menu = b.zortrax
             menu.open('job_info')
-            for caption in ('Pause current print', 'Yes / Start'):
+            if paused == 'oled_change':
+                buttons = ('Change material',)
+            elif failure == 'oled_stop':
+                buttons = ('Stop this print', 'Yes / Stop')
+            else:
+                buttons = ('Pause current print', 'Yes / Start')
+            for caption in buttons:
                 menu.view.selected = [label for label, _ in menu.view.options].index(caption)
                 gc.run_script_from_command(menu.panel_select_command(True))
-        gc.register_command('REPLAY_OLED_PAUSE', request_pause_from_panel)
+        gc.register_command('REPLAY_OLED_JOB_ACTION', act_on_panel)
     if paused == 'front_power':
         def request_pause_from_power(gcmd):
             oled = printer.lookup_object('inventure_oled')
@@ -345,13 +377,22 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     return
                 gc.run_script_from_command(start_command)
                 assert t.print_start.pending and not t.sd.is_active() and not stages
+                plan = t.print_start.plan
                 if failure == 'cancelled':
-                    t.sd.do_cancel()
+                    gc.run_script_from_command('CANCEL_PRINT')
                     background.pop()(io.now)
                     assert not t.sd.is_active() and not t.print_start.pending and not stages
+                    assert stats.state == 'cancelled' and sd_closed(t)
                     print('PASS PRINT_START cancelled before movement')
                     return
                 background.pop()(io.now)
+                if failure == 'stop_loading':
+                    assert not t.sd.is_active() and not t.print_start.pending and sd_closed(t)
+                    assert not b.load_test_context and not t.print_start.active_load
+                    assert stats.state == 'cancelled' and stages == [('load', expected_load[0])]
+                    assert all(ex.heater.target_temp == 0 for ex in t.tools)
+                    print('PASS INVENTURE_STOP cancels the owned cassette loader before Home')
+                    return
                 if failure in ('missing_filament', 'load_refused', 'rfid_missing'):
                     assert not t.sd.is_active() and stats.state == 'error' and not positions
                     expected = [('load', expected_load[0])] if failure == 'load_refused' else []
@@ -367,6 +408,29 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 before_print = [('load', tool) for tool in expected_load] + ['home']
                 assert stages == before_print and t.sd.is_active()
                 t.sd.work_handler(io.now)
+                if failure in ('cancel_running', 'oled_stop', 'stop_running', 'no_cancel_park'):
+                    assert not shutdown and stats.state == 'cancelled' and sd_closed(t), (
+                        failure, stats.state, shutdown, messages[-24:])
+                    assert not t.print_pause.context and not t.sd.is_active()
+                    assert (t.mesh is None or t.mesh.applied is None) and gm.move_transform is None
+                    assert all(ex.heater.target_temp == 0 for ex in t.tools)
+                    if failure == 'no_cancel_park':
+                        assert any('Park skipped or stopped' in message for message in messages)
+                        assert not any('Parked over the waste bin' in message for message in messages)
+                    else:
+                        assert any('Parked over the waste bin' in message for message in messages)
+                    print('PASS cancel/stop retires the file, both heaters, E, offsets and cassette AUTO:', failure)
+                    if failure == 'cancel_running':
+                        next_file = test_file.with_name('after-cancel.gcode')
+                        next_file.write_text(print_file.replace('CANCEL_PRINT\n', ''))
+                        gc.run_script_from_command('SDCARD_PRINT_FILE FILENAME=after-cancel.gcode')
+                        assert t.print_start.pending
+                        background.pop()(io.now)
+                        t.sd.work_handler(io.now)
+                        assert stats.state == 'complete' and sd_closed(t) and not shutdown
+                        assert stages.count('home') == 2, stages
+                        print('PASS a new file homes and prints in the same session after Cancel')
+                    return
                 if failure == 'printing_monitor':
                     assert len(shutdown) == 1 and 'T1 MONITOR_ERROR' in shutdown[0], shutdown
                     assert not t.print_pause.context and not t.print_pause.pending_filament
@@ -377,9 +441,10 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     from replay_pause import exercise
                     if runout:
                         assert not shutdown and t.sd.file_position == interrupted_at
+                    assert t.print_pause.context is not None, (paused, stats.state, shutdown, messages[-8:])
                     exercise(paused, t, raw, io, moves, messages, background, rfid_material)
-                    if paused in ('cancel', 'runout_cancel'):
-                        assert stats.state == 'cancelled' and not t.sd.current_file and not shutdown
+                    if paused in ('cancel', 'runout_cancel', 'stop_parked'):
+                        assert stats.state == 'cancelled' and sd_closed(t) and not shutdown
                         assert t.mesh is None or t.mesh.applied is None and gm.move_transform is None
                         return
                     t.sd.work_handler(io.now)
@@ -390,6 +455,21 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 emitted = {tool for tool, pos, _, e in positions if pos[1] < 100 and e > 0}
                 assert emitted == set(expected_tools)
                 assert t.first_path == emitted
+                first = plan.first
+                order = [tool for tool in expected_tools if tool != first] + [first]
+                prime_runs = [(tool, list(run)) for tool, run in groupby(primes, key=lambda row: row[1])]
+                assert [tool for tool, run in prime_runs] == (order if prime_lane is not None else [])
+                for tool, run in prime_runs:
+                    a, b = moves[run[0][0]][0], moves[run[-1][0]][1]
+                    dx, dy, dz = t.offsets[tool]
+                    assert abs(a[0] - dx - prime_lane[0]) < 1e-7
+                    assert abs(b[0] - dx - prime_lane[1]) < 1e-7
+                    assert abs(a[1] - dy - PRIME_Y[tool]) < 1e-7 and a[1] == b[1]
+                    for point in (a, b):
+                        adjust = (expected_mesh.calc_z(point[0]-dx, point[1]-dy)
+                                  if expected_mesh is not None and 'MESH=NONE' not in print_file else 0.)
+                        assert abs(point[2] - dz - adjust - .30) < 1e-7, (point, tool)
+                    assert 0. < b[3]-a[3] < 5.
                 if expected_mesh is not None:
                     correction = 'MESH=NONE' not in print_file
                     paths = [(tool, pos) for tool, pos, _, delta in positions if pos[1] < 100 and delta > 0]
@@ -401,12 +481,13 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                         assert abs(pos[2] - (.35 + dz + adjust)) < .000001, (tool, pos, adjust)
                     assert gm.move_transform is None and t.mesh.applied is None
                     assert ('// PRINT_START | Ready T%d | Mesh %s' %
-                            (expected_tools[0], DEFAULT if correction else 'NONE')) in messages
+                            (first, DEFAULT if correction else 'NONE')) in messages
                     print('PASS native print mesh %s through T%s' % (DEFAULT if correction else 'NONE',
                                                                     '/T'.join(map(str, expected_tools))))
                 if filename.startswith('R30/'):
-                    paths = [(b[:3], round(b[3]-a[3], 5)) for a, b in moves
-                             if b[1] < 100 and b[3] > a[3] and b[:2] != a[:2]]
+                    prime_indices = {index for index, tool in primes}
+                    paths = [(b[:3], round(b[3]-a[3], 5)) for index, (a, b) in enumerate(moves)
+                             if index not in prime_indices and b[1] < 100 and b[3] > a[3] and b[:2] != a[:2]]
                     assert len(paths) == 3586 and len({xyz[2] for xyz, e in paths}) == 100
                     assert all(inverted == (tool == 0) for tool, pos, inverted, e in positions)
                     return paths
@@ -489,6 +570,7 @@ replay(print_file='T1\nM104 T1 S201\nM107\nPRINT_START TOOL=1 T1_TEMP=210\n'+tes
 dual = ('PRINT_START TOOL=1 T0_TEMP=215 T1_TEMP=210 LOAD=1\n'+test_pass+'T0\n'
         +test_pass+'PRINT_END\n')
 replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
+replay('stop_loading', source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
 replay('load_refused', source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
 replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1), rfid_material=True)
 replay('rfid_missing', source='CASSETTE', print_file=first_layer, expected_tools=(0,), rfid_material=True)
@@ -506,15 +588,42 @@ print('PASS PRINT_START rejects leading motion, undeclared tool, changed origin 
 for pause_case, selected, filament_source in (
         ('plain', 0, 'EXTERNAL'), ('external', 1, 'EXTERNAL'), ('cassette', 0, 'CASSETTE'),
         ('other_tool', 0, 'EXTERNAL'), ('low_clearance', 0, 'EXTERNAL'),
-        ('cancel', 0, 'EXTERNAL'), ('front_power', 1, 'EXTERNAL')):
+        ('cancel', 0, 'EXTERNAL'), ('stop_parked', 0, 'EXTERNAL'), ('front_power', 1, 'EXTERNAL'),
+        ('m600', 0, 'EXTERNAL'), ('m600_t1', 0, 'EXTERNAL'), ('oled_change', 0, 'EXTERNAL'),
+        ('fluidd_change', 0, 'EXTERNAL'), ('pause_then_change', 0, 'EXTERNAL')):
     middle = test_pass.replace('Z0.35', 'Z138') if pause_case == 'low_clearance' else test_pass
-    pause_command = {'cassette': 'REPLAY_OLED_PAUSE', 'front_power': 'REPLAY_FRONT_POWER'}.get(pause_case, 'PAUSE')
-    job = ('PRINT_START TOOL=%d T%d_TEMP=210 LOAD=0\n' % (selected, selected)
-           + middle + pause_command + '\nG1 Y57 E0.05 F600\nM400\nPRINT_END\n')
-    replay(source=filament_source, print_file=job, expected_tools=(selected,), paused=pause_case)
+    pause_command = {'cassette': 'REPLAY_OLED_JOB_ACTION', 'front_power': 'REPLAY_FRONT_POWER',
+                     'm600': 'M600', 'm600_t1': 'M600 T1', 'oled_change': 'REPLAY_OLED_JOB_ACTION',
+                     'fluidd_change': 'INVENTURE_CHANGE'}.get(pause_case, 'PAUSE')
+    start = 'PRINT_START TOOL=%d T%d_TEMP=210 LOAD=0' % (selected, selected)
+    tail = 'G1 Y57 E0.05 F600\nM400\nPRINT_END\n'
+    required = (selected,)
+    if pause_case == 'm600_t1':
+        start += ' T1_TEMP=210'
+        tail = 'T1\n' + test_pass + tail
+        required = (0, 1)
+    job = start+'\n'+middle+pause_command+'\n'+tail
+    replay(source=filament_source, print_file=job, expected_tools=required, paused=pause_case)
     if pause_case == 'cassette':
         replay(source=filament_source, print_file=job, expected_tools=(selected,), paused=pause_case,
                rfid_material=True)
+
+for scenario, command in (('cancel_running', 'CANCEL_PRINT'), ('oled_stop', 'REPLAY_OLED_JOB_ACTION'),
+                          ('stop_running', 'INVENTURE_STOP'), ('no_cancel_park', 'CANCEL_PRINT')):
+    layer = test_pass if scenario != 'no_cancel_park' else test_pass.replace('Z0.35', 'Z138')
+    replay(scenario, source='CASSETTE', print_file='PRINT_START TOOL=0 T0_TEMP=210\n'
+           +layer+command+'\nPRINT_END\n', expected_tools=(0,))
+
+front_move = 'G90\nM83\nG1 Z5 F240\nG1 X23 Y6 F1200\nG1 Z0.3 F180\nG1 X31 E.25 F600\n'
+start = 'PRINT_START TOOL=0 T0_TEMP=210\n'
+replay(print_file=start+front_move+test_pass+'PRINT_END\n', expected_tools=(0,), prime_lane=PRIME_LANES[1])
+replay(print_file=start+front_move+front_move.replace('X23', 'X83').replace('X31', 'X91')
+       +test_pass+'PRINT_END\n', expected_tools=(0,), prime_lane=None)
+replay(print_file=start.replace('210', '210 PRIME=0')+test_pass+'PRINT_END\n',
+       expected_tools=(0,), prime_lane=None)
+replay(print_file='PRINT_START TOOL=1 T0_TEMP=210 T1_TEMP=210\n'+test_pass+'T0\n'+test_pass+'PRINT_END\n',
+       expected_tools=(1, 0), mesh_heights=[181, -121, 0, 281, 85])
+print('PASS one native prime line per declared nozzle, mesh and tool offsets, both orders, alternate or blocked lanes')
 
 for selected, scenario, source in ((0, 'runout_inlet', 'EXTERNAL'), (1, 'runout_monitor', 'EXTERNAL'),
                                    (0, 'runout_cassette', 'CASSETTE')):

@@ -1,7 +1,9 @@
 # R30 – PRINT_START i pierwsza warstwa
 
 MCU R30-Z-UART-R2, host bazowy 604c410, Orange Pi i InventureBoot 1.7.
-Instalator dodaje `Inventure_R30_Pierwsza_Warstwa_T0.gcode` do Fluidd. Plik wywołuje to samo `PRINT_START`, którego używa profil Orca. Próba wykorzystuje podany przez operatora PLA, przyjęte 210°C i dwie linie 24 mm przy 10 mm/s. Linia `Y56` ma Z0,35 mm, a `Y61` Z0,25 mm. Wydruk kończy się po dwóch liniach. Z=0 pochodzi z aktualnego kontaktowego Home R30.
+Instalator dodaje `Inventure_R30_Pierwsza_Warstwa_T0.gcode` do Fluidd. Plik wywołuje to samo `PRINT_START`, którego używa profil Orca. Po automatycznym rozbiegu wykonywane są dwie linie próbne PLA o długości 24 mm przy 210°C i 10 mm/s. Linia `Y56` ma Z0,35 mm, a `Y61` Z0,25 mm. Z=0 pochodzi z aktualnego kontaktowego Home R30.
+
+[Start, kreski rozbiegowe, pauza, M600, Cancel i Stop](../docs/INVENTURE_R30_PRINT_LIFECYCLE_PL.md)
 
 ## Machine G-code w Orca
 
@@ -23,9 +25,9 @@ W **Machine end G-code** wpisz `PRINT_END`. Wyeksportuj plik tekstowy dla Klippe
 
 | Dane z pliku | Wykonanie |
 | --- | --- |
-| Tylko T0 | Ładowanie lub kontrola obecności T0 i purge T0. |
-| Tylko T1 | Ładowanie lub kontrola obecności T1 i purge T1. T0 służy do kontaktowego Home Z. |
-| T0 i T1 | Obsługa obu torów kolejno, a powrót przed pierwszą warstwą na narzędzie podane jako `TOOL`. Zmiany w modelu wykonują późniejsze komendy `T0` i `T1`. |
+| Tylko T0 | Ładowanie lub kontrola obecności T0, purge i linia T0. |
+| Tylko T1 | Ładowanie lub kontrola obecności T1, purge i linia T1. T0 służy do kontaktowego Home Z. |
+| T0 i T1 | Przygotowanie obu dysz i po jednej linii dla każdego toru. Jako ostatnia jedzie dysza podana w `TOOL`. Zmiany w modelu wykonują późniejsze komendy `T0` i `T1`. |
 
 `LOAD=1` uruchamia istniejące `INVENTURE_LOAD … INTERACTIVE=0` dla używanych kaset. Każda procedura serwisowa ma własne bazowanie, a robocza referencja XYZ jest pobierana po zakończeniu ładowania. `LOAD=0` służy do już załadowanych torów i tak ustawiono plik próbny. Dla szpuli zewnętrznej filament trzeba fizycznie doprowadzić do dyszy przed startem. Host sprawdza źródło, obecność i używa purge nad koszem. Pojedyncze źródła pozostają wybierane poleceniem `INVENTURE_JAM_SOURCE`.
 
@@ -41,7 +43,7 @@ Po przygotowaniu i Home Klipper uruchamia plik. Makro parkuje nad koszem, nagrze
 
 **Tune → Temperatures** pokazuje bieżące temperatury i cele T0, T1 oraz obu stref komory. Środek komory ma tylko odczyt. **Five-point contact map** rysuje pięć pól względem zmierzonego środka T0. Podczas mechanicznego poziomowania ta sama karta pokazuje etap, kolejne pole, wyniki i animowany znacznik karetki z pozycji SERVICE. Wyświetla też wynik oczekujący na zapis. Po utracie referencji znacznik znika.
 
-`PRINT_START` i alias `START_PRINT` domyślnie używają `MESH=AUTO`. Korekcja zaczyna działać po aktualnym Home XYZ, przygotowaniu dysz nad koszem i przed pierwszym ruchem modelu. Zero siatki pokrywa się z punktem kontaktowym Home, a oba narzędzia korzystają z korekcji dla tej samej pozycji ścieżki na tacce. Przed pierwszym zapisem `AUTO` pozwala drukować z samą kalibracją mechaniczną. `MESH=NONE` wyłącza korekcję dla danego pliku, a `MESH=pla` wybiera konkretny profil. Profil z wcześniejszej zapisanej kalibracji płyty lub dysz wymaga ponownego pomiaru.
+`PRINT_START` i alias `START_PRINT` domyślnie używają `MESH=AUTO`. Korekcja działa po aktualnym Home XYZ dla linii rozbiegowych i modelu. Zero siatki pokrywa się z punktem kontaktowym Home, a oba narzędzia korzystają z korekcji dla tej samej pozycji ścieżki na tacce. Przed pierwszym zapisem `AUTO` pozwala drukować z samą kalibracją mechaniczną. `MESH=NONE` wyłącza korekcję dla danego pliku, a `MESH=pla` wybiera konkretny profil. Profil z wcześniejszej zapisanej kalibracji płyty lub dysz wymaga ponownego pomiaru.
 
 Aktualizację hosta wraz z Tune wykonuje `python3 trial/install.py --apply --fluidd-github` po wgraniu opisanej niżej aplikacji MCU. Walidacja instalatora odtwarza wejścia OLED i Tune, zapis, interlocki i pięć odczytów oraz korekcję dla T0 i T1, pauzę, wznowienie i anulowanie. Pomiar i pierwsza warstwa wymagają potwierdzenia na drukarce.
 

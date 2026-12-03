@@ -27,7 +27,7 @@
          if action == 'leveling':
              platform = self._platform_status()
              if platform.get('run_id') and platform.get('phase') in LEVEL_PHASE_TITLES:
-@@ -745,16 +758,28 @@
+@@ -745,16 +758,31 @@
      def _job_view(self):
          job=self._native_job();state=job[2]
          options=[('Back',('close',{}))]
@@ -38,11 +38,14 @@
              options.append(('Pause current print',('request',dict(action='pause'))))
              if getattr(self.board, 'filament_jam', None) is not None:
                  options.append(('Filament recovery', ('request', dict(action='filament_jam'))))
++            if pause is not None and pause.owns_job():
++                options.append(('Change material', ('print_change', {})))
++                options.append(('Stop this print', ('print_stop_confirm', {})))
          elif state=='paused':
 -            options += [('Resume this print',('request',dict(action='resume'))),
 -                ('Stop this print',('request',dict(action='cancel_yes'))),
 -                ('Material/Maintenance',('operator_page',dict(page='pause_material')))]
-+            if ctx is None or ctx.phase == 'paused' and not missing:
++            if ctx is None or pause.can_resume(ctx):
 +                options.append(('Resume this print', ('request', dict(action='resume'))))
 +            options.append(('Stop this print', ('request', dict(action='cancel_yes'))))
 +            if ctx is None:
@@ -61,13 +64,13 @@
 
      def _browse(self):
          sd=self._obj('virtual_sdcard');root=getattr(sd,'sdcard_dirname',None)
-@@ -910,13 +935,22 @@
+@@ -910,13 +938,22 @@
              expected='printing' if action=='pause' else 'paused' if action=='resume' else None
              if state[0] is None or expected is not None and state[2]!=expected:
                  raise MenuError('No matching native print/paused job')
 -            if self._enabled('inventure_cycle'):
 +            pause = self._print_pause()
-+            managed = pause is not None and pause.tools.file is pause.sd.current_file
++            managed = pause is not None and pause.owns_job()
 +            if self._enabled('inventure_cycle') and not managed:
                  self._call(obj,{'pause':'cmd_pause','resume':'cmd_resume','cancel_yes':'cmd_cancel'}[action],
                      ACK={'pause':'PAUSE_PRINT','resume':'CHECKED_CURRENT_STATE','cancel_yes':'CONFIRM_STOP'}[action])
@@ -85,7 +88,7 @@
          elif action=='check_model':
              sd=self._obj('virtual_sdcard');current=source_identity(sd.sdcard_dirname,params['name'])
              if current!=params['identity']:raise MenuError('Model changed after preview')
-@@ -1169,6 +1203,11 @@
+@@ -1169,6 +1206,21 @@
          self._info('Operation cancelled','Current owner stopped; no recovery movement requested')
 
      def _dispatch_choice(self,verb,args):
@@ -94,6 +97,16 @@
 +            if pause is None:
 +                raise MenuError('No parked R30 print')
 +            return pause.menu_choice(self, **args)
++        if verb in ('print_change', 'print_stop_confirm'):
++            pause = self._print_pause()
++            if pause is None or not pause.owns_job():
++                raise MenuError('No matching Inventure print')
++            if verb == 'print_change':
++                self.gcode.run_script_from_command('M600')
++                return self._job_view()
++            return self._set_view('confirm', 'Stop this print?', [
++                ('No / Back', ('request', dict(action='job_info'))),
++                ('Yes / Stop', ('execute', dict(action='cancel_yes', params={})))])
          if verb == 'spool_temperature':
              return self.board.spool_load.menu_temperature(
                  self, args['tool'], unload=args.get('unload', False), material=args.get('material'))
