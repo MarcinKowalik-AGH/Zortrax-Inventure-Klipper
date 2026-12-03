@@ -215,7 +215,99 @@ def exercise_led_output(replay):
     print('PASS Power button LED uses native SET_PIN from Fluidd and OLED independently of sleep and chamber RGB')
 
 
+def exercise_menu_navigation(replay, path):
+    oled, board, menu = replay.oled, replay.board, replay.menu
+    nav = oled.oem_menu
+    oled.oem_display_mode = 'status'
+    oled._select(replay.now)
+    assert oled.oem_display_mode == 'menu' and nav.items()[0].label == 'Back'
+    nav.focus(2)
+    oled._select(replay.now)
+    assert nav.page == 'root'
+    oled._select(replay.now)
+    assert nav.page == 'launcher' and nav.items()[nav.selected].child == 'root'
+    nav.focus(0)
+    oled._select(replay.now)
+    assert oled.oem_display_mode == 'status' and menu.view is None
+
+    def pick(label):
+        labels = [row[0] for row in menu.view.options]
+        assert label in labels, (label, labels)
+        replay.run('INVENTURE_ZORTRAX OP=CHOOSE TOKEN=%s INDEX=%d'
+                   % (menu.view.token, labels.index(label)))
+
+    def selected():
+        return menu.view.options[menu.view.selected][0]
+
+    replay.run('INVENTURE_DISPLAY_CONTROL PAGE=klipper_settings PROMPT=1')
+    pick('OLED timers')
+    pick('Wake notice (Inventure)')
+    old = menu.view.menu_parent[0].token
+    pick('Back')
+    assert menu.view.title == 'OLED timers' and selected() == 'Wake notice (Inventure)'
+    replay.reject('INVENTURE_ZORTRAX OP=CHOOSE TOKEN=%s INDEX=1' % old, 'Menu view expired')
+    pick('OLED sleep time')
+    oled._panel_back()
+    assert menu.view.title == 'OLED timers' and selected() == 'OLED sleep time'
+    pick('Back')
+    assert nav.page == 'klipper_settings' and selected() == 'OLED timers'
+    assert nav.window <= nav.selected < nav.window + 4
+    pick('Back')
+    assert nav.page == 'klipper_main' and selected() == 'Settings'
+    pick('Back')
+    assert nav.page == 'launcher' and selected() == 'Klipper'
+    pick('Back')
+    assert oled.oem_display_mode == 'status' and menu.view is None
+
+    replay.run('INVENTURE_DISPLAY_CONTROL PAGE=klipper_information')
+    nav.focus(1)
+    oled._select(replay.now)
+    assert menu.view.title == 'Firmware version' and nav.page == 'klipper_information'
+    oled._panel_back()
+    assert menu.view is None and nav.items()[nav.selected].action == 'version'
+
+    replay.run('INVENTURE_DISPLAY_CONTROL PAGE=klipper_main PROMPT=1')
+    pick('Fans')
+    fan = menu.view.options[-1][0]
+    pick(fan)
+    oled._panel_back()
+    assert menu.view.title == 'Fan test' and selected() == fan
+
+    packets = len(replay.device.packets)
+    replay.run('INVENTURE_DISPLAY_CONTROL PAGE=klipper_control PROMPT=1')
+    pick('Move the platform')
+    assert menu.view_status()['icon'] == 'project:move_platform'
+    pick('OK / Back')
+    assert selected() == 'Move the platform' and menu.view_status()['icon'] == 'project:move_platform'
+    assert len(replay.device.packets) == packets
+
+    files = path/'menu-models'
+    files.mkdir()
+    for i in range(9):
+        (files/('Model %d.gcode' % i)).touch()
+    sd = replay.printer.lookup_object('virtual_sdcard')
+    with patch.object(sd, 'sdcard_dirname', str(files)):
+        replay.run('INVENTURE_DISPLAY_CONTROL PAGE=models PROMPT=1')
+        pick('Browse SD card')
+        for _ in range(7):
+            menu.panel_move(1)
+        invoking = selected()
+        window = menu.view_status()['window']
+        pick(invoking)
+        pick('Back to models')
+        assert selected() == invoking and menu.view_status()['window'] == window
+        pick('Back')
+        assert nav.page == 'models' and selected() == 'Browse SD card'
+    oled._panel_back()
+    assert nav.page == 'root' and selected() == 'Models'
+    oled._panel_back()
+    oled._panel_back()
+    assert oled.oem_display_mode == 'status' and menu.view is None
+    print('PASS physical OK and Power Back, prompt cursor/window, fresh authority, file preview and platform arrows')
+
+
 def exercise(replay, path):
+    exercise_menu_navigation(replay, path)
     oled, board, menu = replay.oled, replay.board, replay.menu
     light = oled.lighting
     menu.settings = SettingsStore(path/'inventure_menu_settings.json')

@@ -215,12 +215,15 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
                        'inventure_manual_extrusion.py', 'inventure_pad_mesh.py', 'inventure_nozzle_offsets.py',
                        'inventure_power.py', 'inventure_panel_buttons.py', 'inventure_cartridge_rfid.py'):
             shutil.copyfile(HERE/module, target/'klippy/extras'/module)
+        shutil.copyfile(HERE/'inventure_r30_menu_sprites.json',
+                        target/'klippy/extras/inventure_r30_menu_sprites.json')
         for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
                       'panel-controls.patch', 'print-pause.patch', 'runout-sd.patch',
                       'platform-down.patch', 'platform-keys.patch', 'platform-continuous.patch',
                       'material-menu.patch', 'manual-extrusion.patch', 'chamber-cooling.patch',
                       'oled-temperature.patch', 'pad-mesh.patch', 'nozzle-offsets.patch', 'front-power.patch',
-                      'panel-config.patch', 'calibration-recovery.patch', 'cartridge-rfid.patch'):
+                      'panel-config.patch', 'calibration-recovery.patch', 'cartridge-rfid.patch',
+                      'oled-menu-refresh.patch'):
             subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                            cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')

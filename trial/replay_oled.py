@@ -10,7 +10,8 @@ sys.path.insert(0, str(runtime/'klippy'))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tests'))
 from extras.inventure_oem_menu import MENU, OEMMenu
 from extras.inventure_oled import InventureOLED
-from extras.inventure_oled_graphics import KlipperStatus, menu_wire, sleep_wire
+from extras.inventure_oled_graphics import (KlipperStatus, _symbol, _unpack, activity_index,
+                                            menu_wire, project_symbols, sleep_wire)
 from extras.inventure_oled_preview import encode_frame
 from extras.inventure_oled_render import sleep_wire as m300_sleep_wire
 from extras.inventure_oled_uifast_transport import FastOledStream, OledStream
@@ -84,7 +85,10 @@ def audit_catalogue():
         nav.open_page(name)
         frames = []
         for item in nav.items():
-            frames.append((item, menu_wire(nav.view())))
+            view = nav.view()
+            sprite = _symbol(view['icon'])
+            assert sprite is not None, (name, item.label, view['icon'])
+            frames.append((item, menu_wire(view)))
             nav.move(1)
         pages[name] = frames
     count = 0
@@ -98,6 +102,54 @@ def audit_catalogue():
                     transfer(frame, pages[item.child][0][1], working)
                     count += 1
     return len(pages), sum(map(len, pages.values())), count
+
+
+def audit_menu_returns_and_art():
+    nav = OEMMenu('en', root_page='launcher', operational=True)
+    assert nav.view()['labels'] == ['Back', 'Klipper', 'Zortrax Inventure']
+    assert nav.select() == 'exit_to_status'
+    edges = 0
+
+    def visit(ancestors):
+        nonlocal edges
+        for index, item in enumerate(nav.items()):
+            if item.child is None or item.child in ancestors:
+                continue
+            nav.focus(index)
+            parent = (nav.page, nav.selected, nav.window)
+            assert nav.select() == 'submenu'
+            visit(ancestors + (item.child,))
+            nav.focus(0)
+            assert nav.select() == 'back'
+            assert (nav.page, nav.selected, nav.window) == parent
+            edges += 1
+
+    visit(('launcher',))
+    for page in ('pause', 'cancel', 'question', 'model_details'):
+        nav.open_page(page)
+        visit((page,))
+    nav.open_page('service_tests')
+    assert nav.select() == 'back'
+    assert nav.items()[nav.selected].child == 'service_tests'
+    assert nav.window <= nav.selected < nav.window + 4
+    nav.open_page('klipper_control')
+    index = next(i for i, item in enumerate(nav.items()) if item.action == 'move_platform')
+    nav.focus(index)
+    platform = nav.view()
+    assert platform['icon'] == 'project:move_platform'
+    arrow = _symbol(platform['icon'])
+    assert arrow['frames'][0] == _symbol('oem:0x0802F668')['frames'][0]
+    symbols = project_symbols()
+    assert len(symbols) == 40
+    assert symbols['project-klipper']['frames'][0]['sha256'] == (
+        '99f89ebbc348161e771988382b36bdc1bdf75c0ba5802a806922e4aae723720f')
+    for name, sprite in symbols.items():
+        packed = [_unpack(f, name) for f in sprite['frames']]
+        shades = {v for frame in packed for byte in frame for v in (byte >> 4, byte & 15)}
+        assert len(packed) == 4 and len(set(packed)) > 1 and len(shades) >= 3, name
+    assert menu_wire(platform, index=activity_index(platform, .0)) != menu_wire(
+        platform, index=activity_index(platform, .5))
+    print('PASS %d submenu returns, launcher Back, all 40 animated grayscale sprites and OEM double arrows' % edges)
 
 
 def verify_controls_and_ack_clock():
@@ -199,8 +251,8 @@ def verify_sleep_preview(policy):
     oled.recovery_state = 'ready'
     oled.stream = stream = ready_stream(bytes(8192))
     oled.oem_menu = OEMMenu('en', root_page='launcher', operational=True)
-    oled.oem_menu.open_page('root')
-    oled.oem_menu.move(1)  # The Models row has a static icon.
+    oled.oem_menu.open_page('load_model')
+    oled.oem_menu.move(1)  # The accepted OEM cartridge-load icon stays static.
     oled.oem_display_mode = 'menu'
     oled.configured_policy = policy
     oled._apply_display_settings()
@@ -263,7 +315,8 @@ def verify_sleep_preview(policy):
     oled.state_received = printer.reactor.now = now
     oled._tick(now)
     updated = oled.preview.get_status(now)
-    current_wire = menu_wire(oled.oem_menu.view())
+    view = oled.oem_menu.view()
+    current_wire = menu_wire(view, index=activity_index(view, now))
     assert updated['display'] == 'awake' and updated['online']
     assert updated['image_base64'] == encode_frame(current_wire) != normal['image_base64']
     assert updated['navigation_revision'] > normal['navigation_revision']
@@ -303,6 +356,7 @@ def spool_screen(labels, icon, select=0):
 
 
 def main():
+    audit_menu_returns_and_art()
     pages, rows, count = audit_catalogue()
     front = spool_screen(('Moving to front', 'T0 / 210 C', 'Cancel'), 'spool')
     loading = spool_screen(('Loading material', 'Guide filament to extruder', 'Watch for flow',

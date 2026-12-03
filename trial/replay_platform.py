@@ -140,7 +140,8 @@ def exercise(replay):
         sample(1)
         callbacks.pop()(replay.now)
         assert physical_steps == 2 * Z_STEPS_PER_MM and len(starts) == 3
-        assert replay.menu.view_status()['icon'] == 'oem:0x0802F668'
+        assert replay.menu.view_status()['icon'] == 'project:move_platform'
+        assert replay.menu.view_status()['animated']
         oled._held_keys(replay.now + 1.)
         assert not callbacks
     for _ in range(4):

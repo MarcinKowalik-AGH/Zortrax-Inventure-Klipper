@@ -1,0 +1,356 @@
+--- a/klippy/extras/inventure_information_ui.py
++++ b/klippy/extras/inventure_information_ui.py
+@@ -61,6 +61,10 @@
+         home = getattr(self, 'home_ui', None)
+         if (view is not None and view.data.get('information_parent') and self.active is None
+                 and self.fan_session is None and not (home is not None and home.busy)):
++            restored = self._restore_menu_parent(view)
++            if restored is not None:
++                self._sync_menu_dialog()
++                return restored
+             return self.open(view.data['information_parent'])
+         return super().panel_back()
+ 
+@@ -85,10 +89,9 @@
+         if oled is not None and self.active is None and self.fan_session is None and not (home is not None and home.busy):
+             nav = oled.oem_menu
+             selected = nav.items()[nav.selected] if nav.items() else None
+-            if not self.operator_page_open or selected is None or selected.action != action:
++            if oled.oem_display_mode != 'menu' or selected is None or selected.action != action:
+                 nav.open_page('information')
+-                nav.selected = next(i for i,item in enumerate(nav.items()) if item.action == action)
+-                nav.window = 1
++                nav.focus(next(i for i,item in enumerate(nav.items()) if item.action == action))
+                 self.operator_page_open = self.menu_dialog_requested = True
+                 oled.oem_display_mode = 'menu'
+         owner = self._obj('inventure_information')
+--- a/klippy/extras/inventure_menu_core.py
++++ b/klippy/extras/inventure_menu_core.py
+@@ -3,6 +3,7 @@
+ 
+ Sources: r0323 OLED/menu audit 2026-10-06 and Inventure/M300 port 2026-11-03.
+ """
++from copy import copy
+ import hashlib
+ import json
+ import os
+@@ -44,6 +45,8 @@
+     'language_en','door_lock','door_unlock'))
+ NAV_ACTIONS = frozenset(('back','go_status','cancel_no','question_no','question_yes'))
+ ALL_ACTIONS = READ_ACTIONS | set(NATIVE_ACTIONS) | set(SERVICE_ACTIONS) | CHOICE_ACTIONS | SETTING_ACTIONS | NAV_ACTIONS | set(HOME_ACTIONS)
++BACK_ROWS = frozenset(('Back', 'Powrót', 'No / Back', 'Back to models', 'Back to print',
++                       'OK / Back', 'Back / end test'))
+ 
+ 
+ class MenuError(ValueError):pass
+@@ -56,6 +59,8 @@
+         self.kind=kind;self.title=title;self.options=tuple(options);self.selected=0
+         self.binding=binding;self.data=dict(data or {});self.used=False;self.generation=0
+         self.released=False
++        self.window=0
++        self.menu_parent=None
+         self.option_icons=()
+         self.icon=None
+         self.animated=False
+@@ -65,6 +70,24 @@
+         selected=min(max(0,self.selected+delta),max(0,len(self.options)-1))
+         if selected!=self.selected:
+             self.selected=selected;self.generation+=1;self.token=secrets.token_hex(16);self.released=False
++            self.window=self.visible_window()
++
++    def visible_window(self):
++        pinned = bool(self.options and self.options[0][0] in BACK_ROWS)
++        first = max(int(pinned), self.window)
++        if self.selected < first and (self.selected or not pinned):
++            return self.selected
++        return max(first, self.selected - (3 if pinned else 4))
++
++    def reopened(self, selected):
++        view = copy(self)
++        view.selected = selected
++        view.window = view.visible_window()
++        view.data = dict(self.data)
++        view.token = secrets.token_hex(16)
++        view.used = False
++        view.generation += 1
++        return view
+ 
+     def claim(self, token, now, binding):
+         if self.used or token!=self.token or now>=self.deadline or binding!=self.binding:
+@@ -73,12 +96,10 @@
+ 
+     def render(self):
+         # Keep Back in the first row, like the existing M300 navigation.
+-        pinned = bool(self.options and self.options[0][0] == 'Back')
+-        window = max(1, self.selected - 3) if pinned else max(0, self.selected - 4)
+         icon = self.option_icons[self.selected] if self.option_icons else self.icon
+         return dict(page='zortrax:'+self.token,title=self.title,
+             labels=[str(option[0]) for option in self.options],selected=self.selected,
+-            window=window,icon=icon,
++            window=self.visible_window(),icon=icon,
+             animated=self.animated or bool(self.option_icons and icon and icon.startswith(('project:','home:'))),
+             notice=None,language='en',generation=self.generation)
+ 
+--- a/klippy/extras/inventure_menu_presentation.py
++++ b/klippy/extras/inventure_menu_presentation.py
+@@ -1,5 +1,25 @@
+ """Shared OLED/Fluidd artwork; existing owners retain every actuator command."""
+-MENU_AUDIT_RELEASE = 'RC8-OPERATOR-MENU-R24.5'
++from .inventure_menu_core import BACK_ROWS
++
++MENU_AUDIT_RELEASE = 'R30-OLED-MENU-R1'
++PLATFORM_ARROWS = 'project:move_platform'
++
++_MENU_ICONS = frozenset(('models', 'maintenance', 'material', 'settings', 'information',
++                         'language', 'sorting', 'doorlock', 'filecheck', 'spool'))
++_SHARED_ICONS = frozenset(('sd_read', 'fan_upper', 'fan_lower', 'heat_nozzle', 'clean_nozzle',
++                           'cooling', 'link_status', 'oled_brightness'))
++_SUBMENU_ACTIONS = frozenset(('request', 'display_edit', 'preview', 'fan_page', 'exchange_steps',
++                              'jam_test', 'jam_test_temperature', 'jam_test_confirm',
++                              'jam_report', 'jam_source_menu', 'spool_temperature',
++                              'paused_material'))
++
++
++def menu_icon(icon):
++    if icon in _MENU_ICONS:
++        return 'project:menu_' + icon
++    if icon and icon.startswith('activity:') and icon[9:] in _SHARED_ICONS:
++        return 'project:' + icon[9:]
++    return icon
+ 
+ 
+ def oem(address):
+@@ -17,7 +37,7 @@
+     'clean_t0': 'project:clean_nozzle', 'clean_t1': 'project:clean_nozzle',
+     'purge_t0': 'project:clean_nozzle', 'purge_t1': 'project:clean_nozzle',
+     'alignment': 'maintenance', 'leveling': 'leveling:0x0802A218',
+-    'move_platform': 'home:home_z', 'platform_up': 'home:home_z', 'platform_down': 'home:home_z',
++    'move_platform': PLATFORM_ARROWS, 'platform_up': PLATFORM_ARROWS, 'platform_down': PLATFORM_ARROWS,
+     'fan_test': 'project:fan_upper', 'fans_info': 'project:fan_upper',
+     'light': 'project:led_brightness', 'oled_sleep_light': 'project:led_brightness',
+     'led_brightness': 'project:led_brightness',
+@@ -37,6 +57,7 @@
+     'current_procedure': 'maintenance', 'go_status': 'project:project-klipper',
+     'thermal_info': 'project:heat_nozzle', 'mcu_info': 'project:link_status',
+     'uart_info': 'project:link_status', 'adc_info': 'information', 'rfid_info': 'information',
++    'power_led': 'project:led_brightness', 'panel_buttons': 'project:link_status',
+     'oled_info': 'project:oled_brightness', 'settings_info': 'settings',
+     'sd_browser': 'project:sd_read', 'heaters_off': 'project:cooling',
+     'filament_jam': 'project:filament_jam',
+@@ -60,7 +81,7 @@
+ def action_icon(action):
+     if action and action.startswith('home_'):
+         return 'home:' + action
+-    return ACTION_ICONS.get(action)
++    return menu_icon(ACTION_ICONS.get(action))
+ 
+ 
+ def animated(icon):
+@@ -127,12 +148,54 @@
+         if supplied == 'activity:oled_brightness':
+             supplied = 'project:oled_brightness'
+         icon = supplied or action_icon(action) or ('maintenance' if kind == 'running' else 'information')
++        if kind != 'running' and not data.get('material_terminal'):
++            icon = menu_icon(icon)
+         kwargs['icon'] = icon
+         kwargs['animated'] = kwargs.get('animated', False) or animated(icon)
+         view = super()._set_view(kind, title, options, **kwargs)
+         if kind in ('choice', 'fan', 'files', 'preview', 'job') and not data.get('leveling'):
+-            view.option_icons = tuple(self._choice_icon(choice, icon) for _, choice in view.options)
++            view.option_icons = tuple(menu_icon(self._choice_icon(choice, icon)) for _, choice in view.options)
+         return view
++
++    def _restore_menu_parent(self, view):
++        if view.menu_parent is None or self.active is not None or self.fan_session is not None:
++            return None
++        parent, selected = view.menu_parent
++        if parent.binding != self._binding() or self.reactor.monotonic() >= parent.deadline:
++            return None
++        self.view = parent.reopened(selected)
++        self.view.released = not bool(self.last_buttons & 4)
++        self._wake()
++        return self.view
++
++    def _dispatch_menu_choice(self, view, index, choice):
++        verb, args = choice
++        label = view.options[index][0]
++        # A fan's explicit Back also releases its manual-test ownership.
++        if label in BACK_ROWS and verb != 'fan_end':
++            restored = self._restore_menu_parent(view)
++            if restored is not None:
++                return restored
++        result = self._dispatch_choice(verb, args)
++        child = self.view
++        if (child is not None and child is not view and self.active is None
++                and not child.data.get('operator_page') and not view.data.get('operator_page')
++                and child.kind in ('choice', 'confirm', 'fan', 'files', 'info', 'job', 'preview')):
++            if verb == 'fan_end' or (verb in _SUBMENU_ACTIONS and
++                    (view.title == child.title or args.get('action') == 'oled_icons')):
++                child.menu_parent = view.menu_parent
++            elif verb in _SUBMENU_ACTIONS and label not in BACK_ROWS:
++                child.menu_parent = (view, index)
++        return result
++
++    def panel_back(self):
++        view = self.view
++        if view is not None and view.options and view.options[0][0] in BACK_ROWS:
++            restored = self._restore_menu_parent(view)
++            if restored is not None:
++                self._sync_menu_dialog()
++                return restored
++        return super().panel_back()
+ 
+     def get_status(self, now):
+         result = super().get_status(now)
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -520,7 +520,7 @@
+         if (navigation.page == 'material' and navigation.items()[index].action == 'back'
+                 and pause is not None and pause.context is not None):
+             return self.open('job_info')
+-        navigation.selected = index
++        navigation.focus(index)
+         selected = navigation.select()
+         if selected in ('submenu', 'back'):
+             return self.open_operator_page()
+@@ -1541,7 +1541,7 @@
+         view.claim(token, self.reactor.monotonic(), binding)
+         self._close_menu_dialog()
+         self.executing=True
+-        try:return self._dispatch_choice(*choice)
++        try:return self._dispatch_menu_choice(view, index, choice)
+         except Exception as exc:
+             self.last=dict(result='failed',reason=str(exc))
+             self._info('Operation unavailable',str(exc));raise
+@@ -1575,7 +1575,7 @@
+             (status, None),
+             ('Up', ('platform_key', {'direction': -1})),
+             ('Down', ('platform_key', {'direction': 1}))],
+-            data={'platform_keys': True}, icon='oem:0x0802F668')
++            data={'platform_keys': True}, icon=PLATFORM_ARROWS, animated=True)
+ 
+     def _queue_platform_key(self, direction):
+         oled = self._obj('inventure_oled')
+@@ -1638,7 +1638,7 @@
+             status = self.view.options[1][0]
+             rendered.update(labels=['Press the UP or DOWN button', 'to move the platform.']
+                             + ([] if status == 'Hold UP or DOWN' else [status]),
+-                            selected=0, icon='oem:0x0802F668', animated=False)
++                            selected=0, icon=PLATFORM_ARROWS, animated=True)
+         if self.view.data.get('panel_setting') is not None:
+             rendered['display_editor'] = (self.view.data['value'], self.view.data['max'])
+         if self.view.data.get('leveling') is not None:
+@@ -1846,7 +1846,7 @@
+ class ZortraxMenuService(HomeMenuUI, ZortraxMenuService):
+     pass
+ 
+-from .inventure_menu_presentation import MenuPresentation
++from .inventure_menu_presentation import MenuPresentation, PLATFORM_ARROWS
+ class ZortraxMenuService(MenuPresentation, ZortraxMenuService):
+     pass
+ 
+--- a/klippy/extras/inventure_oem_menu.py
++++ b/klippy/extras/inventure_oem_menu.py
+@@ -279,13 +279,16 @@
+ 
+     def move(self, direction):
+         if direction not in (-1,1):raise ValueError('direction -1/+1')
++        return self.focus(self.selected + direction)
++
++    def focus(self, index):
+         prev=self.selected
+-        self.selected=min(len(self.items())-1,max(0,self.selected+direction))
++        entries=self.items()
++        self.selected=min(len(entries)-1,max(0,index))
+         if prev!=self.selected:
+             self.notice=None;self.generation+=1
+         # Five physical 12-pixel rows, top Back pinned when present.
+         # Never wrap; move the cursor in its existing window first.
+-        entries=self.items()
+         has_back=bool(entries and entries[0].action=='back')
+         visible=4 if has_back else 5
+         if len(entries)>(visible+int(has_back)):
+@@ -309,6 +312,8 @@
+     def open_page(self,page):
+         """Enter a shared page with the same parents as physical navigation."""
+         if page not in MENU:raise ValueError('Unknown Inventure menu page')
++        if self.page == page:
++            return
+         start='klipper_main' if page.startswith('klipper_') or page=='service_tests' else 'root'
+         queue=[([self.root_page],self.root_page)]
+         if self.root_page=='launcher' and page not in ('launcher','klipper_main'):
+@@ -325,7 +330,8 @@
+         self.home()
+         for child in found[1:]:
+             index=next((i for i,n in enumerate(self.items()) if n.child==child),0)
+-            self.stack.append((self.page,index,self.window))
++            self.focus(index)
++            self.stack.append((self.page,self.selected,self.window))
+             self.page=child;self.selected=0;self.window=1;self.generation+=1
+ 
+     def back(self):
+@@ -466,13 +472,13 @@
+                 'source_label': 'Right hotend maintenance (support)'}}
+ 
+ # All owners/actions remain above. Complete artwork and inherited page icons.
+-from .inventure_menu_presentation import action_icon as _audit_action_icon, CHILD_ICONS
++from .inventure_menu_presentation import action_icon as _audit_action_icon, CHILD_ICONS, menu_icon
+ def action_icon(action):
+     return _audit_action_icon(action) or _rc6_action_icon(action)
+ class OEMMenu(OEMMenu):
+     def item_icon(self, item):
+         if self.operational:
+-            return (action_icon(item.action) or CHILD_ICONS.get(item.child)
++            return menu_icon(action_icon(item.action) or CHILD_ICONS.get(item.child)
+                     or item.icon or CHILD_ICONS.get(self.page)
+                     or super().item_icon(item) or 'information')
+         return super().item_icon(item)
+--- a/klippy/extras/inventure_oled.py
++++ b/klippy/extras/inventure_oled.py
+@@ -37,7 +37,7 @@
+             raise config.error('menu_profile must be inventure or zortrax')
+         root_page='launcher' if self.menu_profile=='inventure' else 'root'
+         self.oem_menu=OEMMenu(config.get('oem_language','en'),root_page=root_page,bench=False,
+-            root_back_to_status=(root_page!='launcher'),
++            root_back_to_status=True,
+             operational=True) if self.oem_ui_enabled else None
+         self.native_status=KlipperStatus(config) if self.oem_menu is not None else None
+         self.oem_start_screen=config.get('oem_start_screen','klipper').strip().lower()
+@@ -700,7 +700,7 @@
+         if self.oem_menu is not None and not measuring and not self.message:
+             if procedure_view is not None:
+                 menu_view=procedure_view
+-                snapshot=('zortrax',menu_view['page'],menu_view['generation'],menu_view['selected'],
++                snapshot=('zortrax',menu_view['page'],menu_view['generation'],menu_view['selected'],menu_view['window'],
+                           tuple(menu_view['labels']),menu_view.get('icon'),activity_index(menu_view, now))
+             elif self.oem_display_mode=='status':
+                 native_wire=self.native_status.render(now,self.board)
+--- a/klippy/extras/inventure_oled_graphics.py
++++ b/klippy/extras/inventure_oled_graphics.py
+@@ -10,6 +10,7 @@
+ import zlib
+ 
+ from . import inventure_oled_render as native
++from .inventure_menu_core import BACK_ROWS
+ LEVELING_RENDERER_RELEASE = 'RC8-CONFIG-AUDIT-R23.5'
+ 
+ # Generated by ci/extract_inventure_leveling_ui.py from the audited r0323 application.
+@@ -246,6 +247,9 @@
+     symbols = {}
+     for filename in ('inventure_project_activity_sprites.json', 'inventure_project_menu_sprites.json'):
+         symbols.update(json.loads(Path(__file__).with_name(filename).read_bytes())['symbols'])
++    refreshed = Path(__file__).with_name('inventure_r30_menu_sprites.json')
++    if refreshed.is_file():
++        symbols.update(json.loads(refreshed.read_bytes())['symbols'])
+     return symbols
+ 
+ 
+@@ -539,7 +543,7 @@
+         pixels = atlas.icons.get(icon)
+         if not isinstance(pixels, bytes) or len(pixels) != 2500:
+             return native.Frame().oem_menu(view, atlas).wire_bytes()
+-    pinned = labels[0] in ('Back', 'Powrót')
++    pinned = labels[0] in BACK_ROWS
+     selected = min(max(0, view['selected']), len(labels) - 1)
+     indices = list(range(min(5, len(labels))))
+     if len(labels) > 5:

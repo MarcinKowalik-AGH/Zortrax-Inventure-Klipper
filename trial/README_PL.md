@@ -129,6 +129,14 @@ Cztery pola OLED pokazują dysze T0 i T1 oraz lewy i prawy bok komory. Każde po
 
 Histerezę cyfr można ustawić w sekcji `[inventure_display]` pliku `inventure_display.cfg` przez `temperature_hysteresis: 1.5`. Wartość `0` przywraca zwykłe zaokrąglanie. Podgląd OLED w Fluidd używa tej samej klatki co panel. Regulatory, zabezpieczenia i wykresy Fluidd korzystają z odczytów źródłowych.
 
+## Nawigacja i ikony OLED R30
+
+**Back** na ekranie **Main menu** wraca do ekranu statusu Klippera. W gałęziach **Klipper** i **Zortrax Inventure** wraca do poprzedniego menu z kursorem na pozycji, z której otwarto podmenu. Krótkie naciśnięcie **Power** również wraca o jeden poziom. Powrót z podglądu pliku zachowuje zaznaczony model i przewinięcie listy.
+
+Zestaw zawiera 40 czteroklatkowych ikon w skali szarości SSD1322. Klipper używa aktualnego znaku i napisu z panelu M300 Classic. Ikony kategorii Inventure korzystają z fabrycznych kształtów r0323 z animowanym cieniowaniem. **Move the platform** pokazuje te same dwie pionowe strzałki w menu i na ekranie sterowania. Zestaw pozostawia oryginalne grafiki faz poziomowania, obsługi materiału i wyników procedur. [Źródło grafiki M300 Classic](https://github.com/MarcinKowalik-AGH/Zortrax-m300-Klipper/tree/d1616a9e7007b44dda2a737cc0297b7f66a77b63/host/klippy/extras)
+
+Zmiana jest w hoście R30 i korzysta z istniejącego firmware MCU `RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR`. Podgląd OLED w Fluidd odbiera klatki z tego samego renderera.
+
 ## Menu materiału na OLED i w Fluidd
 
 Na panelu wybierz **Zortrax Inventure → Material**. W Fluidd wpisz `INVENTURE_MATERIAL_MENU`. W obu miejscach **Model** oznacza T0, a **Support** oznacza T1. W trakcie zaparkowanej pauzy do tego menu prowadzi **Change material**.
