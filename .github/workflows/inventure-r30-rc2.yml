@@ -1,0 +1,37 @@
+name: Publish Inventure R30 RC 2
+
+on:
+  push:
+    branches: [release/v1.0.0-rc.2]
+
+concurrency:
+  group: inventure-r30-rc2-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'MarcinKowalik-AGH/Zortrax-Inventure-Klipper' && github.ref == 'refs/heads/release/v1.0.0-rc.2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          persist-credentials: false
+      - name: Assemble and verify RC 2 assets
+        run: |
+          python3 releases/rc-1.0/package.py --new-printer "$RUNNER_TEMP/rc-assets"
+          (cd "$RUNNER_TEMP/rc-assets" && sha256sum --check SHA256SUMS)
+          unzip -q "$RUNNER_TEMP/rc-assets/INVENTURE_R30_RC2_KIAUH.zip" -d "$RUNNER_TEMP/rc-contents"
+          (cd "$RUNNER_TEMP/rc-contents" && sha256sum --check SHA256SUMS)
+      - name: Publish RC 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create v1.0.0-rc.2 "$RUNNER_TEMP/rc-assets/"* \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title 'Zortrax Inventure R30 Dual — 1.0.0 RC 2' \
+            --notes-file releases/v1.0.0-rc.2/README.md

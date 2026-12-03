@@ -2,14 +2,14 @@
 
 Użyj jednej instancji Klippera, Moonrakera i Fluidd z KIAUH na Orange Pi z Armbianem. Uruchom Klippera i Moonrakera ze startowym `printer.cfg` z KIAUH. Przy tym pliku normalny jest stan Klippera `startup` lub `error` związany z brakiem skonfigurowanego MCU. Moonraker ma odpowiadać na lokalnym porcie 7125. Usługi dodatkowe, takie jak Crowsnest, KlipperScreen i Spoolman, mogą być już zainstalowane. Własne włączenia i makra w aktywnym `printer.cfg` wykraczają poza startowy profil KIAUH.
 
-Wymagana jest płyta Inventure z InventureBoot 1.7 i obrazem `RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-710d47cd5819`. To obraz z działającej konfiguracji R30. Jeśli płyta nadal pracuje na fabrycznym firmware, najpierw przygotuj MCU według instrukcji wydania RC 1.0. Instalator hosta sprawdza istniejący obraz przez P4 w trybie odczytu. [Firmware i instrukcja RC 1.0](../releases/rc-1.0/README.md)
+Wymagana jest płyta Inventure Dual V9 z InventureBoot 1.7 i obrazem `RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-710d47cd5819`. Pakiet `INVENTURE_R30_RC2_KIAUH.zip` zawiera właściwy `INVENTUR.IVB`. Instalator hosta sprawdza istniejący obraz przez P4 w trybie odczytu. [Wydanie i pakiet do pobrania](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/releases/tag/v1.0.0-rc.2) · [Instrukcja wydania](../releases/v1.0.0-rc.2/README.md)
 
 ## Instalacja
 
 Wykonaj polecenia jako użytkownik uruchamiający `klipper.service`. Drukarka powinna być bezczynna po uruchomieniu, z wyłączonymi celami grzania. Instalator poprosi o hasło sudo przy wprowadzaniu zmian w usługach.
 
 ```bash
-git clone --single-branch --branch codex/inventure-r30-rfid \
+git clone --single-branch --branch v1.0.0-rc.2 \
   https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper.git ~/inventure-r30-nvm &&
 cd ~/inventure-r30-nvm &&
 python3 install-r30.py --apply

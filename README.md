@@ -1,6 +1,8 @@
 # Zortrax Inventure for Klipper
 
-**R30 Dual on a fresh KIAUH host.** Install standard Klipper, Moonraker and Fluidd through KIAUH, then run `python3 install-r30.py --apply` from this branch. The installer prepares the pinned host, checks the R30 MCU over P4 and verifies Ready, OLED, RFID and the Inventure Fluidd build. [Requirements and installation](docs/INVENTURE_R30_KIAUH_PL.md)
+**R30 Dual 1.0.0 RC 2 on a fresh KIAUH host.** The release includes the matching MCU image and the Inventure Fluidd build. Clone the release tag after installing standard Klipper, Moonraker and Fluidd through KIAUH, then run `python3 install-r30.py --apply`. [Download RC 2](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/releases/tag/v1.0.0-rc.2) · [Installation](docs/INVENTURE_R30_KIAUH_PL.md)
+
+## Earlier host releases
 
 **R23.6 recorded Home restoration (RC8):** retained installer backups identify the pre-R23.5 native module. This update restores all its executable procedures unchanged; only status gains version/source identity. The current OLED menu and RC7 systemd fix remain. `--restore-accepted-home` requires the matching saved module and refuses any effective printer-setting change before activation. [Reference, exact scope and update](docs/INVENTURE_R23_ACCEPTED_HOME_RC8.md)
 
@@ -16,7 +18,7 @@ This port runs Klipper on the Orange Pi with the original Zortrax Inventure cont
 
 **Inventure R23 OLED candidate:** this branch combines the single Klipper motion owner, exclusive SERVICE/NATIVE handoff, MCU scheduler and separate safety policies (points 1–4), full operator-cycle acceptance (point 5), and the local MCU OLED graphics, error recovery and transport optimizations. The compatible application is `RC8-CONTROL-R7-HOMING-R23-OLED` for the existing InventureBoot 1.7. [Candidate release and software/physical verification](docs/INVENTURE_R23_RELEASE.md) · [MCU display implementation](docs/INVENTURE_R23_M300_DISPLAY_PARITY.md) · [Full operator-cycle tests](docs/INVENTURE_POINT5_FULL_CYCLE_ACCEPTANCE.md)
 
-**Current project branch: `orange-pi-all-axis`.** The `inventure-homing-r38.6` tag pins the latest published Home Z sequence and retains the accepted five-point platform-leveling implementation. `main` contains the older RC8 source kit. The current installer can also restore the accepted FULL pad calibration already published in this repository; it preserves an existing calibration file. [Published state, installation and known R38.6/R16 errors](docs/INVENTURE_FRESH_W2_R38_6.md)
+**R38.6 on `orange-pi-all-axis`.** The `inventure-homing-r38.6` tag pins its Home Z sequence and retains the accepted five-point platform-leveling implementation. `main` contains the older RC8 source kit. The R38.6 installer can restore the recorded FULL pad calibration while preserving an existing calibration file. [Published state, installation and known R38.6/R16 errors](docs/INVENTURE_FRESH_W2_R38_6.md)
 
 **Complete OLED installation:** the fresh-host installer now includes the original DUAL-THERMAL-V2 renderer that incremental updates retained on the old Orange Pi. It shows both nozzles and both chamber zones, with the current compact footer, graphics and transport optimizations. Its original source, provenance, exact checksum and framebuffer integration test are included in the repository. Existing verified R38.6 installations are restored in place, with the renderer and runtime manifest backed up together. [Why the dependency was missing and how it is restored](docs/INVENTURE_FRESH_W2_R38_6.md#odtworzony-oled-z-dwoma-dyszami-i-dwiema-strefami-komory)
 
@@ -38,7 +40,7 @@ This port runs Klipper on the Orange Pi with the original Zortrax Inventure cont
 
 <a id="aktualizacja-orange-pi"></a>
 
-## Update an existing native Inventure installation
+## Update an existing R38.6/R16 Inventure installation
 
 With Klipper idle, run the following in the Orange Pi shell. The installer updates the host, installs the printer macros and assigns their Fluidd categories in Moonraker, and restarts Klipper. Install MCU R16 from the same release for the continuous XY ownership transfer and local post-measurement retreat.
 
