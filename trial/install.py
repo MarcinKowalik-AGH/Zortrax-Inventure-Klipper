@@ -29,7 +29,7 @@ base = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
 from trial.maintenance import clean_installation, install_docs
 from trial import panel_config
-from trial.validate import PANEL_STATUS_FIELDS, require_panel_status
+from trial.validate import PANEL_STATUS_FIELDS, require_panel_status, require_rfid_commands
 
 def one(data, old, new):
     if data.count(old) != 1:
@@ -235,6 +235,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         if not parsed.has_section('respond'):
             cfg[main.name] = before_save_block(cfg[main.name], '[respond]')
         installed_rfid = rfid or parsed.has_section('inventure_rfid')
+        operator_rfid = rfid or parsed.getboolean('inventure_rfid', 'operator_cassettes', fallback=False)
         if rfid and not parsed.has_section('inventure_rfid'):
             existing_rfid = base.regular_bytes(main.with_name(RFID_CFG))
             cfg[RFID_CFG] = ((HERE/RFID_CFG).read_text() if existing_rfid is None
@@ -341,8 +342,10 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
                 raise ValueError('Ready host did not register the Inventure pad mesh controls')
             if 'INVENTURE_NOZZLE_OFFSETS' not in commands:
                 raise ValueError('Ready host did not register the Inventure MCU nozzle calibration controls')
-            if installed_rfid and 'INVENTURE_RFID_CLIENT_STATUS' not in commands:
-                raise ValueError('Ready host did not register the cassette RFID reader')
+            if installed_rfid:
+                # The help endpoint omits commands registered without a description.
+                status = base.api('/printer/objects/query?gcode=commands')['status']
+                require_rfid_commands(status, operator_rfid)
         if web_source is not None:
             transaction.web_previous = base.fluidd_web.activate(web_source, web_root, base.fluidd_web.R30_TOOL_TAG)
             if not base.fluidd_web.same_build(web_source, web_root):

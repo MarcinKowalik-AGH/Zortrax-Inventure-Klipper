@@ -95,6 +95,15 @@ def require_panel_status(status):
             raise ValueError('Klipper did not report complete status for ' + name)
 
 
+def require_rfid_commands(status, operator_cassettes):
+    required = {'INVENTURE_RFID_CLIENT_STATUS'}
+    if operator_cassettes:
+        required.update(('INVENTURE_CARTRIDGE_INFO', 'INVENTURE_RFID_SCAN', 'INVENTURE_RFID_WAIT'))
+    missing = required - status.get('gcode', {}).get('commands', {}).keys()
+    if missing:
+        raise ValueError('Ready host is missing RFID commands: ' + ', '.join(sorted(missing)))
+
+
 def check_startup_status_subscription(printer):
     # Moonraker subscribes to all advertised objects while the MCU is connecting.
     endpoints = printer.lookup_object('webhooks')._endpoints
@@ -116,8 +125,30 @@ def check_startup_status_subscription(printer):
     print('PASS: Moonraker startup subscription to all Klipper status objects')
 
 
+def check_rfid_startup(printer):
+    if printer.lookup_object('inventure_rfid', None) is None:
+        return
+    gcode = printer.lookup_object('gcode')
+    gcode._handle_ready()
+    query = printer.lookup_object('webhooks')._endpoints['objects/query']
+    results = []
+    request = SimpleNamespace(
+        get_dict=lambda name, default=None: {'gcode': ['commands']} if name == 'objects' else default,
+        get_client_connection=lambda: None,
+        send=results.append,
+    )
+    query(request)
+    settings = printer.lookup_object('configfile').get_status(0.)['settings']
+    operator_cassettes = settings['inventure_rfid'].get('operator_cassettes', False)
+    require_rfid_commands(results[0]['status'], operator_cassettes)
+    if operator_cassettes:
+        gcode.run_script_from_command('INVENTURE_CARTRIDGE_INFO')
+    print('PASS: RFID registration through the Ready Klipper objects/query endpoint')
+
+
 def check_config(printer):
     check_startup_status_subscription(printer)
+    check_rfid_startup(printer)
     check_cooling(printer)
     tools = printer.lookup_object('inventure_tools')
     tools.connect()
