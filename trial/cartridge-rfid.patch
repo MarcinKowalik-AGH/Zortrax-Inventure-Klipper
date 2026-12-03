@@ -1,15 +1,16 @@
 diff --git a/klippy/extras/inventure_rfid.py b/klippy/extras/inventure_rfid.py
 --- a/klippy/extras/inventure_rfid.py
 +++ b/klippy/extras/inventure_rfid.py
-@@ -12,4 +12,7 @@
+@@ -12,4 +12,8 @@
  class InventureRFID:
 +    WAKE_SEQUENCE = b'\x55'
 +    SAM_CONFIGURATION = b'\x01\x00\x00'
++    PASSIVE_ACTIVATION_RETRIES = 0
 +
      def __init__(self,config):
          self.printer=config.get_printer();self.reactor=self.printer.get_reactor();self.gcode=self.printer.lookup_object('gcode')
          self.board=self.printer.load_object(config,'inventure_mcu')
-@@ -124,13 +127,13 @@
+@@ -124,14 +128,14 @@
      def selftest(self,channel):
          c=self.channels[channel];last=None
          self.board.commands['uart_status'].send([channel])
@@ -21,11 +22,13 @@ diff --git a/klippy/extras/inventure_rfid.py b/klippy/extras/inventure_rfid.py
                  data=self.links[channel].exchange(0x02)
                  if len(data)!=4 or data[0]!=0x32 or not data[3]&1:raise RFIDError('FIRMWARE_VERSION',domain='module')
 -                if self.links[channel].exchange(0x14,b'\x01\x00\x00'):raise RFIDError('SAM_CONFIGURATION',domain='module')
+-                if self.links[channel].exchange(0x32,b'\x05\xff\x01\x00'):raise RFIDError('RF_CONFIGURATION',domain='module')
 +                if self.links[channel].exchange(0x14,self.SAM_CONFIGURATION):raise RFIDError('SAM_CONFIGURATION',domain='module')
-                 if self.links[channel].exchange(0x32,b'\x05\xff\x01\x00'):raise RFIDError('RF_CONFIGURATION',domain='module')
++                if self.links[channel].exchange(0x32,bytes((5,255,1,self.PASSIVE_ACTIVATION_RETRIES))):raise RFIDError('RF_CONFIGURATION',domain='module')
                  c['module_ok']=True;c['firmware']=data.hex();return
              except RFIDError as exc:
-@@ -227,11 +230,14 @@
+                 last=exc
+@@ -227,11 +231,14 @@
              # Definite unchanged old block: retry is safe; ambiguous writes never retry.
              self.recover_wire(channel)
          raise RFIDError('WRITE_REJECTED','ten confirmed unchanged readbacks')
@@ -41,7 +44,7 @@ diff --git a/klippy/extras/inventure_rfid.py b/klippy/extras/inventure_rfid.py
          done=c['done']
          def run(now):
              success=False
-@@ -320,4 +326,8 @@
+@@ -320,4 +327,8 @@
          for i in range(0,len(raw),1800):
              gcmd.respond_info('V9_RFID_PART %d/%d %s'%(i//1800+1,(len(raw)+1799)//1800,raw[i:i+1800]));self.reactor.pause(self.reactor.monotonic()+.005)
  
@@ -158,7 +161,17 @@ diff --git a/klippy/extras/inventure_menu_service.py b/klippy/extras/inventure_m
          return self._set_view('confirm',title or action.replace('_',' ').title(),
              [('No / Back',('close',{})),('Yes / Start',('execute',dict(action=action,params=dict(params or {}))))]+
              [(line,None) for line in reviews],
-@@ -721,6 +725,7 @@
+@@ -483,7 +487,8 @@
+             from .inventure_fluidd import platform_available
+             okay = platform_available(self.board)
+             return dict(available=okay,backend='native_platform',reason=None if okay else 'Native homed Z is required')
+-        if action in ('select_t0','select_t1') and self._enabled('inventure_tools'):
++        if (action in ('select_t0','select_t1') and self._enabled('inventure_tools')
++                and callable(getattr(self._obj('inventure_tools'),'cmd_select',None))):
+             return dict(available=True,backend='inventure_tools',reason=None)
+         okay='factory_session' in self.board.commands
+         return dict(available=okay,backend='R7_service',reason=None if okay else 'Requires MCU RC8-CONTROL-R7-FACTORY')
+@@ -721,6 +726,7 @@
          if action in ('heat_t0','heat_t1','spool_load'):capability=dict(available=True)
          if not capability['available']:return self._info('Unavailable',capability['reason'],action=action)
          title=None
@@ -166,7 +179,7 @@ diff --git a/klippy/extras/inventure_menu_service.py b/klippy/extras/inventure_m
          if action == 'leveling':
              params.pop('ACTIVE_TOOL', None)  # Older launchers supplied this parameter.
          if action in SERVICE_ACTIONS or action in ('heat_t0','heat_t1'):
-@@ -740,7 +745,17 @@
+@@ -740,7 +746,17 @@
                      params.setdefault('INTERACTIVE',1)
                  elif action.startswith('manual_unload_'):
                      params['MANUAL_DIR']='UNLOAD'
@@ -185,7 +198,7 @@ diff --git a/klippy/extras/inventure_menu_service.py b/klippy/extras/inventure_m
              else:
                  parsed=parameters(Command(self,TOOL='T%d'%tool,**params),getattr(self.board,'procedure_profiles',None),
                                    max_target=getattr(self.board,'nozzle_service_target_max',240.))
-@@ -789,7 +804,7 @@
+@@ -789,7 +805,7 @@
              if token is None:return self._info('Models','Run P15 checking for the selected manifest before starting')
              if params.get('owner_token',token)!=token:raise MenuError('Checked model token changed')
              params['owner_token']=token
@@ -194,13 +207,13 @@ diff --git a/klippy/extras/inventure_menu_service.py b/klippy/extras/inventure_m
  
      def _read(self,action):
          now=self.reactor.monotonic()
-@@ -807,7 +822,19 @@
+@@ -807,7 +823,24 @@
              rows=['%s: %s'%(self.board.ADC_PINS[i],'--' if (t:=self.board.panel_temperature(i,now))[1]!='valid' else '%.1fC'%t[0]) for i in range(8)]
          elif action=='fans_info':rows=['F%d: %s'%(i,self.board.panel_fan_duty(i,now)) for i in range(6)]
          elif action=='oled_info':rows=[str(self._status('inventure_oled'))[:200]]
 -        elif action=='rfid_info':rows=[str(self.board.uart_status),str(self.board.inputs.get('raw',{}))]
 +        elif action=='rfid_info':
-+            from .inventure_cartridge_rfid import cassette_reader, review_rows
++            from .inventure_cartridge_rfid import cassette_reader, review_rows, tag_label
 +            reader=cassette_reader(self.printer)
 +            if reader is None:
 +                rows=[str(self.board.uart_status),str(self.board.inputs.get('raw',{}))]
@@ -212,6 +225,21 @@ diff --git a/klippy/extras/inventure_menu_service.py b/klippy/extras/inventure_m
 +                    error=(status['error'] or {}).get('code','SCAN PENDING')
 +                    rows.append('T%d cassette'%channel)
 +                    rows.extend(review_rows(tag) if tag is not None else [error.replace('_',' ')])
++                    if tag is not None:rows.append('RFID '+tag.uid.hex().upper())
++                    inlet=reader.inlet_present(channel)
++                    rows.append('Inlet unknown' if inlet is None else 'Filament at inlet' if inlet else 'Inlet empty')
++                    loaded=reader.loaded_tag(channel)
++                    if loaded is not None:rows.append('Loaded: '+tag_label(loaded))
          elif action=='settings_info':rows=[str(self.settings.value),'Host JSON only']
          elif action=='job_info':rows=[str(self._status('print_stats')),str(self._status('inventure_cycle'))]
          else:rows=[action]
+@@ -907,7 +940,8 @@
+             # Prefer the full native P13 contract when that qualified profile is
+             # installed. R7 SERVICE explicitly handles preinserted cartridges.
+             filament=self._obj('inventure_filament')
+-            if action in ('select_t0','select_t1') and self._enabled('inventure_tools'):
++            if (action in ('select_t0','select_t1') and self._enabled('inventure_tools')
++                    and callable(getattr(self._obj('inventure_tools'),'cmd_select',None))):
+                 self._call(self._obj('inventure_tools'),'cmd_select',TOOL=int(action[-1]))
+             elif action.startswith(('load_cartridge_','unload_')) and self._enabled('inventure_filament'):
+                 if action.startswith('load_cartridge_'):

@@ -630,7 +630,10 @@ class SpoolReplay:
             self.run('INVENTURE_STOP')
             assert tools.manual_extrusion.selection is None
             self.reject(jog(1), 'Finish loading filament')
-        self.run('INVENTURE_PROCEDURE ACTION=SELECT TOOL=T1 SPEED_PROFILE=OEM')
+        self.run('INVENTURE_ZORTRAX OP=OPEN ACTION=select_t1 PROMPT=1')
+        assert self.menu.view.title == 'Select nozzle T1?'
+        self.idle()
+        self.run(self.button('Yes / Start'))
         self.until(None)
         assert tools.manual_extrusion.selection == (1, 'EXTERNAL')
         assert head.get_extruder() is tools.tools[1]
@@ -682,6 +685,7 @@ def exercise_rfid(replay):
     counters = [15000, 12000]
     broken = set()
     awake = set()
+    passive_attempts = {}
     # Bytes from the r0323 image, independent of the installed host module.
     wake = bytes.fromhex('55 55 00 00 00 00 00 ff 03 fd d4 14 01 17 00 00 ff 03 fd d4 14 01 17 00')
     uart = [dict(channel=slot, sent=0, received=0, errors=0) for slot in (0, 1)]
@@ -713,9 +717,12 @@ def exercise_rfid(replay):
             assert payload == frame(0x14, b'\x01')
             response = b''
         elif opcode == 0x32:
+            assert payload[7:10] == b'\x05\xff\x01'
+            passive_attempts[channel] = payload[10] + 1
             response = b''
         elif opcode == 0x4a:
-            response = b'\x00' if tag is None else b'\x01\x01\x00\x04\x08\x04' + tag[0]
+            response = (b'\x00' if tag is None or passive_attempts[channel] < 3
+                        else b'\x01\x01\x00\x04\x08\x04' + tag[0])
         else:
             assert opcode == 0x40 and payload[7] == 1 and payload[8] in (0x60, 0x30)
             response = b'\x00'
@@ -761,6 +768,10 @@ def exercise_rfid(replay):
             assert reader.channels[slot]['module_ok'] and slot in awake
         for status in reader.get_status(replay.now)['channels']:
             assert status['uart']['sent'] > 0 and status['uart']['received'] > 0
+            assert status['ready'] and passive_attempts[status['channel']] == 5
+        replay.run('INVENTURE_ZORTRAX OP=OPEN ACTION=rfid_info PROMPT=1')
+        assert {'RFID 41303031', 'RFID 42303031', 'Filament at inlet'} <= set(replay.menu.view.data['readings'])
+        replay.run(replay.button('Back'))
         print('PASS both cold readers require the r0323 wake burst before ACK and expose MCU UART counters')
         for slot, material, target, distances in ((0, 'Z-PETG', 245, (50, 50)),
                                                     (1, 'Z-SUPPORT-PLUS', 240, (30, 70))):

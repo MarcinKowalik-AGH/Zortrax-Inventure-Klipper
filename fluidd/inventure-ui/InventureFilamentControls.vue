@@ -11,7 +11,16 @@
       class="inventure-filament-tool pa-2"
     >
       <div class="inventure-filament-heading text-subtitle-2 mb-1">
-        {{ tool }}
+        <app-btn
+          :aria-label="`Select nozzle ${tool}`"
+          :disabled="nozzleSelectionDisabled"
+          class="px-2"
+          min-width="0"
+          small
+          @click="selectNozzle(tool)"
+        >
+          Select {{ tool }}
+        </app-btn>
         <span
           v-if="inletStatus(tool)"
           class="inventure-inlet-status"
@@ -135,6 +144,14 @@ export default class InventureFilamentControls extends Mixins(StateMixin) {
     return !this.klippyReady || print === 'printing' ||
       (!parkedService && (this.printerBusy || print === 'paused')) ||
       this.hasWait('inventureToolMaterial')
+  }
+
+  get nozzleSelectionDisabled (): boolean {
+    return this.controlsDisabled || this.$typedState.printer.printer.print_stats?.state === 'paused'
+  }
+
+  selectNozzle (tool: Tool) {
+    this.sendGcode(`INVENTURE_ZORTRAX OP=OPEN ACTION=select_${tool.toLowerCase()} PROMPT=1`, 'inventureToolMaterial')
   }
 
   openService (tool: 'T0' | 'T1', source: 'CASSETTE' | 'EXTERNAL', action: 'LOAD' | 'UNLOAD') {

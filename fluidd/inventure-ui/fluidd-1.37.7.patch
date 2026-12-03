@@ -903,6 +903,13 @@ index 18f2998..f6d186a 100644
 
        <v-row
          justify="space-between"
+@@ -9,5 +10,5 @@
+       >
+         <v-col class="controls-wrapper">
+-          <extruder-selection v-if="hasMultipleExtruders" />
++          <extruder-selection v-if="hasMultipleExtruders && !hasInventureFilamentService" />
+           <template v-if="!printerPrinting">
+             <toolhead-control-cross v-if="toolheadControlStyle === 'cross'" />
 @@ -58,6 +59,7 @@ import PressureAdvanceAdjust from './PressureAdvanceAdjust.vue'
  import ExtruderStats from './ExtruderStats.vue'
  import ExtruderSteppers from './ExtruderSteppers.vue'

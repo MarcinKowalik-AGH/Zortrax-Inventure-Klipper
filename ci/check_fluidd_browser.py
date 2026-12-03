@@ -39,6 +39,7 @@ def check_tool_card(page, dashboard):
       }
       notify('print_stats', {state:'standby'})
       notify('idle_timeout', {state:'Idle'})
+      notify('extruder1', {temperature:25,target:0,can_extrude:false})
       availableTools(true)
       const card = new ToolheadCard({parent:app})
       card.$mount()
@@ -50,7 +51,8 @@ def check_tool_card(page, dashboard):
     }''', dashboard)
     tool = page.locator('#test-tool')
     controls = tool.get_by_role('region', name='Inventure filament')
-    expect(controls.get_by_role('button')).to_have_count(8)
+    expect(controls.get_by_role('button')).to_have_count(10)
+    expect(tool.locator('.controls-wrapper .v-select')).to_have_count(0)
     expect(tool.get_by_role('button', name='T0', exact=True)).to_have_count(0)
     expect(tool.get_by_role('button', name='T1', exact=True)).to_have_count(0)
     material = controls.locator('.inventure-cassette-name')
@@ -91,6 +93,8 @@ def check_tool_card(page, dashboard):
     expect(t1.locator('.inventure-loaded-material')).to_have_text('Material at inlet: Unknown')
     commands = []
     for nozzle in ('T0', 'T1'):
+        controls.get_by_role('button', name=f'Select nozzle {nozzle}', exact=True).click()
+        commands.append(f'INVENTURE_ZORTRAX OP=OPEN ACTION=select_{nozzle.lower()} PROMPT=1')
         for label, source in (('Cassette', 'CASSETTE'), ('Manual spool', 'EXTERNAL')):
             for action in ('Load', 'Unload'):
                 controls.get_by_role('button', name=f'{nozzle} {label} {action}', exact=True).click()
@@ -98,14 +102,14 @@ def check_tool_card(page, dashboard):
     assert page.evaluate('toolCommands') == commands
     for state in ('printing', 'paused'):
         page.evaluate("state => notify('print_stats', {state})", state)
-        expect(controls.locator('button:disabled')).to_have_count(8)
+        expect(controls.locator('button:disabled')).to_have_count(10)
     page.evaluate("availableTools(true, true)")
     expect(controls.locator('button:enabled')).to_have_count(8)
     controls.get_by_role('button', name='T1 Manual spool Unload', exact=True).click()
     assert page.evaluate('toolCommands') == commands + [
         'INVENTURE_TOOL_MATERIAL TOOL=T1 SOURCE=EXTERNAL ACTION=UNLOAD']
     page.evaluate("notify('print_stats', {state:'printing'})")
-    expect(controls.locator('button:disabled')).to_have_count(8)
+    expect(controls.locator('button:disabled')).to_have_count(10)
     page.evaluate("notify('print_stats', {state:'standby'})")
     tool.evaluate("el => el.style.width = '290px'")
     assert controls.evaluate('''el => {
@@ -117,6 +121,7 @@ def check_tool_card(page, dashboard):
     expect(material).to_have_count(0)
     page.evaluate('availableTools(false)')
     expect(controls).to_have_count(0)
+    expect(tool.locator('.controls-wrapper .v-select')).to_have_count(1)
     for nozzle in ('T0', 'T1'):
         expect(tool.get_by_role('button', name=nozzle, exact=True)).to_be_visible()
     print('PASS compiled Tool card: live T0/T1 RFID, removal and reader error, eight literal service commands, pause and stock fallback')

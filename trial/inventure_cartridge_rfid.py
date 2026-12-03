@@ -43,6 +43,8 @@ class CartridgeRFID(InventureRFID):
     # It includes the SAM normal-mode request used by the stock readers.
     WAKE_SEQUENCE = bytes.fromhex('55 55 00 00 00 00 00 ff 03 fd d4 14 01 17 00 00 ff 03 fd d4 14 01 17 00')
     SAM_CONFIGURATION = b'\x01'
+    # A finite search window still lets an empty cassette bay report zero targets.
+    PASSIVE_ACTIVATION_RETRIES = 4
 
     def __init__(self, config):
         super().__init__(config)
