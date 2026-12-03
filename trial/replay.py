@@ -10,10 +10,13 @@ runtime, config = map(Path, sys.argv[1:3])
 sys.path.insert(0,str(runtime/'klippy'))
 import reactor
 from toolhead import Move
+from extras.inventure_cartridge_rfid import cassette_reader
+from extras.inventure_factory_core import FactoryError
 from extras.inventure_print_start import prepare_file
 from extras.inventure_pad_mesh import DEFAULT, build_mesh
 from extras.inventure_nozzle_offsets import FIELDS
 from extras.inventure_power import HOLD_TIME
+from extras.inventure_rfid_core import Tag
 
 
 class CassetteIO:
@@ -96,9 +99,22 @@ class CassetteIO:
 
 
 def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=(), paused=None,
-           filename='model.gcode', rejected=None, mesh_heights=None, oem=False):
+           filename='model.gcode', rejected=None, mesh_heights=None, oem=False, rfid_material=False):
     loop = reactor.Reactor()
     printer = read_config(loop, config, 'offline-model-replay')
+    rfid = cassette_reader(printer)
+    if rfid is None and rfid_material:
+        return
+    if rfid is not None:
+        rfid.enabled = rfid_material
+    if rfid_material:
+        def read_current(channel):
+            if failure == 'rfid_missing':
+                raise FactoryError('T%d cassette RFID: no tag' % channel)
+            code = (5, 13)[channel]
+            return Tag(b'TAG' + bytes([channel]), code, channel, 20000, 12000,
+                       b'Black', bytes([code]), b'', b'Black')
+        rfid.read_current = read_current
     t = printer.lookup_object('inventure_tools')
     t.connect()
     head, kin, gm, gc = t.head, t.head.get_kinematics(), t.gm, t.gcode
@@ -207,6 +223,11 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
         assert operation == 'AUTO' and enter_service and not t.sd.is_active()
         assert gcmd.get('INTERACTIVE') == '0'
         tool = int(gcmd.get('TOOL')[-1])
+        if rfid_material:
+            assert gcmd.get('TEMP') is None
+            options, _ = rfid.material_options(gcmd, operation)
+            params = b.material_service.parameters(options, operation)
+            assert params['target'] == (245., 240.)[tool]
         stages.append(('load', tool))
         load_request = io.now + .3
         b.load_test_context = dict(tool=tool, factory=dict(operation=operation,
@@ -331,12 +352,15 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     print('PASS PRINT_START cancelled before movement')
                     return
                 background.pop()(io.now)
-                if failure in ('missing_filament', 'load_refused'):
+                if failure in ('missing_filament', 'load_refused', 'rfid_missing'):
                     assert not t.sd.is_active() and stats.state == 'error' and not positions
                     expected = [('load', expected_load[0])] if failure == 'load_refused' else []
                     assert stages == expected
-                    message = ('T%d cassette load failed: load witness' % expected_load[0] if expected
-                               else 'Insert filament into T%d' % expected_tools[0])
+                    message = {
+                        'load_refused': 'T%d cassette load failed: load witness',
+                        'missing_filament': 'Insert filament into T%d',
+                        'rfid_missing': 'T%d cassette RFID: no tag',
+                    }[failure] % expected_tools[0]
                     assert stats.error_message == message, stats.error_message
                     print('PASS PRINT_START refuses', failure)
                     return
@@ -353,7 +377,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     from replay_pause import exercise
                     if runout:
                         assert not shutdown and t.sd.file_position == interrupted_at
-                    exercise(paused, t, raw, io, moves, messages, background)
+                    exercise(paused, t, raw, io, moves, messages, background, rfid_material)
                     if paused in ('cancel', 'runout_cancel'):
                         assert stats.state == 'cancelled' and not t.sd.current_file and not shutdown
                         assert t.mesh is None or t.mesh.applied is None and gm.move_transform is None
@@ -387,7 +411,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     assert all(inverted == (tool == 0) for tool, pos, inverted, e in positions)
                     return paths
                 print('PASS PRINT_START Fluidd file, selected tools %s, full cassette load %s' %
-                      (expected_tools, expected_load))
+                      (expected_tools, expected_load), 'with RFID' if rfid_material else '')
             return
         gc.run_script_from_command('INVENTURE_MODEL_PREPARE')
         t.sd.current_file = SimpleNamespace(name=str(job))
@@ -466,6 +490,8 @@ dual = ('PRINT_START TOOL=1 T0_TEMP=215 T1_TEMP=210 LOAD=1\n'+test_pass+'T0\n'
         +test_pass+'PRINT_END\n')
 replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
 replay('load_refused', source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
+replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1), rfid_material=True)
+replay('rfid_missing', source='CASSETTE', print_file=first_layer, expected_tools=(0,), rfid_material=True)
 
 for invalid in ('G1 X50\n'+first_layer, first_layer.replace('G90', 'T1\nG90'),
                 first_layer.replace('G90', 'M104 T1 S210\nG90'),
@@ -486,6 +512,9 @@ for pause_case, selected, filament_source in (
     job = ('PRINT_START TOOL=%d T%d_TEMP=210 LOAD=0\n' % (selected, selected)
            + middle + pause_command + '\nG1 Y57 E0.05 F600\nM400\nPRINT_END\n')
     replay(source=filament_source, print_file=job, expected_tools=(selected,), paused=pause_case)
+    if pause_case == 'cassette':
+        replay(source=filament_source, print_file=job, expected_tools=(selected,), paused=pause_case,
+               rfid_material=True)
 
 for selected, scenario, source in ((0, 'runout_inlet', 'EXTERNAL'), (1, 'runout_monitor', 'EXTERNAL'),
                                    (0, 'runout_cassette', 'CASSETTE')):

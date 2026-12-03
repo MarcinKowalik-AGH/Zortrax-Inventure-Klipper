@@ -1,0 +1,153 @@
+diff --git a/klippy/extras/inventure_rfid.py b/klippy/extras/inventure_rfid.py
+--- a/klippy/extras/inventure_rfid.py
++++ b/klippy/extras/inventure_rfid.py
+@@ -227,11 +227,14 @@
+             # Definite unchanged old block: retry is safe; ambiguous writes never retry.
+             self.recover_wire(channel)
+         raise RFIDError('WRITE_REJECTED','ten confirmed unchanged readbacks')
++    def selection_generation(self):
++        return self.materials.generation
++
+     def start(self,channel,kind,lease=None):
+         c=self.channels[channel]
+         if not self.enabled or self.stopped:raise self.printer.command_error('P12 RFID disabled/stopped')
+         if c['busy'] is not None:raise self.printer.command_error('P12 reader busy')
+-        c['busy']=kind;c['error']=None;c['done']=self.reactor.completion();generation=self.materials.generation
++        c['busy']=kind;c['error']=None;c['done']=self.reactor.completion();generation=self.selection_generation()
+         done=c['done']
+         def run(now):
+             success=False
+@@ -320,4 +323,8 @@
+         for i in range(0,len(raw),1800):
+             gcmd.respond_info('V9_RFID_PART %d/%d %s'%(i//1800+1,(len(raw)+1799)//1800,raw[i:i+1800]));self.reactor.pause(self.reactor.monotonic()+.005)
+ 
+-def load_config(config):return InventureRFID(config)
++def load_config(config):
++    if config.getboolean('operator_cassettes',False):
++        from .inventure_cartridge_rfid import CartridgeRFID
++        return CartridgeRFID(config)
++    return InventureRFID(config)
+diff --git a/klippy/extras/inventure_factory_core.py b/klippy/extras/inventure_factory_core.py
+--- a/klippy/extras/inventure_factory_core.py
++++ b/klippy/extras/inventure_factory_core.py
+@@ -61,6 +61,8 @@
+     'Z-SUPPORT-PLUS': (240, 30, 70),
+     'Z-SUPPORT-PREMIUM': (230, 30, 70),
+     'BASF-ULTRAFUSE-BVOH': (230, 30, 70),
++    'EXTERNAL': (250, 30, 70),
++    'EXTERNAL-SUPPORT': (250, 30, 70),
+ }
+ 
+ # r0323 labels the released switches with negative coordinates (P03).
+diff --git a/klippy/extras/inventure_mcu.py b/klippy/extras/inventure_mcu.py
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -3732,6 +3732,7 @@
+         dual=alignment or pad or operation=='NOZZLE_Z_MEASURE'
+         z_home=operation in Z_HOME_PROCEDURES or nozzle_test
+         z_settings=None
++        cartridge=None
+         try:
+             if not read_only and not nozzle_test and getattr(self,'nozzle_z_context',None) is not None:
+                 raise ValueError('Nozzle Z test already active; use INVENTURE_STOP')
+@@ -3741,6 +3742,12 @@
+                 p,z_settings=nozzle_parameters
+             else:
+                 service_max=getattr(self,'nozzle_service_target_max',LEGACY_SERVICE_TARGET_MAX_C)
++                if not read_only and operation in ('AUTO','UNLOAD'):
++                    from .inventure_cartridge_rfid import cassette_reader
++                    reader=cassette_reader(self.printer)
++                    if reader is not None:
++                        self._operator_service_preflight()
++                        gcmd,cartridge=reader.material_options(gcmd,operation)
+                 p=self._factory_parameters(gcmd, 'MANUAL' if spool_run is not None else operation)
+             z_edges=operation=='HOME_Z' and p['speed_profile']=='OEM'
+             if z_home and not nozzle_test:
+@@ -3828,6 +3835,9 @@
+             if enter_service:
+                 self._nozzle_service_cutoff(p['tool'], p['target'])
+                 self._enter_operator_service()
++            if cartridge is not None:
++                from .inventure_cartridge_rfid import tag_label
++                gcmd.respond_info('T%d cassette: %s (%g C)' % (p['tool'],tag_label(cartridge),p['target']))
+         except (ValueError,TypeError) as exc:raise gcmd.error(str(exc))
+         class HeatCommand:
+             def get(self,key,default=None):
+diff --git a/klippy/extras/inventure_menu_service.py b/klippy/extras/inventure_menu_service.py
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -392,7 +392,7 @@
+         if title == 'Platform leveling' and isinstance(result, dict):
+             data['leveling'] = leveling_screen(result)
+         return self._set_view('info',title,[('Back',('close',{}))]+[(x,None) for x in lines],data=dict(data,reason=str(reason)),icon=icon)
+-    def _confirm(self,action,params=None,title=None):
++    def _confirm(self,action,params=None,title=None,tag=None):
+         reviews=[]
+         if action.startswith('load_cartridge_'):reviews=['Cassette/path checked','SERVICE: preinserted only']
+         elif action in HOME_ACTIONS:
+@@ -425,6 +425,9 @@
+                 reviews=['Clean, level tray','Filament in T0 and T1','Tool heights checked']
+             else:reviews=['Geometry/materials checked']
+         elif action=='check_model':title='Job + spool supply OK?'
++        if tag is not None:
++            from .inventure_cartridge_rfid import review_rows
++            reviews=review_rows(tag)
+         return self._set_view('confirm',title or action.replace('_',' ').title(),
+             [('No / Back',('close',{})),('Yes / Start',('execute',dict(action=action,params=dict(params or {}))))]+
+             [(line,None) for line in reviews],
+@@ -721,6 +724,7 @@
+         if action in ('heat_t0','heat_t1','spool_load'):capability=dict(available=True)
+         if not capability['available']:return self._info('Unavailable',capability['reason'],action=action)
+         title=None
++        tag=None
+         if action == 'leveling':
+             params.pop('ACTIVE_TOOL', None)  # Older launchers supplied this parameter.
+         if action in SERVICE_ACTIONS or action in ('heat_t0','heat_t1'):
+@@ -740,7 +744,16 @@
+                     params.setdefault('INTERACTIVE',1)
+                 elif action.startswith('manual_unload_'):
+                     params['MANUAL_DIR']='UNLOAD'
+-                parsed=service.parameters(Command(self,TOOL='T%d'%tool,**params), operation)
++                command=Command(self,TOOL='T%d'%tool,**params)
++                if operation in ('AUTO','UNLOAD'):
++                    from .inventure_cartridge_rfid import ACCEPT_USED, cassette_reader
++                    reader=cassette_reader(self.printer)
++                    if reader is not None:
++                        command,tag=reader.material_options(command,operation,preview=True)
++                        params['RFID_IDENTITY']=tag.identity()
++                        if tag.status()['stock_status']==5:
++                            params['RFID_ACK']=ACCEPT_USED
++                parsed=service.parameters(command, operation)
+             else:
+                 parsed=parameters(Command(self,TOOL='T%d'%tool,**params),getattr(self.board,'procedure_profiles',None),
+                                   max_target=getattr(self.board,'nozzle_service_target_max',240.))
+@@ -789,7 +802,7 @@
+             if token is None:return self._info('Models','Run P15 checking for the selected manifest before starting')
+             if params.get('owner_token',token)!=token:raise MenuError('Checked model token changed')
+             params['owner_token']=token
+-        return self._confirm(action,params,title)
++        return self._confirm(action,params,title,tag)
+ 
+     def _read(self,action):
+         now=self.reactor.monotonic()
+@@ -807,7 +820,19 @@
+             rows=['%s: %s'%(self.board.ADC_PINS[i],'--' if (t:=self.board.panel_temperature(i,now))[1]!='valid' else '%.1fC'%t[0]) for i in range(8)]
+         elif action=='fans_info':rows=['F%d: %s'%(i,self.board.panel_fan_duty(i,now)) for i in range(6)]
+         elif action=='oled_info':rows=[str(self._status('inventure_oled'))[:200]]
+-        elif action=='rfid_info':rows=[str(self.board.uart_status),str(self.board.inputs.get('raw',{}))]
++        elif action=='rfid_info':
++            from .inventure_cartridge_rfid import cassette_reader, review_rows
++            reader=cassette_reader(self.printer)
++            if reader is None:
++                rows=[str(self.board.uart_status),str(self.board.inputs.get('raw',{}))]
++            else:
++                rows=[]
++                for channel in (0,1):
++                    tag=reader.visible_tag(channel)
++                    status=reader.channels[channel]
++                    error=(status['error'] or {}).get('code','SCAN PENDING')
++                    rows.append('T%d cassette'%channel)
++                    rows.extend(review_rows(tag) if tag is not None else [error.replace('_',' ')])
+         elif action=='settings_info':rows=[str(self.settings.value),'Host JSON only']
+         elif action=='job_info':rows=[str(self._status('print_stats')),str(self._status('inventure_cycle'))]
+         else:rows=[action]

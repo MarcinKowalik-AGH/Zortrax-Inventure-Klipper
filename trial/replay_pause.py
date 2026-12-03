@@ -2,7 +2,7 @@
 from types import SimpleNamespace
 
 
-def exercise(scenario, tools, raw, io, moves, messages, callbacks):
+def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material=False):
     pause, sd = tools.print_pause, tools.sd
     menu, gcode = tools.board.zortrax, tools.gcode
     run = gcode.run_script_from_command
@@ -132,10 +132,17 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks):
                 run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=%s ACTION=%s' % (name, source, action))
             if action == 'LOAD':
                 raw[raw_key] = 1
-            choose('Start at 210 C', oled=oled)
+            target = 210
+            if rfid_material and source == 'CASSETTE':
+                target = (245, 240)[service_tool]
+                assert ('RFID length: 12.0 m', None) in menu.view.options
+            choose('Start at %g C' % target, oled=oled)
             reject('RESUME', 'finish the filament operation')
             work()
             assert ctx.material and ctx.material.prompt == 'confirm', pause.status()
+            if rfid_material and source == 'CASSETTE':
+                assert ctx.params['material'] == ('Z-PETG', 'Z-SUPPORT-PLUS')[service_tool]
+                assert ctx.params['target'] == target
             assert tools.bound_tool == service_tool
             assert ctx.expected[:2] == (ctx.params['center_x'], ctx.params['center_y'])
             if source == 'EXTERNAL':
@@ -180,4 +187,5 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks):
     for a, b in moves[before_return:]:
         if a[:2] != b[:2]:
             assert a[2] == b[2] and a[2] >= ctx.position[2]+5.
-    print('PASS R30 pause/resume', scenario, 'same file, nozzle, logical E and XYZ')
+    print('PASS R30 pause/resume', scenario, 'same file, nozzle, logical E and XYZ',
+          'with RFID' if rfid_material else '')

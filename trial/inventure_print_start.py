@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 
 from .inventure_fluidd import require_idle
+from .inventure_cartridge_rfid import cassette_reader
 from .inventure_preflight_core import MAX_LINE, _parameters, read_regular
 
 
@@ -263,10 +264,11 @@ class PrintStart:
             require_idle(self.board)
             # Use the same kept settings and AUTO start as the accepted
             # operator control. The ejected/finished prompt is not needed.
-            saved = self.board.material_service.profiles[name]
-            temp = saved.get('load_temp', temp)
-            self.gcode.run_script_from_command(
-                'INVENTURE_LOAD TOOL=%s TEMP=%g INTERACTIVE=0' % (name, temp))
+            command = 'INVENTURE_LOAD TOOL=%s INTERACTIVE=0' % name
+            if cassette_reader(self.printer) is None:
+                saved = self.board.material_service.profiles[name]
+                command += ' TEMP=%g' % saved.get('load_temp', temp)
+            self.gcode.run_script_from_command(command)
             context = self.board.load_test_context
             self.tools.check(context is not None and context['tool'] == tool
                              and context['factory']['operation'] == 'AUTO', 'Cassette loader did not start')
@@ -308,6 +310,14 @@ class PrintStart:
                         self.load_cassette(job, tool, plan.targets[tool])
             with self.gcode.get_mutex():
                 self.check_job(job)
+                if not plan.auto_load:
+                    reader = cassette_reader(self.printer)
+                    if reader is not None:
+                        for tool in plan.tools:
+                            name = 'T%d' % tool
+                            if sources[name] == 'CASSETTE':
+                                reader.material_options({'TOOL': name}, 'AUTO')
+                                self.check_job(job)
                 self.tools.phase = 'home_xyz'
                 self.gcode.respond_info('PRINT_START | Home XYZ')
                 # Full cassette load has its own SERVICE home and releases

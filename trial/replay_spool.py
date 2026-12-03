@@ -17,9 +17,12 @@ from test_orange_pi_factory_host import FactoryDevice, support
 
 
 class SpoolReplay:
-    def __init__(self, state_path, config_path=config):
+    def __init__(self, state_path, config_path=config, *, rfid_enabled=False):
         self.loop = reactor.Reactor()
         self.printer = read_config(self.loop, config_path, 'offline-spool-replay')
+        reader = self.printer.lookup_object('inventure_rfid', None)
+        if reader is not None and not rfid_enabled:
+            reader.enabled = False
         self.now = self.loop.monotonic()
         self.loop.monotonic = lambda: self.now
         self.board = board = self.printer.lookup_object('inventure_mcu')
@@ -659,6 +662,135 @@ class SpoolReplay:
         print('PASS OLED keeps the physical cursor and rejects stale selection while updating status')
 
 
+def exercise_rfid(replay):
+    import struct
+    from extras.inventure_factory_core import parameters
+    from extras.inventure_materials_core import CATALOG
+    from extras.inventure_rfid_core import ACK, counter_block, crc8, frame
+
+    board = replay.board
+    reader = replay.printer.lookup_object('inventure_rfid', None)
+    if reader is None or not reader.enabled:
+        return
+    for row in CATALOG:
+        if row.id >= 0:
+            profile = parameters(dict(TOOL=row.material_class, MATERIAL=row.name), operation='UNLOAD',
+                                 max_target=310.)
+            assert profile['oem_material_target_c'] == row.load_unload_temperature_c
+            assert (profile['unload_l1'], profile['unload_l2']) == (row.unload_l1_mm, row.unload_l2_mm)
+    tags = {0: (b'A001', 5, 0), 1: (b'B001', 13, 1)}
+    counters = [15000, 12000]
+    broken = set()
+
+    def checked(data):
+        return data + bytes([crc8(data)])
+
+    def wire(args):
+        channel, payload = args
+        if payload in (ACK, b'\x55'):
+            return
+        assert payload[5] == 0xd4
+        opcode = payload[6]
+        tag = tags.get(channel)
+        if opcode == 2:
+            response = b'\x32\x01\x06\x07'
+        elif opcode in (0x14, 0x32):
+            response = b''
+        elif opcode == 0x4a:
+            response = b'\x00' if tag is None else b'\x01\x01\x00\x04\x08\x04' + tag[0]
+        else:
+            assert opcode == 0x40 and payload[7] == 1 and payload[8] in (0x60, 0x30)
+            response = b'\x00'
+            if payload[8] == 0x30:
+                _, material, role = tag
+                meta = bytes([material, 0, 0, 0, 0]) + struct.pack('<i', 20000) + bytes([role]) + bytes(5)
+                color = checked(b'Black' + bytes(26))
+                blocks = {4: checked(meta), 5: color[:16], 6: color[16:], 8: counter_block(counters[channel])}
+                block = payload[9]
+                response += blocks[block] if (channel, block) not in broken else bytes(15) + b'\xff'
+        reply = ACK + frame(opcode + 1, response, tfi=0xd5)
+        for offset in range(0, len(reply), 7):
+            board._uart_rx(dict(channel=channel, data=reply[offset:offset+7]))
+
+    class Completion:
+        value = None
+
+        def wait(self, deadline, default):
+            return default if self.value is None else self.value
+
+        def complete(self, value):
+            self.value = value
+
+    def pause(at):
+        replay.now = max(replay.now, at)
+        return replay.now
+
+    def callback(fn, waketime=None):
+        fn(replay.now)
+
+    board.commands.update(uart=support.Wire(wire), uart_status=support.Wire(lambda _: None))
+    board.adc_accepting = True
+    reader._connect()
+    with patch.object(replay.loop, 'completion', Completion), patch.object(replay.loop, 'pause', pause), \
+            patch.object(replay.loop, 'register_callback', callback), \
+            patch.object(replay.loop, 'register_async_callback', callback):
+        for slot, material, target, distances in ((0, 'Z-PETG', 245, (50, 50)),
+                                                    (1, 'Z-SUPPORT-PLUS', 240, (30, 70))):
+            for action in ('LOAD', 'UNLOAD'):
+                replay.device.a = 1
+                replay.run('INVENTURE_TOOL_MATERIAL TOOL=T%d SOURCE=CASSETTE ACTION=%s' % (slot, action))
+                assert replay.menu.view.kind == 'confirm' and '%gC' % target in replay.menu.view.title
+                assert ('RFID length: %.1f m' % (counters[slot] / 1000.), None) in replay.menu.view.options
+                replay.idle()
+                if slot:
+                    replay.press('Yes / Start')
+                else:
+                    replay.run(replay.button('Yes / Start'))
+                active = board.load_test_context
+                assert active['tool'] == slot and active['target'] == target
+                p = active['factory']['parameters']
+                assert p['material'] == material and (p['unload_l1'], p['unload_l2']) == distances
+                for _ in range(2000):
+                    replay.tick()
+                    if active['factory'].get('material_prompt'):
+                        break
+                else:
+                    raise AssertionError('RFID cassette service did not reach its normal finish prompt')
+                replay.run(replay.button('Finish / heaters off'))
+                replay.until(None)
+                assert board.load_test_last['phase'] == 'done'
+
+        request = 'INVENTURE_TOOL_MATERIAL TOOL=T0 SOURCE=CASSETTE ACTION=LOAD'
+        replay.run(request)
+        receipt = replay.button('Yes / Start')
+        tags[0] = (b'A002', 5, 0)
+        replay.reject(receipt, 'changed since review')
+        replay.idle()
+
+        tags[1] = (b'B002', 5, 0)
+        replay.reject('INVENTURE_LOAD TOOL=T1', 'tag class')
+        replay.idle()
+        del tags[1]
+        replay.reject('INVENTURE_UNLOAD TOOL=T1', 'no tag')
+        replay.idle()
+        broken.add((0, 8))
+        replay.reject('INVENTURE_LOAD TOOL=T0', 'tag crc')
+        replay.idle()
+        broken.clear()
+
+        counters[0] = -4000
+        replay.reject('INVENTURE_LOAD TOOL=T0', 'used cartridge warning')
+        replay.run(request)
+        assert ('Used cartridge warning', None) in replay.menu.view.options
+        replay.run(replay.button('No / Back'))
+        replay.idle()
+        replay.run(request)
+        replay.run(replay.button('Yes / Start'))
+        assert board.load_test_context is not None
+        replay.run('INVENTURE_STOP')
+        print('PASS R30 dual RFID frames, cassette profile, Fluidd and OLED load/unload, swapped, missing, invalid and used tags')
+
+
 if __name__ == '__main__':
     with TemporaryDirectory() as temp:
         replay = SpoolReplay(Path(temp)/'inventure_jam_sources.json')
@@ -670,6 +802,14 @@ if __name__ == '__main__':
             replay.verify_direct_cassette()
             replay.verify_menu_telemetry()
             replay.verify_fluidd_jog()
+        finally:
+            executor = replay.printer.lookup_object('aio_executor', None)
+            if executor is not None:
+                executor._handle_disconnect()
+            replay.loop.finalize()
+        replay = SpoolReplay(Path(temp)/'rfid_sources.json', rfid_enabled=True)
+        try:
+            exercise_rfid(replay)
         finally:
             executor = replay.printer.lookup_object('aio_executor', None)
             if executor is not None:

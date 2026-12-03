@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 DISPLAY_CFG = 'inventure_display.cfg'
 MODEL_START_CFG = 'inventure_model_start.cfg'
+RFID_CFG = 'inventure_rfid.cfg'
 TEMPERATURE_CONFIGS = {
     'inventure_host_temperature.cfg': 'temperature_sensor Host',
     'inventure_mcu_temperature.cfg': 'inventure_mcu_temperature',
@@ -155,7 +156,7 @@ def validate_offline(python, target, config, directory):
 
 
 def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=False,
-            temperatures=False, nozzle_pid=None, power_led_probe=None):
+            temperatures=False, nozzle_pid=None, power_led_probe=None, rfid=False):
     live = base.discover()
     host, config = live['host'], live['config']
     base_host = Path.home()/'klipper-inventure-r38.6'
@@ -196,6 +197,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
             directory, fluidd_zip, tag=base.fluidd_web.R30_TOOL_TAG, asset=base.fluidd_web.R30_TOOL_ASSET)
     updates = {}
     mcu_temperature = False
+    installed_rfid = False
     if restore:
         if not trial_active:
             raise ValueError('The trial is not active')
@@ -211,14 +213,14 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_print_pause.py', 'inventure_spool_load.py',
                        'inventure_lighting.py', 'inventure_platform.py', 'inventure_mcu_temperature.py',
                        'inventure_manual_extrusion.py', 'inventure_pad_mesh.py', 'inventure_nozzle_offsets.py',
-                       'inventure_power.py', 'inventure_panel_buttons.py'):
+                       'inventure_power.py', 'inventure_panel_buttons.py', 'inventure_cartridge_rfid.py'):
             shutil.copyfile(HERE/module, target/'klippy/extras'/module)
         for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
                       'panel-controls.patch', 'print-pause.patch', 'runout-sd.patch',
                       'platform-down.patch', 'platform-keys.patch', 'platform-continuous.patch',
                       'material-menu.patch', 'manual-extrusion.patch', 'chamber-cooling.patch',
                       'oled-temperature.patch', 'pad-mesh.patch', 'nozzle-offsets.patch', 'front-power.patch',
-                      'panel-config.patch', 'calibration-recovery.patch'):
+                      'panel-config.patch', 'calibration-recovery.patch', 'cartridge-rfid.patch'):
             subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                            cwd=target, check=True)
         main = config.with_name('inventure_model_trial.cfg')
@@ -232,6 +234,12 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
                if trial_active else config_files(config))
         if not parsed.has_section('respond'):
             cfg[main.name] = before_save_block(cfg[main.name], '[respond]')
+        installed_rfid = rfid or parsed.has_section('inventure_rfid')
+        if rfid and not parsed.has_section('inventure_rfid'):
+            existing_rfid = base.regular_bytes(main.with_name(RFID_CFG))
+            cfg[RFID_CFG] = ((HERE/RFID_CFG).read_text() if existing_rfid is None
+                            else existing_rfid.decode('utf-8'))
+            cfg[main.name] = before_save_block(cfg[main.name], '[include %s]' % RFID_CFG)
         temperature_config_files(main, parsed, originals, cfg, temperatures)
         display = stock_display_update(config, originals)
         if display is not None:
@@ -333,6 +341,8 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
                 raise ValueError('Ready host did not register the Inventure pad mesh controls')
             if 'INVENTURE_NOZZLE_OFFSETS' not in commands:
                 raise ValueError('Ready host did not register the Inventure MCU nozzle calibration controls')
+            if installed_rfid and 'INVENTURE_RFID_CLIENT_STATUS' not in commands:
+                raise ValueError('Ready host did not register the cassette RFID reader')
         if web_source is not None:
             transaction.web_previous = base.fluidd_web.activate(web_source, web_root, base.fluidd_web.R30_TOOL_TAG)
             if not base.fluidd_web.same_build(web_source, web_root):
@@ -368,6 +378,7 @@ if __name__ == '__main__':
     parser.add_argument('--fluidd-root', type=Path, help='Existing nginx Fluidd root when there are multiple sites')
     parser.add_argument('--nozzle-pid', type=float, nargs=6, metavar='GAIN',
                         help='Restore measured gains in order: T0 Kp Ki Kd, then T1 Kp Ki Kd')
+    parser.add_argument('--rfid', action='store_true', help='Enable the two V9 cassette RFID readers')
     args = parser.parse_args()
     if args.restore or args.cleanup:
         command = '--cleanup' if args.cleanup else '--restore'
@@ -375,6 +386,8 @@ if __name__ == '__main__':
             parser.error('Fluidd installation options cannot be combined with '+command)
         if args.nozzle_pid is not None:
             parser.error('--nozzle-pid cannot be combined with '+command)
+        if args.rfid:
+            parser.error('--rfid cannot be combined with '+command)
     with ExitStack() as stack:
         lock = stack.enter_context((Path.home()/'.inventure-model-install.lock').open('a'))
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -384,4 +397,5 @@ if __name__ == '__main__':
             stack.enter_context(base.bootstrap.procedure_profile('operator-home-r24'))
             stack.enter_context(base.bootstrap.xy_step_timers('r30'))
             install(args.apply, args.restore, args.fluidd_zip, args.fluidd_root, fluidd_github=args.fluidd_github,
-                    temperatures=args.temperatures, nozzle_pid=args.nozzle_pid, power_led_probe=args.power_led_probe)
+                    temperatures=args.temperatures, nozzle_pid=args.nozzle_pid, power_led_probe=args.power_led_probe,
+                    rfid=args.rfid)

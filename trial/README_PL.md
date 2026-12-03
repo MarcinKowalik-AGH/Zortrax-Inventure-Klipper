@@ -144,6 +144,21 @@ W oryginalnym firmware 1.6.1 r0323 drzewa materiału w gotowości i w pauzie zac
 
 W logu z drukarki wyładunek kasety T1 miał wynik `success=true`, `terminal=UNLOAD`, pusty czujnik i `fault=0`. Pole `factory_transport_completed` opisuje ładowanie kasety i przy poprawnym wyładunku ma wartość `false`. R30 wyświetla wynik danej sesji na podstawie fazy i potwierdzenia odpowiedniego dla operacji.
 
+## RFID w kasetach Model i Support
+
+Na hoście z R30 RC 1.0, przy bezczynnej drukarce i wyłączonych grzałkach, uruchom `python3 trial/install.py --apply --rfid` z wersji hosta zawierającej integrację RFID. Opcja dodaje `inventure_rfid.cfg` przed `SAVE_CONFIG`. Korzysta z dwóch kanałów UART w aplikacji MCU R30 DIR z RC 1.0. Wystarczają przyciski **Cassette** z istniejącego Fluidd i menu **Material** na panelu.
+
+| Kaseta | Dysza i pozycja w menu |
+| --- | --- |
+| 0 | T0 · **Model** |
+| 1 | T1 · **Support** |
+
+Przy **Load** lub **Unload** kasety ekran potwierdzenia pokazuje materiał, kolor, długość z tagu i ewentualne ostrzeżenie o używanej kasecie. Host odczytuje tag ponownie przed rozpoczęciem procedury. Brak znacznika, błąd odczytu, materiał przypisany do drugiej dyszy albo podmiana kasety po potwierdzeniu zatrzymują operację przed ruchem i grzaniem. Materiał ustala fabryczny profil temperatury i długości wyładunku r0323, z uwzględnieniem zapisanych ustawień filamentu oraz obowiązujących limitów temperatury. Ścieżka **Manual spool** korzysta z osobnych ustawień.
+
+`INVENTURE_CARTRIDGE_INFO` w konsoli Fluidd raportuje oba czytniki. Na postoju można uruchomić odczyt przez `INVENTURE_RFID_SCAN CHANNEL=0` lub `CHANNEL=1`, a następnie pobrać wynik przez `INVENTURE_RFID_WAIT CHANNEL=0` lub `CHANNEL=1`. Długość jest wartością odczytaną ze znacznika. Rozliczanie zużycia i zapis do znacznika wymagają osobnej integracji.
+
+Walidacja offline obejmuje katalog 24 materiałów, ramki obu kanałów UART, przyciski Fluidd, wybór na OLED, potwierdzenie oraz odmowę rozpoczęcia przy nieprawidłowym tagu. Odczyt i transport na obu fizycznych kasetach wymagają sprawdzenia na drukarce. [Kontrakt RFID r0323](https://docs.google.com/document/d/1NxKjQNQI4MHO8H4edeEllUeTHRuLGlI8/edit)
+
 ## Filament w karcie Tool
 
 Fluidd domyślnie tworzy przyciski `T0` i `T1` z poleceń zmiany dyszy. W wersji R30 karta **Tool** pokazuje dla każdej dyszy dwa wiersze, **Cassette** i **Manual spool**, z przyciskami **Load** i **Unload**. Z pliku Orca Klipper wykonuje `PRINT_START` i kolejne polecenia zmiany dyszy `T0` oraz `T1`.
