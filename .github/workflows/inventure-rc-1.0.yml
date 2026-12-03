@@ -1,0 +1,37 @@
+name: Publish Inventure RC 1.0
+
+on:
+  push:
+    branches: [release/rc-1.0]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: inventure-rc-1.0-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'MarcinKowalik-AGH/Zortrax-Inventure-Klipper' && github.ref == 'refs/heads/release/rc-1.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          persist-credentials: false
+      - name: Assemble and verify RC assets
+        run: |
+          python3 releases/rc-1.0/package.py "$RUNNER_TEMP/rc-assets"
+          (cd "$RUNNER_TEMP/rc-assets" && sha256sum --check SHA256SUMS)
+      - name: Publish RC 1.0 as a prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create v1.0.0-rc.1 "$RUNNER_TEMP/rc-assets/"* \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title 'Zortrax Inventure R30 — RC 1.0' \
+            --notes-file releases/rc-1.0/README.md

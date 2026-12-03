@@ -55,8 +55,9 @@ MCU_DISPLAY_RELEASE = 'RC8-CONTROL-R7-HOMING-R23-OLED'
 MCU_XY_STEP_RELEASE = 'RC8-CONTROL-R7-HOME-R28-XY-TIMERS'
 MCU_OEM_XY_STEP_RELEASE = 'RC8-CONTROL-R7-HOME-R29-XY-OEM'
 MCU_XY_STEP_R30_RELEASE = 'RC8-CONTROL-R7-HOME-R30-XY-STEP-224'
+MCU_XY_STEP_R30_DIR_RELEASE = MCU_XY_STEP_R30_RELEASE + '-DIR'
 XY_STEP_HOST_PROFILES = {MCU_XY_STEP_RELEASE: True, MCU_OEM_XY_STEP_RELEASE: 'r29',
-                         MCU_XY_STEP_R30_RELEASE: 'r30'}
+                         MCU_XY_STEP_R30_RELEASE: 'r30', MCU_XY_STEP_R30_DIR_RELEASE: 'r30'}
 HOME_RELEASES = ('RC8-CONTROL-R7-HOME-R24-OLED', 'RC8-CONTROL-R7-HOME-R25-INFO-OLED',
                  'RC8-CONTROL-R7-HOME-R26-TRANSPORT-OLED', 'RC8-CONTROL-R7-HOME-R27-UART-OLED',
                  *XY_STEP_HOST_PROFILES)
@@ -105,7 +106,7 @@ def require_mcu(mcu):
                 ('INVENTURE_XY_STEP_HIGH_TICKS', '294'))
         ):
             raise ValueError('R29 MCU lacks its matched 2.45 us CoreXY STEP timer capability')
-        if release == MCU_XY_STEP_R30_RELEASE and any(
+        if XY_STEP_HOST_PROFILES.get(release) == 'r30' and any(
             str(constants.get(key)) != value for key, value in (
                 ('INVENTURE_XY_STEP_TIMER_ABI', '3'), ('INVENTURE_XY_STEP_MIN_TICKS', '448'),
                 ('INVENTURE_XY_STEP_HIGH_TICKS', '294'), ('INVENTURE_XY_STEP_LOW_FLOOR_TICKS', '90'),

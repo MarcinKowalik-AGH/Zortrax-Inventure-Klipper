@@ -166,7 +166,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
     mcu = base.require_mcu(detected)
     if str(detected['mcu_constants'].get('INVENTURE_NATIVE_Z_UART_WINDOW_ABI')) != '1':
         raise ValueError('R30-Z-UART-R2 is required')
-    if mcu['mcu_release'] != base.MCU_XY_STEP_R30_RELEASE:
+    if base.XY_STEP_HOST_PROFILES.get(mcu['mcu_release']) != 'r30':
         raise ValueError('Matched R30 MCU required')
     if not restore:
         require_nozzle_offset_mcu(detected)

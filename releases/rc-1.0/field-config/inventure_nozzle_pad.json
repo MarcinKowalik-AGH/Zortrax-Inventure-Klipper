@@ -1,0 +1,415 @@
+{
+  "candidate": {
+    "t0_reseat_mm": {
+      "X": -0.009375,
+      "Y": -0.004688,
+      "Z": 0.029925
+    },
+    "t1_carriage_shift_mm": {
+      "X": -10.954688,
+      "Y": 0.330469
+    },
+    "t1_lower_by_mm": 1.636534,
+    "t1_offset_mm": {
+      "X": 10.954688,
+      "Y": -0.330469
+    }
+  },
+  "elapsed_s": 2255.45,
+  "hot_targets_c": {
+    "T0": 230.0,
+    "T1": 230.0
+  },
+  "measurement_settings": {
+    "center_tool": null,
+    "edge_tolerance_mm": 0.1,
+    "host_revision": "RC8-CONTROL-R7-HOMING-R38.6",
+    "mcu_release": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224",
+    "mode": "FULL",
+    "pad_diameter_mm": 7.0,
+    "pad_xy_mm": {
+      "T0": [
+        81.7,
+        68.2
+      ],
+      "T1": [
+        70.8,
+        68.7
+      ]
+    },
+    "prep": "RETRACT",
+    "procedure_timeout_s": 3600.0,
+    "retract_mm": [
+      5.0,
+      5.0
+    ],
+    "retract_speed": 1.6,
+    "scan": "SWEEP",
+    "scan_radius_mm": 5.0,
+    "xy_repeat_mm": 0.08,
+    "xy_sweep_speed": 0.25,
+    "z_clearance_mm": 1.0,
+    "z_max_mm": [
+      139.5,
+      137.95
+    ],
+    "z_repeat_mm": 0.05,
+    "z_tap_speed": 0.25
+  },
+  "measurement_target_c": 100.0,
+  "measurements": {
+    "T0": {
+      "center_xy_mm": [
+        81.709375,
+        68.4578125
+      ],
+      "edge_sources": [
+        {
+          "X": "TAP",
+          "Y": "TAP"
+        },
+        {
+          "X": "TAP",
+          "Y": "TAP"
+        }
+      ],
+      "edges_mm": [
+        [
+          77.91953125,
+          85.49765625
+        ],
+        [
+          64.63984375,
+          72.275
+        ]
+      ],
+      "electrical_diameter_mm": [
+        7.578125,
+        7.63515625
+      ],
+      "scan_method": "SWEEP+TAP",
+      "xy_center_repeat_mm": 0.0296875,
+      "z_release_mm_from_pe12": 139.33229426433914,
+      "z_release_spread_mm": 0.003740648379052369
+    },
+    "T0_RETURN": {
+      "center_xy_mm": [
+        81.7,
+        68.453125
+      ],
+      "edge_sources": [
+        {
+          "X": "TAP",
+          "Y": "TAP"
+        },
+        {
+          "X": "TAP",
+          "Y": "TAP"
+        }
+      ],
+      "edges_mm": [
+        [
+          77.9109375,
+          85.4890625
+        ],
+        [
+          64.63515625,
+          72.271875
+        ]
+      ],
+      "electrical_diameter_mm": [
+        7.578125,
+        7.63671875
+      ],
+      "scan_method": "SWEEP+TAP",
+      "xy_center_repeat_mm": 0.0,
+      "z_release_mm_from_pe12": 139.36221945137157,
+      "z_release_spread_mm": 0.003740648379052369
+    },
+    "T1": {
+      "center_xy_mm": [
+        70.75,
+        68.7859375
+      ],
+      "edge_sources": [
+        {
+          "X": "TAP",
+          "Y": "TAP"
+        },
+        {
+          "X": "TAP",
+          "Y": "TAP"
+        }
+      ],
+      "edges_mm": [
+        [
+          67.0,
+          74.49921875
+        ],
+        [
+          65.08515625,
+          72.4859375
+        ]
+      ],
+      "electrical_diameter_mm": [
+        7.49921875,
+        7.40078125
+      ],
+      "scan_method": "SWEEP+TAP",
+      "xy_center_repeat_mm": 0.0171875,
+      "z_release_mm_from_pe12": 137.71072319201994,
+      "z_release_spread_mm": 0.0024937655860349127
+    }
+  },
+  "prep": "RETRACT",
+  "retract_e_steps": {
+    "T0": 4800,
+    "T1": 4800
+  },
+  "run_id": "1c79d86f255d4e05b5633983480c333f",
+  "sample_temperatures_c": [
+    {
+      "T0": 102.34432234432235,
+      "T1": 102.02197802197801,
+      "tool": "T0"
+    },
+    {
+      "T0": 102.98901098901099,
+      "T1": 100.24908424908425,
+      "tool": "T1"
+    },
+    {
+      "T0": 102.82783882783883,
+      "T1": 102.50549450549451,
+      "tool": "T0"
+    }
+  ],
+  "scan": "SWEEP",
+  "schema": 1,
+  "xy_measurements": {
+    "T0": {
+      "center_xy_mm": [
+        81.709375,
+        68.4578125
+      ],
+      "edge_sources": [
+        {
+          "X": "TAP",
+          "Y": "TAP"
+        },
+        {
+          "X": "TAP",
+          "Y": "TAP"
+        }
+      ],
+      "edges_mm": [
+        [
+          77.91953125,
+          85.49765625
+        ],
+        [
+          64.63984375,
+          72.275
+        ]
+      ],
+      "electrical_diameter_mm": [
+        7.578125,
+        7.63515625
+      ],
+      "scan_method": "SWEEP+TAP",
+      "xy_center_repeat_mm": 0.0296875
+    },
+    "T0_RETURN": {
+      "center_xy_mm": [
+        81.7,
+        68.453125
+      ],
+      "edge_sources": [
+        {
+          "X": "TAP",
+          "Y": "TAP"
+        },
+        {
+          "X": "TAP",
+          "Y": "TAP"
+        }
+      ],
+      "edges_mm": [
+        [
+          77.9109375,
+          85.4890625
+        ],
+        [
+          64.63515625,
+          72.271875
+        ]
+      ],
+      "electrical_diameter_mm": [
+        7.578125,
+        7.63671875
+      ],
+      "scan_method": "SWEEP+TAP",
+      "xy_center_repeat_mm": 0.0
+    },
+    "T1": {
+      "center_xy_mm": [
+        70.75,
+        68.7859375
+      ],
+      "edge_sources": [
+        {
+          "X": "TAP",
+          "Y": "TAP"
+        },
+        {
+          "X": "TAP",
+          "Y": "TAP"
+        }
+      ],
+      "edges_mm": [
+        [
+          67.0,
+          74.49921875
+        ],
+        [
+          65.08515625,
+          72.4859375
+        ]
+      ],
+      "electrical_diameter_mm": [
+        7.49921875,
+        7.40078125
+      ],
+      "scan_method": "SWEEP+TAP",
+      "xy_center_repeat_mm": 0.0171875
+    }
+  },
+  "z_release_diagnostics": [
+    {
+      "accepted": true,
+      "attempt": 1,
+      "closed": true,
+      "edge_steps": 111747,
+      "measurement": "T0",
+      "missed": false,
+      "recovery_steps": 4,
+      "release_hit": 8,
+      "release_raw": 0,
+      "release_sent_steps": 2,
+      "release_steps": 111743,
+      "sample": 1,
+      "settle_raw": null,
+      "tool": "T0",
+      "touch_hit": 8,
+      "touch_qualification": "mcu_latched_edge",
+      "touch_raw": 0,
+      "touch_sent_steps": 672,
+      "touch_steps": 111749
+    },
+    {
+      "accepted": true,
+      "attempt": 1,
+      "closed": true,
+      "edge_steps": 111746,
+      "measurement": "T0",
+      "missed": false,
+      "recovery_steps": 0,
+      "release_hit": 8,
+      "release_raw": 1,
+      "release_sent_steps": 3,
+      "release_steps": 111746,
+      "sample": 2,
+      "settle_raw": 1,
+      "tool": "T0",
+      "touch_hit": 8,
+      "touch_qualification": "mcu_latched_edge",
+      "touch_raw": 0,
+      "touch_sent_steps": 672,
+      "touch_steps": 111749
+    },
+    {
+      "accepted": true,
+      "attempt": 1,
+      "closed": true,
+      "edge_steps": 110445,
+      "measurement": "T1",
+      "missed": false,
+      "recovery_steps": 0,
+      "release_hit": 8,
+      "release_raw": 1,
+      "release_sent_steps": 0,
+      "release_steps": 110445,
+      "sample": 1,
+      "settle_raw": 1,
+      "tool": "T1",
+      "touch_hit": 8,
+      "touch_qualification": "mcu_latched_edge",
+      "touch_raw": 1,
+      "touch_sent_steps": 612,
+      "touch_steps": 110445
+    },
+    {
+      "accepted": true,
+      "attempt": 1,
+      "closed": true,
+      "edge_steps": 110447,
+      "measurement": "T1",
+      "missed": false,
+      "recovery_steps": 4,
+      "release_hit": 8,
+      "release_raw": 0,
+      "release_sent_steps": 0,
+      "release_steps": 110443,
+      "sample": 2,
+      "settle_raw": null,
+      "tool": "T1",
+      "touch_hit": 8,
+      "touch_qualification": "mcu_latched_edge",
+      "touch_raw": 0,
+      "touch_sent_steps": 614,
+      "touch_steps": 110447
+    },
+    {
+      "accepted": true,
+      "attempt": 1,
+      "closed": true,
+      "edge_steps": 111770,
+      "measurement": "T0_RETURN",
+      "missed": false,
+      "recovery_steps": 0,
+      "release_hit": 8,
+      "release_raw": 1,
+      "release_sent_steps": 0,
+      "release_steps": 111770,
+      "sample": 1,
+      "settle_raw": 1,
+      "tool": "T0",
+      "touch_hit": 8,
+      "touch_qualification": "mcu_latched_edge",
+      "touch_raw": 1,
+      "touch_sent_steps": 693,
+      "touch_steps": 111770
+    },
+    {
+      "accepted": true,
+      "attempt": 1,
+      "closed": true,
+      "edge_steps": 111771,
+      "measurement": "T0_RETURN",
+      "missed": false,
+      "recovery_steps": 4,
+      "release_hit": 8,
+      "release_raw": 0,
+      "release_sent_steps": 0,
+      "release_steps": 111767,
+      "sample": 2,
+      "settle_raw": null,
+      "tool": "T0",
+      "touch_hit": 8,
+      "touch_qualification": "mcu_latched_edge",
+      "touch_raw": 0,
+      "touch_sent_steps": 694,
+      "touch_steps": 111771
+    }
+  ]
+}

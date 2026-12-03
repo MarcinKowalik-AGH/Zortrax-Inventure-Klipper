@@ -1,0 +1,23 @@
+{
+  "profiles": {
+    "inventure_pads": {
+      "center_xy": [
+        81.709375,
+        68.4578125
+      ],
+      "heights_steps": [
+        -56,
+        -14,
+        0,
+        -66,
+        -17
+      ],
+      "references": {
+        "level": "f4b7efceac9c821018848e71f7c54f38368fddc8d65ae17450d3ed0948b4f256",
+        "pad": "976f1b9f23fbe3ebaf5a7ec88184d755d1c3deded264a9d7c93130841bf90daa"
+      }
+    }
+  },
+  "schema": 1,
+  "selected": "inventure_pads"
+}

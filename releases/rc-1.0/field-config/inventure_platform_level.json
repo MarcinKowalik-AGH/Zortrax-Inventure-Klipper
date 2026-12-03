@@ -1,0 +1,29 @@
+{
+  "applied_to_print": false,
+  "center_depth_um": 138359,
+  "center_error_steps": 40,
+  "center_release_steps": 111793,
+  "deformed": false,
+  "depth_um": 138310,
+  "global_door_enabled": false,
+  "heights_steps": {
+    "0": 5,
+    "1": 70,
+    "2": 72,
+    "3": -5,
+    "4": 56
+  },
+  "initial_tool": "UNKNOWN",
+  "instruction_count": 1,
+  "measurement_count": 7,
+  "method": "r0323_platform_level",
+  "reference_datum_steps": 829,
+  "reference_steps": 56,
+  "run_id": "f874dd16af4e40b4be04065fa0b16640",
+  "schema": 1,
+  "source": "T0_PC14",
+  "t0_center_xy_mm": [
+    81.7,
+    68.34375
+  ]
+}
