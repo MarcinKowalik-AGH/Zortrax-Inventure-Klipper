@@ -10,8 +10,12 @@
       :aria-label="tool"
       class="inventure-filament-tool pa-2"
     >
-      <div class="text-subtitle-2 mb-1">
+      <div class="inventure-filament-heading text-subtitle-2 mb-1">
         {{ tool }}
+        <span
+          v-if="inletStatus(tool)"
+          class="inventure-inlet-status"
+        >{{ inletStatus(tool) }}</span>
       </div>
       <div
         v-for="source in sources"
@@ -21,10 +25,11 @@
         <div>
           <div>{{ source.label }}</div>
           <div
-            v-if="source.value === 'CASSETTE' && cassetteStatus[tool]"
+            v-if="source.value === 'CASSETTE' && cassetteStatus(tool)"
             class="inventure-cassette-status"
           >
-            {{ cassetteStatus[tool] }}
+            <div class="inventure-cassette-name">{{ cassetteStatus(tool) }}</div>
+            <div>{{ tagDetails(cassetteTag(tool)) }}</div>
           </div>
         </div>
         <app-btn
@@ -40,6 +45,18 @@
           {{ action.label }}
         </app-btn>
       </div>
+      <div
+        v-if="channels[tool]?.filament_at_inlet"
+        class="inventure-loaded-material mt-2"
+      >
+        <template v-if="channels[tool]?.loaded_material">
+          <div>Loaded material: {{ channels[tool]?.loaded_material?.material }}</div>
+          <div v-if="cassetteTag(tool)?.identity_sha256 !== channels[tool]?.loaded_material?.identity_sha256">
+            {{ tagDetails(channels[tool]?.loaded_material, true) }}
+          </div>
+        </template>
+        <div v-else>Material at inlet: Unknown</div>
+      </div>
     </div>
   </section>
 </template>
@@ -47,6 +64,10 @@
 <script lang="ts">
 import { Component, Mixins } from 'vue-property-decorator'
 import StateMixin from '@/mixins/state'
+
+type Tool = 'T0' | 'T1'
+type CassetteChannel = NonNullable<Klipper.PrinterState['inventure_rfid']>['channels'][number]
+type TagDetails = NonNullable<CassetteChannel['tag']>
 
 @Component({})
 export default class InventureFilamentControls extends Mixins(StateMixin) {
@@ -61,21 +82,50 @@ export default class InventureFilamentControls extends Mixins(StateMixin) {
     { value: 'UNLOAD', label: 'Unload' }
   ] as const
 
-  get cassetteStatus (): Partial<Record<'T0' | 'T1', string>> {
+  get channels (): Partial<Record<Tool, CassetteChannel>> {
     const rfid = this.$typedState.printer.printer.inventure_rfid
-    const labels: Partial<Record<'T0' | 'T1', string>> = {}
-    if (!this.klippyReady || !rfid?.enabled) return labels
-
-    for (const channel of rfid.channels) {
-      if (channel.tool !== 'T0' && channel.tool !== 'T1') continue
-      const material = channel.ready && channel.tag?.material
-      if (material) labels[channel.tool] = material
-      else if (channel.error?.code === 'NO_TAG') labels[channel.tool] = 'No tag detected'
-      else if (channel.error) labels[channel.tool] = 'RFID unavailable'
-      else if (channel.busy) labels[channel.tool] = 'Reading RFID…'
-      else labels[channel.tool] = 'Waiting for RFID'
+    const channels: Partial<Record<Tool, CassetteChannel>> = {}
+    if (this.klippyReady && rfid?.enabled) {
+      for (const channel of rfid.channels ?? []) {
+        if (channel.tool === 'T0' || channel.tool === 'T1') channels[channel.tool] = channel
+      }
     }
-    return labels
+    return channels
+  }
+
+  cassetteTag (tool: Tool): TagDetails | null {
+    const channel = this.channels[tool]
+    return channel?.ready ? channel.tag : null
+  }
+
+  cassetteStatus (tool: Tool): string {
+    const channel = this.channels[tool]
+    if (!channel) return ''
+    const material = this.cassetteTag(tool)?.material
+    if (material) return material
+    if (channel.error?.code === 'NO_TAG') return 'No tag detected'
+    if (channel.error) return 'RFID unavailable'
+    return channel.busy ? 'Reading RFID…' : 'Waiting for RFID'
+  }
+
+  inletStatus (tool: Tool): string {
+    const channel = this.channels[tool]
+    if (!channel) return ''
+    if (channel.filament_at_inlet === false) return 'Inlet empty'
+    if (channel.filament_at_inlet !== true) return 'Inlet status unavailable'
+    return channel.loaded_material ? 'Loaded' : 'Filament at inlet'
+  }
+
+  tagDetails (tag: TagDetails | null | undefined, previous = false): string {
+    if (!tag) return ''
+    const text = []
+    if (tag.color) text.push(tag.color)
+    if (tag.uid) text.push(`RFID ${tag.uid.toUpperCase()}`)
+    if (typeof tag.remaining_mm === 'number') {
+      const length = (tag.remaining_mm / 1000).toFixed(1)
+      text.push(`${length} m ${previous ? 'last read' : 'on tag'}`)
+    }
+    return text.join(' · ')
   }
 
   get controlsDisabled (): boolean {
@@ -117,7 +167,15 @@ export default class InventureFilamentControls extends Mixins(StateMixin) {
   margin-top: 4px;
 }
 
-.inventure-cassette-status {
+.inventure-filament-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.inventure-cassette-status,
+.inventure-loaded-material,
+.inventure-inlet-status {
   font-size: 0.75rem;
   line-height: 1.2;
   overflow-wrap: anywhere;

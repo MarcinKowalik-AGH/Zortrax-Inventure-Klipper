@@ -133,7 +133,7 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
             if action == 'LOAD':
                 raw[raw_key] = 1
             target = 210
-            if rfid_material and source == 'CASSETTE':
+            if rfid_material and source == 'CASSETTE' and action == 'LOAD':
                 target = (245, 240)[service_tool]
                 assert ('RFID length: 12.0 m', None) in menu.view.options
             choose('Start at %g C' % target, oled=oled)
@@ -141,7 +141,10 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
             work()
             assert ctx.material and ctx.material.prompt == 'confirm', pause.status()
             if rfid_material and source == 'CASSETTE':
-                assert ctx.params['material'] == ('Z-PETG', 'Z-SUPPORT-PLUS')[service_tool]
+                if action == 'LOAD':
+                    assert ctx.params['material'] == ('Z-PETG', 'Z-SUPPORT-PLUS')[service_tool]
+                else:
+                    assert ctx.material.rfid_tag is None
                 assert ctx.params['target'] == target
             assert tools.bound_tool == service_tool
             assert ctx.expected[:2] == (ctx.params['center_x'], ctx.params['center_y'])
@@ -150,6 +153,10 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
                 work()
                 if action == 'UNLOAD':
                     raw[raw_key] = 0
+            elif rfid_material and action == 'UNLOAD':
+                choose('Retract filament', oled=oled)
+                work()
+                assert ctx.material.distance == 20.
             choose('Filament removed' if action == 'UNLOAD' else 'Filament is flowing', oled=oled)
             work()
             assert ctx.material is None and not pause.monitor.owned_tool, pause.status()

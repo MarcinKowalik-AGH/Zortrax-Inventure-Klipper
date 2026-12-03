@@ -38,6 +38,8 @@ R30_HOT_CALIBRATION_ASSET = 'INVENTURE_FLUIDD_WEB_R30_HOT_CALIBRATION.zip'
 R30_HOT_CALIBRATION_COMMIT = 'e393212d10320249d6c9e9212848bb8ebd1e2f57'
 R30_RFID_ASSET = 'INVENTURE_FLUIDD_WEB_R30_RFID.zip'
 R30_RFID_COMMIT = '4405d506e673a7f03e70f697697be1b9ef24c923'
+R30_FILAMENT_STATE_ASSET = 'INVENTURE_FLUIDD_WEB_R30_FILAMENT_STATE.zip'
+R30_FILAMENT_STATE_COMMIT = 'c57e48cd060784b8c17c487a5239e35c6821cd8e'
 RELEASE = ('https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/releases/download/'
            + _release['nozzle_pad_calibration']['release_tag'] + '/')
 MARKER = '.inventure-fluidd-build'
@@ -128,7 +130,8 @@ def r30_tool_from_origin(repository, directory):
     unpack(R30_TUNE_LAYOUT_COMMIT, R30_TUNE_LAYOUT_ASSET, 'tune-layout/')
     unpack(R30_FIVE_POINT_COMMIT, R30_FIVE_POINT_ASSET, 'five-point/')
     unpack(R30_HOT_CALIBRATION_COMMIT, R30_HOT_CALIBRATION_ASSET, 'hot-calibration/')
-    return unpack(R30_RFID_COMMIT, R30_RFID_ASSET, 'rfid/')
+    unpack(R30_RFID_COMMIT, R30_RFID_ASSET, 'rfid/')
+    return unpack(R30_FILAMENT_STATE_COMMIT, R30_FILAMENT_STATE_ASSET, 'filament-state/')
 
 
 def same_build(source, root):

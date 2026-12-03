@@ -53,28 +53,42 @@ def check_tool_card(page, dashboard):
     expect(controls.get_by_role('button')).to_have_count(8)
     expect(tool.get_by_role('button', name='T0', exact=True)).to_have_count(0)
     expect(tool.get_by_role('button', name='T1', exact=True)).to_have_count(0)
-    material = controls.locator('.inventure-cassette-status')
+    material = controls.locator('.inventure-cassette-name')
     expect(material).to_have_count(0)
     page.evaluate('''() => {
       window.setCassetteTags = (channels, enabled = true) => notify('inventure_rfid', { enabled, channels })
-      window.cassetteT0 = {tool:'T0',ready:true,tag:{material:'Z-PETG'},error:null,busy:null}
-      window.cassetteT1 = {tool:'T1',ready:true,tag:{material:'BASF Ultrafuse BVOH'},error:null,busy:null}
+      window.cassetteT0 = {tool:'T0',ready:true,error:null,busy:null,filament_at_inlet:false,loaded_material:null,
+        tag:{material:'Z-PETG',color:'Black',uid:'aabbccdd',remaining_mm:15320}}
+      window.cassetteT1 = {tool:'T1',ready:true,error:null,busy:null,filament_at_inlet:true,
+        tag:{material:'BASF Ultrafuse BVOH',color:'Natural',uid:'11223344',identity_sha256:'old',remaining_mm:9600}}
+      cassetteT1.loaded_material = cassetteT1.tag
       setCassetteTags([cassetteT1, cassetteT0])
     }''')
     t0 = controls.get_by_role('group', name='T0', exact=True)
     t1 = controls.get_by_role('group', name='T1', exact=True)
-    expect(t0.locator('.inventure-cassette-status')).to_have_text('Z-PETG')
-    expect(t1.locator('.inventure-cassette-status')).to_have_text('BASF Ultrafuse BVOH')
+    expect(t0.locator('.inventure-cassette-name')).to_have_text('Z-PETG')
+    expect(t0.locator('.inventure-cassette-status')).to_contain_text('Black · RFID AABBCCDD · 15.3 m on tag')
+    expect(t0.locator('.inventure-inlet-status')).to_have_text('Inlet empty')
+    expect(t1.locator('.inventure-cassette-name')).to_have_text('BASF Ultrafuse BVOH')
+    expect(t1.locator('.inventure-inlet-status')).to_have_text('Loaded')
+    expect(t1.locator('.inventure-loaded-material')).to_have_text('Loaded material: BASF Ultrafuse BVOH')
     page.evaluate("""setCassetteTags([
       {...cassetteT0, ready:false, error:{code:'NO_TAG'}},
       {...cassetteT1, ready:false, error:{code:'MODULE_SELFTEST'}}
     ])""")
     expect(material).to_have_text(['No tag detected', 'RFID unavailable'])
+    expect(t0.get_by_text('RFID AABBCCDD', exact=False)).to_have_count(0)
+    expect(t1.locator('.inventure-loaded-material')).to_contain_text('Natural · RFID 11223344 · 9.6 m last read')
     page.evaluate("""setCassetteTags([
       {...cassetteT0, ready:false, busy:'scan', tag:null},
-      {...cassetteT1, tag:{material:'Z-SUPPORT-PLUS'}}
+      {...cassetteT1, tag:{material:'Z-SUPPORT-PLUS',uid:'11223344',identity_sha256:'new'}}
     ])""")
     expect(material).to_have_text(['Reading RFID…', 'Z-SUPPORT-PLUS'])
+    expect(t1.locator('.inventure-loaded-material')).to_contain_text('Loaded material: BASF Ultrafuse BVOH')
+    expect(t1.locator('.inventure-loaded-material')).to_contain_text('9.6 m last read')
+    page.evaluate('setCassetteTags([cassetteT0, {...cassetteT1, loaded_material:null}])')
+    expect(t1.locator('.inventure-inlet-status')).to_have_text('Filament at inlet')
+    expect(t1.locator('.inventure-loaded-material')).to_have_text('Material at inlet: Unknown')
     commands = []
     for nozzle in ('T0', 'T1'):
         for label, source in (('Cassette', 'CASSETTE'), ('Manual spool', 'EXTERNAL')):

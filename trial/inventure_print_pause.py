@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from greenlet import getcurrent
 
-from .inventure_cartridge_rfid import ACCEPT_USED, HEAT_OPERATIONS, cassette_reader, review_rows
+from .inventure_cartridge_rfid import ACCEPT_USED, HEAT_OPERATIONS, cassette_reader, review_rows, tag_label
 from .inventure_factory_core import FactoryProgram, FactoryError
 from .inventure_filament_core import SPOOL_SPEED
 from .inventure_jam_motion import JamMotion
@@ -28,6 +28,7 @@ class MaterialOperation:
     deadline: float = 0.
     previous_source: str | None = None
     cassette_params: dict | None = None
+    rfid_tag: object | None = None
 
 
 @dataclass
@@ -555,9 +556,11 @@ class PrintPause(JamMotion):
             options, tag = reader.material_options(
                 dict(TOOL=name, SPEED_PROFILE='OEM', TARGET=temperature, RFID_IDENTITY=rfid_identity),
                 operation, preview=True)
-            params = self.board.material_service.parameters(options, operation)
-            temp = None if params['target_requires_override'] else params['target']
-            spec['rfid_identity'] = tag.identity()
+            if operation == 'AUTO' or tag is not None:
+                params = self.board.material_service.parameters(options, operation)
+                temp = None if params['target_requires_override'] else params['target']
+            if operation == 'AUTO':
+                spec['rfid_identity'] = tag.identity()
         title = '%s %s %s' % (name, 'Cassette' if source == 'CASSETTE' else 'Spool', action.lower())
         role = 'support' if tool else 'model'
         page = role+'_material'
@@ -568,7 +571,8 @@ class PrintPause(JamMotion):
             rows.append(self._option('Start at %g C' % temp, ctx, 'START', temp=temp, **spec))
         rows.append(self._option('Set temperature', ctx, 'TEMP', temperature=temperature, **spec))
         if tag is not None:
-            rows.extend((label, None) for label in review_rows(tag))
+            reviews = review_rows(tag) if action == 'LOAD' else ['Loaded material: '+tag_label(tag)]
+            rows.extend((label, None) for label in reviews)
         return self._view(menu, ctx, title, rows)
 
     def _material_view(self, ctx, message=None):
@@ -585,7 +589,7 @@ class PrintPause(JamMotion):
             if m.source == 'CASSETTE' or m.distance:
                 rows.append(self._option('Filament is flowing', ctx, 'FINISH'))
         else:
-            if m.source == 'EXTERNAL' and m.distance < UNLOAD_MM:
+            if m.distance < UNLOAD_MM:
                 rows.append(self._option('Retract filament', ctx, 'MORE'))
             if m.source == 'CASSETTE' or m.distance:
                 rows.append(self._option('Filament removed', ctx, 'FINISH'))
@@ -627,15 +631,19 @@ class PrintPause(JamMotion):
         if current_source not in (source, 'UNKNOWN') and (action == 'UNLOAD' or raw[name.lower()+'_a']):
             raise FactoryError('Unload from the selected filament source before changing sources')
         params = None
-        reader = cassette_reader(self.tools.printer) if source == 'CASSETTE' else None
-        if reader is not None:
+        tag = None
+        reader = cassette_reader(self.tools.printer)
+        if reader is not None and source == 'CASSETTE':
             operation = HEAT_OPERATIONS[action]
-            options, _ = reader.material_options(dict(TOOL=name, TARGET=temp, SPEED_PROFILE='OEM',
+            options, tag = reader.material_options(dict(TOOL=name, TARGET=temp, SPEED_PROFILE='OEM',
                 RFID_IDENTITY=rfid_identity, RFID_ACK=ACCEPT_USED), operation)
             params = self.board.material_service.parameters(options, operation)
             self.validate(ctx)
+        if reader is not None:
+            reader.forget_load(tool)
         ctx.material = MaterialOperation(tool, source, action, temp,
-                                         deadline=self.reactor.monotonic()+600., cassette_params=params)
+                                         deadline=self.reactor.monotonic()+600., cassette_params=params,
+                                         rfid_tag=tag)
         ctx.needs_flow.add(tool)
         self._material_view(ctx)
         self._enqueue(ctx, self._prepare_material)
@@ -675,7 +683,7 @@ class PrintPause(JamMotion):
         present = raw['t%d_a' % m.tool]
         if operation == 'MORE':
             limit = LOAD_MM if m.action == 'LOAD' else UNLOAD_MM
-            if m.source != 'EXTERNAL' or m.distance >= limit:
+            if (m.source == 'CASSETTE' and m.action == 'LOAD') or m.distance >= limit:
                 raise FactoryError('Manual filament travel limit reached')
         else:
             if (m.source == 'EXTERNAL' and not m.distance) or present != int(m.action == 'LOAD'):
@@ -707,6 +715,9 @@ class PrintPause(JamMotion):
             raw = self.validate(ctx)
             self.tools.check(raw['t%d_a' % m.tool] == 1, 'Filament disappeared during cleaning')
             self.monitor.set_source('T%d' % m.tool, m.source)
+            reader = cassette_reader(self.tools.printer)
+            if reader is not None:
+                reader.confirm_load(m.tool, m.rfid_tag)
             ctx.needs_flow.discard(m.tool)
             if m.tool == ctx.print_tool:
                 # The original print retraction was removed with the filament.

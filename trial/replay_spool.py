@@ -43,7 +43,7 @@ class SpoolReplay:
         board.nozzle_service_target_max = 310.
         board.control_reply = dict(mode=0, armed=0, latched=0, fault=0, guard_mask=127, reject=0)
         board.status = dict(p0=0, cable=0, fault=0)
-        board.inputs = dict(raw=dict(tray=0, bin=0, nozzle_contact=1, t0_a=1, t1_a=1))
+        board.inputs = dict(raw=dict(tray=0, bin=0, nozzle_contact=1, t0_a=1, t0_b=0, t1_a=1, t1_b=0))
         board.temperatures = [25.]*8
         board.raw_adc = [0]*8
         self.enabled = 0
@@ -739,6 +739,7 @@ def exercise_rfid(replay):
 
     def pause(at):
         replay.now = max(replay.now, at)
+        replay.refresh()
         return replay.now
 
     def callback(fn, waketime=None):
@@ -763,11 +764,32 @@ def exercise_rfid(replay):
         print('PASS both cold readers require the r0323 wake burst before ACK and expose MCU UART counters')
         for slot, material, target, distances in ((0, 'Z-PETG', 245, (50, 50)),
                                                     (1, 'Z-SUPPORT-PLUS', 240, (30, 70))):
+            inlet = 't%d_a' % slot
+            board.inputs['raw'][inlet] = 0
+            replay.run('INVENTURE_RFID_SCAN CHANNEL=%d' % slot)
+            status = reader.get_status(replay.now)['channels'][slot]
+            assert status['tag']['material'].upper().replace(' ', '-') == material, status
+            assert status['filament_at_inlet'] is False, status
+            assert status['loaded_material'] is None
+            saved_tag = tags[slot]
             for action in ('LOAD', 'UNLOAD'):
                 replay.device.a = 1
+                board.inputs['raw'][inlet] = 1
+                if action == 'UNLOAD':
+                    counters[slot] -= 125
+                    replay.run('INVENTURE_RFID_SCAN CHANNEL=%d' % slot)
+                    tags[slot] = None
+                    replay.run('INVENTURE_RFID_SCAN CHANNEL=%d' % slot)
+                    status = reader.get_status(replay.now)['channels'][slot]
+                    assert status['tag'] is None and status['filament_at_inlet'] is True
+                    assert status['loaded_material']['uid'] == saved_tag[0].hex()
+                    assert status['loaded_material']['remaining_mm'] == counters[slot]
+                before_tx = uart[slot]['sent']
                 replay.run('INVENTURE_TOOL_MATERIAL TOOL=T%d SOURCE=CASSETTE ACTION=%s' % (slot, action))
                 assert replay.menu.view.kind == 'confirm' and '%gC' % target in replay.menu.view.title
-                assert ('RFID length: %.1f m' % (counters[slot] / 1000.), None) in replay.menu.view.options
+                row = ('RFID length: %.1f m' % (counters[slot] / 1000.) if action == 'LOAD'
+                       else 'Loaded material: '+status['loaded_material']['material'])
+                assert (row, None) in replay.menu.view.options
                 replay.idle()
                 if slot:
                     replay.press('Yes / Start')
@@ -786,6 +808,14 @@ def exercise_rfid(replay):
                 replay.run(replay.button('Finish / heaters off'))
                 replay.until(None)
                 assert board.load_test_last['phase'] == 'done'
+                if action == 'LOAD':
+                    loaded = reader.loaded_tag(slot)
+                    assert loaded and loaded.uid == saved_tag[0]
+                else:
+                    assert uart[slot]['sent'] == before_tx
+                    assert reader.loaded[slot] is None
+                    board.inputs['raw'][inlet] = 0
+            tags[slot] = saved_tag
 
         request = 'INVENTURE_TOOL_MATERIAL TOOL=T0 SOURCE=CASSETTE ACTION=LOAD'
         replay.run(request)
@@ -798,7 +828,12 @@ def exercise_rfid(replay):
         replay.reject('INVENTURE_LOAD TOOL=T1', 'tag class')
         replay.idle()
         del tags[1]
-        replay.reject('INVENTURE_UNLOAD TOOL=T1', 'no tag')
+        before_tx = uart[1]['sent']
+        board.temperatures[1] = 25.
+        replay.run('INVENTURE_UNLOAD TOOL=T1')
+        assert board.load_test_context is not None
+        assert uart[1]['sent'] == before_tx
+        replay.run('INVENTURE_STOP')
         replay.idle()
         broken.add((0, 8))
         replay.reject('INVENTURE_LOAD TOOL=T0', 'tag crc')
@@ -815,7 +850,7 @@ def exercise_rfid(replay):
         replay.run(replay.button('Yes / Start'))
         assert board.load_test_context is not None
         replay.run('INVENTURE_STOP')
-        print('PASS R30 dual RFID frames, cassette profile, Fluidd and OLED load/unload, swapped, missing, invalid and used tags')
+        print('PASS R30 dual RFID, separate inlet and load identity, confirmed profile, and unload without a cassette or any RFID traffic')
 
 
 if __name__ == '__main__':

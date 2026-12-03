@@ -22,9 +22,13 @@ def tag_label(tag):
     return lookup(tag.material_id).name
 
 
+def tag_color(tag):
+    return ''.join(c for c in tag.status()['color'] if c.isascii() and c.isprintable()).strip()
+
+
 def review_rows(tag):
     data = tag.status()
-    color = ''.join(c for c in data['color'] if c.isascii() and c.isprintable()).strip()
+    color = tag_color(tag)
     rows = [tag_label(tag)]
     if color:
         rows.append('Color: ' + color[:17])
@@ -45,6 +49,8 @@ class CartridgeRFID(InventureRFID):
         if self.allow_writes:
             raise config.error('R30 cassette RFID is read-only')
         self.next_channel = 0
+        self.loaded = [None, None]
+        self.printer.register_event_handler('inventure:filament_inputs', self._observe_inlets)
 
     def _connect(self):
         if self.enabled and not {'uart', 'uart_status'} <= self.board.commands.keys():
@@ -104,6 +110,9 @@ class CartridgeRFID(InventureRFID):
         if previous is None or previous.identity() != tag.identity():
             state['warning_ack'] = None
             self._event('TAG_VERIFIED', channel, material_id=tag.material_id)
+        loaded = self.loaded[channel]
+        if loaded is not None and tag.identity() == loaded.identity():
+            self.loaded[channel] = tag
         state.update(tag=tag, seen=self.reactor.monotonic(), error=None)
 
     def visible_tag(self, channel):
@@ -112,6 +121,35 @@ class CartridgeRFID(InventureRFID):
                 or state['seen'] is None or self.reactor.monotonic() - state['seen'] > self.fresh):
             return None
         return state['tag']
+
+    def _observe_inlets(self, raw):
+        for channel in (0, 1):
+            tool = 'T%d' % channel
+            if self.loaded[channel] is not None and (
+                    raw.get(tool.lower()+'_a') == 0
+                    or self.board.filament_jam.monitor.source(tool) != 'CASSETTE'):
+                self.loaded[channel] = None
+
+    def inlet_present(self, channel):
+        if self.stopped:
+            return None
+        try:
+            return self.board.filament_jam.monitor.inlet_present('T%d' % channel)
+        except ValueError:
+            return None
+
+    def loaded_tag(self, channel):
+        if (self.inlet_present(channel) is True
+                and self.board.filament_jam.monitor.source('T%d' % channel) == 'CASSETTE'):
+            return self.loaded[channel]
+        return None
+
+    def forget_load(self, channel):
+        self.loaded[channel] = None
+
+    def confirm_load(self, channel, tag):
+        if tag is not None and self.inlet_present(channel) is True:
+            self.loaded[channel] = tag
 
     def read_current(self, channel):
         """Use a new transaction after the operator request, before motion or heat."""
@@ -138,6 +176,12 @@ class CartridgeRFID(InventureRFID):
         if tool not in ('0', '1', 'T0', 'T1'):
             raise FactoryError('Choose TOOL=T0 or T1')
         channel = int(tool[-1])
+        if operation == 'UNLOAD':
+            # The cassette can be absent while the inlet still holds filament.
+            tag = self.loaded_tag(channel)
+            if tag is None or gcmd.get('MATERIAL', None) is not None:
+                return gcmd, tag
+            return CommandOptions(gcmd, MATERIAL=tag_label(tag).upper().replace(' ', '-')), tag
         tag = self.read_current(channel)
         identity = tag.identity()
         expected = gcmd.get('RFID_IDENTITY', None)
@@ -176,10 +220,17 @@ class CartridgeRFID(InventureRFID):
         channels = []
         for i, state in enumerate(self.channels):
             tag = self.visible_tag(i)
-            data = None if tag is None else dict(tag.status(), material=tag_label(tag))
+            inlet = self.inlet_present(i)
+            source = self.board.filament_jam.monitor.source('T%d' % i)
+            loaded = self.loaded[i] if inlet is True and source == 'CASSETTE' else None
+            material = None if loaded is None else dict(
+                material=tag_label(loaded), color=tag_color(loaded), uid=loaded.uid.hex(),
+                identity_sha256=loaded.identity(), remaining_mm=loaded.remaining_mm)
+            data = None if tag is None else dict(tag.status(), material=tag_label(tag), color=tag_color(tag))
             channels.append(dict(channel=i, tool='T%d' % i, busy=state['busy'],
                                  module_ok=state['module_ok'], firmware=state['firmware'],
                                  error=state['error'], tag=data, ready=tag is not None,
+                                 filament_at_inlet=inlet, source=source, loaded_material=material,
                                  uart=dict(self.board.uart_status[i]),
                                  transport=self.links[i].status()))
         return dict(enabled=self.enabled, allow_writes=False, channels=channels)
