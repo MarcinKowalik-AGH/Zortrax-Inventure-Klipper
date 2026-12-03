@@ -13,6 +13,8 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+MODEL_CONFIG = 'inventure_model_trial.cfg'
+KIAUH_ORIGIN = 'kiauh-origin.json'
 DISPLAY_CFG = 'inventure_display.cfg'
 MODEL_START_CFG = 'inventure_model_start.cfg'
 RFID_CFG = 'inventure_rfid.cfg'
@@ -90,7 +92,7 @@ def config_files(config):
     main = before_save_block(main, extra)
     if 'inventure_t1' not in cooling:
         raise ValueError('Unexpected field cooling config')
-    return {**trial_config_files('inventure_model_trial.cfg', main),
+    return {**trial_config_files(MODEL_CONFIG, main),
             'inventure_model_heaters.cfg':one(heaters,'[heater_generic inventure_t1]','[extruder1]'),
             'inventure_model_cooling.cfg':cooling.replace('inventure_t1','extruder1')}
 
@@ -157,14 +159,69 @@ def validate_offline(python, target, config, directory):
     print('Offline validation log '+str(log_path), flush=True)
 
 
+def stage_model_runtime(base_host, target):
+    """Apply the shared R30 Dual overlay to the pinned R38.6 host."""
+    shutil.copytree(base_host, target, symlinks=True,
+                    ignore=shutil.ignore_patterns('__pycache__'))
+    install_docs(base, target)
+    for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_print_pause.py', 'inventure_spool_load.py',
+                   'inventure_lighting.py', 'inventure_platform.py', 'inventure_mcu_temperature.py',
+                   'inventure_manual_extrusion.py', 'inventure_pad_mesh.py', 'inventure_nozzle_offsets.py',
+                   'inventure_power.py', 'inventure_panel_buttons.py', 'inventure_cartridge_rfid.py'):
+        shutil.copyfile(HERE/module, target/'klippy/extras'/module)
+    shutil.copyfile(HERE/'inventure_r30_menu_sprites.json',
+                    target/'klippy/extras/inventure_r30_menu_sprites.json')
+    for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
+                  'panel-controls.patch', 'print-pause.patch', 'runout-sd.patch',
+                  'platform-down.patch', 'platform-keys.patch', 'platform-continuous.patch',
+                  'material-menu.patch', 'manual-extrusion.patch', 'chamber-cooling.patch',
+                  'oled-temperature.patch', 'pad-mesh.patch', 'nozzle-offsets.patch', 'front-power.patch',
+                  'panel-config.patch', 'calibration-recovery.patch', 'cartridge-rfid.patch',
+                  'oled-menu-refresh.patch'):
+        subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
+                       cwd=target, check=True)
+
+
+def require_running_features(mcu_temperature, installed_rfid, operator_rfid, power_led_probe=None):
+    status = base.api('/printer/objects/query?' + '&'.join(PANEL_STATUS_FIELDS))['status']
+    require_panel_status(status)
+    if power_led_probe is not None:
+        status = base.api('/printer/objects/query?configfile=settings')['status']
+        probe_active = panel_config.LED_PROBE in status['configfile']['settings']
+        if probe_active != (power_led_probe == 'on'):
+            raise ValueError('Ready Klipper did not load the requested Power LED probe state')
+    help_data = base.api('/printer/gcode/help')
+    commands = help_data.get('help', help_data)
+    if not {'PRINT_START', 'PRINT_END', 'INVENTURE_MODEL_FEED_STATUS',
+            'INVENTURE_LOAD_SPOOL', 'INVENTURE_SPOOL_LOAD',
+            'INVENTURE_UNLOAD_SPOOL', 'INVENTURE_TOOL_MATERIAL', 'INVENTURE_PAUSE_MATERIAL',
+            'INVENTURE_LED_BRIGHTNESS', 'INVENTURE_LIGHT_STATUS', 'INVENTURE_OLED_SLEEP',
+            'INVENTURE_OLED_WAKE', 'INVENTURE_POWER_LED', 'INVENTURE_PANEL_BUTTONS_STATUS'} <= commands.keys():
+        raise ValueError('Ready host did not register the Inventure print, filament and panel controls')
+    if mcu_temperature and 'INVENTURE_MCU_TEMPERATURE' not in commands:
+        raise ValueError('Ready host did not register INVENTURE_MCU_TEMPERATURE')
+    if not {'BED_MESH', 'BED_MESH_CALIBRATE', 'BED_MESH_PROFILE', 'START_PRINT',
+            'INVENTURE_PAD_MESH_STATUS', 'INVENTURE_PAD_MESH_CANCEL'} <= commands.keys():
+        raise ValueError('Ready host did not register the Inventure pad mesh controls')
+    if 'INVENTURE_NOZZLE_OFFSETS' not in commands:
+        raise ValueError('Ready host did not register the Inventure MCU nozzle calibration controls')
+    if installed_rfid:
+        # The help endpoint omits commands registered without a description.
+        status = base.api('/printer/objects/query?gcode=commands')['status']
+        require_rfid_commands(status, operator_rfid)
+
+
 def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=False,
             temperatures=False, nozzle_pid=None, power_led_probe=None, rfid=False):
     live = base.discover()
     host, config = live['host'], live['config']
     base_host = Path.home()/'klipper-inventure-r38.6'
     installations = Path.home()/'inventure-installations'
-    trial_active = (config.name == 'inventure_model_trial.cfg' and host.name == 'model-runtime'
+    trial_active = (config.name == MODEL_CONFIG and host.name == 'model-runtime'
                     and host.parent.parent == installations)
+    kiauh_origin = base.regular_bytes(host.parent/KIAUH_ORIGIN) if trial_active else None
+    if restore and kiauh_origin is not None:
+        raise ValueError('This R30 installation came from stock KIAUH without an earlier Inventure runtime')
     detected = base.idle_mcu()
     mcu = base.require_mcu(detected)
     if str(detected['mcu_constants'].get('INVENTURE_NATIVE_Z_UART_WINDOW_ABI')) != '1':
@@ -209,27 +266,11 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
     else:
         base.bootstrap.verify_host(base_host)
         (directory/'base-service.conf').write_bytes(saved)
+        if kiauh_origin is not None:
+            (directory/KIAUH_ORIGIN).write_bytes(kiauh_origin)
         target = directory/'model-runtime'
-        shutil.copytree(base_host, target, symlinks=True,
-                        ignore=shutil.ignore_patterns('__pycache__'))
-        install_docs(base, target)
-        for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_print_pause.py', 'inventure_spool_load.py',
-                       'inventure_lighting.py', 'inventure_platform.py', 'inventure_mcu_temperature.py',
-                       'inventure_manual_extrusion.py', 'inventure_pad_mesh.py', 'inventure_nozzle_offsets.py',
-                       'inventure_power.py', 'inventure_panel_buttons.py', 'inventure_cartridge_rfid.py'):
-            shutil.copyfile(HERE/module, target/'klippy/extras'/module)
-        shutil.copyfile(HERE/'inventure_r30_menu_sprites.json',
-                        target/'klippy/extras/inventure_r30_menu_sprites.json')
-        for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
-                      'panel-controls.patch', 'print-pause.patch', 'runout-sd.patch',
-                      'platform-down.patch', 'platform-keys.patch', 'platform-continuous.patch',
-                      'material-menu.patch', 'manual-extrusion.patch', 'chamber-cooling.patch',
-                      'oled-temperature.patch', 'pad-mesh.patch', 'nozzle-offsets.patch', 'front-power.patch',
-                      'panel-config.patch', 'calibration-recovery.patch', 'cartridge-rfid.patch',
-                      'oled-menu-refresh.patch'):
-            subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
-                           cwd=target, check=True)
-        main = config.with_name('inventure_model_trial.cfg')
+        stage_model_runtime(base_host, target)
+        main = config.with_name(MODEL_CONFIG)
         from inventure_bootstrap_config import _read_tree, _copy_includes, _set_scalar, _published_nozzle_pad_record
         config_module = base.updater.klipper_config_module(base_host)
         parsed, originals = _read_tree(config_module, config)
@@ -326,32 +367,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         if result.get('firmware_restart_required'):
             raise ValueError('MCU did not reach Ready')
         if not restore:
-            status = base.api('/printer/objects/query?' + '&'.join(PANEL_STATUS_FIELDS))['status']
-            require_panel_status(status)
-            if power_led_probe is not None:
-                status = base.api('/printer/objects/query?configfile=settings')['status']
-                probe_active = panel_config.LED_PROBE in status['configfile']['settings']
-                if probe_active != (power_led_probe == 'on'):
-                    raise ValueError('Ready Klipper did not load the requested Power LED probe state')
-            help_data = base.api('/printer/gcode/help')
-            commands = help_data.get('help', help_data)
-            if not {'PRINT_START', 'PRINT_END', 'INVENTURE_MODEL_FEED_STATUS',
-                    'INVENTURE_LOAD_SPOOL', 'INVENTURE_SPOOL_LOAD',
-                    'INVENTURE_UNLOAD_SPOOL', 'INVENTURE_TOOL_MATERIAL', 'INVENTURE_PAUSE_MATERIAL',
-                    'INVENTURE_LED_BRIGHTNESS', 'INVENTURE_LIGHT_STATUS', 'INVENTURE_OLED_SLEEP',
-                    'INVENTURE_OLED_WAKE', 'INVENTURE_POWER_LED', 'INVENTURE_PANEL_BUTTONS_STATUS'} <= commands.keys():
-                raise ValueError('Ready host did not register the Inventure print, filament and panel controls')
-            if mcu_temperature and 'INVENTURE_MCU_TEMPERATURE' not in commands:
-                raise ValueError('Ready host did not register INVENTURE_MCU_TEMPERATURE')
-            if not {'BED_MESH', 'BED_MESH_CALIBRATE', 'BED_MESH_PROFILE', 'START_PRINT',
-                    'INVENTURE_PAD_MESH_STATUS', 'INVENTURE_PAD_MESH_CANCEL'} <= commands.keys():
-                raise ValueError('Ready host did not register the Inventure pad mesh controls')
-            if 'INVENTURE_NOZZLE_OFFSETS' not in commands:
-                raise ValueError('Ready host did not register the Inventure MCU nozzle calibration controls')
-            if installed_rfid:
-                # The help endpoint omits commands registered without a description.
-                status = base.api('/printer/objects/query?gcode=commands')['status']
-                require_rfid_commands(status, operator_rfid)
+            require_running_features(mcu_temperature, installed_rfid, operator_rfid, power_led_probe)
         if web_source is not None:
             transaction.web_previous = base.fluidd_web.activate(web_source, web_root, base.fluidd_web.R30_TOOL_TAG)
             if not base.fluidd_web.same_build(web_source, web_root):

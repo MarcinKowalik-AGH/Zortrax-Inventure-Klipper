@@ -178,7 +178,14 @@ def deploy(source, root, tag=TAG):
                     continue
                 if any(x.is_symlink() for x in (dest, *dest.parents) if x != stage and stage in x.parents):
                     raise ValueError('Web asset would overwrite a symlink: '+str(dest.relative_to(stage)))
-                dest.parent.mkdir(parents=True, exist_ok=True)
+                missing = []
+                parent = dest.parent
+                while parent != stage and not parent.exists():
+                    missing.append(parent)
+                    parent = parent.parent
+                for parent in reversed(missing):
+                    parent.mkdir()
+                    parent.chmod(0o755)
                 shutil.copyfile(file, dest)
                 os.chmod(dest, 0o644)
             if not same_build(source, stage):

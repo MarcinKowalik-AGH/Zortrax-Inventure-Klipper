@@ -564,7 +564,7 @@ def clean_clients(body):
     return ''.join(lines)
 
 
-def organize_moonraker(main, klipper_files, web_root, updates):
+def organize_moonraker(main, klipper_files, web_root, updates, *, clean_authorization=True):
     """Keep the effective access policy and custom updater destinations."""
     files = moonraker_files(main)
     counts = Counter(name for data in files.values() for name, *_ in blocks(data))
@@ -576,7 +576,7 @@ def organize_moonraker(main, klipper_files, web_root, updates):
             if counts[name] != 1:
                 continue
             replacement = body
-            if name == 'authorization':
+            if name == 'authorization' and clean_authorization:
                 replacement = clean_clients(body)
             elif name in ('update_manager fluidd', 'update_manager fluidd-config'):
                 opts = configparser.RawConfigParser(interpolation=None, inline_comment_prefixes=('#', ';'))

@@ -1,5 +1,7 @@
 # Zortrax Inventure for Klipper
 
+**R30 Dual on a fresh KIAUH host.** Install standard Klipper, Moonraker and Fluidd through KIAUH, then run `python3 install-r30.py --apply` from this branch. The installer prepares the pinned host, checks the R30 MCU over P4 and verifies Ready, OLED, RFID and the Inventure Fluidd build. [Requirements and installation](docs/INVENTURE_R30_KIAUH_PL.md)
+
 **R23.6 recorded Home restoration (RC8):** retained installer backups identify the pre-R23.5 native module. This update restores all its executable procedures unchanged; only status gains version/source identity. The current OLED menu and RC7 systemd fix remain. `--restore-accepted-home` requires the matching saved module and refuses any effective printer-setting change before activation. [Reference, exact scope and update](docs/INVENTURE_R23_ACCEPTED_HOME_RC8.md)
 
 **R23.5.1 installer correction (RC7):** RC6 incorrectly quoted `WorkingDirectory`, which the actual systemd parser rejects. The operator's log shows stock Klipper during that failed activation and the restored R38.6 runtime Ready after rollback. RC7 writes the path correctly and validates the proposed service with `systemd-analyze verify` before stopping Klipper. Startup reports include observed and expected paths, PID and version. [Corrected update and verification](docs/INVENTURE_R23_STARTUP_RC7.md)
