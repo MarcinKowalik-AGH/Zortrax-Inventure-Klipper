@@ -250,6 +250,8 @@ Jeśli Fluidd pokazuje `Supplied path (...) for (docs) is invalid`, uruchom na O
 
 Polecenie uzupełnia katalog `docs` działającego Klippera, odświeża Moonrakera i potwierdza rejestrację właściwej ścieżki. Aktywna instalacja, wersja z zapisu powrotu, bazowy R30 oraz pliki ustawień i kalibracji pozostają dostępne. Zbędne kopie `model-runtime` są zastępowane sprawdzonymi archiwami `model-runtime.tar.gz` w ich dotychczasowych katalogach. Logi i kopie konfiguracji pozostają obok. Aby odtworzyć zarchiwizowany katalog, wykonaj w jego katalogu nadrzędnym `tar -xzf model-runtime.tar.gz`. Normalna instalacja tworzy `docs` przed uruchomieniem nowego Klippera.
 
+Polecenie `python3 trial/install.py --cleanup --purge-archives` pokazuje ścieżki i rozmiary starych archiwów kodu R30 przewidzianych do usunięcia. Dodanie `--apply` usuwa je trwale. Instalator uwzględnia odwołania z konfiguracji i zapisów powrotu oraz sprawdza metadane archiwum. Logi, ustawienia i kopie konfiguracji nadal są w katalogach instalacji.
+
 ## Poprzednia próba dual w Fluidd
 
 `Inventure_R30_PLA_Dual.gcode` zawiera próbkę 24 × 24 × 1,2 mm. Sześć warstw po 0,20 mm, trzy obrysy i 15 mm/s przy 210°C dla obu PLA. Kolejność warstw to T0, T0, T1, T1, T0, T0. Poniższa procedura dotyczy tego starszego pliku.

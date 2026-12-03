@@ -81,7 +81,7 @@ class DisplayR23Tests(unittest.TestCase):
                          icon(self.source/'inventure_oled_activity.inc','activity',0))
 
     def test_error_text_is_not_clipped_by_the_icon_column(self):
-        glyph=self.source.parent/'TESTS/support/inventure_oled_stock_glyphs.inc'
+        glyph=ROOT/'mcu/inventure_oled_stock_glyphs.inc'
         packed=array(glyph,'glyph_packed');spans=array(glyph,'glyph_span')
         widths={};offset=0
         for code in range(32,127):

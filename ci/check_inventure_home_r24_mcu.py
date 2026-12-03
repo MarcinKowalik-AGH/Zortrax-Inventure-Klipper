@@ -17,6 +17,7 @@ def check():
         shutil.copy2(ROOT/'restored/operator_home_r24/test_held_service.c',root/'TESTS')
         command=['gcc','-std=c11','-O2','-Wno-pointer-to-int-cast',
                  '-I','TESTS/mock','-I','SOURCE_MCU','-I','TESTS/support','-I','TESTS',
+                 '-I',str(ROOT/'mcu'),'-I',str(ROOT/'tests/mcu/mock'),
                  'TESTS/test_held_service.c','-o',str(root/'held-service')]
         subprocess.run(command,cwd=root,check=True)
         result=subprocess.run([str(root/'held-service')],cwd=root,capture_output=True,text=True)

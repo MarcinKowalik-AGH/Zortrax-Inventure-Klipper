@@ -47,18 +47,23 @@ def live_references(base, live):
     return {path: base.regular_bytes(path) for path in dict.fromkeys(files)}
 
 
-def obsolete_runtimes(base, installations, host, argv, references):
-    paths = []
+def unreferenced_trials(installations, argv, references):
     used = os.fsencode('\n'.join(map(str, argv)))+b'\n'+b'\n'.join(
         os.fsencode(path)+b'\n'+body for path, body in references.items() if body is not None)
     for entry in sorted(installations.iterdir()):
         if not TRIAL_NAME.fullmatch(entry.name) or entry.is_symlink() or not entry.is_dir():
             continue
+        if os.fsencode(entry.name) not in used and any(
+                (entry/name).is_file() for name in ('base-service.conf', 'previous-service.conf')):
+            yield entry
+
+
+def obsolete_runtimes(base, installations, host, argv, references):
+    paths = []
+    for entry in unreferenced_trials(installations, argv, references):
         runtime = entry/'model-runtime'
-        if (runtime == host or os.fsencode(entry.name) in used or runtime.is_symlink()
-                or not runtime.is_dir() or not (runtime/'klippy/klippy.py').is_file()):
-            continue
-        if not (entry/'base-service.conf').is_file() and not (entry/'previous-service.conf').is_file():
+        if (runtime == host or runtime.is_symlink() or not runtime.is_dir()
+                or not (runtime/'klippy/klippy.py').is_file()):
             continue
         manifest = runtime/base.bootstrap.MANIFEST_NAME
         if manifest.is_symlink() or not manifest.is_file():
@@ -70,6 +75,30 @@ def obsolete_runtimes(base, installations, host, argv, references):
         if (isinstance(receipt, dict)
                 and receipt.get('baseline_archive_sha256') == base.bootstrap.BASELINE_SHA256):
             paths.append(runtime)
+    return paths
+
+
+def obsolete_archives(base, installations, live, references):
+    paths = {}
+    member = 'model-runtime/'+base.bootstrap.MANIFEST_NAME
+    for entry in unreferenced_trials(installations, live['argv'], references):
+        runtime = entry/'model-runtime'
+        archive = entry/'model-runtime.tar.gz'
+        if (entry == live['host'].parent or runtime.exists() or runtime.is_symlink()
+                or archive.is_symlink() or not archive.is_file()):
+            continue
+        identity = archive.stat()
+        try:
+            with tarfile.open(archive, 'r:gz') as package:
+                record = package.getmember(member)
+                if not record.isfile() or record.size > 1024 * 1024:
+                    continue
+                with package.extractfile(record) as stream:
+                    receipt = json.load(stream)
+        except (tarfile.TarError, OSError, EOFError, KeyError, ValueError):
+            continue
+        if isinstance(receipt, dict) and receipt.get('baseline_archive_sha256') == base.bootstrap.BASELINE_SHA256:
+            paths[archive] = identity
     return paths
 
 
@@ -138,7 +167,7 @@ def refresh_moonraker(base, host):
     raise ValueError('Moonraker did not report Ready with the docs root after restart')
 
 
-def clean_installation(base, apply):
+def clean_installation(base, apply, *, purge_archives=False):
     live = base.discover()
     host = live['host']
     installations = Path.home()/'inventure-installations'
@@ -147,16 +176,6 @@ def clean_installation(base, apply):
             or live['config'].name != 'inventure_model_trial.cfg'):
         raise ValueError('Expected an active installed R30 model runtime')
     references = live_references(base, live)
-    obsolete = obsolete_runtimes(base, installations, host, live['argv'], references)
-    info = base.api('/server/info')
-    print('Active Klipper:', host, flush=True)
-    count = sum(DOCS_WARNING in warning for warning in info.get('warnings', ()))
-    print('Moonraker docs warnings:', count, flush=True)
-    for path in obsolete:
-        print('Archive obsolete runtime:', path, flush=True)
-    if not apply:
-        print('Preview only. Add --apply to repair docs and archive the listed copies.')
-        return
 
     def check_live():
         current = base.discover()
@@ -169,6 +188,36 @@ def clean_installation(base, apply):
                 or status['idle_timeout']['state'] == 'Printing'):
             raise ValueError('Run cleanup with Klipper Ready and the printer idle')
 
+    print('Active Klipper:', host, flush=True)
+    if purge_archives:
+        archives = obsolete_archives(base, installations, live, references)
+        for path, identity in archives.items():
+            print('Obsolete runtime archive (%d bytes):' % identity.st_size, path, flush=True)
+        if not apply:
+            print('Preview only. Add --apply to delete the listed runtime archives.')
+            return
+        check_live()
+        for path, identity in archives.items():
+            check_live()
+            current = path.lstat()
+            if (not os.path.samestat(current, identity)
+                    or current.st_size != identity.st_size
+                    or current.st_mtime_ns != identity.st_mtime_ns
+                    or current.st_ctime_ns != identity.st_ctime_ns):
+                raise ValueError('Runtime archive changed during cleanup: '+str(path))
+            path.unlink()
+        print('Deleted obsolete runtime archives: %d' % len(archives), flush=True)
+        return
+
+    obsolete = obsolete_runtimes(base, installations, host, live['argv'], references)
+    info = base.api('/server/info')
+    count = sum(DOCS_WARNING in warning for warning in info.get('warnings', ()))
+    print('Moonraker docs warnings:', count, flush=True)
+    for path in obsolete:
+        print('Archive obsolete runtime:', path, flush=True)
+    if not apply:
+        print('Preview only. Add --apply to repair docs and archive the listed copies.')
+        return
     check_live()
     if install_docs(base, host) or not docs_registered(base, host, info):
         check_live()

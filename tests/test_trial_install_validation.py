@@ -117,6 +117,27 @@ class CleanupTests(unittest.TestCase):
         self.assertTrue(self.old.is_dir())
         self.assertEqual(self.restarts, 0)
 
+    def test_purge_only_removes_archived_unreferenced_runtime(self):
+        deletable = maintenance.archive_runtime(self.old, lambda: None)
+        previous = maintenance.archive_runtime(self.previous, lambda: None)
+        unrelated = maintenance.archive_runtime(self.other, lambda: None)
+        before = self.config.read_bytes(), self.dropin.read_bytes()
+        maintenance.clean_installation(installer.base, False, purge_archives=True)
+        self.assertIn(str(deletable), self.output.getvalue())
+        self.assertTrue(deletable.exists())
+        self.state = 'paused'
+        with self.assertRaisesRegex(ValueError, 'printer idle'):
+            maintenance.clean_installation(installer.base, True, purge_archives=True)
+        self.assertTrue(deletable.exists())
+        self.state = 'standby'
+        maintenance.clean_installation(installer.base, True, purge_archives=True)
+        self.assertFalse(deletable.exists())
+        for path in (previous, unrelated, self.current, self.referenced,
+                     self.old.parent/'offline-validation.log'):
+            self.assertTrue(path.exists())
+        self.assertEqual((self.config.read_bytes(), self.dropin.read_bytes()), before)
+        self.assertEqual(self.restarts, 0)
+
 
 class InstalledCubeTests(unittest.TestCase):
     def test_verified_cubes_have_separate_paths_and_install_idempotently(self):

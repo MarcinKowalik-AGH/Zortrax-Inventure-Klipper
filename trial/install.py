@@ -139,17 +139,19 @@ def validate_offline(python, target, config, directory):
     )
     log_path = directory/'offline-validation.log'
     print('Validating the staged R30 configuration offline.', flush=True)
-    with log_path.open('w', encoding='utf-8') as log:
+    with log_path.open('w+b') as log:
         for script, label in checks:
-            log.write('\n=== %s ===\n' % label)
+            log.write(('\n=== %s ===\n' % label).encode('utf-8'))
+            log.flush()
+            start = log.tell()
             result = subprocess.run([python, '-u', str(HERE/script), str(target), str(config)],
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                    encoding='utf-8', errors='replace', check=False)
-            log.write(result.stdout)
+                                    stdout=log, stderr=subprocess.STDOUT, check=False)
             if result.returncode:
                 print('FAIL %s (exit %d)' % (label, result.returncode), file=sys.stderr, flush=True)
-                if result.stdout:
-                    print(result.stdout.rstrip(), file=sys.stderr, flush=True)
+                log.seek(start)
+                for line in log:
+                    sys.stderr.write(line.decode('utf-8', errors='replace'))
+                sys.stderr.flush()
                 raise RuntimeError('Offline validation failed. Full log in '+str(log_path))
             print('PASS '+label, flush=True)
     print('Offline validation log '+str(log_path), flush=True)
@@ -208,7 +210,8 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         base.bootstrap.verify_host(base_host)
         (directory/'base-service.conf').write_bytes(saved)
         target = directory/'model-runtime'
-        shutil.copytree(base_host, target, symlinks=True)
+        shutil.copytree(base_host, target, symlinks=True,
+                        ignore=shutil.ignore_patterns('__pycache__'))
         install_docs(base, target)
         for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_print_pause.py', 'inventure_spool_load.py',
                        'inventure_lighting.py', 'inventure_platform.py', 'inventure_mcu_temperature.py',
@@ -377,6 +380,8 @@ if __name__ == '__main__':
                          help='Apply or remove the OEM PG13 HIGH check for the V9 Power button')
     profile.add_argument('--cleanup', action='store_true',
                          help='Repair Moonraker docs and archive obsolete installed R30 runtimes')
+    parser.add_argument('--purge-archives', action='store_true',
+                        help='With --cleanup, list or delete unreferenced verified R30 runtime archives')
     fluidd_source = parser.add_mutually_exclusive_group()
     fluidd_source.add_argument('--fluidd-github', action='store_true',
                                help='Fetch the pinned R30 Tool web build from the GitHub origin')
@@ -386,6 +391,8 @@ if __name__ == '__main__':
                         help='Restore measured gains in order: T0 Kp Ki Kd, then T1 Kp Ki Kd')
     parser.add_argument('--rfid', action='store_true', help='Enable the two V9 cassette RFID readers')
     args = parser.parse_args()
+    if args.purge_archives and not args.cleanup:
+        parser.error('--purge-archives requires --cleanup')
     if args.restore or args.cleanup:
         command = '--cleanup' if args.cleanup else '--restore'
         if args.fluidd_github or args.fluidd_zip is not None:
@@ -398,7 +405,7 @@ if __name__ == '__main__':
         lock = stack.enter_context((Path.home()/'.inventure-model-install.lock').open('a'))
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         if args.cleanup:
-            clean_installation(base, args.apply)
+            clean_installation(base, args.apply, purge_archives=args.purge_archives)
         else:
             stack.enter_context(base.bootstrap.procedure_profile('operator-home-r24'))
             stack.enter_context(base.bootstrap.xy_step_timers('r30'))
