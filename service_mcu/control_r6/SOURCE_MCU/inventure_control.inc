@@ -776,6 +776,16 @@ static uint8_t control_take_native_heaters(void) {
     return 1;
 }
 
+// SERVICE writes DIR directly. Klipper queues a toggle relative to its
+// last native direction, so restore those physical levels before arming.
+// Both callers hold IRQs masked and have already stopped motion.
+static void control_restore_native_directions(void) {
+    for (unsigned i = 0; i < ARRAY_SIZE(mt_drivers); i++)
+        if (native_dir_seen & BIT(i))
+            motor_test_write(mt_drivers[i].dir_port, mt_drivers[i].dir_bit,
+                             !!(native_dir_levels & BIT(i)));
+}
+
 // The generic motor_test_busy() deliberately treats CT_NATIVE as busy.
 // Native-to-service ownership is a narrower, explicit idle handoff:
 // PE10 must already be physically disabled by Klipper motor_off, all
@@ -814,7 +824,11 @@ void command_inventure_control(uint32_t *args) {
         else if(mode==CT_NATIVE && (!native_sensors_valid(now)
              || (door_policy_enabled()&&door_closed_mask()!=3)))reject=5;
         else if(mode==CT_NATIVE && !control_take_native_heaters())reject=2;
-        else control_mode=mode;
+        else {
+            if (mode == CT_NATIVE)
+                control_restore_native_directions();
+            control_mode=mode;
+        }
     }
     uint8_t selected=control_mode,armed=inventure_is_armed(),active=control_busy();
     uint8_t latch=control_latched,guards=control_guard_mask;irq_restore(flags);
@@ -1529,9 +1543,7 @@ void command_inventure_factory_native_handoff(uint32_t *args) {
             fs.active=0;fs.reason=2;transport_live=0;transport_selected=255;
             for(unsigned i=0;i<2;i++)transport_stop_channel(i);
             gpio_pwm_write(feeder_clock,0);
-            for(unsigned i=0;i<4;i++)if(native_dir_seen&BIT(i))
-                motor_test_write(mt_drivers[i].dir_port,mt_drivers[i].dir_bit,
-                                 !!(native_dir_levels&BIT(i)));
+            control_restore_native_directions();
             native_xy_handoff_owner=owner;native_xy_handoff_run=run;native_xy_handoff_token=token;
             control_mode=CT_NATIVE; // Keep PE10 asserted through the ownership transfer.
         }

@@ -315,6 +315,37 @@ static unsigned heater_pin_mode(unsigned h) {
     return (th_heaters[h].port->MODER >> shift) & 3u;
 }
 
+static void service_to_native_direction(void) {
+    for (unsigned via_off = 0; via_off < 2; via_off++) {
+        control_reset(0);
+        native_dir_seen = native_dir_levels = 0;
+        inventure_filter_gpio(GPIOB, BIT(2), 1);
+        inventure_filter_gpio(GPIOB, BIT(1), 1);
+        inventure_filter_gpio(GPIOE, BIT(7), 0);
+        inventure_filter_gpio(GPIOE, BIT(8), 1);
+        assert(native_dir_seen == 15 && native_dir_levels == 11);
+
+        // The SERVICE return toward the bin drives both CoreXY DIR pins low.
+        motion(1, 0, 10, 10, 0, 0, 1000, 10, 1000, 0, 0, 0, 601);
+        assert(cm.active);
+        control_command(1, CT_NATIVE);
+        assert(control_mode == CT_SERVICE && cm.active);
+        while (cm.active) motion_tick();
+        if (via_off) control_command(1, CT_OFF);
+        GPIOB->BSRR = GPIOE->BSRR = 0;
+        control_command(1, CT_NATIVE);
+        assert(inventure_is_armed() && native_dir_levels == 11);
+        // The next native X seek toggles DIR from high to low. Restore the
+        // physical level before allowing that toggle and the first STEP.
+        assert(GPIOB->BSRR == BIT(1) && GPIOE->BSRR == BIT(8));
+        assert(!(GPIOE->ODR & BIT(10)) && !cm.high && !cm.active);
+        GPIOB->BSRR = GPIOE->BSRR = 0;
+        control_command(1, CT_NATIVE);
+        assert(!GPIOB->BSRR && !GPIOE->BSRR);
+    }
+    puts("PASS idle SERVICE/OFF to NATIVE restores DIR before the first native STEP");
+}
+
 static void service_to_native_heat(void) {
     control_reset(0);
     struct gpio_pwm native[4];
@@ -645,6 +676,7 @@ int main(void) {
     scheduler_native_service_stress();
     dda_and_replay();input_stops();motion_guards();pwm_outputs();temperature_stops();
     nozzle_310_cutoff_and_link_loss();
+    service_to_native_direction();
     service_to_native_heat();native_ownership();native_to_service_quiescent_handoff();service_strict_native_broad_guards();service_native_policy_telemetry();first_fault_cause_snapshotted();auxiliary_controls();global_door_policy();
     puts("PASS CONTROL-R5: 4-driver DDA, 16 directions, all 16 stop inputs/both polarities, wraps, replay, durations, hardware active-LOW PWM, all 6 fans, native ARM/STOP latch, thermal freshness, both feeders/locks and common STOP");
     return 0;

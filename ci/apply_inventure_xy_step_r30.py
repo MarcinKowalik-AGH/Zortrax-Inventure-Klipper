@@ -4,7 +4,7 @@ import shutil
 from apply_inventure_home_r24 import ROOT, replace
 from apply_inventure_xy_step_r29 import RELEASE as PREVIOUS, overlay as parent_overlay
 
-RELEASE = 'RC8-CONTROL-R7-HOME-R30-XY-STEP-224'
+RELEASE = 'RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR'
 
 
 def overlay(destination, *, native_z_uart=False, panel_controls=False, mcu_temperature=False,
