@@ -760,7 +760,7 @@ diff --git a/src/typings/klipper.d.ts b/src/typings/klipper.d.ts
 index 75ad05d..9260e3f 100644
 --- a/src/typings/klipper.d.ts
 +++ b/src/typings/klipper.d.ts
-@@ -145,6 +145,20 @@ declare namespace Klipper {
+@@ -145,6 +145,30 @@ declare namespace Klipper {
 
        z_calibration: KalicoZCalibrationState;
 
@@ -777,6 +777,16 @@ index 75ad05d..9260e3f 100644
 +        tune?: import('@/util/inventure-tune').TuneStatus;
 +      };
 +      inventure_nozzle_offsets: import('@/util/inventure-nozzle-offsets').NozzleOffsetsStatus;
++      inventure_rfid: {
++        enabled: boolean;
++        channels: Array<{
++          tool?: 'T0' | 'T1';
++          busy: string | null;
++          ready: boolean;
++          error: { code: string } | null;
++          tag: { material?: string } | null;
++        }>;
++      };
 +
        // These keys are for external modules
 

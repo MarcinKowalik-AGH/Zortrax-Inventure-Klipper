@@ -157,6 +157,8 @@ Przy **Load** lub **Unload** kasety ekran potwierdzenia pokazuje materiał, kolo
 
 `INVENTURE_CARTRIDGE_INFO` w konsoli Fluidd raportuje oba czytniki. Na postoju można uruchomić odczyt przez `INVENTURE_RFID_SCAN CHANNEL=0` lub `CHANNEL=1`, a następnie pobrać wynik przez `INVENTURE_RFID_WAIT CHANNEL=0` lub `CHANNEL=1`. Długość jest wartością odczytaną ze znacznika. Rozliczanie zużycia i zapis do znacznika wymagają osobnej integracji.
 
+W karcie **Tool** wiersz **Cassette** pokazuje bieżącą nazwę materiału osobno dla T0 i T1. Po utracie ważnego odczytu nazwa znika, a wiersz pokazuje stan czytnika. Widok wymaga pakietu Fluidd z bieżącej wersji R30, instalowanego opcją `--fluidd-github`.
+
 Host wybudza oba czytniki sekwencją startową r0323. Firmware OEM wysyła 24 bajty z `0x08027556` przez funkcję `0x0801C260`. Następnie klient sprawdza potwierdzenie i odpowiedź czytnika. `MODULE_SELFTEST: ACK_TIMEOUT` oznacza brak potwierdzenia na tym etapie, przed odczytem kasety. Pole `uart` pokazuje ostatnie liczniki wysłanych i odebranych bajtów oraz błędów ze STM32. `INVENTURE_SENSORS` wymusza świeży odczyt obu liczników.
 
 Walidacja offline obejmuje katalog 24 materiałów, ramki obu kanałów UART, przyciski Fluidd, wybór na OLED, potwierdzenie oraz odmowę rozpoczęcia przy nieprawidłowym tagu. Odczyt i transport na obu fizycznych kasetach wymagają sprawdzenia na drukarce. [Kontrakt RFID r0323](https://docs.google.com/document/d/1NxKjQNQI4MHO8H4edeEllUeTHRuLGlI8/edit)

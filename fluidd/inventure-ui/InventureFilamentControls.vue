@@ -18,7 +18,15 @@
         :key="source.value"
         class="inventure-filament-row"
       >
-        <span>{{ source.label }}</span>
+        <div>
+          <div>{{ source.label }}</div>
+          <div
+            v-if="source.value === 'CASSETTE' && cassetteStatus[tool]"
+            class="inventure-cassette-status"
+          >
+            {{ cassetteStatus[tool] }}
+          </div>
+        </div>
         <app-btn
           v-for="action in actions"
           :key="action.value"
@@ -52,6 +60,23 @@ export default class InventureFilamentControls extends Mixins(StateMixin) {
     { value: 'LOAD', label: 'Load' },
     { value: 'UNLOAD', label: 'Unload' }
   ] as const
+
+  get cassetteStatus (): Partial<Record<'T0' | 'T1', string>> {
+    const rfid = this.$typedState.printer.printer.inventure_rfid
+    const labels: Partial<Record<'T0' | 'T1', string>> = {}
+    if (!this.klippyReady || !rfid?.enabled) return labels
+
+    for (const channel of rfid.channels) {
+      if (channel.tool !== 'T0' && channel.tool !== 'T1') continue
+      const material = channel.ready && channel.tag?.material
+      if (material) labels[channel.tool] = material
+      else if (channel.error?.code === 'NO_TAG') labels[channel.tool] = 'No tag detected'
+      else if (channel.error) labels[channel.tool] = 'RFID unavailable'
+      else if (channel.busy) labels[channel.tool] = 'Reading RFID…'
+      else labels[channel.tool] = 'Waiting for RFID'
+    }
+    return labels
+  }
 
   get controlsDisabled (): boolean {
     const print = this.$typedState.printer.printer.print_stats?.state
@@ -90,5 +115,11 @@ export default class InventureFilamentControls extends Mixins(StateMixin) {
 
 .inventure-filament-row + .inventure-filament-row {
   margin-top: 4px;
+}
+
+.inventure-cassette-status {
+  font-size: 0.75rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 </style>

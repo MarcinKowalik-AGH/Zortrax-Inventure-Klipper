@@ -53,6 +53,28 @@ def check_tool_card(page, dashboard):
     expect(controls.get_by_role('button')).to_have_count(8)
     expect(tool.get_by_role('button', name='T0', exact=True)).to_have_count(0)
     expect(tool.get_by_role('button', name='T1', exact=True)).to_have_count(0)
+    material = controls.locator('.inventure-cassette-status')
+    expect(material).to_have_count(0)
+    page.evaluate('''() => {
+      window.setCassetteTags = (channels, enabled = true) => notify('inventure_rfid', { enabled, channels })
+      window.cassetteT0 = {tool:'T0',ready:true,tag:{material:'Z-PETG'},error:null,busy:null}
+      window.cassetteT1 = {tool:'T1',ready:true,tag:{material:'BASF Ultrafuse BVOH'},error:null,busy:null}
+      setCassetteTags([cassetteT1, cassetteT0])
+    }''')
+    t0 = controls.get_by_role('group', name='T0', exact=True)
+    t1 = controls.get_by_role('group', name='T1', exact=True)
+    expect(t0.locator('.inventure-cassette-status')).to_have_text('Z-PETG')
+    expect(t1.locator('.inventure-cassette-status')).to_have_text('BASF Ultrafuse BVOH')
+    page.evaluate("""setCassetteTags([
+      {...cassetteT0, ready:false, error:{code:'NO_TAG'}},
+      {...cassetteT1, ready:false, error:{code:'MODULE_SELFTEST'}}
+    ])""")
+    expect(material).to_have_text(['No tag detected', 'RFID unavailable'])
+    page.evaluate("""setCassetteTags([
+      {...cassetteT0, ready:false, busy:'scan', tag:null},
+      {...cassetteT1, tag:{material:'Z-SUPPORT-PLUS'}}
+    ])""")
+    expect(material).to_have_text(['Reading RFID…', 'Z-SUPPORT-PLUS'])
     commands = []
     for nozzle in ('T0', 'T1'):
         for label, source in (('Cassette', 'CASSETTE'), ('Manual spool', 'EXTERNAL')):
@@ -77,11 +99,13 @@ def check_tool_card(page, dashboard):
       return first.bottom <= second.top && [...el.querySelectorAll('button')].every(
         b => b.getBoundingClientRect().right <= el.getBoundingClientRect().right)
     }''')
+    page.evaluate('setCassetteTags([cassetteT0, cassetteT1], false)')
+    expect(material).to_have_count(0)
     page.evaluate('availableTools(false)')
     expect(controls).to_have_count(0)
     for nozzle in ('T0', 'T1'):
         expect(tool.get_by_role('button', name=nozzle, exact=True)).to_be_visible()
-    print('PASS compiled Tool card: eight literal service commands, R30 pause service, print lockout and stock fallback')
+    print('PASS compiled Tool card: live T0/T1 RFID, removal and reader error, eight literal service commands, pause and stock fallback')
 
 
 def check_nozzle_offsets(page, tune):
