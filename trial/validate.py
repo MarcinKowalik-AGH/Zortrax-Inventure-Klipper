@@ -89,6 +89,39 @@ def check_cooling(printer):
     print('PASS: F0, F2 and F3 follow either chamber zone and cool until all five thermal channels are safe')
 
 
+def model_print_fan(printer):
+    """Record software PWM commands from the real Klipper fan queue."""
+    fan = printer.lookup_object('fan').fan
+    queue = fan.gcrq
+    pin = getattr(fan.mcu_fan, 'physical', fan.mcu_fan)
+    sent = []
+
+    def lookahead(callback):
+        when = max(printer.get_reactor().monotonic(), queue.next_min_flush_time)
+        callback(when)
+        queue._flush_notification(when, when)
+
+    queue.toolhead = SimpleNamespace(register_lookahead_callback=lookahead)
+    queue.motion_queuing = SimpleNamespace(note_mcu_movequeue_activity=lambda *args, **kwargs: None)
+    queue.mcu = SimpleNamespace(min_schedule_time=lambda: .01)
+    pin._mcu = SimpleNamespace(print_time_to_clock=lambda timestamp: round(120_000_000 * timestamp))
+    pin._oid = 1
+    pin._pwm_max = round(120_000_000 * pin._cycle_time)
+    pin._set_cmd = SimpleNamespace(send=lambda args, **kwargs: sent.append((pin._pin, args[2])))
+    return sent
+
+
+def check_print_fan(printer):
+    controller = printer.lookup_object('inventure_print_fan')
+    fan = printer.lookup_object('fan')
+    assert controller.fan is fan.fan and fan.get_status(0.)['speed'] == 0.
+    pin = getattr(fan.fan.mcu_fan, 'physical', fan.fan.mcu_fan)
+    assert (pin._pin, pin._hardware_pwm, pin._start_value, pin._shutdown_value) == ('PB14', False, 0., 0.)
+    handlers = printer.lookup_object('gcode').ready_gcode_handlers
+    assert handlers['M106'] == controller.cmd_speed and handlers['M107'] == controller.cmd_off
+    print('PASS: Klipper native F1/PB14 PWM, part fan starts OFF and registers M106/M107')
+
+
 def require_panel_status(status):
     for name, fields in PANEL_STATUS_FIELDS.items():
         if not set(fields) <= status.get(name, {}).keys():
@@ -121,6 +154,7 @@ def check_startup_status_subscription(printer):
     status = results.pop()['status']
     require_panel_status(status)
     assert status['inventure_lighting'] == status['inventure_display']['lighting']
+    assert status['fan']['speed'] == 0.
     client.is_closed.return_value = True
     print('PASS: Moonraker startup subscription to all Klipper status objects')
 
@@ -150,6 +184,7 @@ def check_config(printer):
     check_startup_status_subscription(printer)
     check_rfid_startup(printer)
     check_cooling(printer)
+    check_print_fan(printer)
     tools = printer.lookup_object('inventure_tools')
     tools.connect()
     assert tools.home.board is tools.board and tools.shared.motion_queue is None

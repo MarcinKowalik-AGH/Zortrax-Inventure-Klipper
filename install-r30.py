@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 import subprocess
 
-from inventure_bootstrap_config import _published_nozzle_pad_record, _set_scalar
+from inventure_bootstrap_config import _published_nozzle_pad_record, _read_tree, _set_scalar
 from trial import install as r30
 from trial.maintenance import docs_registered
 
@@ -113,6 +113,11 @@ def stage_config(target, stage, live, args):
     (stage/r30.RFID_CFG).write_bytes((r30.HERE/r30.RFID_CFG).read_bytes())
     main.write_text(r30.before_save_block(main.read_text(), '[include %s]' % r30.RFID_CFG))
     module = base.updater.klipper_config_module(target)
+    parsed, _ = _read_tree(module, main)
+    fan_files = {main.name: main.read_text()}
+    r30.print_fan_config_files(main, parsed, fan_files)
+    for name, text in fan_files.items():
+        (stage/name).write_text(text)
     for section, option, value in (
             ('mcu', 'serial', args.serial), ('mcu', 'baud', args.baud),
             ('virtual_sdcard', 'path', live['gcodes']),

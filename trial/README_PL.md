@@ -33,6 +33,14 @@ W **Machine end G-code** wpisz `PRINT_END`. Wyeksportuj plik tekstowy dla Klippe
 
 Po przygotowaniu i Home Klipper uruchamia plik. Makro parkuje nad koszem, nagrzewa używane dysze, wykonuje ich przygotowanie i ustawia wybraną pierwszą dyszę z właściwą kolejką E. Dopiero wtedy wykonywane są ruchy modelu. Błąd kasety, brak filamentu lub nieudane Home kończy przygotowanie. Bieżące etapy są widoczne w konsoli Fluidd. Podczas przygotowania z `LOAD=1` można przerwać pracę przyciskiem anulowania albo `INVENTURE_STOP`.
 
+## Nadmuch modelu F1
+
+Orca steruje dolną dmuchawą modelu F1 przez `M106 S0` do `M106 S255`. `M106` bez `S` ustawia pełne wysterowanie, a `M107` wyłącza nadmuch. Domyślne polecenie i `P0` wybierają wentylator wydruku. Polecenia dla opcjonalnych kanałów `P1` i wyższych są pomijane. F1 to oznaczenie wyjścia Inventure na PB14. Tachometr PE13 jest dostępny w `INVENTURE_FANS`.
+
+W Fluidd użyj suwaka wentylatora wydruku, a na OLED wybierz **Klipper → Control → Part cooling F1**. Oba wejścia korzystają z natywnego `[fan]` Klippera. Nowy wydruk zaczyna z F1 wyłączonym, pauza zachowuje ostatnią nastawę, a `PRINT_END`, anulowanie i błąd pliku wyłączają F1. Podczas zimnego testu wentylatorów nadmuch z druku oddaje wyjście sterownikowi serwisowemu.
+
+Dodanie wyjścia PWM zmienia konfigurację MCU w Klipperze. Aktualizacja nakładkowa korzysta z istniejącej aplikacji R30 DIR, a Klipper przeładowuje konfigurację MCU przy starcie.
+
 ## Bed Mesh w pięciu punktach
 
 1. Zakończ i zapisz standardowe **Platform leveling**. Użyj tacki przeznaczonej do druku i czystej dyszy T0. Jeśli poziomowanie tej tacki jest już zapisane, przejdź do pomiaru mesh.

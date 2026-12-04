@@ -8,7 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
-from validate import read_config
+from validate import model_print_fan, read_config
 runtime, config = map(Path, sys.argv[1:3])
 sys.path.insert(0,str(runtime/'klippy'))
 import reactor
@@ -125,7 +125,7 @@ def pick_panel(menu, run, label):
 
 def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=(), paused=None,
            filename='model.gcode', rejected=None, mesh_heights=None, oem=False, rfid_material=False,
-           prime_lane=PRIME_LANES[0], entry='fluidd', stock_short=None):
+           prime_lane=PRIME_LANES[0], entry='fluidd', stock_short=None, fan_speeds=(), fan_before=0):
     loop = reactor.Reactor()
     printer = read_config(loop, config, 'offline-model-replay')
     rfid = cassette_reader(printer)
@@ -149,6 +149,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     head, kin, gm, gc = t.head, t.head.get_kinematics(), t.gm, t.gcode
     gc._handle_ready()
     t.print_pause.klipper_pause.handle_connect()
+    fan_outputs = model_print_fan(printer) if fan_speeds else []
     b = t.board
     vector = (11 if oem else 5, -10950000, 451562, 1635287, 250000 if oem else 0, -800000 if oem else 0)
     t.offset_store.board = b
@@ -313,6 +314,13 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
         io.connect(mon)
     loop.pause = tick
 
+    def check_fan_speeds():
+        if fan_speeds:
+            expected = [('PB14', round(speed * 12000000 / 255.)) for speed in fan_speeds]
+            assert fan_outputs == expected, (fan_outputs, expected)
+            assert printer.lookup_object('fan').get_status(io.now)['speed'] == 0.
+            print('PASS F1 native PWM over the SD job and final stop:', failure or paused or entry)
+
     def drain():
         nonlocal interrupted_at
         if (paused in ('runout_end', 'runout_handoff') and interrupted_at is None and t.first_path
@@ -435,6 +443,8 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                         test_file.write_text(print_file.replace('T0_TEMP=210', 'T0_TEMP=211'))
 
                 def start():
+                    if fan_before:
+                        run('M106 S%d' % fan_before)
                     if entry == 'fluidd':
                         run('SDCARD_PRINT_FILE FILENAME='+filename)
                     else:
@@ -509,12 +519,17 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     b._door_policy_query = lambda: dict(enabled=True, front_door_closed=False,
                                                        lid_closed=True, reject=None)
                 t.sd.work_handler(io.now)
+                if failure == 'print_fan_error':
+                    assert not shutdown and stats.state == 'error', (stats.state, shutdown)
+                    check_fan_speeds()
+                    return
                 if failure in ('cancel_running', 'oled_stop', 'stop_running', 'no_cancel_park', 'cancel_open_door'):
                     assert not shutdown and stats.state == 'cancelled' and sd_closed(t), (
                         failure, stats.state, shutdown, messages[-24:])
                     assert not t.print_pause.context and not t.sd.is_active()
                     assert (t.mesh is None or t.mesh.applied is None) and gm.move_transform is None
                     assert all(ex.heater.target_temp == 0 for ex in t.tools)
+                    check_fan_speeds()
                     if rfid_material:
                         assert rfid.segment is None
                         record = rfid.stock.rows[rfid.loaded[expected_tools[0]].identity()]
@@ -550,6 +565,8 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     if runout:
                         assert not shutdown and t.sd.file_position == interrupted_at
                     assert t.print_pause.context is not None, (paused, stats.state, shutdown, messages[-8:])
+                    if fan_speeds:
+                        assert printer.lookup_object('fan').get_status(io.now)['speed'] == fan_speeds[0] / 255.
                     exercise(paused, t, raw, io, moves, messages, background, rfid_material)
                     if paused in ('cancel', 'runout_cancel', 'stop_parked'):
                         assert stats.state == 'cancelled' and sd_closed(t) and not shutdown
@@ -557,6 +574,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                         return
                     t.sd.work_handler(io.now)
                 assert not shutdown and stats.state == 'complete'
+                check_fan_speeds()
                 if rfid_material:
                     assert rfid.segment is None
                     for tool in expected_tools:
@@ -686,6 +704,16 @@ dual_external = Path(__file__).with_name('Inventure_R30_PLA_Dual_PrintStart.gcod
 replay(print_file=dual_external, expected_tools=(0, 1))
 test_pass = ('G90\nM83\nG1 Z5 F240\nG1 X56 Y56 F1200\nG1 Z0.35 F180\n'
              'G92 E0\nG1 X80 E1.57 F600\nG1 E-0.8 F1200\nG1 E0.8 F1200\n')
+fan_start = 'PRINT_START TOOL=0 T0_TEMP=210\n'
+replay(print_file=fan_start+'M106 P0 S64\nM106 P2 S255\n'+test_pass
+       +'M106 S192\nM107 P3\nM107\nM106 S128\nPRINT_END\n', expected_tools=(0,), entry='oled',
+       fan_before=255, fan_speeds=(255, 0, 64, 192, 0, 128, 0))
+replay(print_file=fan_start+'M106 S32\n'+test_pass+'PAUSE\nG1 Y60 E.2 F600\nPRINT_END\n',
+       expected_tools=(0,), paused='plain', fan_speeds=(32, 0))
+replay('cancel_running', print_file=fan_start+'M106 S128\n'+test_pass+'CANCEL_PRINT\nPRINT_END\n',
+       expected_tools=(0,), fan_speeds=(128, 0))
+replay('print_fan_error', print_file=fan_start+'M106 S128\nG1 F0\nPRINT_END\n',
+       expected_tools=(0,), fan_speeds=(128, 0))
 replay(print_file='T1\nM104 T1 S201\nM107\nPRINT_START TOOL=1 T1_TEMP=210\n'+test_pass+'PRINT_END\n',
        expected_tools=(1,))
 dual = ('PRINT_START TOOL=1 T0_TEMP=215 T1_TEMP=210 LOAD=1\n'+test_pass+'T0\n'

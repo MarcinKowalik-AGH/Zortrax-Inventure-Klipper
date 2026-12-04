@@ -1,0 +1,103 @@
+diff --git a/klippy/extras/inventure_mcu.py b/klippy/extras/inventure_mcu.py
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -5068,6 +5068,9 @@
+             enables = self.printer.lookup_object('stepper_enable', None)
+             if head is None or not callable(getattr(enables, 'motor_off', None)):
+                 raise ValueError('Native SERVICE handoff requires the Klipper toolhead and stepper enable owner')
++            print_fan = self.printer.lookup_object('inventure_print_fan', None)
++            if print_fan is not None:
++                print_fan.stop()
+             head.wait_moves()
+             if self._operator_service_preflight(manual_fan=manual_fan, homing=homing)['mode'] != 'NATIVE':
+                 raise ValueError('Native control changed while waiting for motion to finish')
+diff --git a/klippy/extras/inventure_oem_menu.py b/klippy/extras/inventure_oem_menu.py
+--- a/klippy/extras/inventure_oem_menu.py
++++ b/klippy/extras/inventure_oem_menu.py
+@@ -41,7 +41,8 @@
+     Item('Bed mesh (5 points)',action='bed_mesh'),
+     Item('Move the platform',action='move_platform'),
+     Item('Heat the extruder',action='heat'),
+-    Item('Turn off heaters',action='heaters_off')]),
++    Item('Turn off heaters',action='heaters_off'),
++    Item('Part cooling F1', action='part_cooling', icon='project:fan_lower')]),
+  'klipper_settings':('Settings',None,[
+     Item('Light',action='light'),
+     Item('Sleep mode',action='oled_sleep_mode'),
+diff --git a/klippy/extras/inventure_menu_core.py b/klippy/extras/inventure_menu_core.py
+--- a/klippy/extras/inventure_menu_core.py
++++ b/klippy/extras/inventure_menu_core.py
+@@ -37,7 +37,7 @@
+     'manual_unload_t0':('MANUAL',0),'manual_unload_t1':('MANUAL',1),
+ }
+ CHOICE_ACTIONS = frozenset(('sd_browser','spool_catalog_model','spool_catalog_support',
+-    'heat','maintenance_t0','maintenance_t1','move_platform','fan_test','filament_jam','bed_mesh'))
++    'heat','maintenance_t0','maintenance_t1','move_platform','fan_test','filament_jam','bed_mesh','part_cooling'))
+ DISPLAY_ACTIONS = frozenset(('oled_brightness','oled_timers','oled_idle','oled_notice',
+     'oled_dim','oled_sleep','oled_sleep_mode','oled_sleep_light','led_brightness'))
+ HOME_ACTIONS = {'home_' + axes.lower(): axes for axes in ('X','Y','Z','XY','XYZ')}
+diff --git a/klippy/extras/inventure_menu_service.py b/klippy/extras/inventure_menu_service.py
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -449,6 +449,10 @@
+             ready = self.board.connected and 'rgb' in self.board.commands
+             return dict(available=ready, backend='rgb' if ready else None,
+                         reason=None if ready else 'The MCU lighting command is unavailable')
++        if action == 'part_cooling':
++            ready = self._obj('inventure_print_fan') is not None
++            return dict(available=ready, backend='fan' if ready else None,
++                        reason=None if ready else 'Inventure print fan F1 is unavailable')
+         if action in DISPLAY_ACTIONS:
+             available = self._obj('inventure_oled') is not None
+             if action == 'led_brightness':
+@@ -537,6 +541,20 @@
+         return self._info('Menu', 'Use the physical panel for this entry')
+
+     def _display_editor(self, action, draft=None):
++        if action == 'part_cooling':
++            owner = self._obj('inventure_print_fan')
++            if owner is None:
++                return self._info('Part cooling F1', 'Inventure print fan F1 is unavailable')
++            current = self._status('fan')['speed'] / owner.fan.max_power
++            value = round(100. * current) if draft is None else draft
++            view = self._set_view('choice', 'Part cooling F1', [('Back', ('close', {})),
++                ('%d %%' % value, None),
++                ('Decrease', ('display_edit', {'action': action, 'draft': max(0, value-1)})),
++                ('Increase', ('display_edit', {'action': action, 'draft': min(100, value+1)})),
++                ('Apply', ('display_save', {'FAN_SPEED': value}))],
++                data=dict(panel_setting=action, value=value, min=0, max=100), icon='project:fan_lower')
++            view.selected = 4
++            return view
+         oled = self._obj('inventure_oled')
+         values = self.settings.value
+         if action == 'led_brightness' and not self.capability(action)['available']:
+@@ -670,7 +688,7 @@
+             return self._set_view('choice', 'Light', [('Back', ('close', {})),
+                 ('White', ('set_light', {'mask': 7})), ('Off', ('set_light', {'mask': 0})),
+                 ('Sleep lighting', ('request', {'action': 'oled_sleep_light'}))])
+-        if action in DISPLAY_ACTIONS and action != 'oled_timers':
++        if action == 'part_cooling' or (action in DISPLAY_ACTIONS and action != 'oled_timers'):
+             return self._display_editor(action)
+         if action == 'oled_timers':
+             return self._set_view('choice', 'OLED timers', [('Back', ('close', {})),
+@@ -1390,6 +1408,11 @@
+         if verb == 'display_edit':
+             return self._display_editor(**args)
+         if verb == 'display_save':
++            if 'FAN_SPEED' in args:
++                speed = args['FAN_SPEED']
++                command = 'M106 S%d' % math.ceil(255. * speed / 100.) if speed else 'M107'
++                self.gcode.run_script_from_command(command)
++                return self._info('Part cooling F1', '%d %% requested' % speed)
+             oled = self._obj('inventure_oled')
+             self._call(oled, 'cmd_display_control', **args)
+             return self._info('Light' if {'LIGHT', 'LED_LEVEL'} & args.keys() else 'OLED settings', 'Saved')
+@@ -1646,7 +1669,7 @@
+             if view.used or self.reactor.monotonic() >= view.deadline:
+                 return
+             current = view.data['value']
+-            candidate = max(1, min(view.data['max'], current - direction))
++            candidate = max(view.data.get('min', 1), min(view.data['max'], current - direction))
+             if candidate != current:
+                 view = self._display_editor(setting, draft=candidate)
+         else:

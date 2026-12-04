@@ -7,12 +7,76 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from replay_spool import SpoolReplay, config
+from validate import model_print_fan
 from extras.inventure_jam_monitor import classify
 from extras.inventure_lighting import LightingSettings, RGB_STATE
 from extras.inventure_menu_core import SettingsStore
 from extras.inventure_power import HOLD_TIME
 
 PROBE = 'static_digital_output inventure_power_led_probe'
+
+
+def exercise_part_cooling(replay):
+    board, menu = replay.board, replay.menu
+    printer = replay.printer
+    outputs = model_print_fan(printer)
+    packets = []
+    status = dict(run=0, channel=255, phase=0, reject=0, reason=0, required=0, applied=0,
+                  on_edges=65535, off_edges=65535, pcb_adc=100, pcb_temp=25, passed=0, failed=0)
+
+    def fan_test(args):
+        action, channel = args
+        packets.append(tuple(args))
+        if action == 1:
+            assert board.control_reply['mode'] in (0, 2) and outputs[-1] == ('PB14', 0)
+            status.update(run=status['run']+1, phase=1, channel=channel, applied=1 << channel)
+        elif action == 5:
+            status.update(phase=5, applied=0)
+        return status.copy()
+
+    def expect(speed):
+        assert outputs[-1] == ('PB14', round(speed * 12000000 / 255.)), outputs
+        assert printer.lookup_object('fan').get_status(replay.now)['speed'] == speed / 255.
+
+    board.commands['fan_manual'] = SimpleNamespace(send=fan_test)
+    replay.run('M107')
+    assert not outputs and board.control_reply['mode'] == 0
+    replay.run('M106 S128')  # Fluidd sends this command to the native fan.
+    assert board.control_reply['mode'] == 1
+    expect(128)
+    replay.reject('M106 S256', 'maximum of 255')
+    replay.run('M106 P2 S255')
+    assert len(outputs) == 1
+
+    replay.run('INVENTURE_DISPLAY_CONTROL PAGE=klipper_control PROMPT=1')
+    replay.press('Part cooling F1')
+    assert menu.view.data['value'] == 50 and menu.view.data['max'] == 100
+    menu.panel_move(-1)
+    replay.press('Apply')
+    expect(131)
+
+    with patch.object(printer.lookup_object('toolhead'), 'wait_moves'), \
+            patch.object(printer.lookup_object('stepper_enable'), 'motor_off'):
+        replay.run('INVENTURE_FAN_TEST_START')
+        replay.press(next(label for label, _ in menu.view.options if label.startswith('F1 ')))
+        replay.press('Cold printer: ON')
+        assert not packets and menu.view.kind == 'confirm'
+        replay.press('Yes / Start')
+        assert packets == [(0, 255), (1, 1)] and menu.view.title == 'Fan F1'
+        expect(0)
+        replay.reject('M106 S200', 'Finish or cancel the fan test first')
+        replay.reject('M107', 'Finish or cancel the fan test first')
+        assert status['applied'] == 2
+        replay.run('INVENTURE_FAN_TEST_END')
+        assert packets[-1] == (5, 255) and menu.view.title == 'Fan test ended'
+        assert status['applied'] == 0
+
+    replay.run('M106')
+    expect(255)
+    replay.run('M107')
+    expect(0)
+    print('PASS Fluidd and physical OLED F1 speed, cold service handoff, test ownership and return to printing control')
+
 
 def exercise_power(replay, calls, tick):
     oled, board, menu = replay.oled, replay.board, replay.menu
@@ -532,6 +596,13 @@ if __name__ == '__main__':
             executor = replay.printer.lookup_object('aio_executor', None)
             if executor is not None:
                 executor._handle_disconnect()
+            replay.loop.finalize()
+
+        replay = SpoolReplay(path/'fans_sources.json')
+        try:
+            exercise_part_cooling(replay)
+        finally:
+            replay.printer.send_event('klippy:disconnect')
             replay.loop.finalize()
 
         led_config = config

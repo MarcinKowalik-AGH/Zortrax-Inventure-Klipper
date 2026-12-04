@@ -442,8 +442,10 @@ class ModelTools:
 
     def outputs_off(self):
         self.gcode.run_script_from_command('TURN_OFF_HEATERS')
-        # A configured print fan is separate from the automatic heater fans.
-        if self.printer.lookup_object('fan', None) is not None:
+        print_fan = self.printer.lookup_object('inventure_print_fan', None)
+        if print_fan is not None:
+            print_fan.stop()
+        elif self.printer.lookup_object('fan', None) is not None:
             self.gcode.run_script_from_command('M107')
 
     def park_finished_job(self):

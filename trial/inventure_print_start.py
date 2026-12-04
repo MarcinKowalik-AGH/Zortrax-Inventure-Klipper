@@ -624,6 +624,9 @@ class PrintStart:
         try:
             self.tools.check(PrintPlan.parse(gcmd.get_command_parameters()) == plan,
                              'PRINT_START arguments changed after preflight')
+            fan = self.printer.lookup_object('inventure_print_fan', None)
+            if fan is not None:
+                fan.stop()
             self.tools.begin_at_bin(self.file)
             self.tools.phase = 'heating'
             self.gcode.respond_info('PRINT_START | Heat and prime '+', '.join('T%d' % t for t in plan.tools))
