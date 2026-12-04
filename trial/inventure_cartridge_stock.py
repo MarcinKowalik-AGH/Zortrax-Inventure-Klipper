@@ -135,6 +135,25 @@ class CartridgeStock:
             self.changed()
         return row
 
+    def recover_remaining(self, tag, remaining):
+        """Replace an interrupted balance with an operator-confirmed lower bound."""
+        identity = tag.identity()
+        row = self.rows.get(identity)
+        if row is None or not row.interrupted or row.open:
+            raise ValueError('This cassette has no interrupted stock to reconcile')
+        if row.block != tag.counter.hex():
+            raise ValueError('RFID balance changed since the interrupted print')
+        available = (tag.remaining_mm * E_STEPS_PER_MM - row.steps) // E_STEPS_PER_MM
+        maximum = min(tag.nominal_mm, available)
+        if not 0 <= remaining <= maximum:
+            raise ValueError('Confirmed stock must be between 0 and %d mm' % maximum
+                             if maximum >= 0 else 'This cassette has no remaining stock to reconcile')
+        # A fresh scan proved the base block. Replace any unapplied intent
+        # with a debit that includes all previously recorded consumption.
+        self.rows[identity] = Stock(row.block, steps=(tag.remaining_mm - remaining) * E_STEPS_PER_MM)
+        self.changed()
+        return row
+
     def snapshot(self):
         payload = dict(schema=1, bindings=self.bindings,
                        cassettes={key: asdict(row) for key, row in self.rows.items()})

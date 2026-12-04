@@ -677,7 +677,12 @@ def exercise_rfid(replay):
     if reader is None or not reader.enabled:
         return
     reader.stock = CartridgeStock(replay.sources.path.with_name('stock.json'))
-    reader.executor = SimpleNamespace(submit=lambda fn, *args: fn(*args))
+
+    def submit(fn, *args):
+        replay.loop.verify_can_pause()
+        return fn(*args)
+
+    reader.executor = SimpleNamespace(submit=submit)
     for row in CATALOG:
         if row.id >= 0:
             profile = parameters(dict(TOOL=row.material_class, MATERIAL=row.name), operation='UNLOAD',
@@ -952,6 +957,61 @@ def exercise_rfid(replay):
         assert reader.loaded_tag(1) is None  # The observed replacement invalidated the old load proof.
         assert reader.stock_status(reader.visible_tag(1))['stock_state'] == 'on_tag'
         print('PASS R30 stock write on both UARTs, metadata preserved, verified retry after restart, load restore and UID conflict')
+
+        for slot in (0, 1):
+            tag = reader.read_current(slot)
+            reader.confirm_load(slot, tag)
+            report = dict(live=1, mode=1, a=1, forward=0, reverse=0)
+            reader.begin_print_segment(slot, report)
+            identity = tag.identity()
+            reader._account_transport(slot, dict(report, forward=3600))
+            # The older durable snapshot already protects an open segment
+            # if power is lost before the shutdown callback can save.
+            on_disk = CartridgeStock(reader.stock.path)
+            assert on_disk.rows[identity].interrupted and not on_disk.rows[identity].open
+            deferred = []
+            with patch.object(replay.loop, 'register_callback', deferred.append), replay.loop.assert_no_pause():
+                reader._shutdown()
+            assert reader.segment is None and len(deferred) == 1
+            deferred.pop()(replay.now)
+            reader.stock = CartridgeStock(reader.stock.path)
+            reader.loaded, reader.stopped = [None, None], False
+            record = reader.stock.rows[identity]
+            assert record.interrupted and not record.open and record.steps >= 3600
+            other_identity = reader.read_current(1 - slot).identity()
+            other = reader.stock.rows[other_identity]
+            reader.next_channel = slot
+            write_count = len(writes)
+            reader._tick(replay.now)
+            assert len(writes) == write_count
+
+            remaining = counters[slot] - 25
+            command = ('INVENTURE_RFID_RECONCILE CHANNEL=%d EXPECTED_UID=%s REMAINING_MM=%d '
+                       'ACK=CONFIRM_CASSETTE_STOCK') % (slot, tag.uid.hex(), remaining)
+            with board.gcode.get_mutex():
+                with patch.object(stats, 'state', 'paused'):
+                    replay.reject(command, 'requires an idle printer')
+                replay.reject(command.split(' ACK=')[0], 'ACK=CONFIRM_CASSETTE_STOCK')
+                replay.reject(command.replace(tag.uid.hex(), 'deadbeef'), 'freshly read cassette')
+                replay.reject(command.replace(str(remaining), str(counters[slot])), 'Confirmed stock must be')
+                counters[slot] -= 40
+                replay.reject(command, 'RFID balance changed')
+                counters[slot] += 40
+                with patch.object(reader.stock, 'save', side_effect=OSError('disk unavailable')):
+                    replay.reject(command, 'Cassette stock could not be saved')
+                assert reader.stock.rows[identity].interrupted
+                assert CartridgeStock(reader.stock.path).rows[identity].interrupted
+                replay.run(command)
+            assert 'Confirmed stock %d mm' % remaining in replay.messages[-1]
+            assert len(writes) == write_count and reader.stock.rows[other_identity] == other
+            reader.stock = CartridgeStock(reader.stock.path)
+            assert not reader.stock.rows[identity].interrupted
+            assert reader.stock_status(tag)['effective_remaining_mm'] == remaining
+            reader.next_channel = slot
+            reader._tick(replay.now)
+            assert writes[-1] == (slot, tag.uid, remaining) and len(writes) == write_count + 1
+            assert reader.stock_status(reader.visible_tag(slot))['stock_state'] == 'on_tag'
+        print('PASS interrupted T0 and T1 stock survives shutdown, verifies the same tag and saves only the confirmed balance')
 
 
 if __name__ == '__main__':

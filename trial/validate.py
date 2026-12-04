@@ -144,7 +144,8 @@ def require_panel_status(status):
 def require_rfid_commands(status, operator_cassettes):
     required = {'INVENTURE_RFID_CLIENT_STATUS'}
     if operator_cassettes:
-        required.update(('INVENTURE_CARTRIDGE_INFO', 'INVENTURE_RFID_SCAN', 'INVENTURE_RFID_WAIT'))
+        required.update(('INVENTURE_CARTRIDGE_INFO', 'INVENTURE_RFID_SCAN', 'INVENTURE_RFID_WAIT',
+                         'INVENTURE_RFID_RECONCILE'))
     missing = required - status.get('gcode', {}).get('commands', {}).keys()
     if missing:
         raise ValueError('Ready host is missing RFID commands: ' + ', '.join(sorted(missing)))

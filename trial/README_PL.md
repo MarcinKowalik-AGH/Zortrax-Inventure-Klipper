@@ -195,6 +195,14 @@ Przed `PRINT_START` host porównuje dostępny zapas każdej używanej kasety z p
 
 Podczas zadania host odejmuje postęp E raportowany przez MCU i rozlicza cofnięcie z następującym po nim powrotem filamentu. Liczy też odpad z potwierdzonego automatycznego ładowania przy starcie i po wymianie w pauzie. Na postoju aktualizuje pełne milimetry w bloku 8 tego samego tagu i potwierdza zapis odczytem. Ułamek milimetra oraz oczekujący zapis pozostają w `inventure_cartridge_stock.json` obok konfiguracji. `stock_writeback: False` w sekcji `[inventure_rfid]` zostawia rozliczenie na hoście. Jeżeli przerwanie zasilania uniemożliwi odczyt ostatnich wykonanych kroków albo tag otrzyma inne saldo poza tym hostem, **Stock unavailable** wskazuje kasetę do weryfikacji.
 
+Po twardym zatrzymaniu `stock_state=interrupted` oznacza, że końcowe zużycie filamentu pozostaje nieznane. Przy bezczynnej drukarce odczytaj UID przez `INVENTURE_CARTRIDGE_INFO`. Potwierdź pozostającą długość albo jej dolną granicę na podstawie znanego zużycia. Wstaw UID tej kasety i długość w pełnych milimetrach.
+
+```text
+INVENTURE_RFID_RECONCILE CHANNEL=0 EXPECTED_UID=<UID> REMAINING_MM=<mm> ACK=CONFIRM_CASSETTE_STOCK
+```
+
+`CHANNEL=0` wybiera T0, `CHANNEL=1` wybiera T1. Host ponownie odczytuje tag, sprawdza jego UID i ostatnie znane saldo. Przed komunikatem **Confirmed stock** zapisuje korektę w dzienniku tej kasety. Jeżeli włączono `stock_writeback`, następny odczyt na postoju synchronizuje saldo z tagiem. Po komunikacie **Confirmed stock** można ponownie wybrać plik. Start sprawdza obie kasety zgodnie z wymaganiami zadania.
+
 Walidacja offline obejmuje oba kanały UART, ponowny odczyt zapisu, utratę odpowiedzi po zapisaniu bloku, zatrzymanie startu przy niedoborze każdej z kaset, pauzę i wymianę, anulowanie, odtworzenie przypisania po restarcie i podmianę UID. Fizyczne rozliczenie i zapis na tagu pozostają do potwierdzenia na drukarce. [Kontrakt RFID r0323](https://docs.google.com/document/d/1NxKjQNQI4MHO8H4edeEllUeTHRuLGlI8/edit)
 
 ## Filament w karcie Tool

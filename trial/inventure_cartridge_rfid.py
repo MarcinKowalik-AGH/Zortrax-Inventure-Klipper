@@ -15,6 +15,7 @@ from .inventure_rfid_core import RFIDError
 
 
 ACCEPT_USED = 'ACCEPT_REUSED_CARTRIDGE'
+CONFIRM_STOCK = 'CONFIRM_CASSETTE_STOCK'
 HEAT_OPERATIONS = {'LOAD': 'AUTO', 'UNLOAD': 'UNLOAD'}
 # Keep the last confirmed state through short reporting gaps in the operator UI.
 # The mechanism and raw diagnostics use the stricter monitor in inlet_present().
@@ -83,6 +84,8 @@ class CartridgeRFID(InventureRFID):
         self.printer.register_event_handler('inventure:filament_inputs', self._observe_inlets)
         self.printer.register_event_handler('inventure:print_transport_report', self._account_transport)
         self.printer.register_event_handler('klippy:disconnect', self._save_on_disconnect)
+        self.gcode.register_command('INVENTURE_RFID_RECONCILE', self.cmd_reconcile,
+                                    desc='Confirm remaining filament after an interrupted cassette print')
 
     def _connect(self):
         if self.enabled and not {'uart', 'uart_status'} <= self.board.commands.keys():
@@ -143,7 +146,10 @@ class CartridgeRFID(InventureRFID):
 
     def _shutdown(self):
         super()._shutdown()
-        self.end_print_segment(final=False)
+        if self.segment is not None:
+            self._close_print_segment(self.segment[1], verified=False)
+            # Klipper disallows reactor pauses inside the shutdown handlers.
+            self.reactor.register_callback(lambda now: self._checkpoint())
 
     def _idle(self, gcmd):
         if not self.enabled or self.stopped or not self.board.connected:
@@ -388,6 +394,10 @@ class CartridgeRFID(InventureRFID):
         remaining = status['effective_remaining_mm']
         if remaining is None:
             reason = status['stock_state'].replace('_', ' ')
+            if reason == 'interrupted':
+                raise FactoryError('T%d cassette stock unavailable (interrupted). '
+                                   'Verify RFID %s with INVENTURE_RFID_RECONCILE'
+                                   % (channel, tag.uid.hex().upper()))
             raise FactoryError('T%d cassette stock unavailable (%s)' % (channel, reason))
         if remaining < need_mm:
             raise FactoryError('T%d cassette needs %.1f mm and has %.1f mm' % (channel, need_mm, remaining))
@@ -462,12 +472,17 @@ class CartridgeRFID(InventureRFID):
         except Exception:
             logging.exception('Inventure T%d final cassette counter read failed', channel)
         finally:
-            if self.segment is not None and self.segment[1] is stock:
-                self.segment = None
-                stock.open = False
-                stock.interrupted |= not verified
-                self.stock.changed()
+            if self._close_print_segment(stock, verified=verified):
                 self._checkpoint()
+
+    def _close_print_segment(self, stock, *, verified):
+        if self.segment is None or self.segment[1] is not stock:
+            return False
+        self.segment = None
+        stock.open = False
+        stock.interrupted |= not verified
+        self.stock.changed()
+        return True
 
     def read_current(self, channel):
         """Use a new transaction after the operator request, before motion or heat."""
@@ -519,6 +534,32 @@ class CartridgeRFID(InventureRFID):
         raise gcmd.error('Cassette inventory uses executed MCU steps and idle RFID writeback')
 
     cmd_commit = cmd_account
+
+    def cmd_reconcile(self, gcmd):
+        channel = self._channel(gcmd)
+        remaining = gcmd.get_int('REMAINING_MM', minval=0)
+        uid = gcmd.get('EXPECTED_UID').lower()
+        if gcmd.get('ACK', '') != CONFIRM_STOCK:
+            raise gcmd.error('Verify the available filament and specify ACK=' + CONFIRM_STOCK)
+        self._idle(gcmd)
+        if self.stock.read_error:
+            raise gcmd.error('Cassette stock journal unavailable: ' + self.stock.read_error)
+        try:
+            tag = self.read_current(channel)
+            self._idle(gcmd)
+            if tag.uid.hex() != uid:
+                raise ValueError('EXPECTED_UID does not match the freshly read cassette')
+            old = self.stock.recover_remaining(tag, remaining)
+        except ValueError as exc:
+            raise gcmd.error(str(exc)) from exc
+        if not self._checkpoint():
+            self.stock.rows[tag.identity()] = old
+            self.stock.changed()
+            raise gcmd.error('Cassette stock could not be saved: ' + self.save_error)
+        self._event('STOCK_RECONCILED', channel, uid=uid, remaining_mm=remaining)
+        message = 'T%d RFID %s | Confirmed stock %d mm' % (channel, uid.upper(), remaining)
+        logging.info('Inventure %s (tag read %d mm before synchronization)', message, tag.remaining_mm)
+        gcmd.respond_info(message)
 
     def cmd_scan(self, gcmd):
         self._idle(gcmd)

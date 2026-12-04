@@ -15,7 +15,7 @@ import reactor
 from toolhead import Move
 from extras.inventure_cartridge_rfid import cassette_reader
 from extras.inventure_cartridge_stock import CartridgeStock, Stock
-from extras.inventure_factory_core import FactoryError
+from extras.inventure_factory_core import E_STEPS_PER_MM, FactoryError
 from extras.inventure_hotend_maintenance import FRONT_XY, SERVICE_CLEARANCE
 from extras.inventure_jam_monitor import classify
 from extras.inventure_operator_settings import ControlSettings
@@ -280,7 +280,8 @@ def exercise_hotend(case, t, raw, io, moves, messages, callbacks):
 def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=(), paused=None,
            filename='model.gcode', rejected=None, mesh_heights=None, oem=False, rfid_material=False,
            prime_lane=PRIME_LANES[0], entry='fluidd', stock_short=None, fan_speeds=(), fan_before=0,
-           chamber_target=None, hotend_case=None, thermal_case=None, ignore_inlet=False):
+           chamber_target=None, hotend_case=None, thermal_case=None, ignore_inlet=False,
+           stock_interrupted=None):
     loop = reactor.Reactor()
     printer = read_config(loop, config, 'offline-model-replay')
     rfid = cassette_reader(printer)
@@ -729,6 +730,27 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 menu = b.zortrax
                 run = gc.run_script_from_command
 
+                reconciled = {}
+                if stock_interrupted is not None:
+                    tag = rfid.loaded[stock_interrupted]
+                    rfid.stock.rows[tag.identity()] = Stock(tag.counter.hex(), steps=1920, open=True)
+                    rfid.stock.changed()
+                    assert rfid._checkpoint()
+                    rfid.stock, rfid.loaded = CartridgeStock(rfid.stock.path), [None, None]
+                    run('SDCARD_PRINT_FILE FILENAME=' + filename)
+                    background.pop()(io.now)
+                    stats = t.sd.print_stats
+                    assert stats.state == 'error' and sd_closed(t) and not stages and not moves
+                    assert stats.error_message.startswith(
+                        'T%d cassette stock unavailable (interrupted)' % stock_interrupted)
+                    remaining = 11900
+                    with gc.get_mutex():
+                        run('INVENTURE_RFID_RECONCILE CHANNEL=%d EXPECTED_UID=%s REMAINING_MM=%d '
+                            'ACK=CONFIRM_CASSETTE_STOCK' % (stock_interrupted, tag.uid.hex(), remaining))
+                    reconciled[stock_interrupted] = (tag.remaining_mm - remaining) * E_STEPS_PER_MM
+                    print('PASS dual print blocked by interrupted T%d inventory can be selected again after reconciliation'
+                          % stock_interrupted)
+
                 def pick(label):
                     if entry == 'models_macro':
                         prefix = '// action:prompt_button %s|' % label
@@ -980,7 +1002,8 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                         assert record.remaining < tag.remaining_mm
                         if not paused:
                             expected = io.rows[tool]['forward'] - io.rows[tool]['reverse']
-                            assert record.steps == expected + (1920 if tool in expected_load else 0), (tool, record, expected)
+                            expected += reconciled.get(tool, 0) + (1920 if tool in expected_load else 0)
+                            assert record.steps == expected, (tool, record, expected)
                 if entry != 'fluidd' and not paused:
                     menu._tick(io.now)
                     assert menu.view.title == 'Print: complete'
@@ -1170,6 +1193,9 @@ replay('unconfirmed_stock', source='CASSETTE', print_file=first_layer, expected_
 replay(source='CASSETTE', print_file=first_layer, expected_tools=(0,), rfid_material=True, stock_short=0)
 replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1),
        entry='oled', rfid_material=True, stock_short=1)
+for slot in (0, 1):
+    replay(source='CASSETTE', print_file=dual.replace('LOAD=1', 'LOAD=0'),
+           expected_tools=(0, 1), rfid_material=True, stock_interrupted=slot)
 replay(print_file=first_layer, expected_tools=(0,), entry='oled', filename="Próby PLA/Model #2; Jan's.gcode")
 replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1),
        entry='models_macro', rfid_material=True)
