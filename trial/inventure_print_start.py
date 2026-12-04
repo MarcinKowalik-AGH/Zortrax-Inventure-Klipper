@@ -11,6 +11,7 @@ from shlex import quote
 
 from .inventure_fluidd import require_idle
 from .inventure_cartridge_rfid import cassette_reader
+from .inventure_factory_core import E_STEPS_PER_MM, FactoryProgram
 from .inventure_preflight_core import MAX_LINE, _parameters, read_regular, relative_name
 
 
@@ -67,6 +68,13 @@ CURVED_MOVE = re.compile(r'^G0?[235](?=[A-Z\s]|$)')
 PRIME_LANES = ((18., 58.), (77., 117.))
 PRIME_Y = (6., 9.)
 PRIME_MARGIN = 2.
+TOOL_PURGE_MM = 20.
+STOCK_MOVES = re.compile(r'^G[01235](?=\s|[A-Z]|$)')
+NUMBERED_COMMAND = re.compile(r'^[GM]\d+')
+STOCK_PASSIVE = frozenset('''G4 G21 M18 M25 M73 M84 M104 M105 M106 M107 M109 M114 M117 M118
+    M140 M141 M190 M191 M220 M400 M600 PAUSE CANCEL_PRINT TURN_OFF_HEATERS
+    SET_VELOCITY_LIMIT SET_PRESSURE_ADVANCE SET_FAN_SPEED EXCLUDE_OBJECT_DEFINE
+    EXCLUDE_OBJECT_START EXCLUDE_OBJECT_END'''.split())
 
 
 def gcode_line(line):
@@ -172,6 +180,59 @@ def prepare_file(raw):
     return plan, prepared
 
 
+def prime_extrusion(nozzle, length):
+    height = min(.30, .75 * nozzle.nozzle_diameter)
+    width = 1.35 * nozzle.nozzle_diameter
+    area = (width-height) * height + math.pi * height**2 / 4.
+    return height, length * area / nozzle.filament_area
+
+
+def stock_requirements(text, plan, purge, prime, initial_absolute_e):
+    """Estimate stock from the same normalized bytes the SD worker will dispatch."""
+    position = [purge[t] + prime[t] for t in (0, 1)]
+    peak = position[:]
+    absolute_e = initial_absolute_e
+    tool, absolute, logical_e, flow, started = plan.first, True, 0., 1., False
+    for lineno, line in enumerate(text.splitlines(), 1):
+        code = gcode_line(line).upper()
+        if not code:
+            continue
+        numbered = NUMBERED_COMMAND.match(code)
+        command = numbered[0] if numbered is not None else code.split(None, 1)[0]
+        if code in ('M82', 'M83'):
+            absolute_e = code == 'M82'
+        if not started:
+            started = command in START_COMMANDS
+            continue
+        if command == 'PRINT_END':
+            break
+        move = STOCK_MOVES.match(code)
+        if move:
+            axes = _parameters(code[move.end():], lineno)
+            if 'E' in axes:
+                target = axes['E'] if absolute and absolute_e else logical_e + axes['E']
+                position[tool] += (target - logical_e) * flow
+                logical_e = target
+        elif TOOLS.fullmatch(code):
+            selected = int(code[1:])
+            if selected != tool:
+                tool = selected
+                position[tool] += purge[tool]
+        elif code in ('G90', 'G91'):
+            absolute = code == 'G90'
+        elif RESET_E.fullmatch(code):
+            logical_e = _parameters(code[3:], lineno)['E']
+        elif re.match(r'^M221(?=\s|S|$)', code):
+            flow = _parameters(code[4:], lineno).get('S', 100.) / 100.
+            if flow <= 0.:
+                raise ValueError('Invalid M221 flow at line %d' % lineno)
+        elif not (code in ('M82', 'M83') or command in STOCK_PASSIVE
+                  or NOZZLE_TEMP.match(code)):
+            raise ValueError('Cannot check the filament used by %s on line %d' % (command[:40], lineno))
+        peak[tool] = max(peak[tool], position[tool])
+    return tuple(math.ceil(amount) for amount in peak)
+
+
 def clear_prime_lane(stream, plan, entry):
     """Choose a lane outside the low model, skirt and travel moves."""
     candidates = list(PRIME_LANES)
@@ -224,6 +285,7 @@ class PrintStart:
         self.active_load = None
         self.pending = False
         self.started = False
+        self.inventory = False
         self.gcode.register_command('INVENTURE_PRINT_START', self.marker,
                                     desc='Heat and prime the tools from the prepared Orca file')
         self.printer.register_event_handler('virtual_sdcard:reset_file', self.reset)
@@ -236,8 +298,14 @@ class PrintStart:
         cancel = self.sd.do_cancel
 
         def cancel_print():
-            result = cancel()
-            self.reset()
+            try:
+                reader = cassette_reader(self.printer)
+                if reader is not None and reader.segment is not None:
+                    self.sd.do_pause()
+                    self._drain_inventory(reader)
+            finally:
+                result = cancel()
+                self.reset()
             return result
 
         def prepare_and_resume():
@@ -325,6 +393,9 @@ class PrintStart:
             self.reviewed_file = None
 
     def reset(self):
+        reader = cassette_reader(self.printer)
+        if reader is not None and reader.segment is not None:
+            self._drain_inventory(reader)
         mesh = getattr(self.tools, 'mesh', None)
         if mesh is not None:
             mesh.release()
@@ -332,6 +403,16 @@ class PrintStart:
         self.mesh_profile = None
         self.prime_lane = None
         self.started = False
+        self.inventory = False
+
+    def _drain_inventory(self, reader):
+        drained = False
+        try:
+            if not self.printer.is_shutdown():
+                self.tools.head.wait_moves()
+                drained = not self.printer.is_shutdown()
+        finally:
+            reader.end_print_segment(final=drained)
 
     def check_job(self, job):
         self.tools.check(self.file is job and self.sd.current_file is job and not self.printer.is_shutdown(),
@@ -349,7 +430,7 @@ class PrintStart:
                 self.tools.check(raw.get(name.lower()+'_a') == 1, 'Insert filament into '+name)
         return sources
 
-    def load_cassette(self, job, tool, temp):
+    def load_cassette(self, job, tool, temp, tag=None):
         name = 'T%d' % tool
         self.tools.phase = name+' loading'
         self.gcode.respond_info('PRINT_START | '+name+' cassette load')
@@ -358,8 +439,10 @@ class PrintStart:
             require_idle(self.board)
             # Use the same kept settings and AUTO start as the accepted
             # operator control. The ejected/finished prompt is not needed.
-            command = 'INVENTURE_LOAD TOOL=%s INTERACTIVE=0' % name
-            if cassette_reader(self.printer) is None:
+            command = 'INVENTURE_MATERIAL ACTION=LOAD TOOL=%s INTERACTIVE=0' % name
+            if tag is not None:
+                command += ' RFID_IDENTITY=' + tag.identity()
+            else:
                 saved = self.board.material_service.profiles[name]
                 command += ' TEMP=%g' % saved.get('load_temp', temp)
             self.gcode.run_script_from_command(command)
@@ -387,6 +470,54 @@ class PrintStart:
                          '%s cassette load failed: %s' % (name, reported.get('reason') or 'no terminal result'))
         self.tools.check(self.board._fresh_inputs()['raw'].get(name.lower()+'_a') == 1,
                          'Filament missing after '+name+' cassette load')
+        return factory
+
+    def check_stock(self, job, plan, sources, reader):
+        cassette_tools = [t for t in plan.tools if sources['T%d' % t] == 'CASSETTE']
+        if reader is None or not cassette_tools:
+            return {}, ()
+        purge = [0., 0.]
+        prime = [0., 0.]
+        for tool in plan.tools:
+            program = FactoryProgram(self.tools.geometry(tool), 'CLEAN')
+            purge[tool] = sum(leg['e'] for leg in self.tools.route(program.purge(TOOL_PURGE_MM, clean=True)))
+            if plan.prime:
+                length = max(right-left for left, right in PRIME_LANES)
+                prime[tool] = prime_extrusion(self.tools.tools[tool], length)[1]
+        need = self.sd.executor.submit(stock_requirements, job.getvalue(), plan, purge, prime,
+                                       self.tools.gm.allow_absolute_extrude)
+        tags = {}
+        for tool in cassette_tools:
+            name = 'T%d' % tool
+            options, tag = reader.material_options({'TOOL': name}, 'AUTO', preview=True)
+            self.check_job(job)
+            required = need[tool]
+            if plan.auto_load:
+                loaded = reader.loaded_tag(tool)
+                self.tools.check(loaded is None or loaded.identity() == tag.identity(),
+                                 name+' cassette changed while filament is still loaded. Unload first.')
+                params = self.board.material_service.parameters(options, 'AUTO')
+                # L1 can fall back to L4. The fill path seats material; the
+                # rotating purge portions are the filament discarded at the bin.
+                required += (params['l1_budget'] + params['l1_portion'] + params['final_mm']
+                             + 2. * params['purge_e_steps'] / E_STEPS_PER_MM)
+            else:
+                loaded = reader.loaded_tag(tool)
+                self.tools.check(loaded is not None and loaded.identity() == tag.identity(),
+                                 name+' cassette is not confirmed loaded. Use Load before printing.')
+            available = reader.require_stock(tool, tag, required)
+            self.gcode.respond_info('PRINT_START | %s has %.1f mm and needs %.1f mm' % (name, available, required))
+            tags[tool] = tag
+        return tags, need
+
+    def begin_inventory(self, tool, row):
+        if self.inventory and self.tools.input_sources()['T%d' % tool] == 'CASSETTE':
+            cassette_reader(self.printer).begin_print_segment(tool, row)
+
+    def end_inventory(self):
+        reader = cassette_reader(self.printer)
+        if reader is not None:
+            reader.end_print_segment()
 
     def stop_loading(self):
         if self.active_load is not None and self.board.load_test_context is self.active_load:
@@ -405,20 +536,26 @@ class PrintStart:
                 self.gcode.respond_info('PRINT_START | T1 offsets from MCU %s revision %d'
                                         % (offsets['source'], offsets['revision']))
             sources = self.check_inputs(plan, before_load=True)
+            reader = cassette_reader(self.printer)
+            with self.gcode.get_mutex():
+                tags, need = self.check_stock(job, plan, sources, reader)
             if plan.auto_load:
                 for tool in plan.tools:
                     if sources['T%d' % tool] == 'CASSETTE':
-                        self.load_cassette(job, tool, plan.targets[tool])
+                        tag = tags.get(tool)
+                        factory = self.load_cassette(job, tool, plan.targets[tool], tag)
+                        if tag is not None:
+                            phases = factory['e_steps_by_phase']
+                            steps = sum(max(0, phases.get(p, 0)) for p in ('L1', 'L4'))
+                            reader.account_load_purge(tag, steps)
             with self.gcode.get_mutex():
                 self.check_job(job)
-                if not plan.auto_load:
-                    reader = cassette_reader(self.printer)
-                    if reader is not None:
-                        for tool in plan.tools:
-                            name = 'T%d' % tool
-                            if sources[name] == 'CASSETTE':
-                                reader.material_options({'TOOL': name}, 'AUTO')
-                                self.check_job(job)
+                for tool, tag in tags.items():
+                    loaded = reader.loaded_tag(tool)
+                    self.tools.check(loaded is not None and loaded.identity() == tag.identity(),
+                                     'T%d cassette load identity could not be confirmed' % tool)
+                    reader.require_stock(tool, loaded, need[tool])
+                self.inventory = reader is not None
                 self.tools.phase = 'home_xyz'
                 self.gcode.respond_info('PRINT_START | Home XYZ')
                 # Full cassette load has its own SERVICE home and releases
@@ -447,10 +584,7 @@ class PrintStart:
         left, right = self.prime_lane
         y = PRIME_Y[tool]
         nozzle = self.tools.tools[tool]
-        height = min(.30, .75 * nozzle.nozzle_diameter)
-        width = 1.35 * nozzle.nozzle_diameter
-        bead_area = (width-height) * height + math.pi * height**2 / 4.
-        amount = (right-left) * bead_area / nozzle.filament_area
+        height, amount = prime_extrusion(nozzle, right-left)
         gm = self.tools.gm
         x0, y0, z0 = gm.get_status(self.reactor.monotonic())['gcode_position'][:3]
         lift = max(3., z0)

@@ -151,19 +151,20 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
             if action == 'LOAD':
                 raw[raw_key] = 1
             target = 210
-            if rfid_material and source == 'CASSETTE' and action == 'LOAD':
+            if rfid_material and source == 'CASSETTE':
                 target = (245, 240)[service_tool]
-                assert ('RFID length: 12.0 m', None) in menu.view.options
+                if action == 'LOAD':
+                    assert ('RFID length: 12.0 m', None) in menu.view.options
             choose('Start at %g C' % target, oled=oled)
             reject('RESUME', 'finish the filament operation')
             work()
             assert ctx.material and ctx.material.prompt == 'confirm', pause.status()
             if rfid_material and source == 'CASSETTE':
-                if action == 'LOAD':
-                    assert ctx.params['material'] == ('Z-PETG', 'Z-SUPPORT-PLUS')[service_tool]
-                else:
-                    assert ctx.material.rfid_tag is None
+                assert ctx.params['material'] == ('Z-PETG', 'Z-SUPPORT-PLUS')[service_tool]
+                assert ctx.material.rfid_tag is not None
                 assert ctx.params['target'] == target
+                if action == 'LOAD':
+                    assert ctx.material.purge_steps > 0
             assert tools.bound_tool == service_tool
             assert ctx.expected[:2] == (ctx.params['center_x'], ctx.params['center_y'])
             if source == 'EXTERNAL':

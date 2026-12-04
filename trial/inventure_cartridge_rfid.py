@@ -1,8 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """R30 cassette reader on the existing two-channel P12 transport."""
 
+import logging
+from pathlib import Path
+
+from .inventure_cartridge_stock import CartridgeStock, Stock
 from .inventure_factory_core import FactoryError
 from .inventure_fluidd import require_idle
+from .inventure_jam_monitor import REPORT_RETRY, REPORT_TIMEOUT
 from .inventure_material_service import CommandOptions
 from .inventure_materials_core import lookup
 from .inventure_rfid import InventureRFID
@@ -16,6 +21,7 @@ HEAT_OPERATIONS = {'LOAD': 'AUTO', 'UNLOAD': 'UNLOAD'}
 INLET_DISPLAY_MAX_AGE = 5.
 INLET_CHANGE_MIN_S = .10
 INLET_CHANGE_MAX_S = .75
+STOCK_CHECKPOINT_S = 5.
 
 
 def cassette_reader(printer):
@@ -38,13 +44,13 @@ def displayed_material(tag):
                 identity_sha256=tag.identity(), remaining_mm=tag.remaining_mm)
 
 
-def review_rows(tag):
+def review_rows(tag, length=None):
     data = tag.status()
     color = tag_color(tag)
     rows = [tag_label(tag)]
     if color:
         rows.append('Color: ' + color[:17])
-    rows.append('RFID length: %.1f m' % (tag.remaining_mm / 1000.))
+    rows.append(length or 'RFID length: %.1f m' % (tag.remaining_mm / 1000.))
     if data['stock_status'] == 5:
         rows.append('Used cartridge warning')
     return rows
@@ -61,12 +67,22 @@ class CartridgeRFID(InventureRFID):
     def __init__(self, config):
         super().__init__(config)
         if self.allow_writes:
-            raise config.error('R30 cassette RFID is read-only')
+            raise config.error('R30 uses stock_writeback for automatic cassette inventory')
+        self.allow_writes = config.getboolean('stock_writeback', True)
+        path = Path(self.printer.get_start_args()['config_file']).with_name('inventure_cartridge_stock.json')
+        self.stock = CartridgeStock(path)
+        self.executor = self.printer.load_object(config, 'aio_executor').allocate_executor('inventure-rfid')
+        self.save_lock = self.reactor.mutex()
+        self.save_error = None
+        self.next_checkpoint = 0.
+        self.segment = None
         self.next_channel = 0
         self.loaded = [None, None]
-        self.inlet_display = [dict(value=None, seen=None, pending=None) for _ in range(2)]
+        self.inlet_display = [dict(value=None, seen=None, pending=None, empty_since=None) for _ in range(2)]
         self.tag_display = [dict(tag=None, seen=None, error=None, misses=0) for _ in range(2)]
         self.printer.register_event_handler('inventure:filament_inputs', self._observe_inlets)
+        self.printer.register_event_handler('inventure:print_transport_report', self._account_transport)
+        self.printer.register_event_handler('klippy:disconnect', self._save_on_disconnect)
 
     def _connect(self):
         if self.enabled and not {'uart', 'uart_status'} <= self.board.commands.keys():
@@ -82,6 +98,8 @@ class CartridgeRFID(InventureRFID):
     def _tick(self, now):
         if self.stopped:
             return self.reactor.NEVER
+        if now >= self.next_checkpoint:
+            self._checkpoint()
         try:
             require_idle(self.board)
         except ValueError:
@@ -96,6 +114,36 @@ class CartridgeRFID(InventureRFID):
         self.next_channel = 1 - channel
         self.start(channel, 'scan')
         return now + self.poll
+
+    def _checkpoint(self):
+        with self.save_lock:
+            self.next_checkpoint = self.reactor.monotonic() + STOCK_CHECKPOINT_S
+            return self._persist(lambda data: self.executor.submit(self.stock.save, data))
+
+    def _persist(self, save):
+        if self.stock.read_error:
+            return False
+        revision = self.stock.revision
+        if revision != self.stock.saved_revision:
+            try:
+                save(self.stock.snapshot())
+            except OSError as exc:
+                if self.save_error != str(exc):
+                    logging.error('Inventure cassette inventory save failed: %s', exc)
+                self.save_error = str(exc)
+                return False
+            self.stock.saved_revision = revision
+        self.save_error = None
+        return True
+
+    def _save_on_disconnect(self):
+        # Klipper has left its reactor and joined the IO executor at this point.
+        # Persist an immediately preceding Load even if the poll did not run.
+        self._persist(self.stock.save)
+
+    def _shutdown(self):
+        super()._shutdown()
+        self.end_print_segment(final=False)
 
     def _idle(self, gcmd):
         if not self.enabled or self.stopped or not self.board.connected:
@@ -131,12 +179,79 @@ class CartridgeRFID(InventureRFID):
         if previous is None or previous.identity() != tag.identity():
             state['warning_ack'] = None
             self._event('TAG_VERIFIED', channel, material_id=tag.material_id)
+        record = self._remember(channel, tag)
+        # A scan requested under the G-code mutex (load/start) remains read-only.
+        # The idle poll may additionally settle pending consumption for this tag.
+        if (self.allow_writes and record is not None and record.block == tag.counter.hex()
+                and not (record.open or record.interrupted) and record.next_block() is not None
+                and not self.gcode.get_mutex().test()):
+            with self.gcode.get_mutex():
+                try:
+                    self._write_stock(channel, tag, record)
+                except (ValueError, self.printer.command_error) as exc:
+                    self._event('STOCK_WRITE_DEFERRED', channel, detail=str(exc))
+                    if state['last_write'] != str(exc):
+                        logging.warning('Inventure T%d cassette inventory write deferred: %s', channel, exc)
+                    state['last_write'] = str(exc)
+
+    def _remember(self, channel, tag):
+        record = self.stock.reconcile(tag)
+        now = self.reactor.monotonic()
+        self.channels[channel].update(tag=tag, seen=now, error=None)
+        self.tag_display[channel].update(tag=tag, seen=now, error=None, misses=0)
         loaded = self.loaded[channel]
         if loaded is not None and tag.identity() == loaded.identity():
             self.loaded[channel] = tag
-        now = self.reactor.monotonic()
-        state.update(tag=tag, seen=now, error=None)
-        self.tag_display[channel].update(tag=tag, seen=now, error=None, misses=0)
+        elif loaded is None:
+            self._restore_load(channel, tag)
+        return record
+
+    def _write_stock(self, channel, tag, record):
+        require_idle(self.board)
+        expected = record.next_block()
+        if expected is None:
+            return
+        if record.intent != expected:
+            record.intent = expected
+            self.stock.changed()
+        if not self._checkpoint():
+            raise RFIDError('STOCK_JOURNAL_UNAVAILABLE')
+        # Settle an earlier ambiguous write from its readback before retrying.
+        observed = self.read_tag(channel, tag.uid)
+        if observed.identity() != tag.identity():
+            raise RFIDError('WRITE_IDENTITY_CHANGED')
+        if observed.counter.hex() == expected:
+            self._publish_balance(channel, observed)
+            return
+        if observed.counter.hex() != record.block:
+            self._remember(channel, observed)
+            raise RFIDError('WRITE_BASE_CHANGED')
+        uid = self.select(channel, tag.uid)
+        self.auth(channel, 8, uid)
+        require_idle(self.board)
+        try:
+            if self.exchange_data(channel, b'\xa0\x08' + bytes.fromhex(expected)):
+                raise RFIDError('WRITE_REPLY_LENGTH')
+        except RFIDError:
+            if self.stopped:
+                raise
+            self.recover_wire(channel)
+        # Only the exact block plus the original immutable identity settle the intent.
+        verified = self.read_tag(channel, tag.uid)
+        if verified.identity() != tag.identity():
+            raise RFIDError('WRITE_IDENTITY_CHANGED')
+        if verified.counter.hex() != expected:
+            self._remember(channel, verified)
+            raise RFIDError('WRITE_READBACK_MISMATCH')
+        self._publish_balance(channel, verified)
+
+    def _publish_balance(self, channel, tag):
+        self._remember(channel, tag)
+        self._checkpoint()
+        self.channels[channel]['last_write'] = None
+        self._event('BALANCE_DURABLE', channel, remaining_mm=tag.remaining_mm)
+        logging.info('Inventure T%d cassette %s RFID balance confirmed: %d mm',
+                     channel, tag.uid.hex(), tag.remaining_mm)
 
     def visible_tag(self, channel):
         state = self.channels[channel]
@@ -161,10 +276,28 @@ class CartridgeRFID(InventureRFID):
                 display.update(value=value, seen=received, pending=None)
             elif pending is None or pending[0] != value or received - pending[1] > INLET_CHANGE_MAX_S:
                 display['pending'] = (value, received)
-            if self.loaded[channel] is not None and (
-                    display['value'] == 0
-                    or self.board.filament_jam.monitor.source(tool) != 'CASSETTE'):
+            if value == 0 and display['empty_since'] is None:
+                display['empty_since'] = received
+            elif value == 1:
+                display['empty_since'] = None
+            if (self.board.filament_jam.monitor.source(tool) != 'CASSETTE'
+                    or (value == display['value'] == 0
+                        and received - display['empty_since'] >= INLET_CHANGE_MIN_S)):
                 self.loaded[channel] = None
+                self.stock.bind(channel, None)
+            elif self.loaded[channel] is None:
+                tag = self.visible_tag(channel)
+                if tag is not None:
+                    self._restore_load(channel, tag)
+
+    def _restore_load(self, channel, tag):
+        known = self.stock.bindings[channel]
+        if (known is not None and not self.stock.read_error and self.inlet_present(channel) is True
+                and self.board.filament_jam.monitor.source('T%d' % channel) == 'CASSETTE'):
+            if known == tag.identity():
+                self.loaded[channel] = tag
+            else:
+                self.stock.bind(channel, None)
 
     def _display_status(self, channel, now, source):
         inlet = self.inlet_display[channel]
@@ -176,8 +309,8 @@ class CartridgeRFID(InventureRFID):
         loaded = self.loaded[channel] if present is True and source == 'CASSETTE' else None
         tag = self.tag_display[channel]
         last_seen = tag['seen']
-        return dict(filament_at_inlet=present, loaded_material=displayed_material(loaded),
-                    tag=displayed_material(tag['tag']), error=tag['error'],
+        return dict(filament_at_inlet=present, loaded_material=self.material_status(loaded),
+                    tag=self.material_status(tag['tag']), error=tag['error'],
                     tag_current=(self.board.connected and not self.stopped and last_seen is not None
                                  and 0 <= now - last_seen <= self.fresh + self.poll))
 
@@ -197,10 +330,135 @@ class CartridgeRFID(InventureRFID):
 
     def forget_load(self, channel):
         self.loaded[channel] = None
+        self.stock.bind(channel, None)
+        self._checkpoint()
 
     def confirm_load(self, channel, tag):
-        if tag is not None and self.inlet_present(channel) is True:
+        if (tag is not None and self.inlet_present(channel) is True
+                and self.board.filament_jam.monitor.source('T%d' % channel) == 'CASSETTE'):
             self.loaded[channel] = tag
+            self.stock.bind(channel, tag.identity())
+            self.next_checkpoint = 0.
+
+    def account_load_purge(self, tag, steps):
+        if tag is not None and steps > 0:
+            record = self.stock.rows.setdefault(tag.identity(), Stock(tag.counter.hex()))
+            record.steps += steps
+            self.stock.changed()
+            self.next_checkpoint = 0.
+
+    def stock_status(self, tag):
+        remaining = float(tag.remaining_mm)
+        error = self.stock.read_error or self.save_error
+        row = self.stock.rows.get(tag.identity())
+        state = 'on_tag'
+        if row is not None:
+            # A cleared write intent can coexist briefly with an older UI copy
+            # of the same tag. The last confirmed tag in _remember is authoritative.
+            if row.block != tag.counter.hex():
+                state = 'conflict'
+            elif row.interrupted:
+                state = 'interrupted'
+            elif row.steps:
+                state = 'pending'
+                remaining = row.remaining
+        if error:
+            state = 'journal_error'
+        known = state in ('on_tag', 'pending')
+        return dict(effective_remaining_mm=round(remaining, 3) if known else None, stock_state=state)
+
+    def material_status(self, tag):
+        return None if tag is None else dict(displayed_material(tag), **self.stock_status(tag))
+
+    def stock_label(self, tag):
+        remaining = self.stock_status(tag)['effective_remaining_mm']
+        return 'Stock unavailable' if remaining is None else '%.2f m remaining' % max(0., remaining / 1000.)
+
+    def review_stock(self, tag):
+        return review_rows(tag, self.stock_label(tag))
+
+    def job_stock_label(self, tool):
+        tag = self.loaded_tag(tool)
+        label = self.stock_label(tag) if tag is not None else 'Stock unavailable'
+        return 'T%d %s' % (tool, label)
+
+    def require_stock(self, channel, tag, need_mm):
+        self.stock.reconcile(tag)
+        status = self.stock_status(tag)
+        remaining = status['effective_remaining_mm']
+        if remaining is None:
+            reason = status['stock_state'].replace('_', ' ')
+            raise FactoryError('T%d cassette stock unavailable (%s)' % (channel, reason))
+        if remaining < need_mm:
+            raise FactoryError('T%d cassette needs %.1f mm and has %.1f mm' % (channel, need_mm, remaining))
+        return remaining
+
+    def begin_print_segment(self, channel, row):
+        if self.segment is not None or not row or not row['live'] or row['mode'] != 1:
+            raise FactoryError('T%d cassette step counter is unavailable' % channel)
+        tag = self.loaded_tag(channel)
+        if tag is None:
+            raise FactoryError('T%d cassette filament is not confirmed loaded' % channel)
+        identity = tag.identity()
+        stock = self.stock.rows.get(identity)
+        if stock is None:
+            stock = self.stock.rows[identity] = Stock(tag.counter.hex())
+        stock.open = True
+        self.stock.changed()
+        self._checkpoint()
+        if self.stopped:
+            stock.open = False
+            self.stock.changed()
+            raise FactoryError('Printer stopped before starting cassette accounting')
+        self.segment = (channel, stock, row)
+
+    def _account_transport(self, channel, row):
+        segment = self.segment
+        if segment is None or channel != segment[0] or row is segment[2]:
+            return
+        _, stock, previous = segment
+        try:
+            if stock.observe(previous, row):
+                self.stock.changed()
+        except ValueError:
+            stock.interrupted = True
+            self.stock.changed()
+            logging.error('Inventure T%d cassette E counters lost continuity', channel)
+        self.segment = (channel, stock, row)
+
+    def end_print_segment(self, *, final=True):
+        segment = self.segment
+        if segment is None:
+            return
+        channel, stock, previous = segment
+        # The caller has drained native E before releasing the binding. A
+        # read-only final query also works after the feeder lease has stopped.
+        verified = False
+        try:
+            if final and not self.stopped and self.board.connected:
+                query = self.board.filament_jam.monitor.commands['query']
+                start = next_query = self.reactor.monotonic()
+                while self.segment and self.segment[1] is stock:
+                    now = self.reactor.monotonic()
+                    latest = self.segment[2]
+                    if latest is not previous and latest['received'] >= start:
+                        verified = True
+                        break
+                    if now >= start + REPORT_TIMEOUT:
+                        break
+                    if now >= next_query:
+                        query.send([])
+                        next_query = now + REPORT_RETRY
+                    self.reactor.pause(now + .01)
+        except Exception:
+            logging.exception('Inventure T%d final cassette counter read failed', channel)
+        finally:
+            if self.segment is not None and self.segment[1] is stock:
+                self.segment = None
+                stock.open = False
+                stock.interrupted |= not verified
+                self.stock.changed()
+                self._checkpoint()
 
     def read_current(self, channel):
         """Use a new transaction after the operator request, before motion or heat."""
@@ -249,7 +507,7 @@ class CartridgeRFID(InventureRFID):
         return CommandOptions(gcmd, MATERIAL=material), tag
 
     def cmd_account(self, gcmd):
-        raise gcmd.error('R30 cassette RFID is read-only')
+        raise gcmd.error('Cassette inventory uses executed MCU steps and idle RFID writeback')
 
     cmd_commit = cmd_account
 
@@ -277,12 +535,14 @@ class CartridgeRFID(InventureRFID):
             inlet = self.inlet_present(i)
             source = self.board.filament_jam.monitor.source('T%d' % i)
             loaded = self.loaded[i] if inlet is True and source == 'CASSETTE' else None
-            data = None if tag is None else dict(tag.status(), material=tag_label(tag), color=tag_color(tag))
+            data = None if tag is None else dict(tag.status(), **self.material_status(tag))
             channels.append(dict(channel=i, tool='T%d' % i, busy=state['busy'],
                                  module_ok=state['module_ok'], firmware=state['firmware'],
                                  error=state['error'], tag=data, ready=tag is not None,
-                                 filament_at_inlet=inlet, source=source, loaded_material=displayed_material(loaded),
+                                 filament_at_inlet=inlet, source=source, loaded_material=self.material_status(loaded),
                                  display=self._display_status(i, display_now, source),
+                                 stock_write_error=state['last_write'],
                                  uart=dict(self.board.uart_status[i]),
                                  transport=self.links[i].status()))
-        return dict(enabled=self.enabled, allow_writes=False, channels=channels)
+        return dict(enabled=self.enabled, allow_writes=self.allow_writes, channels=channels,
+                    stock_error=self.stock.read_error or self.save_error)

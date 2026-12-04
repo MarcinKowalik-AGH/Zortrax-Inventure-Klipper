@@ -80,6 +80,18 @@ def check_tool_card(page, dashboard):
         button.getBoundingClientRect().top - card.getBoundingClientRect().top)
     ])'''
     initial_geometry = controls.evaluate(geometry)
+    page.evaluate("""() => {
+      const live = {...cassetteT1.tag, stock_state:'pending', effective_remaining_mm:9347.5}
+      setCassetteTags([cassetteT0, {...cassetteT1, display:{filament_at_inlet:true,
+        loaded_material:live, tag:live, tag_current:false, error:null}}])
+    }""")
+    expect(t1.locator('.inventure-cassette-status')).to_contain_text('9.35 m remaining')
+    expect(t1.locator('.inventure-inlet-status')).to_have_text('Loaded')
+    assert controls.evaluate(geometry) == initial_geometry
+    page.evaluate("""setCassetteTags([cassetteT0, {...cassetteT1,
+      tag:{...cassetteT1.tag, stock_state:'conflict', effective_remaining_mm:null}}])""")
+    expect(t1.locator('.inventure-cassette-status')).to_contain_text('Stock unavailable')
+    assert controls.evaluate(geometry) == initial_geometry
     page.evaluate("""setCassetteTags([
       {...cassetteT0, ready:false, tag:null, busy:'scan',
         display:{filament_at_inlet:false,loaded_material:null,tag:cassetteT0.tag,tag_current:true,error:null}},

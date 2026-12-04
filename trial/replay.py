@@ -14,12 +14,13 @@ sys.path.insert(0,str(runtime/'klippy'))
 import reactor
 from toolhead import Move
 from extras.inventure_cartridge_rfid import cassette_reader
+from extras.inventure_cartridge_stock import CartridgeStock, Stock
 from extras.inventure_factory_core import FactoryError
-from extras.inventure_print_start import PRIME_LANES, PRIME_Y, prepare_file
+from extras.inventure_print_start import PRIME_LANES, PRIME_Y, prepare_file, stock_requirements
 from extras.inventure_pad_mesh import DEFAULT, build_mesh
 from extras.inventure_nozzle_offsets import FIELDS
 from extras.inventure_power import HOLD_TIME
-from extras.inventure_rfid_core import Tag
+from extras.inventure_rfid_core import Tag, counter_block
 
 
 class CassetteIO:
@@ -124,7 +125,7 @@ def pick_panel(menu, run, label):
 
 def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=(), paused=None,
            filename='model.gcode', rejected=None, mesh_heights=None, oem=False, rfid_material=False,
-           prime_lane=PRIME_LANES[0], entry='fluidd'):
+           prime_lane=PRIME_LANES[0], entry='fluidd', stock_short=None):
     loop = reactor.Reactor()
     printer = read_config(loop, config, 'offline-model-replay')
     rfid = cassette_reader(printer)
@@ -137,8 +138,11 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
             if failure == 'rfid_missing':
                 raise FactoryError('T%d cassette RFID: no tag' % channel)
             code = (5, 13)[channel]
-            return Tag(b'TAG' + bytes([channel]), code, channel, 20000, 12000,
-                       b'Black', bytes([code]), b'', b'Black')
+            remaining = 1 if channel == stock_short else 12000
+            tag = Tag(b'TAG' + bytes([channel]), code, channel, 20000, remaining,
+                      b'Black', bytes([code]), counter_block(remaining), b'Black')
+            rfid._remember(channel, tag)
+            return tag
         rfid.read_current = read_current
     t = printer.lookup_object('inventure_tools')
     t.connect()
@@ -266,13 +270,15 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
         tool = int(gcmd.get('TOOL')[-1])
         if rfid_material:
             assert gcmd.get('TEMP') is None
-            options, _ = rfid.material_options(gcmd, operation)
+            options, tag = rfid.material_options(gcmd, operation)
+            assert gcmd.get('RFID_IDENTITY') == tag.identity()
             params = b.material_service.parameters(options, operation)
             assert params['target'] == (245., 240.)[tool]
         stages.append(('load', tool))
         load_request = io.now + .3
         b.load_test_context = dict(tool=tool, factory=dict(operation=operation,
-                                   total_deadline=io.now + 10., selection_commanded=True))
+                                   total_deadline=io.now + 10., selection_commanded=True,
+                                   e_steps_by_phase={'L1': 1920}, load_rfid_tag=tag if rfid_material else None))
         return b.load_test_context
     b._factory_start = service_load
     def tick(waketime):
@@ -282,11 +288,14 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
         if failure == 'stop_loading' and load_request is not None:
             gc.run_script_from_command('INVENTURE_STOP')
         if load_request is not None and io.now >= load_request:
+            tool = b.load_test_context['tool']
             factory = b.load_test_context['factory']
             success = failure != 'load_refused'
             factory['result'] = dict(success=success, terminal='L1' if success else 'failed')
             b.load_test_last = dict(phase='done' if success else 'failed', reason='load witness')
             b.load_test_context = None
+            if rfid_material and success:
+                rfid.confirm_load(tool, factory['load_rfid_tag'])
             load_request = None
         if mon.owned_tool is not None and mon.lease_time is not None and io.now-mon.lease_time >= .1:
             mon._renew(io.now)
@@ -333,12 +342,21 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
             heater.set_temp = lambda temp, h=heater: heat(h, temp)
             heater.get_temp = lambda now, h=heater: (h.target_temp, h.target_temp)
     printer.lookup_object('heaters').set_temperature = heat
-    gc.gcode_handlers['M400'] = lambda cmd: drain()
+    def wait_moves(gcmd):
+        drain()
+        if gcmd.get_commandline() == 'M400 ; simulated panel change':
+            gc.run_script_from_command('REPLAY_OLED_JOB_ACTION')
+    gc.gcode_handlers['M400'] = wait_moves
     gc.gcode_handlers['TURN_OFF_HEATERS'] = lambda cmd: [heat(ex.heater,0) for ex in t.tools]
     if paused in ('cassette', 'oled_change') or failure == 'oled_stop':
         def act_on_panel(gcmd):
             menu = b.zortrax
             menu.open('job_info')
+            if rfid_material:
+                token = menu.view.token
+                assert any(row.startswith('T0 ') and row.endswith(' m remaining')
+                           for row in menu.view_status()['labels'])
+                assert menu.view.token == token
             if paused == 'oled_change':
                 buttons = ('Change material',)
             elif failure == 'oled_stop':
@@ -375,6 +393,12 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 t.sd.sdcard_dirname = temp
                 t.sd.executor = SimpleNamespace(submit=lambda func, *args, **kw: func(*args, **kw),
                                                 wrap_obj=lambda stream: stream)
+                if rfid_material:
+                    rfid.stock = CartridgeStock(Path(temp)/'stock.json')
+                    rfid.executor = t.sd.executor
+                    if failure not in ('rfid_missing', 'unconfirmed_stock') and not expected_load:
+                        for tool in expected_tools:
+                            rfid.confirm_load(tool, rfid.read_current(tool))
                 background = []
                 loop.register_callback = lambda cb, **kw: background.append(cb)
                 if failure == 'missing_filament':
@@ -461,21 +485,23 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     assert all(ex.heater.target_temp == 0 for ex in t.tools)
                     print('PASS INVENTURE_STOP cancels the owned cassette loader before Home')
                     return
-                if failure in ('missing_filament', 'load_refused', 'rfid_missing', 'missing_tray'):
+                if stock_short is not None or failure in ('missing_filament', 'load_refused', 'rfid_missing',
+                                                          'missing_tray', 'unconfirmed_stock'):
                     assert not t.sd.is_active() and stats.state == 'error' and not positions
                     expected = [('load', expected_load[0])] if failure == 'load_refused' else []
                     assert stages == expected
-                    message = {
+                    message = ('T%d cassette needs' % stock_short if stock_short is not None else {
                         'load_refused': 'T{tool} cassette load failed: load witness',
                         'missing_filament': 'Insert filament into T{tool}',
                         'rfid_missing': 'T{tool} cassette RFID: no tag',
                         'missing_tray': 'Seat the platform tray and waste bin',
-                    }[failure].format(tool=expected_tools[0])
-                    assert stats.error_message == message, stats.error_message
+                        'unconfirmed_stock': 'T{tool} cassette is not confirmed loaded',
+                    }[failure].format(tool=expected_tools[0]))
+                    assert stats.error_message.startswith(message), stats.error_message
                     if entry != 'fluidd':
                         menu._tick(io.now)
-                        assert menu.view.data['reason'] == message
-                    print('PASS', entry, 'PRINT_START refuses', failure)
+                        assert menu.view.data['reason'] == stats.error_message
+                    print('PASS', entry, 'PRINT_START refuses', failure or 'short T%d stock' % stock_short)
                     return
                 before_print = [('load', tool) for tool in expected_load] + ['home']
                 assert stages == before_print and t.sd.is_active()
@@ -489,6 +515,10 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     assert not t.print_pause.context and not t.sd.is_active()
                     assert (t.mesh is None or t.mesh.applied is None) and gm.move_transform is None
                     assert all(ex.heater.target_temp == 0 for ex in t.tools)
+                    if rfid_material:
+                        assert rfid.segment is None
+                        record = rfid.stock.rows[rfid.loaded[expected_tools[0]].identity()]
+                        assert not record.open and not record.interrupted and record.steps > 0
                     blocker = {'no_cancel_park': 'Insufficient Z clearance',
                                'cancel_open_door': 'Close the front door'}.get(failure)
                     if blocker:
@@ -527,6 +557,16 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                         return
                     t.sd.work_handler(io.now)
                 assert not shutdown and stats.state == 'complete'
+                if rfid_material:
+                    assert rfid.segment is None
+                    for tool in expected_tools:
+                        tag = rfid.loaded[tool]
+                        record = rfid.stock.rows[tag.identity()]
+                        assert not record.open and not record.interrupted and record.steps > 0, record
+                        assert record.remaining < tag.remaining_mm
+                        if not paused:
+                            expected = io.rows[tool]['forward'] - io.rows[tool]['reverse']
+                            assert record.steps == expected + (1920 if tool in expected_load else 0), (tool, record, expected)
                 if entry != 'fluidd' and not paused:
                     menu._tick(io.now)
                     assert menu.view.title == 'Print: complete'
@@ -655,6 +695,10 @@ replay('stop_loading', source='CASSETTE', print_file=dual, expected_tools=(0, 1)
 replay('load_refused', source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
 replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1), rfid_material=True)
 replay('rfid_missing', source='CASSETTE', print_file=first_layer, expected_tools=(0,), rfid_material=True)
+replay('unconfirmed_stock', source='CASSETTE', print_file=first_layer, expected_tools=(0,), rfid_material=True)
+replay(source='CASSETTE', print_file=first_layer, expected_tools=(0,), rfid_material=True, stock_short=0)
+replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1),
+       entry='oled', rfid_material=True, stock_short=1)
 replay(print_file=first_layer, expected_tools=(0,), entry='oled', filename="Próby PLA/Model #2; Jan's.gcode")
 replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1),
        entry='models_macro', rfid_material=True)
@@ -673,6 +717,19 @@ for invalid in ('G1 X50\n'+first_layer, first_layer.replace('G90', 'T1\nG90'),
         continue
     raise AssertionError('PRINT_START accepted an invalid job')
 print('PASS PRINT_START rejects leading motion, undeclared tool, changed origin and missing end')
+
+stock_job = ('M82\nPRINT_START TOOL=0 T0_TEMP=220 T1_TEMP=240 PRIME=0\nG1 X10 E6\nG1 E5\nG1 E6\n'
+             'M221S150\nG91\nG1 E2\nG90\nG92 E0\nT1\nG1 E4\nM83\nG1 E-1\nG1 E1\n'
+             'M600\nT0\nG1 E2\nPRINT_END\n')
+plan, text = prepare_file(stock_job.encode())
+assert stock_requirements(text, plan, [20, 20], [0, 0], True) == (52, 46)
+record = Stock(counter_block(15000).hex())
+reports = [dict(forward=0xffffff00, reverse=0), dict(forward=704, reverse=0),
+           dict(forward=704, reverse=1152), dict(forward=1856, reverse=1152)]
+for before, after in zip(reports, reports[1:]):
+    record.observe(before, after)
+assert record.steps == 960 and record.retracted == 0
+print('PASS stock estimate honors E modes, flow and tool purge; observed rollover and retrace charged once')
 
 for pause_case, selected, filament_source in (
         ('plain', 0, 'EXTERNAL'), ('external', 1, 'EXTERNAL'), ('cassette', 0, 'CASSETTE'),
@@ -694,8 +751,12 @@ for pause_case, selected, filament_source in (
     job = start+'\n'+middle+pause_command+'\n'+tail
     replay(source=filament_source, print_file=job, expected_tools=required, paused=pause_case)
     if pause_case == 'cassette':
-        replay(source=filament_source, print_file=job, expected_tools=(selected,), paused=pause_case,
+        replay(source=filament_source, print_file=job.replace(pause_command, 'M400 ; simulated panel change'),
+               expected_tools=(selected,), paused=pause_case,
                rfid_material=True)
+
+replay('cancel_running', source='CASSETTE', print_file='PRINT_START TOOL=0 T0_TEMP=210\n'
+       +test_pass+'CANCEL_PRINT\nPRINT_END\n', expected_tools=(0,), rfid_material=True)
 
 for scenario, command in (('cancel_running', 'CANCEL_PRINT'), ('oled_stop', 'REPLAY_OLED_JOB_ACTION'),
                           ('stop_running', 'INVENTURE_STOP'), ('no_cancel_park', 'CANCEL_PRINT'),

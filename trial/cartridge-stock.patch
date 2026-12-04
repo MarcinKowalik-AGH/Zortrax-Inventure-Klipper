@@ -1,0 +1,88 @@
+diff --git a/klippy/extras/inventure_material_service.py b/klippy/extras/inventure_material_service.py
+--- a/klippy/extras/inventure_material_service.py
++++ b/klippy/extras/inventure_material_service.py
+@@ -173,7 +173,7 @@
+                 if direction not in ('LOAD', 'UNLOAD'):
+                     raise ValueError('DIR must be LOAD or UNLOAD')
+                 options.update(MANUAL_DIR=direction, MANUAL_MM=number(gcmd.get('MM', 5.), 'MM', .1, 20.), FEEDER=1)
+-            elif action in ('LOAD', 'UNLOAD') and not keys - {'TEMP', 'SPEED', 'MATERIAL', 'INTERACTIVE'}:
++            elif action in ('LOAD', 'UNLOAD') and not keys - {'TEMP', 'SPEED', 'MATERIAL', 'INTERACTIVE', 'RFID_IDENTITY'}:
+                 operation = 'AUTO' if action == 'LOAD' else 'UNLOAD'
+                 options['INTERACTIVE'] = gcmd.get('INTERACTIVE', 1)
+             else:
+diff --git a/klippy/extras/inventure_menu_service.py b/klippy/extras/inventure_menu_service.py
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -881,9 +881,15 @@
+                     options.append((ctx.message, None))
+         elif state == 'error':
+             return self._info('Operation unavailable', self._status('print_stats')['message'])
++        from .inventure_cartridge_rfid import cassette_reader
++        reader = cassette_reader(self.printer)
++        stock_tools = tuple(t for t in (0,1) if reader.loaded_tag(t) is not None
++                            ) if reader is not None and state in ('printing','paused') else ()
++        options.extend((reader.job_stock_label(t), None) for t in stock_tools)
+         title = missing or 'Print: '+str(state or 'idle')
+         return self._set_view('job',title,options,
+-            data={'job_file':job[1],'state':state,'print_pause':ctx.token if ctx is not None else None})
++            data={'job_file':job[1],'state':state,'print_pause':ctx.token if ctx is not None else None,
++                  'stock_tools':stock_tools})
+
+     def _browse(self):
+         sd=self._obj('virtual_sdcard');root=getattr(sd,'sdcard_dirname',None)
+@@ -1670,6 +1676,14 @@
+         if self.view is None:
+             return None
+         rendered = self.view.render()
++        stock_tools = self.view.data.get('stock_tools')
++        if stock_tools:
++            from .inventure_cartridge_rfid import cassette_reader
++            reader = cassette_reader(self.printer)
++            if reader is not None:
++                # The read-only rows follow the ledger without resetting
++                # the current OLED choice or its confirmation token.
++                rendered['labels'][-len(stock_tools):] = [reader.job_stock_label(t) for t in stock_tools]
+         if self.view.data.get('platform_keys'):
+             status = self.view.options[1][0]
+             rendered.update(labels=['Press the UP or DOWN button', 'to move the platform.']
+diff --git a/klippy/extras/inventure_jam_motion.py b/klippy/extras/inventure_jam_motion.py
+--- a/klippy/extras/inventure_jam_motion.py
++++ b/klippy/extras/inventure_jam_motion.py
+@@ -284,7 +284,7 @@
+         self._move(ctx, xy=(ctx.expected[0], ctx.base_xy[1] + 150.))
+         self._move(ctx, xy=self._point(ctx, 0))
+
+-    def reload(self, ctx, transport, guard, progress, *, unload=False):
++    def reload(self, ctx, transport, guard, progress, *, unload=False, account_purge=None):
+         """Run the verified cassette load modules on the existing native lease."""
+         guard()
+         self.validate(ctx)
+@@ -295,6 +295,8 @@
+         steps = program.unload() if unload else program.load(transport.sample('T%d' % ctx.tool))
+         response = None
+         quiet = None
++        purging = False
++        previous = None
+         deadline = self.reactor.monotonic() + ctx.params['procedure_timeout']
+
+         def check():
+@@ -320,14 +322,19 @@
+                 if kind == 'module':
+                     response = None
+                 elif kind == 'phase':
++                    purging = action['name'] in ('L1', 'L4')
+                     progress(action['name'])
+                     response = None
+                 elif kind == 'mode':
+                     response = transport.set_mode('T%d' % ctx.tool, action['mode'], action['monitor'])
++                    previous = response
+                 elif kind == 'move':
+                     self._move(ctx, xy=self._raw_xy(ctx, action['x'], action['y']),
+                                e=action['e'], speed=action['speed'])
+                     response = transport.sample('T%d' % ctx.tool)
++                    if account_purge is not None and purging and action['e'] > 0:
++                        account_purge(delta32(response['forward'], previous['forward']))
++                    previous = response
+                 elif kind in ('wait_a', 'wait_unload'):
+                     until = self.reactor.monotonic() + action['timeout_s']
+                     while True:

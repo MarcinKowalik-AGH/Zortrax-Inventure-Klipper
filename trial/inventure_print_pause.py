@@ -29,6 +29,7 @@ class MaterialOperation:
     previous_source: str | None = None
     cassette_params: dict | None = None
     rfid_tag: object | None = None
+    purge_steps: int = 0
 
 
 @dataclass
@@ -447,6 +448,7 @@ class PrintPause(JamMotion):
         if not self.klipper_pause.is_paused or not self.klipper_pause.sd_paused or self.sd.is_active():
             raise FactoryError('Klipper did not settle at a paused SD file')
         self.head.wait_moves()
+        self.tools.print_start.end_inventory()
         saved = tuple(ctx.saved_state['last_position'])
         if self.tools.mesh is not None and self.tools.mesh.applied is not None:
             # PAUSE_STATE stores nominal G-code coordinates. Parking and the
@@ -538,11 +540,14 @@ class PrintPause(JamMotion):
                 self.tools.check(report['a'] and report['live'] and report['mode'] == 1
                                  and not report['fault'] and report['budget'] >= 0,
                                  'Cassette AUTO is not ready at the end of the return')
+                self.tools.print_start.begin_inventory(ctx.print_tool, report)
             self.resume_caller = getcurrent()
             try:
                 self.original_resume(gcmd)
             finally:
                 self.resume_caller = None
+                if not self.sd.is_active():
+                    self.tools.print_start.end_inventory()
             if not self.sd.is_active() or self.klipper_pause.is_paused:
                 raise FactoryError('Klipper did not resume the same file')
             self.monitor.complete_resume(tool)
@@ -768,8 +773,11 @@ class PrintPause(JamMotion):
                 m.previous_source = previous
             try:
                 self.monitor.begin_recovery(name)
+                def account(steps):
+                    m.purge_steps += steps
                 result = self.reload(ctx, self.monitor, lambda: self._guard(ctx),
-                                     lambda stage: self._material_view(ctx, stage), unload=op == 'UNLOAD')
+                                     lambda stage: self._material_view(ctx, stage), unload=op == 'UNLOAD',
+                                     account_purge=account if op == 'AUTO' and m.rfid_tag is not None else None)
                 if op == 'AUTO' and not result:
                     raise FactoryError('Cassette load did not confirm filament transport')
             finally:
@@ -822,6 +830,7 @@ class PrintPause(JamMotion):
             reader = cassette_reader(self.tools.printer)
             if reader is not None:
                 reader.confirm_load(m.tool, m.rfid_tag)
+                reader.account_load_purge(m.rfid_tag, m.purge_steps)
             ctx.needs_flow.discard(m.tool)
             if m.tool == ctx.print_tool:
                 # The original print retraction was removed with the filament.

@@ -167,7 +167,12 @@ export default class InventureFilamentControls extends Mixins(StateMixin) {
     const text = []
     if (tag.color) text.push(tag.color)
     if (tag.uid) text.push(`RFID ${tag.uid.toUpperCase()}`)
-    if (typeof tag.remaining_mm === 'number') {
+    if (typeof tag.effective_remaining_mm === 'number') {
+      const length = (Math.max(0, tag.effective_remaining_mm) / 1000).toFixed(2)
+      text.push(`${length} m ${previous && tag.stock_state !== 'pending' ? 'last known' : 'remaining'}`)
+    } else if (tag.stock_state) {
+      text.push('Stock unavailable')
+    } else if (typeof tag.remaining_mm === 'number') {
       const length = (tag.remaining_mm / 1000).toFixed(1)
       text.push(`${length} m ${previous ? 'last read' : 'on tag'}`)
     }

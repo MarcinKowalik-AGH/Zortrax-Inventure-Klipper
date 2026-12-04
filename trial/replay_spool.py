@@ -668,6 +668,7 @@ class SpoolReplay:
 def exercise_rfid(replay):
     import struct
     from extras.inventure_factory_core import parameters
+    from extras.inventure_cartridge_stock import CartridgeStock
     from extras.inventure_materials_core import CATALOG
     from extras.inventure_rfid_core import ACK, counter_block, crc8, frame
 
@@ -675,6 +676,8 @@ def exercise_rfid(replay):
     reader = replay.printer.lookup_object('inventure_rfid', None)
     if reader is None or not reader.enabled:
         return
+    reader.stock = CartridgeStock(replay.sources.path.with_name('stock.json'))
+    reader.executor = SimpleNamespace(submit=lambda fn, *args: fn(*args))
     for row in CATALOG:
         if row.id >= 0:
             profile = parameters(dict(TOOL=row.material_class, MATERIAL=row.name), operation='UNLOAD',
@@ -683,6 +686,10 @@ def exercise_rfid(replay):
             assert (profile['unload_l1'], profile['unload_l2']) == (row.unload_l1_mm, row.unload_l2_mm)
     tags = {0: (b'A001', 5, 0), 1: (b'B001', 13, 1)}
     counters = [15000, 12000]
+    counter_tail = [b'\x11' * 11, b'\x22' * 11]
+    writes = []
+    lost_write_reply = set()
+    skip_selection = set()
     broken = set()
     awake = set()
     passive_attempts = {}
@@ -721,18 +728,30 @@ def exercise_rfid(replay):
             passive_attempts[channel] = payload[10] + 1
             response = b''
         elif opcode == 0x4a:
-            response = (b'\x00' if tag is None or passive_attempts[channel] < 3
+            response = (b'\x00' if tag is None or passive_attempts[channel] < 3 or channel in skip_selection
                         else b'\x01\x01\x00\x04\x08\x04' + tag[0])
+            skip_selection.discard(channel)
         else:
-            assert opcode == 0x40 and payload[7] == 1 and payload[8] in (0x60, 0x30)
+            assert opcode == 0x40 and payload[7] == 1 and payload[8] in (0x60, 0x30, 0xa0)
             response = b'\x00'
             if payload[8] == 0x30:
                 _, material, role = tag
                 meta = bytes([material, 0, 0, 0, 0]) + struct.pack('<i', 20000) + bytes([role]) + bytes(5)
                 color = checked(b'Black' + bytes(26))
-                blocks = {4: checked(meta), 5: color[:16], 6: color[16:], 8: counter_block(counters[channel])}
+                counter = checked(counter_block(counters[channel])[:4] + counter_tail[channel])
+                blocks = {4: checked(meta), 5: color[:16], 6: color[16:], 8: counter}
                 block = payload[9]
                 response += blocks[block] if (channel, block) not in broken else bytes(15) + b'\xff'
+            elif payload[8] == 0xa0:
+                assert payload[9] == 8 and tag is not None
+                block = payload[10:26]
+                assert block[4:15] == counter_tail[channel] and crc8(block[:-1]) == block[-1]
+                counters[channel] = struct.unpack_from('<i', block)[0]
+                writes.append((channel, tag[0], counters[channel]))
+                if channel in lost_write_reply:
+                    lost_write_reply.remove(channel)
+                    skip_selection.add(channel)
+                    return
         reply_frame(channel, opcode, response)
 
     class Completion:
@@ -886,6 +905,53 @@ def exercise_rfid(replay):
         assert board.load_test_context is not None
         replay.run('INVENTURE_STOP')
         print('PASS R30 dual RFID, separate inlet and load identity, confirmed profile, and unload without a cassette or any RFID traffic')
+
+        # Exercise the actual write/readback wire code on two color/material
+        # records and reconstruct the inventory from the persisted intent.
+        counters[:] = [15000, 12000]
+        tags.update({0: (b'A001', 5, 0), 1: (b'B001', 13, 1)})
+        replay.idle()
+        for slot in (0, 1):
+            board.inputs['raw']['t%d_a' % slot] = 1
+            tag = reader.read_current(slot)
+            reader.confirm_load(slot, tag)
+            reader.account_load_purge(tag, 24672 if slot == 0 else 11520)
+            assert reader.stock_status(tag)['effective_remaining_mm'] == (14974.3, 11988.)[slot]
+        reader._checkpoint()
+        stats = replay.printer.lookup_object('print_stats')
+        with patch.object(stats, 'state', 'printing'):
+            reader._tick(replay.now)
+        assert not writes
+        # First slot applied the write, then vanished before readback.
+        lost_write_reply.add(0)
+        reader.next_channel = 0
+        reader._tick(replay.now)
+        assert writes == [(0, b'A001', 14975)]
+        restored = CartridgeStock(reader.stock.path)
+        assert restored.bindings == [tag.identity() for tag in reader.loaded]
+        assert restored.rows[reader.loaded[0].identity()].intent is not None
+        reader.stock, reader.loaded = restored, [None, None]
+        reader.next_channel = 0
+        reader._tick(replay.now)
+        assert writes == [(0, b'A001', 14975)] and reader.loaded_tag(0).remaining_mm == 14975
+        balance = reader.material_status(reader.loaded_tag(0))
+        assert balance['effective_remaining_mm'] == 14974.3 and balance['remaining_mm'] == 14975
+        # A different UID in T1 cannot be charged for the loaded cassette.
+        tags[1] = (b'B002', 13, 1)
+        reader._tick(replay.now)
+        assert len(writes) == 1 and reader.loaded_tag(1) is None
+        tags[1] = (b'B001', 13, 1)
+        counters[1] -= 40
+        reader.next_channel = 1
+        reader._tick(replay.now)
+        assert reader.stock_status(reader.visible_tag(1))['stock_state'] == 'conflict' and len(writes) == 1
+        counters[1] += 40
+        reader.next_channel = 1
+        reader._tick(replay.now)
+        assert writes[-1] == (1, b'B001', 11988)
+        assert reader.loaded_tag(1) is None  # The observed replacement invalidated the old load proof.
+        assert reader.stock_status(reader.visible_tag(1))['stock_state'] == 'on_tag'
+        print('PASS R30 stock write on both UARTs, metadata preserved, verified retry after restart, load restore and UID conflict')
 
 
 if __name__ == '__main__':

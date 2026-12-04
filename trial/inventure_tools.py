@@ -7,7 +7,7 @@ from hashlib import sha256
 from .inventure_factory_core import FactoryProgram, delta32, parameters
 from .inventure_manual_extrusion import ManualExtrusion, PRINT_DISTANCE
 from .inventure_print_pause import PrintPause
-from .inventure_print_start import PrintStart
+from .inventure_print_start import PrintStart, TOOL_PURGE_MM
 from .inventure_tools_core import LOGICAL_EXTRUDERS, e_inverted
 
 MODEL_SHA256 = '2a1abdfb72a5aaf5190f5e7565eaef7b80d0c5ef7346832c36f28284953852f1'
@@ -389,6 +389,7 @@ class ModelTools:
                 self.require_binding()
                 if last == t:
                     return
+                self.print_start.end_inventory()
             current = self.entry if last is None else self.head.get_position()[:3]
             offset = self.offsets[t]
             self.check(offset is not None, 'T1 nozzle offset is unavailable from the MCU')
@@ -413,7 +414,8 @@ class ModelTools:
                 self.check(reactor.monotonic() < deadline, 'Filament supervision did not start')
                 reactor.pause(reactor.monotonic()+.05)
             self.phase = 'T%d purge and wipe' % t
-            self.follow(self.route(program.purge(20,clean=True)),15.,True)
+            self.print_start.begin_inventory(t, self.jam.monitor.reports[t])
+            self.follow(self.route(program.purge(TOOL_PURGE_MM,clean=True)),15.,True)
             self.follow(self.route(program.return_to_bin()),20.,False)
             self.move(dest[:2],20.)
             self.move((None,None,dest[2]),4.)
@@ -493,6 +495,7 @@ class ModelTools:
         try:
             self.head.wait_moves()
             self.outputs_off()
+            self.print_start.end_inventory()
             self.jam.monitor.stop_recovery()
             self.park_finished_job()
         finally:

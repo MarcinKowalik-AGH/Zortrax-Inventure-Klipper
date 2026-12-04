@@ -784,15 +784,15 @@ index 75ad05d..9260e3f 100644
 +          busy: string | null;
 +          ready: boolean;
 +          error: { code: string } | null;
-+          tag: { material?: string; color?: string; uid?: string; identity_sha256?: string; remaining_mm?: number } | null;
++          tag: { material?: string; color?: string; uid?: string; identity_sha256?: string; remaining_mm?: number; effective_remaining_mm?: number | null; stock_state?: string } | null;
 +          filament_at_inlet?: boolean | null;
 +          source?: string;
-+          loaded_material?: { material: string; color: string; uid: string; identity_sha256: string; remaining_mm: number } | null;
++          loaded_material?: { material: string; color: string; uid: string; identity_sha256: string; remaining_mm: number; effective_remaining_mm?: number | null; stock_state?: string } | null;
 +          display?: {
 +            filament_at_inlet: boolean | null;
 +            tag_current: boolean;
-+            tag: { material: string; color: string; uid: string; identity_sha256: string; remaining_mm: number } | null;
-+            loaded_material: { material: string; color: string; uid: string; identity_sha256: string; remaining_mm: number } | null;
++            tag: { material: string; color: string; uid: string; identity_sha256: string; remaining_mm: number; effective_remaining_mm?: number | null; stock_state?: string } | null;
++            loaded_material: { material: string; color: string; uid: string; identity_sha256: string; remaining_mm: number; effective_remaining_mm?: number | null; stock_state?: string } | null;
 +            error: string | null;
 +          };
 +        }>;

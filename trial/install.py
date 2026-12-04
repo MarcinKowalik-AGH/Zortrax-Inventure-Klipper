@@ -167,7 +167,8 @@ def stage_model_runtime(base_host, target):
     for module in ('inventure_tools.py', 'inventure_print_start.py', 'inventure_print_pause.py', 'inventure_spool_load.py',
                    'inventure_lighting.py', 'inventure_platform.py', 'inventure_mcu_temperature.py',
                    'inventure_manual_extrusion.py', 'inventure_pad_mesh.py', 'inventure_nozzle_offsets.py',
-                   'inventure_power.py', 'inventure_panel_buttons.py', 'inventure_cartridge_rfid.py'):
+                   'inventure_power.py', 'inventure_panel_buttons.py', 'inventure_cartridge_rfid.py',
+                   'inventure_cartridge_stock.py'):
         shutil.copyfile(HERE/module, target/'klippy/extras'/module)
     shutil.copyfile(HERE/'inventure_r30_menu_sprites.json',
                     target/'klippy/extras/inventure_r30_menu_sprites.json')
@@ -177,7 +178,7 @@ def stage_model_runtime(base_host, target):
                   'material-menu.patch', 'manual-extrusion.patch', 'chamber-cooling.patch',
                   'oled-temperature.patch', 'pad-mesh.patch', 'nozzle-offsets.patch', 'front-power.patch',
                   'panel-config.patch', 'calibration-recovery.patch', 'cartridge-rfid.patch',
-                  'oled-menu-refresh.patch', 'models-start.patch'):
+                  'oled-menu-refresh.patch', 'models-start.patch', 'cartridge-stock.patch'):
         subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                        cwd=target, check=True)
 

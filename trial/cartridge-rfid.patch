@@ -213,7 +213,7 @@ diff --git a/klippy/extras/inventure_menu_service.py b/klippy/extras/inventure_m
          elif action=='oled_info':rows=[str(self._status('inventure_oled'))[:200]]
 -        elif action=='rfid_info':rows=[str(self.board.uart_status),str(self.board.inputs.get('raw',{}))]
 +        elif action=='rfid_info':
-+            from .inventure_cartridge_rfid import cassette_reader, review_rows, tag_label
++            from .inventure_cartridge_rfid import cassette_reader, tag_label
 +            reader=cassette_reader(self.printer)
 +            if reader is None:
 +                rows=[str(self.board.uart_status),str(self.board.inputs.get('raw',{}))]
@@ -224,7 +224,7 @@ diff --git a/klippy/extras/inventure_menu_service.py b/klippy/extras/inventure_m
 +                    status=reader.channels[channel]
 +                    error=(status['error'] or {}).get('code','SCAN PENDING')
 +                    rows.append('T%d cassette'%channel)
-+                    rows.extend(review_rows(tag) if tag is not None else [error.replace('_',' ')])
++                    rows.extend(reader.review_stock(tag) if tag is not None else [error.replace('_',' ')])
 +                    if tag is not None:rows.append('RFID '+tag.uid.hex().upper())
 +                    inlet=reader.inlet_present(channel)
 +                    rows.append('Inlet unknown' if inlet is None else 'Filament at inlet' if inlet else 'Inlet empty')

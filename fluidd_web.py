@@ -46,6 +46,8 @@ R30_STABLE_RFID_ASSET = 'INVENTURE_FLUIDD_WEB_R30_STABLE_RFID.zip'
 R30_STABLE_RFID_COMMIT = '51c96f459e1fcc0e41246447374b22b6e7f56ef5'
 R30_LOADED_LABEL_ASSET = 'INVENTURE_FLUIDD_WEB_R30_LOADED_LABEL.zip'
 R30_LOADED_LABEL_COMMIT = '7bb1f52a46d330b1b7747a778fc8e6a8435ffd0b'
+R30_STOCK_ASSET = 'INVENTURE_FLUIDD_WEB_R30_STOCK.zip'
+R30_STOCK_COMMIT = '51fc7ce447d5dea62eff9c02d2572b6867d17cf9'
 RELEASE = ('https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/releases/download/'
            + _release['nozzle_pad_calibration']['release_tag'] + '/')
 MARKER = '.inventure-fluidd-build'
@@ -140,7 +142,8 @@ def r30_tool_from_origin(repository, directory):
     unpack(R30_FILAMENT_STATE_COMMIT, R30_FILAMENT_STATE_ASSET, 'filament-state/')
     unpack(R30_NOZZLE_SELECT_COMMIT, R30_NOZZLE_SELECT_ASSET, 'nozzle-select/')
     unpack(R30_STABLE_RFID_COMMIT, R30_STABLE_RFID_ASSET, 'stable-rfid/')
-    return unpack(R30_LOADED_LABEL_COMMIT, R30_LOADED_LABEL_ASSET, 'loaded-label/')
+    unpack(R30_LOADED_LABEL_COMMIT, R30_LOADED_LABEL_ASSET, 'loaded-label/')
+    return unpack(R30_STOCK_COMMIT, R30_STOCK_ASSET, 'stock/')
 
 
 def same_build(source, root):
