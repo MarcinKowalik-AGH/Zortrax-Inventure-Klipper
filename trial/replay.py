@@ -16,7 +16,7 @@ from toolhead import Move
 from extras.inventure_cartridge_rfid import cassette_reader
 from extras.inventure_cartridge_stock import CartridgeStock, Stock
 from extras.inventure_factory_core import FactoryError
-from extras.inventure_print_start import PRIME_LANES, PRIME_Y, prepare_file, stock_requirements
+from extras.inventure_print_start import CHAMBER_HEAT_TIMEOUT, PRIME_LANES, PRIME_Y, prepare_file, stock_requirements
 from extras.inventure_pad_mesh import DEFAULT, build_mesh
 from extras.inventure_nozzle_offsets import FIELDS
 from extras.inventure_power import HOLD_TIME
@@ -125,7 +125,8 @@ def pick_panel(menu, run, label):
 
 def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=(), paused=None,
            filename='model.gcode', rejected=None, mesh_heights=None, oem=False, rfid_material=False,
-           prime_lane=PRIME_LANES[0], entry='fluidd', stock_short=None, fan_speeds=(), fan_before=0):
+           prime_lane=PRIME_LANES[0], entry='fluidd', stock_short=None, fan_speeds=(), fan_before=0,
+           chamber_target=None):
     loop = reactor.Reactor()
     printer = read_config(loop, config, 'offline-model-replay')
     rfid = cassette_reader(printer)
@@ -251,6 +252,30 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     mon.source = lambda name: (source if name in ('T%d' % i for i in expected_tools)
                                or print_file is None else 'UNKNOWN')
     stats = printer.lookup_object('print_stats')
+    chamber = t.print_start.chamber
+    chamber.connect()
+    chamber_samples = [24., 24., 25.]
+    chamber_pwm = []
+    chamber_started_at = None
+    chamber_checks = 0
+    if chamber_target is not None:
+        b.panel_temperature = lambda channel, now: (chamber_samples[channel-2], 'modeled') if channel in (2, 3, 4) else (24., 'modeled')
+        b.mcu.estimated_print_time = lambda eventtime: eventtime
+        # Keep the actual heater and PID owners. Model only ADC samples and
+        # acknowledge duty updates at the chamber PWM boundary.
+        for zone in chamber.zones:
+            pin = zone.mcu_pwm
+            pin.set_pwm = lambda when, value, name=pin.name: chamber_pwm.append((name, value))
+            zone.temperature_callback(io.now, 24.)
+            if chamber_target == 0.:
+                zone.set_temp(32.)
+        head.get_last_move_time = lambda: io.now
+
+    def sample_chamber():
+        for zone, temperature in zip(chamber.zones, chamber_samples):
+            zone.stats(io.now)
+            zone.temperature_callback(io.now, temperature)
+
     busy = False
     next_poll = io.now
     load_request = None
@@ -283,8 +308,42 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
         return b.load_test_context
     b._factory_start = service_load
     def tick(waketime):
-        nonlocal busy, next_poll, load_request
+        nonlocal busy, next_poll, load_request, chamber_checks
         io.now = max(io.now, waketime)
+        if t.print_start.chamber_heating:
+            assert chamber_started_at is not None and stats.state == 'printing'
+            assert not t.sd.is_active() and not moves and t.sd.file_position == 0
+            chamber_checks += 1
+            passed = io.now - chamber_started_at
+            if failure == 'chamber_timeout':
+                io.now = chamber_started_at + CHAMBER_HEAT_TIMEOUT + .5
+            if failure == 'chamber_stale':
+                chamber_samples[2] = None
+            if failure == 'chamber_changed':
+                chamber.zones[1].set_temp(0.)
+            if passed >= 1.:
+                chamber_samples[0] = chamber_target
+            if passed >= 7. and failure != 'chamber_timeout':
+                assert chamber.zones[0].get_temp(io.now)[0] >= chamber_target-1.
+                chamber_samples[1] = chamber_target
+            if chamber_checks == 1 and failure == 'chamber_cancel':
+                for command in ('G1 X82 F600', 'M191 S40', 'M25'):
+                    try:
+                        gc.run_script_from_command(command)
+                    except printer.command_error as exc:
+                        assert 'cancel' in str(exc).lower(), str(exc)
+                    else:
+                        raise AssertionError('Command entered during chamber preheat: '+command)
+                t.print_pause.klipper_pause._handle_cancel_request(None)
+            if chamber_checks == 1 and entry == 'oled':
+                menu = b.zortrax
+                menu._tick(io.now)
+                assert menu.view.title == 'Print: heating chamber'
+                if failure == 'chamber_stop':
+                    pick_panel(menu, gc.run_script_from_command, 'Stop this print')
+                    pick_panel(menu, gc.run_script_from_command, 'Yes / Stop')
+        if chamber_target is not None:
+            sample_chamber()
         refresh()
         if failure == 'stop_loading' and load_request is not None:
             gc.run_script_from_command('INVENTURE_STOP')
@@ -337,7 +396,19 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
             tick(min(pending, io.now + .05))
     head.wait_moves = drain
     def heat(heater,temp,wait=False):
+        nonlocal chamber_started_at
+        if heater in chamber.zones:
+            if temp > 0.:
+                assert temp == chamber_target
+                assert stages[-1] == 'home' or stages[-1][0] == 'chamber'
+                stages.append(('chamber', heater.mcu_pwm.name))
+                chamber_started_at = io.now
+            heater.set_temp(temp)
+            return
         if temp > 0 and print_file is not None:
+            if chamber_target is not None:
+                assert [zone.target_temp for zone in chamber.zones] == [chamber_target]*2
+                assert not chamber.check_busy(io.now)
             stages.append(('heat', heater.get_name()))
         heater.target_temp = temp
         heater.can_extrude = bool(temp)
@@ -355,7 +426,11 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
         if gcmd.get_commandline() == 'M400 ; simulated panel change':
             gc.run_script_from_command('REPLAY_OLED_JOB_ACTION')
     gc.gcode_handlers['M400'] = wait_moves
-    gc.gcode_handlers['TURN_OFF_HEATERS'] = lambda cmd: [heat(ex.heater,0) for ex in t.tools]
+    def outputs_off(cmd):
+        for ex in t.tools:
+            heat(ex.heater, 0)
+        chamber.off()
+    gc.gcode_handlers['TURN_OFF_HEATERS'] = outputs_off
     if paused in ('cassette', 'oled_change') or failure == 'oled_stop':
         def act_on_panel(gcmd):
             menu = b.zortrax
@@ -488,6 +563,21 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     print('PASS', entry, 'PRINT_START cancelled before movement')
                     return
                 background.pop()(io.now)
+                chamber_failure = {
+                    'chamber_timeout': 'Both chamber zones did not reach',
+                    'chamber_stale': 'Chamber sensor missing, stale, or out of range',
+                    'chamber_changed': 'Chamber target changed during PRINT_START',
+                }.get(failure)
+                if chamber_failure or failure in ('chamber_cancel', 'chamber_stop'):
+                    assert not shutdown and not moves and not t.sd.is_active() and sd_closed(t)
+                    assert not t.print_start.pending and all(zone.target_temp == 0. for zone in chamber.zones)
+                    assert not any(ex.heater.target_temp for ex in t.tools)
+                    if chamber_failure:
+                        assert stats.state == 'error' and chamber_failure in stats.error_message
+                    else:
+                        assert stats.state == 'cancelled'
+                    print('PASS chamber preheat leaves both zones off before first motion in the file:', failure)
+                    return
                 if failure == 'stop_loading':
                     assert not t.sd.is_active() and not t.print_start.pending and sd_closed(t)
                     assert not b.load_test_context and not t.print_start.active_load
@@ -514,6 +604,12 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     print('PASS', entry, 'PRINT_START refuses', failure or 'short T%d stock' % stock_short)
                     return
                 before_print = [('load', tool) for tool in expected_load] + ['home']
+                if chamber_target:
+                    before_print += [('chamber', zone.mcu_pwm.name) for zone in chamber.zones]
+                    assert chamber_checks >= 14 and not moves
+                    assert {name for name, value in chamber_pwm if value > 0} == {'HEATER_PC9', 'HEATER_PC8'}, chamber_pwm
+                    assert chamber.get_status(io.now)['zone_targets'] == [chamber_target]*2
+                    assert not chamber.check_busy(io.now)
                 assert stages == before_print and t.sd.is_active()
                 if failure == 'cancel_open_door':
                     b._door_policy_query = lambda: dict(enabled=True, front_door_closed=False,
@@ -522,6 +618,12 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 if failure == 'print_fan_error':
                     assert not shutdown and stats.state == 'error', (stats.state, shutdown)
                     check_fan_speeds()
+                    return
+                if failure == 'chamber_file_error':
+                    sample_chamber()
+                    assert not shutdown and stats.state == 'error' and 'Invalid speed' in stats.error_message
+                    assert all(zone.target_temp == zone.last_pwm_value == 0. for zone in chamber.zones)
+                    print('PASS print-file error stops both chamber PWM outputs')
                     return
                 if failure in ('cancel_running', 'oled_stop', 'stop_running', 'no_cancel_park', 'cancel_open_door'):
                     assert not shutdown and stats.state == 'cancelled' and sd_closed(t), (
@@ -574,6 +676,11 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                         return
                     t.sd.work_handler(io.now)
                 assert not shutdown and stats.state == 'complete'
+                if chamber_target is not None:
+                    sample_chamber()
+                    assert all(zone.target_temp == zone.last_pwm_value == 0. for zone in chamber.zones)
+                    print('PASS chamber target %g, both zone gates and shutdown, tools %s via %s' %
+                          (chamber_target, expected_tools, entry))
                 check_fan_speeds()
                 if rfid_material:
                     assert rfid.segment is None
@@ -718,6 +825,28 @@ replay(print_file='T1\nM104 T1 S201\nM107\nPRINT_START TOOL=1 T1_TEMP=210\n'+tes
        expected_tools=(1,))
 dual = ('PRINT_START TOOL=1 T0_TEMP=215 T1_TEMP=210 LOAD=1\n'+test_pass+'T0\n'
         +test_pass+'PRINT_END\n')
+chamber_t0 = 'PRINT_START TOOL=0 T0_TEMP=210 CHAMBER_TEMP=40\n'+test_pass+'PRINT_END\n'
+replay(print_file=chamber_t0, expected_tools=(0,), chamber_target=40.)
+replay(print_file='M141 S34\nM191S38\nPRINT_START TOOL=1 T1_TEMP=210\n'+test_pass+'PRINT_END\n',
+       expected_tools=(1,), chamber_target=38.)
+replay(source='CASSETTE', print_file=numbered_file('M106 P2 S255\nM191 S42\nM106 P2 S0\n'+dual+'M141 S0\n'),
+       expected_tools=(0, 1), expected_load=(0, 1), entry='oled', chamber_target=42.)
+replay(print_file='M191 S40\n'+chamber_t0.replace('CHAMBER_TEMP=40', 'CHAMBER_TEMP=0')+'M141 S0\n',
+       expected_tools=(0,), chamber_target=0.)
+for cause in ('chamber_timeout', 'chamber_stale', 'chamber_changed', 'chamber_cancel', 'chamber_stop'):
+    replay(cause, print_file=chamber_t0, expected_tools=(0,), chamber_target=40.,
+           entry='oled' if cause == 'chamber_stop' else 'fluidd')
+replay('chamber_file_error', print_file=chamber_t0.replace('PRINT_END', 'G1 F0\nPRINT_END'),
+       expected_tools=(0,), chamber_target=40.)
+replay(print_file=chamber_t0.replace('CHAMBER_TEMP=40', 'CHAMBER_TEMP=91'), expected_tools=(0,),
+       rejected='Chamber target is outside the configured range')
+for invalid in (chamber_t0.replace('CHAMBER_TEMP=40', 'CHAMBER_TEMP=nan'),
+                'M191 S-4\n'+first_layer, 'M141 R40\n'+first_layer, chamber_t0+'M141 S40\n'):
+    try:
+        prepare_file(invalid.encode())
+    except ValueError:
+        continue
+    raise AssertionError('PRINT_START accepted an invalid chamber target or trailing heat')
 replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
 replay('stop_loading', source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
 replay('load_refused', source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))

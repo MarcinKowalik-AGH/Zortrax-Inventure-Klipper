@@ -22,6 +22,7 @@ class PrintPlan:
     auto_load: bool
     mesh: str = 'AUTO'
     prime: bool = True
+    chamber_target: float | None = None
 
     @property
     def tools(self):
@@ -29,9 +30,10 @@ class PrintPlan:
 
     @classmethod
     def parse(cls, args):
-        allowed = {'TOOL', 'T0_TEMP', 'T1_TEMP', 'LOAD', 'MESH', 'PRIME'}
+        allowed = {'TOOL', 'T0_TEMP', 'T1_TEMP', 'LOAD', 'MESH', 'PRIME', 'CHAMBER_TEMP'}
         if args.keys() - allowed or args.get('TOOL') not in ('0', '1'):
-            raise ValueError('PRINT_START expects TOOL=0 or TOOL=1, T0_TEMP/T1_TEMP and optional LOAD, MESH and PRIME')
+            raise ValueError('PRINT_START expects TOOL=0 or TOOL=1, T0_TEMP/T1_TEMP '
+                             'and optional CHAMBER_TEMP, LOAD, MESH and PRIME')
         first = int(args['TOOL'])
         load = args.get('LOAD', '0')
         if load not in ('0', '1'):
@@ -46,7 +48,8 @@ class PrintPlan:
         mesh = args.get('MESH', 'AUTO').upper()
         if not re.fullmatch(r'[A-Z0-9][A-Z0-9_.-]{0,47}', mesh):
             raise ValueError('Specify MESH=AUTO, MESH=NONE or a saved profile name')
-        return cls(first, targets, load == '1', mesh, prime == '1')
+        chamber = parse_chamber_target(args['CHAMBER_TEMP']) if 'CHAMBER_TEMP' in args else None
+        return cls(first, targets, load == '1', mesh, prime == '1', chamber)
 
 
 # Orca may put redundant heater commands, the initial selection and progress
@@ -58,6 +61,7 @@ START_COMMANDS = {'PRINT_START', 'START_PRINT'}
 TOOLS = re.compile(r'^T(\d+)\s*$', re.I)
 RESET_E = re.compile(r'^G92\s*E\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)$', re.I)
 NOZZLE_TEMP = re.compile(r'^M(?:104|109)(?=\b|[ST])')
+CHAMBER_COMMAND = re.compile(r'^M(?:141|191)(?=[A-Z\s]|$)')
 END_PROGRESS = re.compile(r'^M(?:73|107)(?=\b|[A-Z])')
 LINE_NUMBER = re.compile(r'^[ \t]*N[ \t]*[+-]?[0-9]+[ \t]*(?=[A-Z])', re.I)
 LINE_CHECKSUM = re.compile(r'[ \t]*\*[0-9]+[ \t]*$')
@@ -69,6 +73,7 @@ PRIME_LANES = ((18., 58.), (77., 117.))
 PRIME_Y = (6., 9.)
 PRIME_MARGIN = 2.
 TOOL_PURGE_MM = 20.
+CHAMBER_HEAT_TIMEOUT = 1800.
 STOCK_MOVES = re.compile(r'^G[01235](?=\s|[A-Z]|$)')
 NUMBERED_COMMAND = re.compile(r'^[GM]\d+')
 STOCK_PASSIVE = frozenset('''G4 G21 M18 M25 M73 M84 M104 M105 M106 M107 M109 M114 M117 M118
@@ -88,6 +93,20 @@ def without_line_number(line):
     code, separator, comment = line[number.end():].removesuffix('\n').partition(';')
     ending = '\n' if line.endswith('\n') else ''
     return LINE_CHECKSUM.sub('', code) + separator + comment + ending
+
+
+def parse_chamber_target(value):
+    target = float(value)
+    if not math.isfinite(target) or target < 0.:
+        raise ValueError('CHAMBER_TEMP must be a finite, non-negative temperature')
+    return target
+
+
+def chamber_command_target(code, command, lineno):
+    fields = _parameters(code[command.end():], lineno)
+    if fields.keys() - {'S'}:
+        raise ValueError('Line %d: specify chamber temperature with S' % lineno)
+    return parse_chamber_target(fields.get('S', 0.))
 
 
 def find_marker(stream):
@@ -130,6 +149,23 @@ def prepare_file(raw):
         if not equal or not value or key in params:
             raise ValueError('Invalid or duplicate PRINT_START parameter '+key)
         params[key] = value
+    # Orca can emit M191 before the start macro. Transfer its target to the
+    # checked marker without running any slicer heating before preflight.
+    chamber = None
+    for index in range(marker):
+        code = gcode_line(lines[index]).upper()
+        command = CHAMBER_COMMAND.match(code)
+        if command is not None:
+            chamber = chamber_command_target(code, command, index+1)
+        if PRELUDE.match(code):
+            lines[index] = '; '+lines[index]
+    if chamber is not None and 'CHAMBER_TEMP' not in params:
+        params['CHAMBER_TEMP'] = str(chamber)
+        header, separator, comment = lines[marker].removesuffix('\n').partition(';')
+        lines[marker] = (header.rstrip() + ' CHAMBER_TEMP=' + params['CHAMBER_TEMP']
+                         + (' ' + separator + comment if separator else '') + '\n')
+        if len(lines[marker]) > MAX_LINE:
+            raise ValueError('PRINT_START exceeds the allowed line length')
     plan = PrintPlan.parse(params)
     referenced = {plan.first}
     active_tool = plan.first
@@ -148,7 +184,16 @@ def prepare_file(raw):
                 raise ValueError('Use one PRINT_END per file')
             finished = True
             continue
-        if finished and not END_PROGRESS.match(code):
+        if finished:
+            if END_PROGRESS.match(code):
+                continue
+            chamber_command = CHAMBER_COMMAND.match(code)
+            if (chamber_command is not None and chamber_command[0] == 'M141'
+                    and chamber_command_target(code, chamber_command, line_number) == 0.):
+                # Orca adds this after Machine end G-code. PRINT_END has
+                # already turned off the same heaters.
+                lines[line_number-1] = '; '+line
+                continue
             raise ValueError('PRINT_END must follow all print commands')
         match = TOOLS.fullmatch(code)
         if match:
@@ -170,10 +215,6 @@ def prepare_file(raw):
         raise ValueError('PRINT_START temperatures must match tools selected in the file')
     if not finished:
         raise ValueError('Add PRINT_END to Machine end G-code')
-    # Replace automatic preheating and initial T commands with comments.
-    for index in range(marker):
-        if PRELUDE.match(gcode_line(lines[index])):
-            lines[index] = '; '+lines[index]
     prepared = ''.join(lines)
     if not prepared.endswith('\n'):
         prepared += '\n'
@@ -289,11 +330,16 @@ class PrintStart:
         self.gcode.register_command('INVENTURE_PRINT_START', self.marker,
                                     desc='Heat and prime the tools from the prepared Orca file')
         self.printer.register_event_handler('virtual_sdcard:reset_file', self.reset)
-        self.printer.register_event_handler('virtual_sdcard:r30_error', self.reset)
+        self.printer.register_event_handler('virtual_sdcard:r30_error', self.sd_error)
+
+    @property
+    def chamber_heating(self):
+        return self.pending and self.tools.phase == 'heating_chamber'
 
     def connect(self):
         self.sd = self.tools.sd
         self.board = self.tools.board
+        self.chamber = self.printer.lookup_object('inventure_chamber chamber', None)
         resume = self.sd.do_resume
         cancel = self.sd.do_cancel
 
@@ -354,6 +400,10 @@ class PrintStart:
                     heater = self.tools.tools[tool].get_heater()
                     self.tools.check(heater.min_extrude_temp <= plan.targets[tool] <= heater.max_temp,
                                      'PRINT_START temperature is outside the T%d extrusion limits' % tool)
+                if plan.chamber_target is not None:
+                    if self.chamber is None:
+                        raise ValueError('PRINT_START chamber control is not configured')
+                    self.chamber.validate_target(plan.chamber_target)
                 job = io.StringIO(text, newline='')
                 job.name = current.name
                 current.close()
@@ -404,6 +454,11 @@ class PrintStart:
         self.prime_lane = None
         self.started = False
         self.inventory = False
+
+    def sd_error(self):
+        if self.plan is not None and self.plan.chamber_target:
+            self.chamber.off()
+        self.reset()
 
     def _drain_inventory(self, reader):
         drained = False
@@ -523,6 +578,33 @@ class PrintStart:
         if self.active_load is not None and self.board.load_test_context is self.active_load:
             self.board._control_abort()
 
+    def chamber_ready(self, target, now):
+        chamber = self.chamber
+        self.tools.check(all(zone.target_temp == target for zone in chamber.zones),
+                         'Chamber target changed during PRINT_START')
+        self.tools.check(None not in chamber.readings(now),
+                         'Chamber sensor missing, stale, or out of range')
+        return not chamber.check_busy(now)
+
+    def wait_chamber(self, job, target):
+        deadline = self.reactor.monotonic() + CHAMBER_HEAT_TIMEOUT
+        self.gcode.respond_info('PRINT_START | Heating both chamber zones to %g C' % target)
+        while True:
+            with self.gcode.get_mutex():
+                self.check_job(job)
+                self.tools.check(self.tools.reference_valid(), 'Home reference lost while heating the chamber')
+                self.tools.inputs()
+                now = self.reactor.monotonic()
+                if self.chamber_ready(target, now):
+                    break
+                self.tools.check(now < deadline, 'Both chamber zones did not reach %g C within %g s'
+                                 % (target-1., CHAMBER_HEAT_TIMEOUT))
+                # Refresh Klipper's print clock as its native heater wait
+                # does. Leave the mutex free for Cancel/Stop between checks.
+                self.tools.head.get_last_move_time()
+            self.reactor.pause(now + .5)
+        self.gcode.respond_info('PRINT_START | Both chamber zones ready at %g C target' % target)
+
     def prepare(self, job, plan, resume):
         try:
             self.check_job(job)
@@ -563,6 +645,22 @@ class PrintStart:
                 self.tools.home_for_print()
                 self.check_job(job)
                 self.check_inputs(plan)
+                if plan.chamber_target is not None:
+                    fan = self.printer.lookup_object('inventure_print_fan', None)
+                    if plan.chamber_target and fan is not None:
+                        fan.stop()
+                    self.chamber.set_target(self.gcode, plan.chamber_target)
+                    if plan.chamber_target:
+                        self.tools.phase = 'heating_chamber'
+                        # PrintStats reports a cancellable job while the
+                        # file is still held ahead of its first command.
+                        self.sd.print_stats.note_start()
+            if plan.chamber_target:
+                self.wait_chamber(job, plan.chamber_target)
+            with self.gcode.get_mutex():
+                self.check_job(job)
+                if plan.chamber_target:
+                    self.check_inputs(plan)
                 self.prime_lane = clear_prime_lane(job.getvalue(), plan, self.tools.head.get_position()[:3])
                 resume()
         except Exception as exc:
@@ -635,6 +733,9 @@ class PrintStart:
             for tool in plan.tools:
                 self.gcode.run_script_from_command('M109 T%d S%g' % (tool, plan.targets[tool]))
                 self.tools.live()
+            if plan.chamber_target:
+                self.tools.check(self.chamber_ready(plan.chamber_target, self.reactor.monotonic()),
+                                 'A chamber zone cooled below the print threshold before priming')
             # Prime the other nozzle first so the file starts with the
             # intended nozzle physically selected and its E queue attached.
             order = tuple(t for t in plan.tools if t != plan.first) + (plan.first,)

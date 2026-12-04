@@ -1,12 +1,14 @@
 --- a/klippy/extras/inventure_menu_service.py
 +++ b/klippy/extras/inventure_menu_service.py
-@@ -846,13 +846,21 @@
+@@ -846,13 +846,24 @@
          else:rows=[action]
          return self._set_view('info',action.replace('_',' ').title(),[('Back',('close',{}))]+[(str(row),None) for row in rows],data={'readings':rows})
 
-+    def _starting_print(self):
++    def _print_preparation_state(self):
 +        pause = self._print_pause()
-+        return pause is not None and pause.owns_job() and pause.tools.print_start.pending
++        if pause is None or not pause.owns_job() or not pause.tools.print_start.pending:
++            return None
++        return 'heating chamber' if pause.tools.print_start.chamber_heating else 'preparing'
 +
      def _job_view(self):
          job=self._native_job();state=job[2]
@@ -15,15 +17,16 @@
          ctx = pause.context if pause is not None and state == 'paused' else None
          missing = ctx is not None and ctx.print_tool in ctx.needs_flow and ctx.filament_message
 -        if state=='printing':
-+        if self._starting_print():
-+            state = 'preparing'
++        preparing = self._print_preparation_state()
++        if preparing is not None:
++            state = preparing
 +            options.append(('Stop this print', ('print_stop_confirm', {})))
 +            options.append((self._status('print_stats')['filename'], None))
 +        elif state=='printing':
              options.append(('Pause current print',('request',dict(action='pause'))))
              if getattr(self.board, 'filament_jam', None) is not None:
                  options.append(('Filament recovery', ('request', dict(action='filament_jam'))))
-@@ -871,6 +879,8 @@
+@@ -871,6 +882,8 @@
                      options.append(('Change material', ('paused_material', dict(operation='MENU', pause=ctx.token))))
                  else:
                      options.append((ctx.message, None))
@@ -32,7 +35,7 @@
          title = missing or 'Print: '+str(state or 'idle')
          return self._set_view('job',title,options,
              data={'job_file':job[1],'state':state,'print_pause':ctx.token if ctx is not None else None})
-@@ -894,6 +904,8 @@
+@@ -894,6 +907,8 @@
          choices=[('Back to models',('browse',{})),('File '+str(identity['size'])+' bytes',None)]
          if name.lower().endswith('.json'):
              choices.append(('Check manifest (P15)',('request',dict(action='check_model',name=name,identity=identity))))
@@ -41,7 +44,7 @@
          else:choices.append(('Needs P15 manifest',None))
          return self._set_view('preview',Path(name).name,choices,data=identity, icon='activity:sd_read')
 
-@@ -1383,6 +1395,17 @@
+@@ -1383,6 +1398,17 @@
              self.view=None;return
          if verb=='browse':return self._browse()
          if verb=='preview':return self._preview(args['name'])
@@ -59,15 +62,16 @@
          if verb=='fan_page':return self._fan_page(args['channel'])
          if verb=='fan_end':return self._end_fan()
          if verb=='request':
-@@ -1672,6 +1695,13 @@
+@@ -1672,6 +1698,14 @@
                      return self.reactor.monotonic() + .25
                  if self.view is not None and self.view.data.get('pad_mesh_progress'):
                      mesh.menu_view(self, progress=True)
 +            if (self.active is None and not self.executing and self.view is not None
-+                    and self.view.kind == 'job' and self.view.data.get('state') in ('preparing', 'printing')
-+                    and not self._starting_print()):
++                    and self.view.kind == 'job'
++                    and self.view.data.get('state') in ('preparing', 'heating chamber', 'printing')):
 +                job = self._native_job()
-+                if job[2] != self.view.data['state'] and (job[0] is None or job[2] != 'standby'):
++                state = self._print_preparation_state() or job[2]
++                if state != self.view.data['state'] and (job[0] is None or state != 'standby'):
 +                    self._job_view()
 +                    self._sync_menu_dialog()
              filament=self._obj('inventure_filament')

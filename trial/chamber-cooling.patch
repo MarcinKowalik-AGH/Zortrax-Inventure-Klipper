@@ -53,3 +53,26 @@ index 9c5a84d..a9bfec4 100644
      def off(self, *unused):
          for zone in self.zones:
              zone.set_temp(0.)
+@@ -64,13 +87,19 @@ class InventureChamber:
+         return (float('nan') if status['temperature'] is None else status['temperature'],
+                 status['target'])
+
++    def validate_target(self, target):
++        if target != 0. and (not math.isfinite(target) or not self.zones or not 0 < target <= self.max_temp
++                            or any(not zone.min_temp <= target <= zone.max_temp for zone in self.zones)):
++            raise ValueError('Chamber target is outside the configured range')
++
+     def set_target(self, gcmd, target):
++        try:
++            self.validate_target(target)
++        except ValueError as exc:
++            raise gcmd.error(str(exc)) from exc
+         if target == 0:
+             self.off()
+             return
+-        if (not math.isfinite(target) or not self.zones or not 0 < target <= self.max_temp
+-                or any(not zone.min_temp <= target <= zone.max_temp for zone in self.zones)):
+-            raise gcmd.error('Chamber target is outside the configured range')
+         if None in self.readings(self.reactor.monotonic()):
+             raise gcmd.error('A fresh reading is required from each of the three chamber sensors')
+         try:

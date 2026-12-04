@@ -12,13 +12,13 @@ W profilu z dwoma filamentami przypisz pierwszy do fizycznej T0, drugi do T1. Ma
 W polu **Machine start G-code** użyj poniższego wywołania.
 
 ```gcode
-PRINT_START TOOL={initial_tool}{if is_extruder_used[0]} T0_TEMP={first_layer_temperature[0]}{endif}{if is_extruder_used[1]} T1_TEMP={first_layer_temperature[1]}{endif} LOAD=1 MESH=AUTO
+PRINT_START TOOL={initial_tool}{if is_extruder_used[0]} T0_TEMP={first_layer_temperature[0]}{endif}{if is_extruder_used[1]} T1_TEMP={first_layer_temperature[1]}{endif} CHAMBER_TEMP={overall_chamber_temperature} LOAD=1 MESH=AUTO
 ```
 
 Profil z jednym filamentem T0 używa krótszego wywołania.
 
 ```gcode
-PRINT_START TOOL=0 T0_TEMP={first_layer_temperature[0]} LOAD=1 MESH=AUTO
+PRINT_START TOOL=0 T0_TEMP={first_layer_temperature[0]} CHAMBER_TEMP={overall_chamber_temperature} LOAD=1 MESH=AUTO
 ```
 
 W **Machine end G-code** wpisz `PRINT_END`. Wyeksportuj plik tekstowy dla Klippera. Trasę i przypisanie filamentu rozpoznaje host na podstawie poleceń `T0` i `T1` w pliku. Zmianę narzędzia na początku i automatyczne polecenia grzania Orca przed znacznikiem przejmuje `PRINT_START`. Pozostałe fizyczne czynności przygotowania oraz wcześniejsze własne polecenia `G28` usuń ze startu profilu. Aktualny profil ma płytę bez grzałki.
@@ -31,7 +31,13 @@ W **Machine end G-code** wpisz `PRINT_END`. Wyeksportuj plik tekstowy dla Klippe
 
 `LOAD=1` uruchamia istniejące `INVENTURE_LOAD … INTERACTIVE=0` dla używanych kaset. Każda procedura serwisowa ma własne bazowanie, a robocza referencja XYZ jest pobierana po zakończeniu ładowania. `LOAD=0` służy do już załadowanych torów i tak ustawiono plik próbny. Dla szpuli zewnętrznej filament trzeba fizycznie doprowadzić do dyszy przed startem. Host sprawdza źródło, obecność i używa purge nad koszem. Pojedyncze źródła pozostają wybierane poleceniem `INVENTURE_JAM_SOURCE`.
 
-Po przygotowaniu i Home Klipper uruchamia plik. Makro parkuje nad koszem, nagrzewa używane dysze, wykonuje ich przygotowanie i ustawia wybraną pierwszą dyszę z właściwą kolejką E. Dopiero wtedy wykonywane są ruchy modelu. Błąd kasety, brak filamentu lub nieudane Home kończy przygotowanie. Bieżące etapy są widoczne w konsoli Fluidd. Podczas przygotowania z `LOAD=1` można przerwać pracę przyciskiem anulowania albo `INVENTURE_STOP`.
+Po przygotowaniu i Home Klipper nagrzewa komorę, jeśli plik zadał dodatnią temperaturę. Następnie makro parkuje nad koszem, nagrzewa używane dysze, wykonuje ich przygotowanie i ustawia pierwszą dyszę z właściwą kolejką E. Dopiero wtedy drukuje model. Błąd kasety, brak filamentu lub nieudane Home kończy przygotowanie.
+
+### Temperatura komory
+
+`overall_chamber_temperature` wybiera najwyższą nastawę spośród filamentów użytych w zadaniu. Pliki bez `CHAMBER_TEMP` nadal korzystają z temperatury z ostatniego `M141` lub `M191` przed `PRINT_START`, jeśli taki wiersz istnieje. Jawne `CHAMBER_TEMP=0` wyłącza obie strefy i pomija czekanie. Plik bez żadnej nastawy komory zachowuje dotychczasowe zachowanie.
+
+Klipper używa obu PID i progu z `M191`. Lewa i prawa strefa muszą osiągnąć nastawę minus 1°C, a odczyt środka musi być aktualny. Przed rozbiegiem host ponownie sprawdza gotowość. Po 30 minutach bez osiągnięcia progu przygotowanie kończy się błędem i wyłączeniem grzałek. Postęp widać w karcie **Chamber** i konsoli Fluidd oraz na ekranie **Print: heating chamber**. **Cancel**, **Stop this print** i `INVENTURE_STOP` działają także podczas nagrzewania.
 
 ## Nadmuch modelu F1
 

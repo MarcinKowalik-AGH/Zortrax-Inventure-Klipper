@@ -133,13 +133,15 @@ class PrintPause(JamMotion):
                     raise gcmd.error('Print parked. Use filament service, RESUME or CANCEL_PRINT')
                 if name == 'SDCARD_PRINT_FILE' and self.tools.print_start.pending:
                     raise gcmd.error('PRINT_START is already preparing a file')
+                if self.tools.print_start.chamber_heating:
+                    raise gcmd.error('Chamber preheat in progress. Cancel the file first.')
                 return command(gcmd)
             return guarded
 
         for name in ('G0', 'G1', 'G28', 'G92', 'SET_GCODE_OFFSET', 'SET_KINEMATIC_POSITION',
                      'FORCE_MOVE', 'SET_STEPPER_ENABLE', 'RESTORE_GCODE_STATE', 'SYNC_EXTRUDER_MOTION',
                      'SET_EXTRUDER_ROTATION_DISTANCE', 'ACTIVATE_EXTRUDER',
-                     'M23', 'M26', 'SDCARD_PRINT_FILE', 'SDCARD_RESET_FILE'):
+                     'M23', 'M26', 'M191', 'SDCARD_PRINT_FILE', 'SDCARD_RESET_FILE'):
             previous = self.gcode.register_command(name, None)
             if previous is not None:
                 self.gcode.register_command(name, protect(name, previous))
@@ -306,7 +308,7 @@ class PrintPause(JamMotion):
         self.reactor.register_callback(run)
 
     def cmd_m25(self, gcmd):
-        if self.sd.current_file is not None and self.tools.file is self.sd.current_file:
+        if self.owns_job():
             return self.cmd_pause(gcmd)
         return self.original_m25(gcmd)
 

@@ -209,7 +209,7 @@ def require_running_features(mcu_temperature, installed_rfid, operator_rfid, pow
     commands = help_data.get('help', help_data)
     if not {'M106', 'M107'} <= commands.keys():
         raise ValueError('Ready host did not register the Inventure F1 print fan')
-    if not {'PRINT_START', 'PRINT_END', 'INVENTURE_MODEL_FEED_STATUS',
+    if not {'PRINT_START', 'PRINT_END', 'M141', 'M191', 'INVENTURE_MODEL_FEED_STATUS',
             'PAUSE', 'RESUME', 'CANCEL_PRINT', 'INVENTURE_STOP', 'M600',
             'INVENTURE_LOAD_SPOOL', 'INVENTURE_SPOOL_LOAD',
             'INVENTURE_UNLOAD_SPOOL', 'INVENTURE_TOOL_MATERIAL', 'INVENTURE_PAUSE_MATERIAL',

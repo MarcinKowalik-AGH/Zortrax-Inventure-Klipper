@@ -2,10 +2,10 @@
 
 ## Start i rozbieg
 
-W Orca w **Machine start G-code** użyj wspólnego startu. Przekazywane są temperatury dysz użytych w zadaniu. Wywołanie `TOOL=1` z samym `T1_TEMP` jest startem jednodyszowym T1.
+W Orca w **Machine start G-code** użyj wspólnego startu. Przekazywane są temperatury dysz i komory dla materiałów użytych w zadaniu. Wywołanie `TOOL=1` z samym `T1_TEMP` jest startem jednodyszowym T1.
 
 ```gcode
-PRINT_START TOOL={initial_tool}{if is_extruder_used[0]} T0_TEMP={first_layer_temperature[0]}{endif}{if is_extruder_used[1]} T1_TEMP={first_layer_temperature[1]}{endif} LOAD=1 MESH=AUTO
+PRINT_START TOOL={initial_tool}{if is_extruder_used[0]} T0_TEMP={first_layer_temperature[0]}{endif}{if is_extruder_used[1]} T1_TEMP={first_layer_temperature[1]}{endif} CHAMBER_TEMP={overall_chamber_temperature} LOAD=1 MESH=AUTO
 ```
 
 W **Machine end G-code** wpisz `PRINT_END`. Klipper przejmuje bazowanie, wybór dyszy i przygotowanie filamentu.
@@ -13,9 +13,10 @@ W **Machine end G-code** wpisz `PRINT_END`. Klipper przejmuje bazowanie, wybór 
 Gotowy plik G-code prześlij do katalogu plików Fluidd. Na panelu wybierz **Zortrax Inventure → Models → Browse SD card**, następnie plik, **Start printing** i **Yes / Start**. Lista odczytuje katalog G-code Orange Pi. Wybrany plik przechodzi ten sam `SDCARD_PRINT_FILE` i `PRINT_START` co start z Fluidd. Zmiana zawartości po podglądzie wymaga ponownego wyboru pliku. Ekran **Print: preparing** pozwala wybrać **Stop this print** w trakcie przygotowania.
 
 1. Po starcie z Fluidd host sprawdza plik, deklaracje dysz, tackę, kosz i źródła filamentu. `LOAD=1` może uruchomić przyjętą procedurę ładowania kasety. `LOAD=0` sprawdza już załadowane tory.
-2. Po ewentualnym ładowaniu wykonywany jest roboczy Home XYZ. Kontakt Z mierzy dysza T0. Nad koszem drukarka nagrzewa używane dysze i wykonuje przyjęte podanie oraz przetarcie każdej dyszy.
-3. Każda używana dysza wykonuje po jednej linii rozbiegowej. W druku Dual najpierw przygotowywana jest druga dysza, następnie dysza startowa. Układ kończy na dyszy zadeklarowanej przez `TOOL`.
-4. Rozbieg korzysta z offsetu dyszy, kontroli filamentu i aktywnego mesha. Stan G-code po rozbiegu jest przywracany, a logiczna współrzędna E zaczyna model od zera.
+2. Po ewentualnym ładowaniu wykonywany jest roboczy Home XYZ. Kontakt Z mierzy dysza T0.
+3. Przy dodatniej nastawie komory host uruchamia oba PID i czeka na próg gotowości obu stref. Nad koszem drukarka nagrzewa używane dysze, potwierdza gotowość komory i wykonuje przyjęte podanie oraz przetarcie każdej dyszy. [Nastawa komory i zgodność z gotowymi plikami Orca](../trial/README_PL.md#temperatura-komory)
+4. Każda używana dysza wykonuje po jednej linii rozbiegowej. W druku Dual najpierw przygotowywana jest druga dysza, następnie dysza startowa. Układ kończy na dyszy zadeklarowanej przez `TOOL`.
+5. Rozbieg korzysta z offsetu dyszy, kontroli filamentu i aktywnego mesha. Stan G-code po rozbiegu jest przywracany, a logiczna współrzędna E zaczyna model od zera.
 
 | Tryb | Linie rozbiegowe |
 |---|---|
