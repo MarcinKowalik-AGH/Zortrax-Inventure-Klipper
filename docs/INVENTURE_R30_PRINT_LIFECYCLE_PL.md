@@ -37,6 +37,10 @@ Ruchy w liniach z numeracją `N` i sumą kontrolną są sprawdzane na tych samyc
 
 W obsługiwanym przypadku braku filamentu ten sam serwis otwiera się automatycznie dla właściwej dyszy. `INVENTURE_PAUSE_MATERIAL ACTION=STATUS` pokazuje parkowanie, tor oraz wymagane potwierdzenia.
 
+Podczas właściwego druku `EXTRUDER_JAM` i `CASSETTE_JAM` dla T0 i T1 uruchamiają tę samą pauzę. Host zatrzymuje podajnik, zachowuje kolejną linię G-code i parkuje nad koszem. Ekran dyszy otwiera opcje wyładunku i załadunku. Po usunięciu zacięcia załaduj filament i wybierz **Filament is flowing**, a następnie **Resume**. Przy wznowieniu host sprawdza poprawność referencji, obecność filamentu i gotowość AUTO używanej kasety. Utrata nadzoru transportu (`MONITOR_ERROR`) nadal uruchamia zabezpieczenie wydruku.
+
+W zgłoszonej próbie T0 `PRINT_START` zakończył przygotowanie i rozpoczęła się pierwsza warstwa. Host zaklasyfikował ujemny bilans `-82` kroków jako `EXTRUDER_JAM` przy obecnym filamencie i kodzie `fault=0` w raporcie transportu. Poprzedni host kierował to zdarzenie do `shutdown`. Ten zapis opisuje decyzję monitora i jej skutek.
+
 Po zaparkowaniu **Hotend maintenance** prowadzi do czyszczenia lub wymiany dyszy z przodu. **Clean nozzle** pozwala wznowić po potwierdzeniu wypływu. Odkręcenie dyszy wymaga ponownego sprawdzenia jej ustawienia po anulowaniu zadania. [Serwis hotendu T0/T1](INVENTURE_HOTEND_MAINTENANCE_R30.md)
 
 ## Koniec, Cancel i Stop
@@ -55,6 +59,8 @@ R30 wykorzystuje organizację przebiegu M300 Classic i przyjęte trasy Inventure
 ## Sprawdzone scenariusze
 
 Osiem grup walidacji offline R30 przeszło ze zmienionym hostem. Próby objęły T0, T1, oba warianty dyszy startowej Dual, mesh, zamianę toru rozbiegowego i pominięcie rozbiegu. Sprawdzono rzeczywiste polecenia panelu i makr, pauzę po `M600`, powrót do zapisanego XYZ i E, Stop w czasie ładowania, Cancel w pauzie i podczas druku oraz uruchomienie kolejnego pliku w tej samej sesji. W obu kostkach wznowienie po braku materiału odtworzyło 100 warstw i 3586 ruchów odkładania modelu.
+
+Testy `EXTRUDER_JAM` i `CASSETTE_JAM` przez monitor druku z RFID objęły T0 i T1. Serwis z Fluidd i OLED zachował plik oraz punkt wznowienia, wymagał potwierdzenia wypływu i odmówił powrotu przy otwartych osłonach z włączoną blokadą. W każdym teście po wznowieniu przebieg 100 warstw i 3586 ruchów odkładania modelu pokrył się z próbą bez pauzy.
 
 W próbie z numeracją i ruchem względnym obrzeże w lewym przednim obszarze przesunęło kreskę na X77–117. Ten sam plik przeszedł wymianę po `M600` i wznowienie. Numerowany `G28` został odrzucony przed ruchem. Cancel wyłączył grzanie i zamknął zadanie bez przejazdu do kosza przy otwartych drzwiach z włączoną blokadą oraz przy zbyt małym zapasie Z.
 

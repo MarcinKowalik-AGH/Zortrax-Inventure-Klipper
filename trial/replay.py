@@ -35,7 +35,8 @@ class CassetteIO:
         self.now = 8318.
         self.dropped = False
         self.first_purge_seen = False
-        self.rows = [dict(mode=0, budget=0, starts=0, pulses=0, forward=0, reverse=0)
+        self.blocked_tool = None
+        self.rows = [dict(mode=0, fault=0, budget=0, starts=0, pulses=0, forward=0, reverse=0)
                      for _ in range(2)]
         self.actions = dict(select=self.select, mode=self.mode, profile=self.profile,
                             lease=self.renew, query=self.query)
@@ -53,11 +54,12 @@ class CassetteIO:
 
     def mode(self, args):
         tool, mode, _ = args
+        assert not mode or not self.rows[tool]['fault']
         self.rows[tool]['mode'] = mode
 
     def profile(self, args):
         tool, _, _, budget = args
-        self.rows[tool]['budget'] = budget
+        self.rows[tool].update(budget=budget, fault=0)
 
     def renew(self, args):
         assert args == [0x5031334c]
@@ -75,6 +77,8 @@ class CassetteIO:
             row['reverse'] -= steps
             if self.monitor.recovery and row['mode'] == 4 and row['reverse'] >= 4800:
                 self.inputs['t%d_a' % self.selected] = 0
+                if self.blocked_tool == self.selected:
+                    self.blocked_tool = None
 
     def query(self, _):
         selected = self.rows[self.selected]
@@ -88,7 +92,7 @@ class CassetteIO:
             return
         for tool, row in enumerate(self.rows):
             a = self.inputs['t%d_a' % tool]
-            auto = row['mode'] == 1 and self.now < self.lease
+            auto = row['mode'] == 1 and self.now < self.lease and self.blocked_tool != tool
             first_demand = self.dropped if tool == 0 else row['forward'] >= 5000
             demand = bool(auto and (self.monitor.recovery
                                     or (first_demand if not row['starts'] else row['budget'] < 3000)))
@@ -97,9 +101,9 @@ class CassetteIO:
                 row['pulses'] += 3
                 row['budget'] = 20160
             clock = int(self.now * self.monitor.clock_hz) & 0xffffffff
-            fault = 3 if self.failure == 'cassette_fault' and tool == 0 and before_first_wipe else 0
+            fault = 3 if self.failure == 'cassette_fault' and tool == 0 and before_first_wipe else row['fault']
             self.monitor._receive(dict(row, channel=tool, clock=clock, live=int(self.now < self.lease),
-                                       a=a, b=int(demand), running=int(demand and a), fault=fault,
+                                       a=a, b=int(demand or fault == 3), running=int(demand and a), fault=fault,
                                        last_pulse_clock=clock if row['pulses'] else 0,
                                        **{'#receive_time':self.now}))
         self.first_purge_seen |= before_first_wipe
@@ -356,6 +360,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     gc.register_output_handler(messages.append)
     pending = io.now
     runout = paused is not None and paused.startswith('runout_')
+    jam = paused in ('extruder_jam', 'cassette_jam')
     interrupted_at = None
     head.commanded_pos[:] = [80.,65.,5.,0.]
     head.flush_step_generation = lambda: None
@@ -392,6 +397,27 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 t.jam.running = True
                 t.jam._tick(io.now)
                 assert mon.latched and (shutdown if failure == 'printing_monitor' else t.print_pause.pending_filament)
+        if (jam and interrupted_at is None and t.bound_tool in t.first_path
+                and t.phase.endswith(' printing') and m.axes_d[3] < 0 and pos[1] < 100):
+            tool = t.bound_tool
+            row = io.rows[tool]
+            interrupted_at = t.sd.get_file_position()
+            assert source == 'CASSETTE' and raw['t%d_a' % tool] == 1 and row['mode'] == 1
+            io.blocked_tool = tool
+            if paused == 'extruder_jam':
+                # The field report was a negative allowance during a retract,
+                # with the inlet present and no MCU transport fault.
+                retract_steps = round(-m.axes_d[3] * 960.)
+                mon.allowances[tool].update(starts=row['starts'], forward=row['forward'],
+                                            reverse=row['reverse'] - retract_steps,
+                                            budget=-82 - retract_steps)
+                row['budget'] = -82
+            else:
+                row['fault'] = 3
+            t.jam.running = True
+            t.jam._tick(io.now)
+            assert not shutdown and mon.latched and t.print_pause.pending_filament, shutdown
+            assert row['mode'] == 0 and mon.owned_tool is None  # The feeder stopped before parking.
     head.move = move
     gm._handle_ready()
     expected_mesh = None
@@ -894,7 +920,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     t.sd.work_handler(io.now)
                 if paused:
                     from replay_pause import exercise
-                    if runout:
+                    if runout or jam:
                         assert not shutdown and t.sd.file_position == interrupted_at
                     assert t.print_pause.context is not None, (paused, stats.state, shutdown, messages[-8:])
                     if fan_speeds:
@@ -1238,6 +1264,14 @@ for selected, scenario, source in ((0, 'runout_inlet', 'EXTERNAL'), (1, 'runout_
     baseline = replay(**args)
     assert replay(paused=scenario, **args) == baseline
     print('PASS', name, scenario, '100 layers and all 3586 depositing moves match the uninterrupted file')
+for selected in (0, 1):
+    name = 'Inventure_R30_Kostka20_PLA_T%d.gcode' % selected
+    args = dict(print_file=Path(__file__).with_name(name).read_text(), filename='R30/'+name,
+                expected_tools=(selected,), source='CASSETTE', rfid_material=True)
+    baseline = replay(**args)
+    for scenario in ('extruder_jam', 'cassette_jam'):
+        assert replay(paused=scenario, **args) == baseline
+        print('PASS', name, scenario, 'same paused cursor and all 3586 depositing moves after recovery')
 replay(print_file=first_layer, expected_tools=(0,), paused='runout_cancel')
 replay(print_file='PRINT_START TOOL=0 T0_TEMP=210\n'+test_pass+'PRINT_END\n',
        expected_tools=(0,), paused='runout_end')

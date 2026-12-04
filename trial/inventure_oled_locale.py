@@ -34,6 +34,8 @@ POLISH = {
     'Ready': 'Gotowy',
     'Printing': 'Drukowanie',
     'Paused': 'Wstrzymano',
+    'extruder jam': 'zacięcie ekstrudera',
+    'cassette jam': 'zacięcie kasety',
     'Complete': 'Zakończono',
     'Idle': 'Bezczynna',
     'Cancelled': 'Anulowano',

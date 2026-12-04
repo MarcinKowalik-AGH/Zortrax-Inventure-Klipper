@@ -84,7 +84,8 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
     print_tool = tools.bound_tool
     baseline = len(moves)
     runout = scenario.startswith('runout_')
-    quick_change = scenario in ('runout_inlet', 'runout_cassette')
+    jam = scenario in ('extruder_jam', 'cassette_jam')
+    quick_change = jam or scenario in ('runout_inlet', 'runout_cassette')
     explicit_change = scenario in ('m600', 'm600_t1', 'oled_change', 'fluidd_change', 'pause_then_change')
 
     def work():
@@ -132,9 +133,10 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
         reject('INVENTURE_PAUSE_MATERIAL', 'Wait for the nozzle to park')
     else:
         assert ctx.entered and ctx.expected[2] >= max(20., ctx.position[2]+5.)
-        if runout:
-            expected = 'T%d %s' % (print_tool, 'filament missing' if scenario == 'runout_cassette'
-                                    else 'filament runout')
+        if runout or jam:
+            reason = {'runout_cassette': 'filament missing', 'extruder_jam': 'extruder jam',
+                      'cassette_jam': 'cassette jam'}.get(scenario, 'filament runout')
+            expected = 'T%d %s' % (print_tool, reason)
             assert ctx.filament_message == menu.view.title == expected, (pause.status(), menu.view.title)
             assert '// action:prompt_begin '+expected in messages
             assert {'Spool unload', 'Spool load', 'Cassette unload', 'Cassette load'} <= {
@@ -201,12 +203,12 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
         assert not pause.status()['can_resume']
         reject('RESUME', 'confirm flow')
 
-    if scenario in ('external', 'cassette', 'other_tool') or runout or explicit_change:
+    if scenario in ('external', 'cassette', 'other_tool') or runout or jam or explicit_change:
         service_tool = 1-print_tool if scenario in ('other_tool', 'm600_t1') else print_tool
         name = 'T%d' % service_tool
-        source = 'CASSETTE' if scenario in ('cassette', 'runout_cassette') else 'EXTERNAL'
+        source = 'CASSETTE' if jam or scenario in ('cassette', 'runout_cassette') else 'EXTERNAL'
         raw_key = name.lower()+'_a'
-        oled = not explicit_change and scenario not in ('external', 'runout_inlet')
+        oled = not explicit_change and scenario not in ('external', 'runout_inlet', 'extruder_jam')
         role = 'Support' if service_tool else 'Model'
         for action in ('UNLOAD', 'LOAD'):
             if quick_change and action == 'UNLOAD':
@@ -268,7 +270,7 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
     reject('RESUME', 'Close the front door and top cover')
     tools.board._door_policy_query = old_policy
     before_return = len(moves)
-    if scenario == 'cassette':
+    if scenario in ('cassette', 'cassette_jam'):
         choose('Resume this print', oled=True)
         choose('Yes / Start', oled=True)
     else:

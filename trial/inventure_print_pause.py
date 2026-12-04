@@ -409,7 +409,8 @@ class PrintPause(JamMotion):
 
     def filament_event(self, event):
         reason = {'RUNOUT': 'filament runout', 'MATERIAL_MISSING': 'filament missing',
-                  'CARTRIDGE_ERROR': 'cartridge error'}.get(event['reason'])
+                  'CARTRIDGE_ERROR': 'cartridge error', 'EXTRUDER_JAM': 'extruder jam',
+                  'CASSETTE_JAM': 'cassette jam'}.get(event['reason'])
         tool = self.tools.bound_tool
         if (reason is None or tool is None or event['tool'] != 'T%d' % tool
                 or self.tools.phase != event['tool']+' printing'
