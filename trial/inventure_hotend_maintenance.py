@@ -282,6 +282,7 @@ class HotendMaintenance:
         else:
             self.tools.check(ctx.phase == 'paused' and ctx.entered and not self.pause.busy and ctx.material is None,
                              'Wait for the print to park and finish any filament service')
+            self.tools.check(not self.tools.print_thermal.holds(ctx), 'Finish head PCB cooling before hotend service')
             self.tools.check(self.tools.offsets[tool] is not None, 'The paused job has no offset for that nozzle')
             self.pause.validate(ctx)
         self.door(closed=True)

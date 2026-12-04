@@ -2,6 +2,79 @@
 from types import SimpleNamespace
 
 
+def exercise_pcb(case, tools, raw, io, messages, callbacks, pcb, rear):
+    pause, sd, thermal = tools.print_pause, tools.sd, tools.print_thermal
+    gcode = tools.gcode
+    run = gcode.run_script_from_command
+    job, cursor = sd.current_file, sd.file_position
+    hold = thermal.hold
+    assert hold is not None and sd.print_stats.state == 'paused' and not sd.is_active()
+    command = job.getvalue()[cursor:].splitlines()[0]
+    assert command == (';LAYER_CHANGE' if case == 'layer' else 'G1 Y60 E.2 F600'), command
+    assert all(heater.target_temp == 0. for heater in pause.heaters + thermal.chamber.zones)
+    assert rear == [1.] and len(callbacks) == 1
+    callbacks.pop()(io.now)
+    ctx = pause.context
+    assert ctx.entered and ctx.file_position == cursor and ctx.targets == hold.nozzles
+    assert '// action:prompt_begin Head PCB cooling' in messages
+    assert tools.board.zortrax.view.title == 'Head PCB cooling'
+    assert 'Resume this print' not in dict(tools.board.zortrax.view.options)
+    assert not pause.can_resume(ctx)
+    try:
+        run('M104 S210')
+    except tools.printer.command_error as exc:
+        assert 'Head PCB cooling owns the heaters' in str(exc), exc
+    else:
+        raise AssertionError('The PCB cooling pause allowed a manual heating command')
+    if case == 'cancel':
+        run('CANCEL_PRINT')
+        assert thermal.hold is None and thermal.cooldown is None and rear == [1., 0.]
+        assert not callbacks and sd.print_stats.state == 'cancelled'
+        return
+
+    def cool():
+        pcb[0] = thermal.profile[3] - 1.
+        thermal.tick(io.now)
+        assert not callbacks
+        io.now += 2.25
+        thermal.tick(io.now)
+
+    pcb[0] = thermal.profile[3]
+    thermal.tick(io.now)
+    assert not callbacks and not pause.can_resume(ctx)
+    if case == 'door':
+        raw['lid'] = 0
+    cool()
+    if case == 'sensor_lost':
+        assert not callbacks and pause.can_resume(ctx)
+        run('RESUME')
+    else:
+        assert len(callbacks) == 1
+        callbacks.pop()(io.now)
+        if case == 'door':
+            assert not callbacks and sd.current_file is job and sd.file_position == cursor
+            assert ctx.phase == 'paused' and 'Close the front door and lid' in ctx.message
+            raw['lid'] = 1
+            run('RESUME')
+    assert len(callbacks) == 1
+    callbacks.pop()(io.now)
+    if case == 'reheat_trip':
+        assert not callbacks and ctx.phase == 'paused' and sd.file_position == cursor
+        assert thermal.hold is hold and not hold.reheating and not hold.automatic
+        assert all(h.target_temp == 0. for h in pause.heaters + thermal.chamber.zones)
+        assert tools.head.get_position()[:3] == list(ctx.expected[:3])
+        cool()
+        assert not callbacks
+        run('RESUME')
+        callbacks.pop()(io.now)
+    assert thermal.hold is None and rear == [1., 0.]
+    assert sd.is_active() and sd.current_file is job and sd.file_position == cursor
+    assert tools.bound_tool == ctx.print_tool and tuple(tools.head.get_position()[:3]) == ctx.position[:3]
+    assert tuple(h.target_temp for h in pause.heaters) == hold.nozzles
+    assert thermal.chamber_targets() == hold.zones
+    print('PASS head PCB pause, preserved SD cursor and guarded native return:', case)
+
+
 def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material=False):
     pause, sd = tools.print_pause, tools.sd
     menu, gcode = tools.board.zortrax, tools.gcode

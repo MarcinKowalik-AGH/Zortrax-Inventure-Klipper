@@ -1,0 +1,144 @@
+diff --git a/klippy/extras/inventure_mcu.py b/klippy/extras/inventure_mcu.py
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -271,7 +271,7 @@
+     ADC_PINS = ('PC0', 'PF8', 'PC1', 'PC2', 'PA4', 'PF3', 'PF4', 'PC4')
+     ADC_NAMES = ('t0','t1','chamber_left','chamber_right','chamber_center',
+                  'psu','mainboard','tool_pcb')
+-    ADC_CEILINGS = (310,310,150,150,150,100,100,100)
++    ADC_CEILINGS = (310,310,150,150,150,100,100,190)
+     FAN_NAMES = ('head_front','model_bottom','chamber_left','chamber_right',
+                  'rear','transfer')
+     FAN_PWM_PINS = ('PB15','PB14','PC7','PC6','PA1','PD13')
+@@ -5071,6 +5071,9 @@
+             print_fan = self.printer.lookup_object('inventure_print_fan', None)
+             if print_fan is not None:
+                 print_fan.stop()
++            thermal = self.printer.lookup_object('inventure_print_thermal', None)
++            if thermal is not None:
++                thermal.cancel_end('service')
+             head.wait_moves()
+             if self._operator_service_preflight(manual_fan=manual_fan, homing=homing)['mode'] != 'NATIVE':
+                 raise ValueError('Native control changed while waiting for motion to finish')
+diff --git a/klippy/extras/virtual_sdcard.py b/klippy/extras/virtual_sdcard.py
+--- a/klippy/extras/virtual_sdcard.py
++++ b/klippy/extras/virtual_sdcard.py
+@@ -254,6 +254,7 @@
+         lines = []
+         error_message = None
+         failed = False
++        completed_file = None
+         while not self.must_pause_work:
+             if not lines:
+                 # Read more data
+@@ -265,6 +266,7 @@
+                     break
+                 if not data:
+                     # End of file
++                    completed_file = self.current_file
+                     self.current_file.close()
+                     self.current_file = None
+                     logging.info("Finished SD card print")
+@@ -332,6 +334,8 @@
+             self.print_stats.note_pause()
+         else:
+             self.print_stats.note_complete()
++            if completed_file is not None:
++                self.printer.send_event("virtual_sdcard:r30_complete", completed_file)
+         return self.reactor.NEVER
+
+ def load_config(config):
+diff --git a/klippy/extras/inventure_menu_service.py b/klippy/extras/inventure_menu_service.py
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -240,7 +240,9 @@
+             return
+         view = self.view
+         if (self.active is not None or view is None or view.used or
+-                self.reactor.monotonic() >= view.deadline or view.kind not in ('confirm', 'choice', 'fan', 'info', 'files', 'preview')):
++                self.reactor.monotonic() >= view.deadline or
++                (view.kind not in ('confirm', 'choice', 'fan', 'info', 'files', 'preview')
++                 and not view.data.get('pcb_cooling'))):
+             self._close_menu_dialog()
+             self.menu_dialog_requested = False
+             self.operator_page_open = False
+@@ -881,6 +883,15 @@
+         options=[('Back',('close',{}))]
+         pause = self._print_pause()
+         ctx = pause.context if pause is not None and state == 'paused' else None
++        thermal = self._obj('inventure_print_thermal')
++        if thermal is not None and thermal.cooldown is not None:
++            options += [('Cancel cooling', ('cancel_cooldown', {})), ('F4 rear exhaust', None)]
++            view = self._set_view('job', 'Cooling chamber', options, data={'chamber_cooldown': True},
++                                  icon='project:cooling', animated=True)
++            view.selected = 1
++            view.deadline = thermal.cooldown.started + thermal.duration
++            return view
++        pcb_cooling = ctx is not None and thermal is not None and thermal.holds(ctx)
+         missing = ctx is not None and ctx.print_tool in ctx.needs_flow and ctx.filament_message
+         preparing = self._print_preparation_state()
+         if preparing is not None:
+@@ -902,7 +913,11 @@
+                 options.append(('Material/Maintenance', ('operator_page', dict(page='pause_material'))))
+             else:
+                 self.last_pause_view = job
+-                if ctx.phase == 'paused' and ctx.entered:
++                if pcb_cooling:
++                    options.append((ctx.message, None))
++                    if ctx.phase == 'paused' and ctx.entered and thermal.cooling_ready(self.reactor.monotonic()):
++                        options.append(('Change material', ('paused_material', dict(operation='MENU', pause=ctx.token))))
++                elif ctx.phase == 'paused' and ctx.entered:
+                     options.append(('Change material', ('paused_material', dict(operation='MENU', pause=ctx.token))))
+                     options.append(('Hotend maintenance', ('request', dict(action='hotend_maintenance'))))
+                     if ctx.nozzle_reference_changed:
+@@ -916,10 +931,11 @@
+         stock_tools = tuple(t for t in (0,1) if reader.loaded_tag(t) is not None
+                             ) if reader is not None and state in ('printing','paused') else ()
+         options.extend((reader.job_stock_label(t), None) for t in stock_tools)
+-        title = missing or 'Print: '+str(state or 'idle')
++        title = 'Head PCB cooling' if pcb_cooling else missing or 'Print: '+str(state or 'idle')
+         return self._set_view('job',title,options,
+             data={'job_file':job[1],'state':state,'print_pause':ctx.token if ctx is not None else None,
+-                  'stock_tools':stock_tools})
++                  'stock_tools':stock_tools,'pcb_cooling':pcb_cooling},
++            icon='project:cooling' if pcb_cooling else None, animated=pcb_cooling)
+
+     def _browse(self):
+         sd=self._obj('virtual_sdcard');root=getattr(sd,'sdcard_dirname',None)
+@@ -1378,6 +1394,9 @@
+             if pause is None:
+                 raise MenuError('No parked R30 print')
+             return pause.menu_choice(self, **args)
++        if verb == 'cancel_cooldown':
++            self.gcode.run_script_from_command('INVENTURE_COOLDOWN_CANCEL')
++            return self._job_view()
+         if verb in ('print_change', 'print_stop_confirm'):
+             pause = self._print_pause()
+             if pause is None or not pause.owns_job():
+@@ -1713,6 +1732,10 @@
+         if self.view is None:
+             return None
+         rendered = self.view.render()
++        if self.view.data.get('chamber_cooldown'):
++            thermal = self._obj('inventure_print_thermal')
++            minute, second = divmod(thermal.remaining(self.reactor.monotonic()), 60)
++            rendered['labels'][-1] = 'F4 rear exhaust  %d:%02d' % (minute, second)
+         stock_tools = self.view.data.get('stock_tools')
+         if stock_tools:
+             from .inventure_cartridge_rfid import cassette_reader
+@@ -1746,6 +1769,15 @@
+                     return self.reactor.monotonic() + .25
+                 if self.view is not None and self.view.data.get('pad_mesh_progress'):
+                     mesh.menu_view(self, progress=True)
++            if (not self.executing and self.view is not None and self.view.data.get('chamber_cooldown')
++                    and self._obj('inventure_print_thermal').cooldown is None):
++                self._job_view()
++            if self.view is not None and self.view.data.get('pcb_cooling') and not self.view.used:
++                pause = self._print_pause()
++                ctx = pause.context
++                if (ctx is not None and self.view.data.get('print_pause') == ctx.token
++                        and self._obj('inventure_print_thermal').holds(ctx)):
++                    self.view.deadline = eventtime + 30.
+             if (self.active is None and not self.executing and self.view is not None
+                     and self.view.kind == 'job'
+                     and self.view.data.get('state') in ('preparing', 'heating chamber', 'printing')):

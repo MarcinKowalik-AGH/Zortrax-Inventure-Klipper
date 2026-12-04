@@ -18,6 +18,7 @@ KIAUH_ORIGIN = 'kiauh-origin.json'
 DISPLAY_CFG = 'inventure_display.cfg'
 MODEL_START_CFG = 'inventure_model_start.cfg'
 PRINT_FAN_CFG = 'inventure_print_fan.cfg'
+PRINT_THERMAL_CFG = 'inventure_print_thermal.cfg'
 RFID_CFG = 'inventure_rfid.cfg'
 TEMPERATURE_CONFIGS = {
     'inventure_host_temperature.cfg': 'temperature_sensor Host',
@@ -78,6 +79,15 @@ def print_fan_config_files(main, parsed, files):
         files[PRINT_FAN_CFG] = (HERE / PRINT_FAN_CFG).read_text()
         fragment = '[include %s]' % PRINT_FAN_CFG
     files[main.name] = before_save_block(files[main.name], fragment)
+
+
+def print_thermal_config_files(main, parsed, files):
+    if not parsed.has_section('inventure_print_thermal'):
+        path = main.with_name(PRINT_THERMAL_CFG)
+        existing = base.regular_bytes(path)
+        files[path.name] = (HERE / path.name).read_text() if existing is None else existing.decode('utf-8')
+        files[main.name] = before_save_block(files[main.name], '[include %s]' % path.name)
+
 
 def require_temperature_mcu(detected):
     constants = detected['mcu_constants']
@@ -182,7 +192,8 @@ def stage_model_runtime(base_host, target):
                    'inventure_lighting.py', 'inventure_platform.py', 'inventure_mcu_temperature.py',
                    'inventure_manual_extrusion.py', 'inventure_pad_mesh.py', 'inventure_nozzle_offsets.py',
                    'inventure_power.py', 'inventure_panel_buttons.py', 'inventure_cartridge_rfid.py',
-                   'inventure_cartridge_stock.py', 'inventure_print_fan.py', 'inventure_hotend_maintenance.py'):
+                   'inventure_cartridge_stock.py', 'inventure_print_fan.py', 'inventure_hotend_maintenance.py',
+                   'inventure_print_thermal.py'):
         shutil.copyfile(HERE/module, target/'klippy/extras'/module)
     shutil.copyfile(HERE/'inventure_r30_menu_sprites.json',
                     target/'klippy/extras/inventure_r30_menu_sprites.json')
@@ -193,7 +204,7 @@ def stage_model_runtime(base_host, target):
                   'oled-temperature.patch', 'pad-mesh.patch', 'nozzle-offsets.patch', 'front-power.patch',
                   'panel-config.patch', 'calibration-recovery.patch', 'cartridge-rfid.patch',
                   'oled-menu-refresh.patch', 'models-start.patch', 'cartridge-stock.patch', 'print-fan.patch',
-                  'hotend-maintenance.patch'):
+                  'hotend-maintenance.patch', 'print-thermal.patch'):
         subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                        cwd=target, check=True)
 
@@ -210,6 +221,8 @@ def require_running_features(mcu_temperature, installed_rfid, operator_rfid, pow
     commands = help_data.get('help', help_data)
     if not {'M106', 'M107'} <= commands.keys():
         raise ValueError('Ready host did not register the Inventure F1 print fan')
+    if not {'INVENTURE_PRINT_THERMAL_STATUS', 'INVENTURE_COOLDOWN_CANCEL'} <= commands.keys():
+        raise ValueError('Ready host did not register the Inventure PCB and chamber cooling controls')
     if not {'PRINT_START', 'PRINT_END', 'M141', 'M191', 'INVENTURE_MODEL_FEED_STATUS',
             'PAUSE', 'RESUME', 'CANCEL_PRINT', 'INVENTURE_STOP', 'M600',
             'INVENTURE_LOAD_SPOOL', 'INVENTURE_SPOOL_LOAD', 'INVENTURE_HOTEND_MAINTENANCE',
@@ -309,6 +322,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
             cfg[main.name] = before_save_block(cfg[main.name], '[include %s]' % RFID_CFG)
         temperature_config_files(main, parsed, originals, cfg, temperatures)
         print_fan_config_files(main, parsed, cfg)
+        print_thermal_config_files(main, parsed, cfg)
         display = stock_display_update(config, originals)
         if display is not None:
             cfg[DISPLAY_CFG] = display

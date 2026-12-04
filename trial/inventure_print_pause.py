@@ -13,6 +13,7 @@ from .inventure_cartridge_rfid import ACCEPT_USED, HEAT_OPERATIONS, cassette_rea
 from .inventure_factory_core import FactoryProgram, FactoryError
 from .inventure_filament_core import SPOOL_SPEED
 from .inventure_jam_motion import JamMotion
+from .inventure_print_thermal import ReheatInterrupted
 from .inventure_spool_load import LOAD_MM, UNLOAD_MM, material_result_view
 
 
@@ -184,7 +185,12 @@ class PrintPause(JamMotion):
         ctx.phase, ctx.message = phase, message
         self.gcode.respond_info('Inventure pause | ' + message)
         menu = self.board.zortrax
-        if ctx.filament_message and (phase in ('parking', 'failed') or phase == 'paused' and not ctx.entered):
+        if (self.tools.print_thermal.holds(ctx) and menu.active is None and menu._native_job()[2] == 'paused'
+                and (menu.view is None or menu.view.kind == 'job' or menu.view.data.get('print_pause') == ctx.token)):
+            menu._job_view()
+            menu.menu_dialog_requested = phase != 'returning'
+            menu._sync_menu_dialog()
+        elif ctx.filament_message and (phase in ('parking', 'failed') or phase == 'paused' and not ctx.entered):
             self._view(menu, ctx, ctx.filament_message, [(message, None),
                        ('Back to print', ('request', dict(action='job_info')))])
         elif (menu.active is None and (menu.view is None or menu.view.kind == 'job')
@@ -245,7 +251,9 @@ class PrintPause(JamMotion):
                          'Close the front door and top cover while Door lock is enabled')
         self.board._fresh_inputs()
         self._guard(ctx)
-        return self.tools.inputs()
+        raw = self.tools.inputs()
+        self.tools.print_thermal.check_automatic_covers(ctx, raw)
+        return raw
 
     def owns_extrusion(self, tool):
         return (self.context is not None and self.tools.bound_tool == tool
@@ -265,6 +273,7 @@ class PrintPause(JamMotion):
 
     def _move_locked(self, ctx, xy=None, z=None, e=0., speed=None, returning=False):
         self.validate(ctx)
+        self.tools.print_thermal.return_guard(ctx)
         if e and not self.heaters[ctx.tool].can_extrude:
             raise FactoryError('Heat the selected nozzle before moving filament')
         x, y = xy if xy is not None else (None, None)
@@ -313,12 +322,16 @@ class PrintPause(JamMotion):
             except MaterialCancelled:
                 if self.context is ctx:
                     self._end_material(ctx, 'Filament service cancelled', 'stopped')
+            except ReheatInterrupted as exc:
+                if self.context is ctx:
+                    self._show_state(ctx, 'paused', str(exc))
             except Exception as exc:
                 if self.context is ctx:
                     logging.exception('Inventure R30 pause')
                     if ctx.material is not None:
                         self._end_material(ctx, str(exc), 'failed')
                     else:
+                        self.tools.print_thermal.reheat_failed()
                         try:
                             self._stop_transport(None)
                         except Exception:
@@ -352,8 +365,10 @@ class PrintPause(JamMotion):
         return plan.tools if plan is not None else (0, 1)
 
     def can_resume(self, ctx):
+        thermal = self.tools.print_thermal
         return (ctx.phase == 'paused' and ctx.material is None
                 and self.tools.hotend_maintenance.run is None and not ctx.nozzle_reference_changed
+                and (not thermal.holds(ctx) or thermal.cooling_ready(self.reactor.monotonic()))
                 and not ctx.needs_flow.intersection(self.required_tools()))
 
     def request_change(self, tool=None):
@@ -440,12 +455,13 @@ class PrintPause(JamMotion):
                 source = self.monitor.source(name)
                 self.tools.check(source in ('CASSETTE', 'EXTERNAL'), 'Unknown filament source for '+name)
                 self.filament_event(dict(tool=name, reason='RUNOUT' if source == 'EXTERNAL' else 'MATERIAL_MISSING'))
-        if self.pending_filament is None:
+        thermal_pause = self.tools.print_thermal.monitor_print(self.reactor.monotonic(), line)
+        if self.pending_filament is None and not thermal_pause:
             return False
-        self.cmd_pause(self.gcode.create_gcode_command('PAUSE', 'PAUSE', {}))
+        self.cmd_pause(self.gcode.create_gcode_command('PAUSE', 'PAUSE', {}), from_sd=True)
         return True
 
-    def cmd_pause(self, gcmd, change_tool=None):
+    def cmd_pause(self, gcmd, change_tool=None, from_sd=False):
         if self.context is not None:
             gcmd.respond_info('The print is already paused')
             return
@@ -455,14 +471,20 @@ class PrintPause(JamMotion):
             return self.original_pause(gcmd)
         self.tools.live()
         self.tools.require_binding()
-        ctx = PausedPrint(self.sd.current_file, self.tools.bound_tool,
-                          tuple(h.target_temp for h in self.heaters))
+        thermal = self.tools.print_thermal
+        hold = thermal.hold
+        targets = hold.nozzles if hold is not None and hold.file is self.sd.current_file else tuple(
+            h.target_temp for h in self.heaters)
+        ctx = PausedPrint(self.sd.current_file, self.tools.bound_tool, targets)
         if self.pending_filament is not None:
             job, tool, message = self.pending_filament
             self.tools.check(job is ctx.file and tool == ctx.print_tool, 'Filament pause belongs to another job or tool')
             ctx.filament_message = message
             ctx.message = message + ' - parking over the waste bin'
             ctx.needs_flow.add(tool)
+        if thermal.holds(ctx):
+            hold.automatic = hold.automatic and from_sd and not ctx.needs_flow and change_tool is None
+            ctx.message = hold.reason + ' - parking over the waste bin'
         if change_tool is not None:
             ctx.change_tool = change_tool
             ctx.needs_flow.add(change_tool)
@@ -495,6 +517,10 @@ class PrintPause(JamMotion):
         z = min(ctx.limits[2][1], max(20., ctx.position[2] + 5.))
         if z < 19. or z - ctx.position[2] < 5.:
             message = 'Z clearance is insufficient for filament service'
+            thermal = self.tools.print_thermal
+            if thermal.holds(ctx):
+                thermal.hold.automatic = False
+                message = thermal.hold.reason + '. Insufficient Z clearance to park.'
             if ctx.filament_message:
                 message = ctx.filament_message + '. ' + message + '. Cancel this print.'
             self._show_state(ctx, 'paused', message)
@@ -505,6 +531,10 @@ class PrintPause(JamMotion):
         self._move(ctx, z=z, speed=4.)
         self._park_at_bin(ctx)
         ctx.entered = True
+        thermal = self.tools.print_thermal
+        if thermal.holds(ctx):
+            self._show_state(ctx, 'paused', thermal.hold.reason)
+            return
         self._show_state(ctx, 'paused', (ctx.filament_message + '. ' if ctx.filament_message else '')
                          + 'Parked over the waste bin')
         if ctx.filament_message:
@@ -521,6 +551,7 @@ class PrintPause(JamMotion):
         deadline = self.reactor.monotonic() + 300.
         while True:
             self.validate(ctx)
+            self.tools.print_thermal.return_guard(ctx)
             now = self.reactor.monotonic()
             actual, commanded = heater.get_temp(now)
             self.tools.check(commanded == target and now < deadline,
@@ -542,6 +573,7 @@ class PrintPause(JamMotion):
         required = self.required_tools()
         if ctx.needs_flow.intersection(required):
             raise gcmd.error('Load filament and confirm flow before resuming')
+        self.tools.print_thermal.before_resume(ctx)
         raw = self.validate(ctx)
         for tool in required:
             if raw.get('t%d_a' % tool) != 1:
@@ -550,11 +582,19 @@ class PrintPause(JamMotion):
         self._enqueue(ctx, lambda state: self._resume_print(state, gcmd))
 
     def _resume_print(self, ctx, gcmd):
+        thermal = self.tools.print_thermal
+        if thermal.holds(ctx):
+            try:
+                thermal.before_resume(ctx)
+            except self.printer.command_error as exc:
+                raise ReheatInterrupted(str(exc)) from exc
         self._select(ctx, ctx.print_tool, self.tools.geometry(ctx.print_tool))
+        thermal.restore_heat(ctx)
         for tool, target in enumerate(ctx.targets):
             if tool != ctx.print_tool:
                 self.heaters[tool].set_temp(target)
         self._wait_heat(ctx, ctx.print_tool, ctx.targets[ctx.print_tool])
+        thermal.wait_restored(ctx)
         tool = 'T%d' % ctx.print_tool
         # Admit cassette AUTO at the bin. Normal print polling stays suspended
         # until the same SD stream takes ownership again.
@@ -566,6 +606,7 @@ class PrintPause(JamMotion):
             self._move(ctx, e=ctx.retracted, speed=5.)
         with self.gcode.get_mutex():
             raw = self.validate(ctx)
+            thermal.return_guard(ctx)
             self.tools.check(raw.get(tool.lower()+'_a') == 1, 'Filament disappeared before resume')
             self.tools.check(ctx.expected[:3] == ctx.position[:3], 'Failed to restore the saved XYZ')
             if self.monitor.source(tool) == 'CASSETTE':
@@ -587,6 +628,7 @@ class PrintPause(JamMotion):
             self.tools.phase = tool+' printing'
             self.resuming_file = ctx.file
             self.context = None
+            thermal.clear_hold(keep_heat=True)
             self._close_view(ctx)
 
     def cmd_clear(self, gcmd):
@@ -595,6 +637,7 @@ class PrintPause(JamMotion):
         return self.original_clear(gcmd)
 
     def cmd_cancel(self, gcmd):
+        self.tools.print_thermal.cancel_end('operator_cancel')
         if self.tools.hotend_maintenance.run is not None:
             self.tools.hotend_maintenance.cancel()
         if not self.owns_job():
@@ -627,6 +670,8 @@ class PrintPause(JamMotion):
             tools.close_job('cancelled')
 
     def cmd_stop(self, gcmd):
+        if self.tools.print_thermal.cancel_end('operator_stop'):
+            return
         if self.tools.hotend_maintenance.run is not None:
             return self.tools.hotend_maintenance.cancel()
         if self.owns_job() and not self.tools.printer.is_shutdown():
@@ -641,6 +686,7 @@ class PrintPause(JamMotion):
                     print_tool='T%d' % ctx.print_tool, tool='T%d' % ctx.tool if ctx.tool >= 0 else None,
                     file_position=ctx.file_position, material=ctx.material.prompt if ctx.material else None,
                     filament_message=ctx.filament_message or None,
+                    pcb_cooling=self.tools.print_thermal.holds(ctx),
                     can_resume=self.can_resume(ctx),
                     needs_flow=['T%d' % tool for tool in sorted(ctx.needs_flow)])
 
@@ -662,6 +708,7 @@ class PrintPause(JamMotion):
             raise FactoryError('Finish hotend maintenance before servicing filament')
         if ctx is None or ctx.phase != 'paused' or not ctx.entered:
             raise FactoryError('Wait for the nozzle to park over the waste bin')
+        self.tools.print_thermal.before_material(ctx)
         return ctx
 
     def _view(self, menu, ctx, title, rows):

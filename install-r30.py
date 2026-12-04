@@ -114,9 +114,10 @@ def stage_config(target, stage, live, args):
     main.write_text(r30.before_save_block(main.read_text(), '[include %s]' % r30.RFID_CFG))
     module = base.updater.klipper_config_module(target)
     parsed, _ = _read_tree(module, main)
-    fan_files = {main.name: main.read_text()}
-    r30.print_fan_config_files(main, parsed, fan_files)
-    for name, text in fan_files.items():
+    feature_files = {main.name: main.read_text()}
+    r30.print_fan_config_files(main, parsed, feature_files)
+    r30.print_thermal_config_files(main, parsed, feature_files)
+    for name, text in feature_files.items():
         (stage/name).write_text(text)
     for section, option, value in (
             ('mcu', 'serial', args.serial), ('mcu', 'baud', args.baud),

@@ -404,6 +404,7 @@ class PrintStart:
                     if self.chamber is None:
                         raise ValueError('PRINT_START chamber control is not configured')
                     self.chamber.validate_target(plan.chamber_target)
+                self.tools.print_thermal.cancel_end('new_print')
                 job = io.StringIO(text, newline='')
                 job.name = current.name
                 current.close()
@@ -609,6 +610,7 @@ class PrintStart:
         try:
             self.check_job(job)
             require_idle(self.board)
+            self.tools.print_thermal.require_sensor()
             with self.gcode.get_mutex():
                 self.check_job(job)
                 self.tools.validate_sources(plan.tools)
@@ -638,6 +640,7 @@ class PrintStart:
                                      'T%d cassette load identity could not be confirmed' % tool)
                     reader.require_stock(tool, loaded, need[tool])
                 self.inventory = reader is not None
+                self.tools.print_thermal.select_materials(plan.tools)
                 self.tools.phase = 'home_xyz'
                 self.gcode.respond_info('PRINT_START | Home XYZ')
                 # Full cassette load has its own SERVICE home and releases
@@ -659,6 +662,7 @@ class PrintStart:
                 self.wait_chamber(job, plan.chamber_target)
             with self.gcode.get_mutex():
                 self.check_job(job)
+                self.tools.print_thermal.require_sensor()
                 if plan.chamber_target:
                     self.check_inputs(plan)
                 self.prime_lane = clear_prime_lane(job.getvalue(), plan, self.tools.head.get_position()[:3])

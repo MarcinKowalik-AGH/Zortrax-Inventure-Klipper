@@ -274,7 +274,7 @@ def exercise_hotend(case, t, raw, io, moves, messages, callbacks):
 def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=(), paused=None,
            filename='model.gcode', rejected=None, mesh_heights=None, oem=False, rfid_material=False,
            prime_lane=PRIME_LANES[0], entry='fluidd', stock_short=None, fan_speeds=(), fan_before=0,
-           chamber_target=None, hotend_case=None):
+           chamber_target=None, hotend_case=None, thermal_case=None):
     loop = reactor.Reactor()
     printer = read_config(loop, config, 'offline-model-replay')
     rfid = cassette_reader(printer)
@@ -300,6 +300,9 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     t.print_pause.klipper_pause.handle_connect()
     fan_outputs = model_print_fan(printer) if fan_speeds else []
     b = t.board
+    thermal = t.print_thermal
+    rear = []
+    thermal.fan.set_speed = rear.append
     vector = (11 if oem else 5, -10950000, 451562, 1635287, 250000 if oem else 0, -800000 if oem else 0)
     t.offset_store.board = b
     t.offset_store.commands = dict(read=SimpleNamespace(send=lambda args, **kw:
@@ -318,6 +321,8 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     b._control_query = lambda: dict(mode='NATIVE', armed=1, fault=0, latched=0)
     b._door_policy_query = lambda: dict(enabled=False, front_door_closed=False,
                                        lid_closed=False, reject=None)
+    if thermal_case is not None:
+        raw.update(front_door=1, lid=1)
     if hotend_case is not None:
         raw.update(front_door=1, lid=1)
         b._door_policy_query = lambda: dict(enabled=hotend_case == 'door_interlock',
@@ -412,8 +417,21 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     chamber_pwm = []
     chamber_started_at = None
     chamber_checks = 0
+    pcb = [None if thermal_case == 'missing_at_start' else 24.]
+    pcb_cases = ('layer', 'critical', 'sensor_lost', 'door', 'cancel', 'reheat_trip')
+    reheat_tripped = False
+    sample_in = b.panel_temperature
+
+    def panel_temperature(channel, now):
+        if channel == 7:
+            return (pcb[0], 'valid') if pcb[0] is not None else (None, 'stale')
+        if chamber_target is not None and channel in (2, 3, 4):
+            sample = chamber_samples[channel-2]
+            return (sample, 'valid') if sample is not None else (None, 'stale')
+        return sample_in(channel, now)
+
+    b.panel_temperature = panel_temperature
     if chamber_target is not None:
-        b.panel_temperature = lambda channel, now: (chamber_samples[channel-2], 'modeled') if channel in (2, 3, 4) else (24., 'modeled')
         b.mcu.estimated_print_time = lambda eventtime: eventtime
         # Keep the actual heater and PID owners. Model only ADC samples and
         # acknowledge duty updates at the chamber PWM boundary.
@@ -555,7 +573,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
             tick(min(pending, io.now + .05))
     head.wait_moves = drain
     def heat(heater,temp,wait=False):
-        nonlocal chamber_started_at
+        nonlocal chamber_started_at, reheat_tripped
         if heater in chamber.zones:
             if temp > 0.:
                 assert temp == chamber_target
@@ -571,7 +589,10 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
             stages.append(('heat', heater.get_name()))
         heater.target_temp = temp
         heater.can_extrude = bool(temp)
-    if paused or hotend_case is not None:
+        if temp and thermal_case == 'reheat_trip' and thermal.hold is not None and thermal.hold.reheating and not reheat_tripped:
+            reheat_tripped = True
+            pcb[0] = thermal.profile[1]
+    if paused or hotend_case is not None or thermal_case in pcb_cases:
         state = {name: source for name in ('T0', 'T1')}
         mon.source = state.__getitem__
         mon.sources = SimpleNamespace(set=state.__setitem__, error=None)
@@ -579,17 +600,35 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
             heater = ex.get_heater()
             heater.set_temp = lambda temp, h=heater: heat(h, temp)
             heater.get_temp = lambda now, h=heater: (h.target_temp, h.target_temp)
-    printer.lookup_object('heaters').set_temperature = heat
+    def command_heat(heater, target, wait=False):
+        if thermal_case in pcb_cases and heater not in chamber.zones:
+            heater.set_temp(target)
+        else:
+            heat(heater, target, wait)
+
+    printer.lookup_object('heaters').set_temperature = command_heat
     def wait_moves(gcmd):
         drain()
         if gcmd.get_commandline() == 'M400 ; simulated panel change':
             gc.run_script_from_command('REPLAY_OLED_JOB_ACTION')
+        if gcmd.get_commandline() == 'M400 ; simulated PCB sample':
+            inject_pcb()
     gc.gcode_handlers['M400'] = wait_moves
     def outputs_off(cmd):
         for ex in t.tools:
             heat(ex.heater, 0)
         chamber.off()
     gc.gcode_handlers['TURN_OFF_HEATERS'] = outputs_off
+    if thermal_case in pcb_cases or thermal_case == 'cooldown_heaters_off':
+        thermal.ready()
+    def inject_pcb():
+        if thermal_case == 'layer':
+            pcb[0] = thermal.profile[1]
+        elif thermal_case == 'sensor_lost':
+            pcb[0] = None
+        else:
+            pcb[0] = thermal.profile[0]
+            thermal.tick(io.now)
     if paused in ('cassette', 'oled_change') or failure == 'oled_stop':
         def act_on_panel(gcmd):
             menu = b.zortrax
@@ -728,6 +767,11 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     print('PASS', entry, 'PRINT_START cancelled before movement')
                     return
                 background.pop()(io.now)
+                if thermal_case == 'missing_at_start':
+                    assert not moves and not stages and not rear and sd_closed(t)
+                    assert stats.state == 'error' and 'Head PCB sensor PC4 is stale (#194)' in stats.error_message
+                    print('PASS stale PCB prevents PRINT_START before heat or movement')
+                    return
                 chamber_failure = {
                     'chamber_timeout': 'Both chamber zones did not reach',
                     'chamber_stale': 'Chamber sensor missing, stale, or out of range',
@@ -782,12 +826,14 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 t.sd.work_handler(io.now)
                 if failure == 'print_fan_error':
                     assert not shutdown and stats.state == 'error', (stats.state, shutdown)
+                    assert not rear and thermal.cooldown is None
                     check_fan_speeds()
                     return
                 if failure == 'chamber_file_error':
                     sample_chamber()
                     assert not shutdown and stats.state == 'error' and 'Invalid speed' in stats.error_message
                     assert all(zone.target_temp == zone.last_pwm_value == 0. for zone in chamber.zones)
+                    assert not rear and thermal.cooldown is None
                     print('PASS print-file error stops both chamber PWM outputs')
                     return
                 if failure in ('cancel_running', 'oled_stop', 'stop_running', 'no_cancel_park', 'cancel_open_door'):
@@ -796,6 +842,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     assert not t.print_pause.context and not t.sd.is_active()
                     assert (t.mesh is None or t.mesh.applied is None) and gm.move_transform is None
                     assert all(ex.heater.target_temp == 0 for ex in t.tools)
+                    assert not rear and thermal.cooldown is None
                     check_fan_speeds()
                     if rfid_material:
                         assert rfid.segment is None
@@ -827,6 +874,16 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     print('PASS stale MCU input during deposition stops the job without recovery motion')
                     return
                 print_heaters = {x[1] for x in stages[len(before_print):]}
+                if thermal_case in pcb_cases:
+                    from replay_pause import exercise_pcb
+                    if rfid_material:
+                        assert thermal.material_ids[1] == 13 and thermal.profile == (100, 90, 80, 70)
+                    exercise_pcb(thermal_case, t, raw, io, messages, background, pcb, rear)
+                    if thermal_case == 'cancel':
+                        assert not shutdown and sd_closed(t)
+                        print('PASS PCB cooldown cancel switches off the rear fan and does not resume')
+                        return
+                    t.sd.work_handler(io.now)
                 if paused:
                     from replay_pause import exercise
                     if runout:
@@ -847,6 +904,33 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                         return
                     t.sd.work_handler(io.now)
                 assert not shutdown and stats.state == 'complete'
+                assert thermal.cooldown is not None and rear[-1:] == [1.]
+                if menu.view is not None and menu.view.kind == 'job':
+                    assert menu.view.title == 'Cooling chamber'
+                if chamber_target:
+                    ramp = thermal.cooldown
+                    assert ramp.targets == tuple(min(chamber_target, sample) for sample in chamber_samples[:2])
+                    io.now = ramp.started + thermal.duration / 2.
+                    thermal.tick_end(io.now)
+                    assert tuple(zone.target_temp for zone in chamber.zones) == tuple(int(v / 2.) for v in ramp.targets)
+                if thermal_case == 'cooldown_oled_stop':
+                    pick_panel(menu, run, 'Cancel cooling')
+                    assert thermal.last_cooldown == 'operator_cancel'
+                elif thermal_case == 'cooldown_heaters_off':
+                    run('TURN_OFF_HEATERS')
+                    assert thermal.last_cooldown == 'heaters_off'
+                elif thermal_case == 'cooldown_bad_chamber_sensor':
+                    chamber_samples[2] = None
+                    thermal.tick_end(io.now)
+                    assert thermal.last_cooldown == 'chamber_sensor_unavailable'
+                if thermal_case in ('cooldown_oled_stop', 'cooldown_heaters_off', 'cooldown_bad_chamber_sensor'):
+                    assert all(zone.target_temp == 0. for zone in chamber.zones) and not thermal.cooldown
+                    assert rear == [1., 0.] and not shutdown and sd_closed(t)
+                    print('PASS no heat or F4 restart after ending the chamber ramp:', thermal_case)
+                    return
+                io.now = thermal.cooldown.started + thermal.duration
+                thermal.tick_end(io.now)
+                assert thermal.last_cooldown == 'completed' and not thermal.cooldown and rear[-2:] == [1., 0.]
                 if chamber_target is not None:
                     sample_chamber()
                     assert all(zone.target_temp == zone.last_pwm_value == 0. for zone in chamber.zones)
@@ -1003,6 +1087,16 @@ dual = ('PRINT_START TOOL=1 T0_TEMP=215 T1_TEMP=210 LOAD=1\n'+test_pass+'T0\n'
         +test_pass+'PRINT_END\n')
 chamber_t0 = 'PRINT_START TOOL=0 T0_TEMP=210 CHAMBER_TEMP=40\n'+test_pass+'PRINT_END\n'
 replay(print_file=chamber_t0, expected_tools=(0,), chamber_target=40.)
+replay(print_file=chamber_t0, expected_tools=(0,), thermal_case='missing_at_start')
+for case in ('layer', 'sensor_lost', 'door', 'cancel', 'reheat_trip'):
+    print_text = chamber_t0.replace('PRINT_END', 'M400 ; simulated PCB sample\n' + (
+        ';LAYER_CHANGE\n' if case == 'layer' else '') + 'G1 Y60 E.2 F600\nPRINT_END')
+    replay(print_file=print_text, expected_tools=(0,), chamber_target=40., thermal_case=case)
+replay(source='CASSETTE', rfid_material=True, expected_tools=(0, 1), thermal_case='critical',
+       print_file='PRINT_START TOOL=1 T0_TEMP=215 T1_TEMP=210\n'+test_pass
+       +'M400 ; simulated PCB sample\nG1 Y60 E.2 F600\nT0\n'+test_pass+'PRINT_END\n')
+for case in ('cooldown_oled_stop', 'cooldown_heaters_off', 'cooldown_bad_chamber_sensor'):
+    replay(print_file=chamber_t0, expected_tools=(0,), chamber_target=40., thermal_case=case)
 replay(print_file='M141 S34\nM191S38\nPRINT_START TOOL=1 T1_TEMP=210\n'+test_pass+'PRINT_END\n',
        expected_tools=(1,), chamber_target=38.)
 replay(source='CASSETTE', print_file=numbered_file('M106 P2 S255\nM191 S42\nM106 P2 S0\n'+dual+'M141 S0\n'),

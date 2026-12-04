@@ -71,6 +71,8 @@ class ModelTools:
         self.print_pause = PrintPause(self)
         self.manual_extrusion = ManualExtrusion(self)
         self.hotend_maintenance = HotendMaintenance(self)
+        self.print_thermal = obj('inventure_print_thermal')
+        self.print_thermal.bind(self)
         for tool, ex in enumerate(self.tools):
             original = ex.check_move
             def guarded(move, idx, original=original, tool=tool):
@@ -205,6 +207,9 @@ class ModelTools:
     def prepare(self, gcmd):
         try:
             self.validate_sources((0, 1))
+            self.print_thermal.require_sensor()
+            self.print_thermal.cancel_end('new_print')
+            self.print_thermal.select_materials((0, 1))
         except (OSError, ValueError) as exc:
             raise gcmd.error(str(exc)) from exc
         self.home_for_print()
@@ -480,6 +485,7 @@ class ModelTools:
 
     def close_job(self, phase):
         self.phase = phase
+        self.print_thermal.clear_hold()
         self.print_start.reset()
         try:
             self.jam.monitor.reset()
@@ -496,6 +502,8 @@ class ModelTools:
     def finish(self, gcmd):
         self.require_binding()
         self.check(self.sd.current_file is self.file and self.sd.is_cmd_from_sd(), 'No active trial')
+        job = self.file
+        targets = self.print_thermal.chamber_targets()
         self.phase = 'finishing'
         try:
             self.head.wait_moves()
@@ -505,6 +513,7 @@ class ModelTools:
             self.park_finished_job()
         finally:
             self.close_job('finished')
+        self.print_thermal.arm_end(job, targets)
         self.cmd_feed_status(gcmd)
 
     def get_status(self, now):

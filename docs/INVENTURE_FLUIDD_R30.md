@@ -79,6 +79,21 @@ Additional machine controls cover selecting, wiping and purging either nozzle, t
 
 The M300 Orca `START_PRINT` sequence does concurrent heating, homing, mesh selection and priming. The Inventure P15 launcher consumes a verified job manifest. An Orca start block that invokes the M300 macro cannot be transferred to the current Inventure service profile. [Klipper controls](../config/INVENTURE_KLIPPER.cfg) · [Inventure preflight](../host/inventure_preflight.py) · [Klipper PID calibration](https://www.klipper3d.org/Config_checks.html#calibrate-pid-settings)
 
+## Native R30 thermal reactions
+
+| Head PCB profile | Pause at a layer marker | Pause between commands | Resume below |
+|---|---:|---:|---:|
+| Z-SUPPORT and the fallback for unidentified materials | 63 °C | 80 °C | 50 °C |
+| Confirmed RFID Z-SUPPORT Plus, Z-SUPPORT Premium or BASF Ultrafuse BVOH | 90 °C | 100 °C | 70 °C |
+
+`PRINT_START` checks for a fresh, valid PC4 sample before preparation. During a native SD print, a thermal pause cuts both nozzle and chamber targets and starts the rear F4 exhaust. The normal R30 pause parks over the waste bin with the SD cursor held at the next command. Automatic recovery requires two seconds of valid readings below the release threshold, a parked print, both covers closed, and all existing position, tool, tray and filament checks. A PC4 signal failure produces a paused job that requires an operator `RESUME` after recovery. Filament service can continue after cooling when the paused job also needs material.
+
+The resume worker reinstates the saved two nozzle and two chamber targets and waits for them before the usual guarded return. A renewed thermal trip during heating switches the heaters off and keeps the file paused. A trip during return stops the attempt and reports the failure. Fluidd and the OLED show the same pause, and `INVENTURE_PRINT_THERMAL_STATUS` gives the PC4 reading, raw ADC, active profile, F4 demand and MCU duty report.
+
+After the checked file reaches EOF following `PRINT_END`, the nozzles and F1 are off and F4 runs at full power through the default 600-second cooldown. Both chamber targets ramp down to zero, capped at the temperatures the two zones had actually reached at start. The OLED shows the countdown and **Cancel cooling**. `INVENTURE_COOLDOWN_CANCEL`, heater shutdown, a new file, loss of a required chamber reading during the ramp, and loss of native control end the ramp. Existing native PID and automatic F0/F2/F3 cooling continue through their own controllers.
+
+OEM evidence for application 1.6.1 r0323, SHA-256 `9b980ba04531fac4425b77a23969076d24d8f25629fc2a501ac05d262c142268`. PCB classification at `0x08018B78` feeds the general print loop at `0x08019F78`, opcode `0x10` at `0x0801D1C0`, and the class-0 wait at `0x0801990A`. The successful-end branch sets F4 to 255 at `0x080194B2`, turns off the two nozzles and initializes the timed ramp at `0x080194CA`. The reset data for `0x20000BE8` contains `600000` ms and `0x0802110C` interpolates the chamber setpoint. R30 uses the native pause and PID paths with independent safety checks. Physical qualification of the PC4 sensor, F4 airflow and the complete thermal cycle is still open. [OEM coverage](INVENTURE_OEM_COVERAGE_R27_1_2026-11-19.md) · [R30 thermal controller](../trial/inventure_print_thermal.py)
+
 ## Validation
 
 | Check | Result |

@@ -13,6 +13,7 @@ PANEL_STATUS_FIELDS = {
     'inventure_lighting': ('pwm', 'mode', 'level'),
     'inventure_display': ('phase', 'lighting'),
     'inventure_panel_buttons': ('pins', 'power'),
+    'inventure_print_thermal': ('pcb_sensor', 'cooldown_active', 'rear_f4_requested'),
 }
 
 
@@ -122,6 +123,18 @@ def check_print_fan(printer):
     print('PASS: Klipper native F1/PB14 PWM, part fan starts OFF and registers M106/M107')
 
 
+def check_print_thermal(printer):
+    thermal = printer.lookup_object('inventure_print_thermal')
+    pwm = thermal.fan.mcu_fan
+    assert thermal is printer.lookup_object('inventure_tools').print_thermal
+    assert (pwm.name, pwm.physical._pin, pwm.hardware, pwm.ticks) == ('F4', 'PA1', True, 5632)
+    assert pwm.physical._start_value == pwm.physical._shutdown_value == 0.
+    gcode = printer.lookup_object('gcode')
+    assert {'INVENTURE_PRINT_THERMAL_STATUS', 'INVENTURE_COOLDOWN_CANCEL'} <= gcode.get_command_help().keys()
+    gcode.run_script_from_command('INVENTURE_PRINT_THERMAL_STATUS')
+    print('PASS: Klipper native rear F4/PA1 hardware PWM, PCB and chamber cooling controls')
+
+
 def require_panel_status(status):
     for name, fields in PANEL_STATUS_FIELDS.items():
         if not set(fields) <= status.get(name, {}).keys():
@@ -187,6 +200,7 @@ def check_config(printer):
     check_print_fan(printer)
     tools = printer.lookup_object('inventure_tools')
     tools.connect()
+    check_print_thermal(printer)
     assert tools.home.board is tools.board and tools.shared.motion_queue is None
     assert len(set(ex.heater for ex in tools.tools)) == 2
     assert abs(1./tools.shared.stepper.get_step_dist()-960.) < 1e-6
