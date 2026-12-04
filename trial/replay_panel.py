@@ -11,7 +11,10 @@ from validate import model_print_fan
 from extras.inventure_jam_monitor import classify
 from extras.inventure_lighting import LightingSettings, RGB_STATE
 from extras.inventure_menu_core import SettingsStore
+from extras.inventure_oled_render import Frame, get_oem_assets
+from extras.inventure_operator_settings import ControlSettings
 from extras.inventure_power import HOLD_TIME
+from test_orange_pi_door_policy import policy
 
 PROBE = 'static_digital_output inventure_power_led_probe'
 
@@ -374,6 +377,128 @@ def exercise_menu_navigation(replay, path):
     print('PASS physical OK and Power Back, prompt cursor/window, fresh authority, file preview and platform arrows')
 
 
+def exercise_operator_settings(path):
+    copied = path/'settings-config'
+    copytree(config.parent, copied)
+    state_path = copied/'inventure_menu_settings.json'
+    controls_path = state_path.with_suffix('.operator.json')
+    SettingsStore(state_path).set(sorting='name', oled_level=12)
+    model = copied/config.name
+
+    def wire(replay, blocked=False, lost_reply=False):
+        requests = []
+
+        def reply(args, **kw):
+            change, enabled = args
+            requests.append((change, enabled))
+            reject = 0
+            if change:
+                if blocked:
+                    reject = 2
+                else:
+                    replay.enabled = enabled
+                    if lost_reply:
+                        raise ValueError('Simulated lost door policy reply')
+            return policy(enabled=replay.enabled, disable_bit=1-replay.enabled, reject=reject)
+
+        replay.door_queries.send = reply
+        return requests
+
+    replay = SpoolReplay(path/'settings-sources.json', model)
+    try:
+        board, menu, oled = replay.board, replay.menu, replay.oled
+        door_writes = wire(replay)
+        replay.run('INVENTURE_SETTINGS')
+        replay.press('Door lock')
+        replay.press('Door lock enable')
+        replay.press('Yes / Start')
+        assert replay.enabled and door_writes == [(0, 1), (1, 1)]
+        assert ControlSettings(controls_path).value['door_lock'] is True
+        replay.run('INVENTURE_DOOR_POLICY')
+        door = json.loads(replay.messages[-1].split('V9_DOOR_POLICY ', 1)[1])
+        assert door['enabled'] is True and door['saved_enabled'] is True and not door['host_restore_pending']
+
+        replay.run('INVENTURE_LANGUAGE')
+        replay.press('Polski')
+        assert oled.get_status(replay.now)['language'] == 'pl'
+        assert menu.view.title == 'Language'
+        assert SettingsStore(state_path).value['language'] == 'pl'
+        assert '// action:prompt_begin Language' in replay.messages
+        oled._panel_back()
+        assert oled.oem_menu.page == 'settings' and menu.view.options[menu.view.selected][0] == 'Language'
+        oled._render(replay.now)
+        expected = Frame()
+        expected.oem_text(19, 0, 'Powrót', get_oem_assets(), right=193)
+        # Exclude the cursor and sprite. The physical frame shows Polish glyphs.
+        columns = slice(9, 50)
+        actual = oled._render_wire
+        expected = expected.wire_bytes()
+        rows = [slice(row*128+columns.start, row*128+columns.stop) for row in range(12)]
+        assert any(any(actual[row]) for row in rows)
+        assert all(actual[row] == expected[row] for row in rows)
+        assert actual == oled.preview.latest_wire
+
+        replay.press('Ignore material endstops')
+        assert 'Checks on' in dict(menu.view.options)
+        replay.run(replay.button('Enable ignoring'))
+        assert 'Checks off' in dict(menu.view.options)
+        replay.press('Back')
+        assert menu.view.title == 'Settings' and menu.view.options[menu.view.selected][0] == 'Ignore material endstops'
+        stats = replay.printer.lookup_object('print_stats')
+        with patch.object(stats, 'state', 'paused'):
+            replay.reject('INVENTURE_IGNORE_MATERIAL_ENDSTOPS ENABLE=0', 'requires an idle printer')
+        assert SettingsStore(state_path).value == dict(sorting='name', oled_level=12, language='pl')
+        assert ControlSettings(controls_path).value == dict(door_lock=True, ignore_material_endstops=True)
+    finally:
+        replay.printer.send_event('klippy:disconnect')
+        replay.loop.finalize()
+
+    replay = SpoolReplay(path/'settings-sources.json', model)
+    try:
+        board, settings = replay.board, replay.board.operator_settings
+        assert replay.enabled == 0 and settings.door_status()['host_restore_pending']
+        assert replay.oled.oem_menu.language == 'pl' and settings.ignore_material_endstops
+        with patch.object(replay.loop, 'register_callback') as register:
+            settings.connect()
+        restore, = register.call_args.args
+        wire(replay, blocked=True)
+        restore(replay.now)
+        assert settings.door_status()['host_restore_pending']
+        with patch.object(board, '_control_send', wraps=board._control_send) as control:
+            try:
+                board._control_query(1, 2)
+            except ValueError as exc:
+                assert 'Restore saved Door lock' in str(exc)
+            else:
+                raise AssertionError('SERVICE was allowed without the saved door policy')
+            control.assert_not_called()
+        requests = wire(replay)
+        restore(replay.now)
+        assert replay.enabled == 1 and requests == [(0, 1), (1, 1)]
+        assert not settings.door_status()['host_restore_pending']
+        wire(replay, lost_reply=True)
+        replay.reject('INVENTURE_DOOR_POLICY ENABLE=0', 'Simulated lost door policy reply')
+        assert replay.enabled == 0 and settings.door_status()['host_restore_pending']
+        assert ControlSettings(controls_path).value['door_lock'] is True
+        wire(replay)
+        assert board._control_query()['mode'] == 'OFF'
+        assert replay.enabled == 1 and not settings.door_status()['host_restore_pending']
+
+        replay.run('INVENTURE_DOOR_POLICY MENU=1')
+        replay.run(replay.button('Disable door lock'))
+        assert replay.enabled == 0 and ControlSettings(controls_path).value['door_lock'] is False
+        replay.run('INVENTURE_IGNORE_MATERIAL_ENDSTOPS MENU=1')
+        replay.run(replay.button('Disable ignoring'))
+        assert not ControlSettings(controls_path).value['ignore_material_endstops']
+        replay.run('INVENTURE_LANGUAGE')
+        replay.run(replay.button('English'))
+        assert replay.oled.oem_menu.language == SettingsStore(state_path).value['language'] == 'en'
+    finally:
+        replay.printer.send_event('klippy:disconnect')
+        replay.loop.finalize()
+    print('PASS operator settings, saved and verified Door lock after restart, Polish OLED pixels and shared filament controls')
+
+
 def exercise(replay, path):
     exercise_menu_navigation(replay, path)
     oled, board, menu = replay.oled, replay.board, replay.menu
@@ -604,6 +729,8 @@ if __name__ == '__main__':
         finally:
             replay.printer.send_event('klippy:disconnect')
             replay.loop.finalize()
+
+        exercise_operator_settings(path)
 
         led_config = config
         if configure_led:

@@ -17,6 +17,8 @@ from extras.inventure_cartridge_rfid import cassette_reader
 from extras.inventure_cartridge_stock import CartridgeStock, Stock
 from extras.inventure_factory_core import FactoryError
 from extras.inventure_hotend_maintenance import FRONT_XY, SERVICE_CLEARANCE
+from extras.inventure_jam_monitor import classify
+from extras.inventure_operator_settings import ControlSettings
 from extras.inventure_print_start import CHAMBER_HEAT_TIMEOUT, PRIME_LANES, PRIME_Y, prepare_file, stock_requirements
 from extras.inventure_pad_mesh import DEFAULT, build_mesh
 from extras.inventure_nozzle_offsets import FIELDS
@@ -274,7 +276,7 @@ def exercise_hotend(case, t, raw, io, moves, messages, callbacks):
 def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=(), paused=None,
            filename='model.gcode', rejected=None, mesh_heights=None, oem=False, rfid_material=False,
            prime_lane=PRIME_LANES[0], entry='fluidd', stock_short=None, fan_speeds=(), fan_before=0,
-           chamber_target=None, hotend_case=None, thermal_case=None):
+           chamber_target=None, hotend_case=None, thermal_case=None, ignore_inlet=False):
     loop = reactor.Reactor()
     printer = read_config(loop, config, 'offline-model-replay')
     rfid = cassette_reader(printer)
@@ -688,6 +690,12 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                             rfid.confirm_load(tool, rfid.read_current(tool))
                 background = []
                 loop.register_callback = lambda cb, **kw: background.append(cb)
+                if ignore_inlet:
+                    b.operator_settings.store = ControlSettings(Path(temp)/'operator.json')
+                    gc.run_script_from_command('INVENTURE_IGNORE_MATERIAL_ENDSTOPS ENABLE=1')
+                    if source == 'EXTERNAL':
+                        for tool in expected_tools:
+                            raw['t%d_a' % tool] = 0
                 if failure == 'missing_filament':
                     raw['t%d_a' % expected_tools[0]] = 0
                 if failure == 'missing_tray':
@@ -993,7 +1001,8 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     assert all(inverted == (tool == 0) for tool, pos, inverted, e in positions)
                     return paths
                 print('PASS PRINT_START %s file, selected tools %s, full cassette load %s' %
-                      (entry, expected_tools, expected_load), 'with RFID' if rfid_material else '')
+                      (entry, expected_tools, expected_load), 'with RFID' if rfid_material else '',
+                      'with both external inlet checks bypassed' if ignore_inlet else '')
             return
         gc.run_script_from_command('INVENTURE_MODEL_PREPARE')
         t.sd.current_file = SimpleNamespace(name=str(job))
@@ -1083,6 +1092,15 @@ replay('print_fan_error', print_file=fan_start+'M106 S128\nG1 F0\nPRINT_END\n',
        expected_tools=(0,), fan_speeds=(128, 0))
 replay(print_file='T1\nM104 T1 S201\nM107\nPRINT_START TOOL=1 T1_TEMP=210\n'+test_pass+'PRINT_END\n',
        expected_tools=(1,))
+replay(print_file=dual_external.replace('PRINT_END', 'PAUSE\nG1 X82 E.2 F600\nPRINT_END'),
+       expected_tools=(0, 1), paused='plain', ignore_inlet=True)
+replay('missing_filament', source='CASSETTE', print_file=first_layer, expected_tools=(0,),
+       rfid_material=True, ignore_inlet=True)
+jam_report = dict(a=0, b=1, fault=3, forward=100, reverse=0, budget=0)
+assert classify('CASSETTE', jam_report, 0, ignore_inlet=True) == 'CASSETTE_JAM'
+assert classify('CASSETTE', dict(jam_report, fault=0, budget=-1), 0, ignore_inlet=True) == 'EXTRUDER_JAM'
+assert classify('CASSETTE', dict(jam_report, fault=5), 0, ignore_inlet=True) == 'MONITOR_ERROR'
+print('PASS ignoring presence preserves cassette admission, hardware jam, exhausted feed and transport faults')
 dual = ('PRINT_START TOOL=1 T0_TEMP=215 T1_TEMP=210 LOAD=1\n'+test_pass+'T0\n'
         +test_pass+'PRINT_END\n')
 chamber_t0 = 'PRINT_START TOOL=0 T0_TEMP=210 CHAMBER_TEMP=40\n'+test_pass+'PRINT_END\n'

@@ -483,7 +483,8 @@ class PrintStart:
             self.tools.check(sources[name] in ('CASSETTE', 'EXTERNAL'),
                              'Set INVENTURE_JAM_SOURCE for '+name)
             if not (before_load and plan.auto_load and sources[name] == 'CASSETTE'):
-                self.tools.check(raw.get(name.lower()+'_a') == 1, 'Insert filament into '+name)
+                self.tools.check(self.tools.print_inlet_allowed(raw, tool, confirm_cassette=True),
+                                 'Insert filament into '+name)
         return sources
 
     def load_cassette(self, job, tool, temp, tag=None):

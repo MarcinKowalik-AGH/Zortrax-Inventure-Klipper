@@ -450,7 +450,7 @@ class PrintPause(JamMotion):
                 self.tools.jam._start(event)
                 if self.printer.is_shutdown():
                     raise self.gcode.error('Filament monitor: '+event['reason'])
-            elif self.tools.inputs().get('t%d_a' % tool) == 0:
+            elif not self.tools.print_inlet_allowed(self.tools.inputs(), tool):
                 name = 'T%d' % tool
                 source = self.monitor.source(name)
                 self.tools.check(source in ('CASSETTE', 'EXTERNAL'), 'Unknown filament source for '+name)
@@ -576,7 +576,7 @@ class PrintPause(JamMotion):
         self.tools.print_thermal.before_resume(ctx)
         raw = self.validate(ctx)
         for tool in required:
-            if raw.get('t%d_a' % tool) != 1:
+            if not self.tools.print_inlet_allowed(raw, tool, confirm_cassette=True):
                 raise gcmd.error('Insert filament into T%d before resuming' % tool)
         self._show_state(ctx, 'returning', 'Restoring the print tool and temperature')
         self._enqueue(ctx, lambda state: self._resume_print(state, gcmd))
@@ -607,7 +607,8 @@ class PrintPause(JamMotion):
         with self.gcode.get_mutex():
             raw = self.validate(ctx)
             thermal.return_guard(ctx)
-            self.tools.check(raw.get(tool.lower()+'_a') == 1, 'Filament disappeared before resume')
+            self.tools.check(self.tools.print_inlet_allowed(raw, ctx.print_tool, confirm_cassette=True),
+                             'Filament disappeared before resume')
             self.tools.check(ctx.expected[:3] == ctx.position[:3], 'Failed to restore the saved XYZ')
             if self.monitor.source(tool) == 'CASSETTE':
                 report = self.monitor.sample(tool)

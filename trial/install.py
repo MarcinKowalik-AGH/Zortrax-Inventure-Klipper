@@ -193,7 +193,7 @@ def stage_model_runtime(base_host, target):
                    'inventure_manual_extrusion.py', 'inventure_pad_mesh.py', 'inventure_nozzle_offsets.py',
                    'inventure_power.py', 'inventure_panel_buttons.py', 'inventure_cartridge_rfid.py',
                    'inventure_cartridge_stock.py', 'inventure_print_fan.py', 'inventure_hotend_maintenance.py',
-                   'inventure_print_thermal.py'):
+                   'inventure_print_thermal.py', 'inventure_operator_settings.py', 'inventure_oled_locale.py'):
         shutil.copyfile(HERE/module, target/'klippy/extras'/module)
     shutil.copyfile(HERE/'inventure_r30_menu_sprites.json',
                     target/'klippy/extras/inventure_r30_menu_sprites.json')
@@ -204,7 +204,7 @@ def stage_model_runtime(base_host, target):
                   'oled-temperature.patch', 'pad-mesh.patch', 'nozzle-offsets.patch', 'front-power.patch',
                   'panel-config.patch', 'calibration-recovery.patch', 'cartridge-rfid.patch',
                   'oled-menu-refresh.patch', 'models-start.patch', 'cartridge-stock.patch', 'print-fan.patch',
-                  'hotend-maintenance.patch', 'print-thermal.patch'):
+                  'hotend-maintenance.patch', 'print-thermal.patch', 'operator-settings.patch'):
         subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                        cwd=target, check=True)
 
@@ -223,6 +223,8 @@ def require_running_features(mcu_temperature, installed_rfid, operator_rfid, pow
         raise ValueError('Ready host did not register the Inventure F1 print fan')
     if not {'INVENTURE_PRINT_THERMAL_STATUS', 'INVENTURE_COOLDOWN_CANCEL'} <= commands.keys():
         raise ValueError('Ready host did not register the Inventure PCB and chamber cooling controls')
+    if not {'INVENTURE_IGNORE_MATERIAL_ENDSTOPS', 'INVENTURE_LANGUAGE'} <= commands.keys():
+        raise ValueError('Ready host did not register the Inventure operator settings')
     if not {'PRINT_START', 'PRINT_END', 'M141', 'M191', 'INVENTURE_MODEL_FEED_STATUS',
             'PAUSE', 'RESUME', 'CANCEL_PRINT', 'INVENTURE_STOP', 'M600',
             'INVENTURE_LOAD_SPOOL', 'INVENTURE_SPOOL_LOAD', 'INVENTURE_HOTEND_MAINTENANCE',

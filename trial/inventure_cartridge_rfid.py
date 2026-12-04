@@ -418,7 +418,16 @@ class CartridgeRFID(InventureRFID):
             return
         _, stock, previous = segment
         try:
-            if stock.observe(previous, row):
+            if (self.board.operator_settings.ignore_material_endstops
+                    and (row.get('a') == 0 or previous.get('a') == 0)
+                    and row['forward'] != previous['forward']):
+                # Issued E steps around an ignored empty inlet cannot prove
+                # cassette consumption. Suspend writeback for this record.
+                if not stock.interrupted:
+                    stock.interrupted = True
+                    self.stock.changed()
+                    logging.warning('Inventure T%d cassette inventory lost inlet confirmation', channel)
+            elif stock.observe(previous, row):
                 self.stock.changed()
         except ValueError:
             stock.interrupted = True

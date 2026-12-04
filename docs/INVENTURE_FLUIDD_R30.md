@@ -94,6 +94,18 @@ After the checked file reaches EOF following `PRINT_END`, the nozzles and F1 are
 
 OEM evidence for application 1.6.1 r0323, SHA-256 `9b980ba04531fac4425b77a23969076d24d8f25629fc2a501ac05d262c142268`. PCB classification at `0x08018B78` feeds the general print loop at `0x08019F78`, opcode `0x10` at `0x0801D1C0`, and the class-0 wait at `0x0801990A`. The successful-end branch sets F4 to 255 at `0x080194B2`, turns off the two nozzles and initializes the timed ramp at `0x080194CA`. The reset data for `0x20000BE8` contains `600000` ms and `0x0802110C` interpolates the chamber setpoint. R30 uses the native pause and PID paths with independent safety checks. Physical qualification of the PC4 sensor, F4 airflow and the complete thermal cycle is still open. [OEM coverage](INVENTURE_OEM_COVERAGE_R27_1_2026-11-19.md) · [R30 thermal controller](../trial/inventure_print_thermal.py)
 
+## R30 operator settings
+
+| Settings menu | Behaviour | Fluidd console |
+|---|---|---|
+| Door lock | The host saves the requested global front-door and lid policy after the MCU confirms it. At each connection, native and service control wait for confirmation of the saved policy. The status exposes the saved choice, the confirmed MCU setting and restoration errors. | `INVENTURE_DOOR_POLICY MENU=1` |
+| Language | English and Polski immediately change the physical OLED captions, operating instructions and the pixel preview. The selection survives restarts. Fluidd dialogs and G-code command names retain their existing interface. | `INVENTURE_LANGUAGE` |
+| Ignore material endstops | While idle, the operator can turn off inlet-presence checks for T0 and T1 during a native print. The same choice permits starting and resuming an explicitly selected external spool. Cassette admission still requires confirmed material. Transport faults, stale MCU data, feeder limits and the normal load/unload checks remain active. | `INVENTURE_IGNORE_MATERIAL_ENDSTOPS MENU=1` |
+
+Language shares the existing menu preferences. The door and material switches use a separate checksummed `inventure_menu_settings.operator.json` beside those preferences for compatibility with earlier hosts. The writeback ledger marks cassette consumption uncertain if forward extrusion occurs while inlet presence is ignored and unconfirmed.
+
+The r0323 language callbacks at `0x08017318` and `0x0801734C` save OEM settings record 3. Door lock updates bit 3 of flags record 6. The ignore action at `0x08017494` updates bit 16, which the print check at `0x080192C6` uses to bypass the presence decisions for both inlets. R30 restores the door choice using the existing MCU command and applies the material choice at the native print intake and monitoring checks. [R30 settings owner](../trial/inventure_operator_settings.py)
+
 ## Validation
 
 | Check | Result |

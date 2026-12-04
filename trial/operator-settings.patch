@@ -1,0 +1,610 @@
+--- a/klippy/extras/inventure_menu_core.py
++++ b/klippy/extras/inventure_menu_core.py
+@@ -22,11 +22,11 @@
+ READ_ACTIONS = frozenset(('version','printer_info','help','job_info','thermal_info',
+     'settings_info','current_procedure','oled_info','oled_icons','power_led','panel_buttons',
+     'mcu_info','uart_info','fans_info','adc_info','rfid_info',
+-    'save_print','language_pl','motion_disabled','homing_disabled','heating_disabled'))
++    'save_print','motion_disabled','homing_disabled','heating_disabled'))
+ NATIVE_ACTIONS = {'leveling':'inventure_leveling', 'alignment':'inventure_alignment',
+     'pause':'inventure_cycle','resume':'inventure_cycle','cancel_yes':'inventure_cycle',
+     'print_model':'inventure_preflight','check_model':'inventure_preflight','filecheck_on':'inventure_preflight',
+-    'filecheck_off':'inventure_preflight','ignore_filament':'inventure_filament'}
++    'filecheck_off':'inventure_preflight'}
+ SERVICE_ACTIONS = {
+     'load_cartridge_t0':('AUTO',0),'load_cartridge_t1':('AUTO',1),
+     'unload_t0':('UNLOAD',0),'unload_t1':('UNLOAD',1),
+@@ -42,11 +42,12 @@
+     'oled_dim','oled_sleep','oled_sleep_mode','oled_sleep_light','led_brightness'))
+ HOME_ACTIONS = {'home_' + axes.lower(): axes for axes in ('X','Y','Z','XY','XYZ')}
+ SETTING_ACTIONS = {'light','heaters_off'} | DISPLAY_ACTIONS | frozenset(('sort_desc','sort_asc','sort_name','sort_size',
+-    'language_en','door_lock','door_unlock'))
++    'language_en','language_pl','door_lock','door_unlock','ignore_filament'))
+ NAV_ACTIONS = frozenset(('back','go_status','cancel_no','question_no','question_yes'))
+ ALL_ACTIONS = READ_ACTIONS | set(NATIVE_ACTIONS) | set(SERVICE_ACTIONS) | CHOICE_ACTIONS | SETTING_ACTIONS | NAV_ACTIONS | set(HOME_ACTIONS)
+ BACK_ROWS = frozenset(('Back', 'Powrót', 'No / Back', 'Back to models', 'Back to print',
+-                       'OK / Back', 'Back / end test'))
++                       'OK / Back', 'Back / end test', 'Nie / powrót', 'OK / powrót',
++                       'Powrót do modeli', 'Powrót do druku', 'Powrót / zakończ'))
+
+
+ class MenuError(ValueError):pass
+@@ -110,7 +111,7 @@
+
+
+ class SettingsStore:
+-    """Host presentation preferences only; no factory Flash or boot journal."""
++    """Checksummed host settings stored independently of calibration."""
+     DEFAULTS={'sorting':'desc','language':'en'}
+     def __init__(self, filename=None):
+         self.path=None if filename is None else Path(filename).expanduser()
+@@ -123,8 +124,7 @@
+             self._validate(value)
+             if hashlib.sha256(self._bytes(value)).hexdigest()!=envelope.get('sha256'):
+                 raise MenuError('Menu settings checksum differs')
+-            # Verify the original settings before migrating a legacy language preference.
+-            self.value = dict(value, language='en') if 'language' in value else value
++            self.value = value
+
+     @staticmethod
+     def _bytes(value):return json.dumps(value,sort_keys=True,separators=(',',':')).encode()
+@@ -148,8 +148,6 @@
+
+     def set(self, **updates):
+         value=dict(self.value,**updates);self._validate(value)
+-        if 'language' in value:
+-            value['language']='en'
+         if value==self.value:return False
+         if self.path is not None:
+             self.path.parent.mkdir(parents=True,exist_ok=True)
+@@ -160,6 +158,7 @@
+             try:
+                 with os.fdopen(fd,'w') as f:f.write(payload);f.flush();os.fsync(f.fileno())
+                 os.replace(name,self.path)
++                self.value = value
+                 parent=os.open(str(self.path.parent),os.O_RDONLY)
+                 try:os.fsync(parent)
+                 finally:os.close(parent)
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -10,6 +10,7 @@
+ from pathlib import Path
+
+ from .inventure_oem_menu import action_icon
++from .inventure_operator_settings import OperatorSettings
+ from .inventure_oled_graphics import leveling_screen
+ from .inventure_menu_core import (ALL_ACTIONS, CHOICE_ACTIONS, DISPLAY_ACTIONS, HOME_ACTIONS, MODEL_MATERIALS,
+     NATIVE_ACTIONS, READ_ACTIONS, SERVICE_ACTIONS, SUPPORT_MATERIALS,
+@@ -49,6 +50,10 @@
+         default=str(Path(args['config_file']).with_name('inventure_menu_settings.json')) if args.get('config_file') else None
+         try:self.settings=SettingsStore(config.get('zortrax_settings_file',default))
+         except (ValueError,OSError) as exc:raise config.error('Zortrax menu settings: '+str(exc))
++        try:
++            self.operator_settings = board.operator_settings = OperatorSettings(self)
++        except (ValueError, OSError) as exc:
++            raise config.error('Inventure control settings: ' + str(exc)) from exc
+         self.view=None;self.active=None;self.last=None;self.messages=[];self.stopped=False
+         self.fan_session=None
+         self.executing=False;self.last_buttons=0;self.last_sequence=None;self.last_native_key=None
+@@ -468,6 +473,10 @@
+             mesh = self._obj('inventure_pad_mesh')
+             return dict(available=mesh is not None, backend='inventure_pad_mesh',
+                         reason=None if mesh is not None else 'Bed mesh is not configured')
++        if action == 'ignore_filament':
++            ready = self._enabled('inventure_tools')
++            return dict(available=ready, backend='inventure_tools' if ready else None,
++                        reason=None if ready else 'Native R30 print control is unavailable')
+         if action in READ_ACTIONS or action in CHOICE_ACTIONS or action.startswith(('sort_','language_')) or action in ('back','go_status','cancel_no','question_no'):
+             return dict(available=True,backend='host_view',reason=None)
+         if action=='alignment' and self._xy_available():
+@@ -481,9 +490,8 @@
+             if action in ('pause','resume','cancel_yes') and not enabled:
+                 enabled=self._obj('pause_resume') is not None and self._obj('virtual_sdcard') is not None
+                 if enabled:return dict(available=True,backend='native_pause_resume',reason=None)
+-            if action in ('filecheck_on','filecheck_off','ignore_filament'):
+-                method='set_file_checking' if action.startswith('filecheck_') else 'set_ignore_endstops'
+-                enabled=enabled and callable(getattr(self._obj(name),method,None))
++            if action in ('filecheck_on','filecheck_off'):
++                enabled=enabled and callable(getattr(self._obj(name),'set_file_checking',None))
+             return dict(available=enabled,backend=name,reason=None if enabled else name+' is absent or its required execution contract is disabled')
+         if action.startswith(('door_','fan_')):
+             key='door_policy' if action.startswith('door_') else 'fan_manual'
+@@ -746,11 +754,25 @@
+                 ('F%d %s'%(i,name),('fan_page',dict(channel=i))) for i,name in enumerate(self.board.FAN_NAMES)])
+         if action.startswith('sort_'):
+             self.settings.set(sorting=action[5:]);return self._info('Models sorting',self.settings.value['sorting'])
+-        if action=='language_en':
+-            return self._info('Language','English')
++        if action in ('language_en', 'language_pl'):
++            oled = self._obj('inventure_oled')
++            if oled is None or oled.oem_menu is None:
++                raise MenuError('The OLED operator menu is unavailable')
++            language = action[-2:]
++            try:
++                self.settings.set(language=language)
++            except OSError as exc:
++                raise MenuError('Could not save the OLED language: ' + str(exc)) from exc
++            oled.oem_menu.language = language
++            if oled.oem_menu.page != 'language':
++                oled.oem_menu.open_page('language')
++            oled.oem_display_mode = 'menu'
++            return self.open_operator_page()
+         capability=self.capability(action)
+         if action in ('heat_t0','heat_t1','spool_load'):capability=dict(available=True)
+         if not capability['available']:return self._info('Unavailable',capability['reason'],action=action)
++        if action == 'ignore_filament':
++            return self._material_endstops_view()
+         title=None
+         tag=None
+         if action == 'leveling':
+@@ -833,10 +855,17 @@
+             params['owner_token']=token
+         return self._confirm(action,params,title,tag)
+
++    def _material_endstops_view(self):
++        ignored = self.operator_settings.ignore_material_endstops
++        return self._set_view('choice', 'Ignore material endstops', [
++            ('Back', ('close', {})),
++            ('Checks off' if ignored else 'Checks on', None),
++            ('Enable ignoring', ('ignore_material_set', dict(enabled=1))),
++            ('Disable ignoring', ('ignore_material_set', dict(enabled=0))),
++        ], icon=action_icon('ignore_filament'))
++
+     def _read(self,action):
+         now=self.reactor.monotonic()
+-        if action=='language_pl':
+-            return self._info('Language','The shared M300/Inventure interface currently supports English. Language was not changed.')
+         if action=='save_print':return self._info('Save print','P17 has no restart checkpoint; a paused job remains in the current host session')
+         if action in ('motion_disabled','homing_disabled','heating_disabled'):
+             return self._info('Native control','Use the qualified Inventure native motion/thermal profile; R7 service is separate')
+@@ -1120,12 +1149,10 @@
+             obj=self._obj('inventure_preflight');status=obj.get_status(self.reactor.monotonic())
+             if status.get('token')!=params.get('owner_token'):raise MenuError('P15 job token changed')
+             self._call(obj,'cmd_start',TOKEN=params['owner_token'],ACK='START_CHECKED_JOB')
+-        elif action in ('filecheck_on','filecheck_off','ignore_filament'):
++        elif action in ('filecheck_on','filecheck_off'):
+             cap=self.capability(action)
+             if not cap['available']:raise MenuError(cap['reason'])
+-            obj=self._obj(cap['backend'])
+-            if action.startswith('filecheck_'):obj.set_file_checking(action=='filecheck_on')
+-            else:obj.set_ignore_endstops(not bool(obj.get_status(self.reactor.monotonic()).get('ignore_endstops')))
++            self._obj(cap['backend']).set_file_checking(action=='filecheck_on')
+         else:raise MenuError('No procedure handler for '+action)
+         self.last=dict(action=action,result='requested',physical_completion_verified=False)
+         if action.startswith('fan_'):self._fan_page(params.get('channel',0))
+@@ -1377,6 +1404,11 @@
+         self._info('Operation cancelled','Current owner stopped; no recovery movement requested')
+
+     def _dispatch_choice(self,verb,args):
++        if verb == 'ignore_material_set':
++            self.gcode.run_script_from_command('INVENTURE_IGNORE_MATERIAL_ENDSTOPS ENABLE=%d' % args['enabled'])
++            view = self._material_endstops_view()
++            view.selected = 2 if args['enabled'] else 3
++            return view
+         if verb == 'hotend_maintenance':
+             return self.board.hotend_maintenance.select(**args)
+         if verb == 'pad_mesh':
+@@ -1872,6 +1904,8 @@
+             view=None if self.view is None else self.view.status(),
+             active=None if self.active is None else dict(backend=self.active['backend'],action=self.active['action']),
+             last=self.last,settings=self.settings.value,stopped=self.stopped,
++            door_lock=self.operator_settings.door_status(),
++            ignore_material_endstops=self.operator_settings.ignore_material_endstops,
+             fan_session=self.fan_session,
+             capabilities={a:self.capability(a) for a in sorted(ALL_ACTIONS) if a not in ('question_yes',)},
+             checkpoint_survives_restart=False,physical_hardware_tested=False)
+@@ -1896,7 +1930,8 @@
+                 show = gcmd.get_int('PROMPT', int(info_prompt), minval=0, maxval=1)
+                 if show and gcmd.get('ACTION') not in READ_ACTIONS | DISPLAY_ACTIONS | HOME_ACTIONS.keys() | {
+                         'light','help','sd_browser','current_procedure','oled_icons','fan_test','move_platform','platform_up','platform_down','select_t0','select_t1','leveling','alignment',
+-                        'heat_t0','heat_t1','clean_t0','clean_t1','purge_t0','purge_t1'}:
++                        'heat_t0','heat_t1','clean_t0','clean_t1','purge_t0','purge_t1',
++                        'language_en','language_pl','ignore_filament'}:
+                     raise MenuError('This procedure supplies its own operator interface')
+                 params={k:v for k,v in values.items() if k not in ('OP','ACTION','PROMPT')}
+                 if params and gcmd.get('ACTION') in HOME_ACTIONS:
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -743,6 +743,7 @@
+         register_legacy_commands(self.printer, self.gcode)
+         bind_operator_heaters(self)
+         self.connected = True
++        self.operator_settings.connect()
+         self.local_brightness_retry = 0.
+         if self.local_brightness is not None:
+             self.set_local_oled_brightness(self.local_brightness)
+@@ -1330,7 +1331,9 @@
+         if menu and not getattr(self, 'door_policy_global', False):
+             raise gcmd.error('The door lock menu requires global door control on the MCU')
+         enabled=None if gcmd.get('ENABLE',None) is None else gcmd.get_int('ENABLE',minval=0,maxval=1)
+-        try:state=self._door_policy_query(enabled)
++        try:
++            state = (self.operator_settings.door_policy(enabled) if self.door_policy_global
++                     else self._door_policy_query(enabled))
+         except Exception as exc:
+             if enabled == 0 and 'door_policy' in self.commands and not getattr(self,'door_policy_global',False):
+                 try:self.commands['door_policy'].send([1,1])
+@@ -2004,6 +2007,8 @@
+             raise ValueError('A fan test is starting')
+         was_armed=bool(getattr(self,'control_last',{}).get('armed'))
+         stop_requested = action == 2 or (action == 1 and mode == 0)
++        if self.connected and not stop_requested:
++            self.operator_settings.require_door_restored()
+         if stop_requested and getattr(self, 'zortrax', None) is not None:
+             self.zortrax.cancel_motion_review()
+         stopping=was_armed and stop_requested
+--- a/klippy/extras/inventure_oem_menu.py
++++ b/klippy/extras/inventure_oem_menu.py
+@@ -244,8 +244,7 @@
+         self.root_page=root_page
+         self.bench=bench
+         self.operational=operational
+-        # Legacy printer.cfg files can still contain oem_language: pl.
+-        self.language='en'
++        self.language=language
+         self.root_back_to_status=bool(root_back_to_status)
+         self.page=self.root_page;self.stack=[];self.selected=0;self.window=1 if self.root_back_to_status else 0
+         self.notice=None;self.last_action=None;self.generation=0
+@@ -363,8 +362,8 @@
+         if node.action=='go_status':
+             self.last_action=node.action;self.generation+=1
+             return 'exit_to_status'
+-        if node.action=='language_en':
+-            self.notice='English'
++        if node.action in ('language_en', 'language_pl'):
++            self.notice=None
+             self.last_action=node.action;self.generation+=1
+             return 'language'
+         if self.bench and node.action and node.action.startswith('bench_'):
+--- a/klippy/extras/inventure_oled.py
++++ b/klippy/extras/inventure_oled.py
+@@ -13,6 +13,7 @@
+ from .inventure_oled_graphics import (KlipperStatus, activity_index, menu_wire, sleep_wire,
+                                     LEVELING_RENDERER_RELEASE)
+ from .inventure_oem_menu import MENU, OEMMenu
++from .inventure_oled_locale import caption
+ from .inventure_power import InventurePower
+ from .inventure_oled_uifast_transport import FastOledStream, OledStream
+
+@@ -36,7 +37,11 @@
+         if self.menu_profile not in ('inventure','zortrax'):
+             raise config.error('menu_profile must be inventure or zortrax')
+         root_page='launcher' if self.menu_profile=='inventure' else 'root'
+-        self.oem_menu=OEMMenu(config.get('oem_language','en'),root_page=root_page,bench=False,
++        language = config.get('oem_language','en')
++        preferences = getattr(getattr(self.board, 'zortrax', None), 'settings', None)
++        if preferences is not None and preferences.path is not None and preferences.path.is_file():
++            language = preferences.value['language']
++        self.oem_menu=OEMMenu(language,root_page=root_page,bench=False,
+             root_back_to_status=True,
+             operational=True) if self.oem_ui_enabled else None
+         self.native_status=KlipperStatus(config) if self.oem_menu is not None else None
+@@ -483,7 +488,9 @@
+             self._wake()
+
+     def _sleep_frame(self):
+-        return m300_sleep_wire() if self.minute_timers else sleep_wire()
++        language = self.oem_menu.language if self.oem_menu is not None else 'en'
++        return (m300_sleep_wire(caption('Entering sleep mode', language)) if self.minute_timers
++                else sleep_wire(language))
+
+     def _service_display(self,now):
+         if self.wake_wait and self.stream.display_mode=='awake' and (
+@@ -697,19 +704,21 @@
+         native_wire=None
+         zortrax=getattr(getattr(self,'board',None),'zortrax',None)
+         procedure_view=None if zortrax is None else zortrax.view_status()
++        language = self.oem_menu.language if self.oem_menu is not None else 'en'
+         if self.oem_menu is not None and not measuring and not self.message:
+             if procedure_view is not None:
+                 menu_view=procedure_view
+                 snapshot=('zortrax',menu_view['page'],menu_view['generation'],menu_view['selected'],menu_view['window'],
+                           tuple(menu_view['labels']),menu_view.get('icon'),activity_index(menu_view, now))
+             elif self.oem_display_mode=='status':
+-                native_wire=self.native_status.render(now,self.board)
++                native_wire=self.native_status.render(now,self.board,language)
+                 snapshot=('status',native_wire)
+             else:
+                 menu_view=self.oem_menu.view()
+                 snapshot=('menu',menu_view['page'],menu_view['generation'],
+                           menu_view['selected'],menu_view['window'],
+                           menu_view.get('icon'),menu_view.get('notice'),activity_index(menu_view, now))
++            snapshot += (language,)
+             if snapshot==self._oem_render_cache and self.preview.latest_wire is not None:
+                 self._render_cache_hits+=1
+                 self._user_refresh_pending=False
+@@ -721,18 +730,18 @@
+         elif measuring:
+             screen = 'calibration'
+             counts=cal_status.get('sample_counts',[0,0])
+-            frame.progress('Nozzle Z Height',
++            frame.progress(caption('Nozzle Z Height', language),
+                            'T0 %d/2  T1 %d/3'%(counts[0],counts[1]),
+                            sum(counts)*20)
+         elif self.message:
+             screen = 'message'
+-            frame.status(self.message[0],self.message[1])
++            frame.status(*(caption(line, language) for line in self.message))
+         elif menu_view is not None:
+             screen = 'oem_menu'
+-            wire=menu_wire(menu_view, index=activity_index(menu_view, now))
++            wire=menu_wire(menu_view, index=activity_index(menu_view, now), language=language)
+         elif self.oem_menu is not None:
+             screen = 'oem_menu'
+-            wire=menu_wire(self.oem_menu.view())
++            wire=menu_wire(self.oem_menu.view(), language=language)
+             frame=None
+         else:
+             screen = 'legacy'
+@@ -1222,6 +1231,7 @@
+                 'page':self.page,'selection':self.selection,
+                 'display_mode':self.oem_display_mode,
+                 'menu_profile':self.menu_profile,
++                'language':self.oem_menu.language if self.oem_menu is not None else None,
+                 'screen_requested':self.oem_start_screen,
+                 'rendered_screen':self._rendered_screen,
+                 'front_power':self.power.get_status(),
+--- a/klippy/extras/inventure_oled_render.py
++++ b/klippy/extras/inventure_oled_render.py
+@@ -212,10 +212,9 @@
+ )
+
+
+-@lru_cache(maxsize=1)
+-def sleep_wire():
++@lru_cache(maxsize=2)
++def sleep_wire(message='Entering sleep mode'):
+     frame=Frame()
+-    message='Entering sleep mode'
+     frame.text((192-(6*len(message)-1))//2,24,message)
+     wire=bytearray(frame.wire_bytes())
+     moon=zlib.decompress(base64.b64decode(_M300_MOON))
+--- a/klippy/extras/inventure_oled_graphics.py
++++ b/klippy/extras/inventure_oled_graphics.py
+@@ -11,6 +11,7 @@
+
+ from . import inventure_oled_render as native
+ from .inventure_menu_core import BACK_ROWS
++from .inventure_oled_locale import caption, leveling_lines
+ LEVELING_RENDERER_RELEASE = 'RC8-CONFIG-AUDIT-R23.5'
+
+ # Generated by ci/extract_inventure_leveling_ui.py from the audited r0323 application.
+@@ -200,14 +201,15 @@
+             self._footer_text = str(mixed_text)[:240]
+         return self._native_draw_text(row, col, mixed_text, eventtime)
+
+-    def render(self, now, board):
++    def render(self, now, board, language='en'):
+         self._footer_text = None
+         wire = super().render(now, board)
+         if self._footer_text is None:
+             return wire
+-        if wire != self._source_wire or self._footer_text != self._source_text:
+-            self._compact_wire = wire[:FOOTER_START] + status_footer(self._footer_text)
+-            self._source_wire, self._source_text = wire, self._footer_text
++        footer = caption(self._footer_text, language)
++        if wire != self._source_wire or footer != self._source_text:
++            self._compact_wire = wire[:FOOTER_START] + status_footer(footer)
++            self._source_wire, self._source_text = wire, footer
+         return self._compact_wire
+
+
+@@ -223,13 +225,13 @@
+
+
+ @lru_cache(maxsize=24)
+-def _menu_text(atlas, labels, has_icon, notice):
++def _menu_text(atlas, labels, has_icon, notice, language):
+     frame = native.Frame()
+     for row, label in enumerate(labels):
+         frame.oem_text(19, row * 12, label, atlas, right=193 if has_icon else 253)
+     if notice:
+         frame.oem_text(203, 14, 'INFO', atlas, right=255)
+-        frame.oem_text(203, 30, 'NO ACT', atlas, right=255)
++        frame.oem_text(203, 30, caption('NO ACT', language), atlas, right=255)
+     return frame.wire_bytes()
+
+
+@@ -270,12 +272,12 @@
+     return packed
+
+
+-@lru_cache(maxsize=1)
+-def sleep_wire():
++@lru_cache(maxsize=2)
++def sleep_wire(language='en'):
+     atlas = native.get_oem_assets()
+     frame = native.Frame()
+-    frame.oem_text(4, 13, 'Sleep Mode', atlas, right=198)
+-    frame.oem_text(4, 33, 'Press the button to wake up.', atlas, right=198)
++    frame.oem_text(4, 13, caption('Sleep Mode', language), atlas, right=198)
++    frame.oem_text(4, 33, caption('Press the button to wake up.', language), atlas, right=198)
+     wire = bytearray(frame.wire_bytes())
+     packed = _unpack(_activity_catalog()['sleep']['frames'][0], 'sleep')
+     for y in range(50):
+@@ -332,8 +334,8 @@
+
+
+ @lru_cache(maxsize=24)
+-def _background(atlas, labels, icon, notice, index):
+-    wire = _menu_text(atlas, labels, bool(icon), notice)
++def _background(atlas, labels, icon, notice, index, language):
++    wire = _menu_text(atlas, labels, bool(icon), notice, language)
+     if not icon or notice:
+         return wire
+     # The OEM layout reserves this black strip exclusively for the sprite.
+@@ -438,10 +440,10 @@
+     return screen
+
+
+-def leveling_wire(screen, labels, selected, index=0):
++def leveling_wire(screen, labels, selected, index=0, language='en'):
+     # Bounded cache: stable procedure phases do not redraw in the reactor.
+     return _leveling_wire(json.dumps(screen, sort_keys=True),
+-                          str(labels[selected]) if labels else '', index)
++                          str(labels[selected]) if labels else '', index, language)
+
+
+ def _line(frame, x0, y0, x1, y1, level=15):
+@@ -468,27 +470,28 @@
+
+
+ @lru_cache(maxsize=32)
+-def _leveling_wire(serialized, choice, index):
++def _leveling_wire(serialized, choice, index, language):
+     screen = json.loads(serialized)
+     frame = native.Frame()
+     phase = screen['phase']
+     if phase in ('candidate','saved') and not screen['deformed']:
+-        frame.text(2,0,'Leveling saved' if phase=='saved' else 'Calibration done')
++        frame.text(2,0,caption('Leveling saved' if phase=='saved' else 'Calibration done', language))
+         depth, error = screen.get('candidate_depth_um'), screen.get('center_error_steps')
+-        if type(depth) is int:frame.text(2,16,'Depth %.3f mm' % (depth/1000.))
+-        if type(error) is int:frame.text(2,28,'Center %+.3f mm' % (error/802.))
+-        frame.text(2,42,'Result saved' if phase=='saved' else 'Review before saving')
++        if type(depth) is int:frame.text(2,16,caption('Depth %.3f mm' % (depth/1000.), language))
++        if type(error) is int:frame.text(2,28,caption('Center %+.3f mm' % (error/802.), language))
++        frame.text(2,42,caption('Result saved' if phase=='saved' else 'Review before saving', language))
+         _pad_map(frame,screen)
+     else:
+         atlas = native.get_oem_assets()
+-        lines = screen['body'].split('\n')
++        lines = leveling_lines(screen, language)
+         y = max(0,(50-len(lines)*12)//2)
+         for line in lines:
+             width = sum(atlas.glyphs.get(ord(c),atlas.glyphs[ord('?')])[0]+1 for c in line)-1
+             frame.oem_text(max(0,(192-width)//2),y,line,atlas,right=192)
+             y += 12
+         if phase == 'adjust' and screen['awaiting_operator']:
+-            frame.text(4,46,'HOT / gloves; %d of %d' % (screen['screw_index']+1,len(screen['instructions'])))
++            gloves = 'HOT / gloves; %d of %d' % (screen['screw_index']+1,len(screen['instructions']))
++            frame.text(4,46,caption(gloves, language))
+         record = _symbol(screen['icon'])
+         if record:
+             raw = _unpack(record['frames'][index % len(record['frames'])],screen['icon'])
+@@ -503,13 +506,13 @@
+
+
+ @lru_cache(maxsize=24)
+-def _display_editor_wire(atlas, title, value, maximum, icon, index):
++def _display_editor_wire(atlas, title, value, maximum, icon, index, language):
+     frame = native.Frame()
+     frame.oem_text(16, 0, title, atlas, right=197)
+     label = '%d min' % value if maximum == 60 else '%d / 16' % value
+     frame.oem_text(16, 14, label, atlas, right=197)
+-    frame.oem_text(16, 27, 'Up +    Down -', atlas, right=197)
+-    frame.oem_text(16, 40, 'OK: save  Power: back', atlas, right=197)
++    frame.oem_text(16, 27, caption('Up +    Down -', language), atlas, right=197)
++    frame.oem_text(16, 40, caption('OK: save  Power: back', language), atlas, right=197)
+     filled = (16 * value + maximum - 1) // maximum
+     for segment in range(16):
+         left = 16 + segment * 10
+@@ -525,31 +528,32 @@
+     return bytes(wire)
+
+
+-def menu_wire(view, atlas=None, index=0):
++def menu_wire(view, atlas=None, index=0, language='en'):
+     if view.get('display_editor') is not None:
+-        return _display_editor_wire(atlas or native.get_oem_assets(), view['title'],
+-                                    *view['display_editor'], view.get('icon'), index)
++        return _display_editor_wire(atlas or native.get_oem_assets(), caption(view['title'], language),
++                                    *view['display_editor'], view.get('icon'), index, language)
++    labels = [caption(label, language) for label in view['labels']]
+     if view.get('leveling') is not None:
+-        return leveling_wire(view['leveling'], view['labels'], view['selected'], index)
++        return leveling_wire(view['leveling'], labels, view['selected'], index, language)
+     if (view.get('page') == 'maintenance' and view.get('labels')
+             and view['labels'][view['selected']] == 'Platform leveling'):
+         view = dict(view, icon='leveling:0x0802A218')
+     atlas = atlas or native.get_oem_assets()
+-    labels = view['labels']
+     if not labels:
+         return bytes(8192)
+     icon = view.get('icon')
+     if icon and not _symbol(icon):
+         pixels = atlas.icons.get(icon)
+         if not isinstance(pixels, bytes) or len(pixels) != 2500:
+-            return native.Frame().oem_menu(view, atlas).wire_bytes()
++            return native.Frame().oem_menu(dict(view, labels=labels), atlas).wire_bytes()
+     pinned = labels[0] in BACK_ROWS
+     selected = min(max(0, view['selected']), len(labels) - 1)
+     indices = list(range(min(5, len(labels))))
+     if len(labels) > 5:
+         first = min(max(int(pinned), int(view.get('window', int(pinned)))), len(labels) - 5 + int(pinned))
+         indices = ([0] if pinned else []) + list(range(first, first + 5 - int(pinned)))
+-    background = _background(atlas, tuple(labels[i] for i in indices), icon, bool(view.get('notice')), index)
++    background = _background(atlas, tuple(labels[i] for i in indices), icon, bool(view.get('notice')), index,
++                             language)
+     if selected not in indices:
+         return background
+     result = bytearray(background)
+--- a/klippy/extras/inventure_jam_monitor.py
++++ b/klippy/extras/inventure_jam_monitor.py
+@@ -33,11 +33,11 @@
+     return int(tool[1])
+
+
+-def classify(source, report, previous_forward, nearly_empty=None, previous_reverse=None):
++def classify(source, report, previous_forward, nearly_empty=None, previous_reverse=None, *, ignore_inlet=False):
+     """An absent cassette without a verified balance is ambiguous."""
+     if source == 'CASSETTE' and report['fault'] not in (0, 2, 3):
+         return 'MONITOR_ERROR'
+-    if not report['a']:
++    if not ignore_inlet and not report['a']:
+         if source == 'EXTERNAL' or nearly_empty is True:
+             return 'RUNOUT'
+         return 'CARTRIDGE_ERROR' if nearly_empty is False else 'MATERIAL_MISSING'
+@@ -56,10 +56,10 @@
+     return None
+
+
+-def transport_event(tool, source, reason, row):
++def transport_event(tool, source, reason, row, *, ignore_inlet=False):
+     if reason == 'MONITOR_ERROR':
+         trigger = 'transport_fault'
+-    elif not row['a']:
++    elif not ignore_inlet and not row['a']:
+         trigger = 'inlet_clear'
+     elif row.get('fault') == 3:
+         trigger = 'demand_after_four_portions'
+@@ -400,7 +400,8 @@
+             row = self.set_mode(tool, 1, monitor=1)
+         if self.source(tool) == 'CASSETTE':
+             row, _ = self._print_sample(tool, row)
+-        if not row['a'] or row.get('fault') or row.get('budget', 0) < 0:
++        inlet_ok = row['a'] or (self.source(tool) == 'EXTERNAL' and self._ignore_print_inlet())
++        if not inlet_ok or row.get('fault') or row.get('budget', 0) < 0:
+             self.stop_recovery()
+             raise ValueError('Filament transport is not ready to resume the print')
+         self.print_tool = tool
+@@ -530,6 +531,14 @@
+             return None
+         return row
+
++    def _ignore_print_inlet(self):
++        tools = self._obj('inventure_tools')
++        sd = self._obj('virtual_sdcard')
++        settings = getattr(self.board, 'operator_settings', None)
++        return bool(tools is not None and sd is not None and tools.file is not None
++                    and tools.file is sd.current_file and settings is not None
++                    and settings.ignore_material_endstops)
++
+     def poll(self, eventtime):
+         if self.latched or self.recovery:
+             return None
+@@ -573,11 +582,12 @@
+             if source == 'CASSETTE':
+                 row, previous = self._print_sample(tool, row)
+                 balance = self._nearly_empty(_index(tool))
++            ignore_inlet = self._ignore_print_inlet()
+             reason = classify(source, row, previous['forward'] if previous else None, balance,
+-                              previous_reverse=previous['reverse'] if previous else None)
++                              previous_reverse=previous['reverse'] if previous else None, ignore_inlet=ignore_inlet)
+             if not reason:
+                 return None
+-            event = transport_event(tool, source, reason, row)
++            event = transport_event(tool, source, reason, row, ignore_inlet=ignore_inlet)
+         except TransportSuperseded:
+             # A tool change or cancellation ended this read. The next poll
+             # starts from the new owner instead of latching an old error.

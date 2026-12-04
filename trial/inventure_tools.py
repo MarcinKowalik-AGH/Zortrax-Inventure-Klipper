@@ -44,6 +44,7 @@ class ModelTools:
         obj = self.printer.lookup_object
         self.home = obj('inventure_native_z')
         self.board = obj('inventure_mcu')
+        self.operator_settings = self.board.operator_settings
         self.jam = self.board.filament_jam
         # R30 keeps its native coordinates and the binding of the print nozzle.
         previous_start = self.jam._start
@@ -92,7 +93,7 @@ class ModelTools:
                            and self.sd.current_file is self.file, 'E outside the selected model')
                 raw = self.inputs()
                 name = 'T%d' % tool
-                self.check(raw.get(name.lower()+'_a') == 1 and self.jam.monitor.source(name)
+                self.check(self.print_inlet_allowed(raw, tool) and self.jam.monitor.source(name)
                            in ('EXTERNAL','CASSETTE'), 'Filament source or presence lost')
                 if self.jam.monitor.source(name) == 'CASSETTE':
                     row = self.jam.monitor.reports[tool]
@@ -171,6 +172,11 @@ class ModelTools:
         self.check(raw.get('tray') == raw.get('bin') == 0 and raw.get('nozzle_contact') == 1,
                    'Check tray, waste bin and nozzle contact')
         return raw
+
+    def print_inlet_allowed(self, raw, tool, *, confirm_cassette=False):
+        name = 'T%d' % tool
+        cassette = confirm_cassette and self.jam.monitor.source(name) == 'CASSETTE'
+        return self.operator_settings.inlet_allowed(raw.get(name.lower() + '_a'), confirm_cassette=cassette)
 
     def reference_valid(self):
         transform = self.gm.move_transform
