@@ -71,7 +71,7 @@ class PrintPlan:
 PRELUDE = re.compile(r'^(?:M(?:73|104|106|107|109|140|141|190|191)|T[01])(?=\s|[A-Z]|$)', re.I)
 SETUP_MODES = {'G21', 'G90', 'M82', 'M83'}
 START_COMMANDS = {'PRINT_START', 'START_PRINT'}
-TOOLS = re.compile(r'^T(\d+)\s*$', re.I)
+TOOLS = re.compile(r'^T([01])(?:\s+P([012]))?$', re.I)
 RESET_E = re.compile(r'^G92\s*E\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)$', re.I)
 NOZZLE_TEMP = re.compile(r'^M(?:104|109)(?=\b|[ST])')
 CHAMBER_COMMAND = re.compile(r'^M(?:141|191)(?=[A-Z\s]|$)')
@@ -86,6 +86,8 @@ PRIME_LANES = ((18., 58.), (77., 117.))
 PRIME_Y = (6., 9.)
 PRIME_MARGIN = 2.
 TOOL_PURGE_MM = 20.
+SHORT_CHANGE = 1
+FULL_CHANGE = 2
 CHAMBER_HEAT_TIMEOUT = 1800.
 TOOL_HEAT_TIMEOUT = 300.
 DEFAULT_STANDBY_DROP = 20.
@@ -95,6 +97,30 @@ STOCK_PASSIVE = frozenset('''G4 G21 M18 M25 M73 M84 M104 M105 M106 M107 M109 M11
     M140 M141 M190 M191 M220 M400 M600 PAUSE CANCEL_PRINT TURN_OFF_HEATERS
     SET_VELOCITY_LIMIT SET_PRESSURE_ADVANCE SET_FAN_SPEED EXCLUDE_OBJECT_DEFINE
     EXCLUDE_OBJECT_START EXCLUDE_OBJECT_END'''.split())
+
+
+@dataclass(frozen=True)
+class ToolChangeProfile:
+    retract: float
+    refill_delta: tuple
+    purge: tuple
+    final_retract: tuple
+    speed: float = 8.
+    settle: float = 0.
+
+    def refill(self, tool, parked):
+        return max(0., parked + self.refill_delta[tool])
+
+
+# The short Z-Suite refill values were 21.00 and 22.02 mm after a
+# 20 mm park. The full r0323 preload values were 18 and 21 mm after 25 mm.
+# Use the actual parked distance when a freshly primed tool or a different
+# cycle left the incoming nozzle.
+TOOL_CHANGE_PROFILES = (
+    ToolChangeProfile(0., (0., 0.), (TOOL_PURGE_MM, TOOL_PURGE_MM), (0., 0.)),
+    ToolChangeProfile(20., (1., 2.02), (1., 2.02), (1., 2.), settle=3.),
+    ToolChangeProfile(25., (-7., -4.), (50., 50.), (1.5, 4.), speed=200./60.),
+)
 
 
 def gcode_line(line):
@@ -214,6 +240,8 @@ def prepare_file(raw):
         if match:
             active_tool = int(match[1])
             referenced.add(active_tool)
+        elif re.match(r'^T\s*\d', code):
+            raise ValueError('Line %d: use T0 or T1 with optional P1 or P2 for cleaning' % line_number)
         temp = NOZZLE_TEMP.match(code)
         if temp:
             values = _parameters(code[temp.end():], line_number)
@@ -345,10 +373,11 @@ def prime_extrusion(nozzle, length):
     return height, length * area / nozzle.filament_area
 
 
-def stock_requirements(text, plan, purge, prime, initial_absolute_e):
+def stock_requirements(text, plan, purge, prime, initial_absolute_e, initial_parked=(0., 0.)):
     """Estimate stock from the same normalized bytes the SD worker will dispatch."""
-    position = [purge[t] + prime[t] for t in (0, 1)]
+    position = [purge[0][t] + prime[t] + initial_parked[t] for t in (0, 1)]
     peak = position[:]
+    parked = [0., 0.]
     absolute_e = initial_absolute_e
     tool, absolute, logical_e, flow, started = plan.first, True, 0., 1., False
     for lineno, line in enumerate(text.splitlines(), 1):
@@ -371,11 +400,18 @@ def stock_requirements(text, plan, purge, prime, initial_absolute_e):
                 target = axes['E'] if absolute and absolute_e else logical_e + axes['E']
                 position[tool] += (target - logical_e) * flow
                 logical_e = target
-        elif TOOLS.fullmatch(code):
-            selected = int(code[1:])
+        elif change := TOOLS.fullmatch(code):
+            selected = int(change[1])
             if selected != tool:
+                mode = int(change[2] or 0)
+                profile = TOOL_CHANGE_PROFILES[mode]
+                position[tool] -= profile.retract
+                parked[tool] = profile.retract
                 tool = selected
-                position[tool] += purge[tool]
+                position[tool] += profile.refill(tool, parked[tool]) + purge[mode][tool]
+                peak[tool] = max(peak[tool], position[tool])
+                position[tool] -= profile.final_retract[tool]
+                parked[tool] = 0.
         elif code in ('G90', 'G91'):
             absolute = code == 'G90'
         elif RESET_E.fullmatch(code):
@@ -600,9 +636,19 @@ class PrintStart:
                 return working
         return current
 
-    def wait_for_nozzle(self, now):
+    def wait_for_nozzle(self, now, selection=None):
+        if not self.started:
+            return False
         handoff = self.nozzle_handoffs.get(self.sd.file_position)
-        if handoff is None or not self.started:
+        if handoff is None and selection is not None and selection[2] in ('1', '2'):
+            tool = int(selection[1])
+            if tool != self.tools.bound_tool:
+                heater = self.tools.tools[tool].get_heater()
+                _, target = heater.get_temp(now)
+                self.tools.check(heater.min_extrude_temp <= target <= heater.max_temp,
+                                 'Set a printing temperature for T%d before the tool change' % tool)
+                handoff = tool, target
+        if handoff is None:
             return False
         tool, target = handoff
         self.tools.live()
@@ -697,16 +743,23 @@ class PrintStart:
         cassette_tools = [t for t in plan.tools if sources['T%d' % t] == 'CASSETTE']
         if reader is None or not cassette_tools:
             return {}, ()
-        purge = [0., 0.]
+        purge = [[0., 0.] for _ in TOOL_CHANGE_PROFILES]
         prime = [0., 0.]
         for tool in plan.tools:
-            program = FactoryProgram(self.tools.geometry(tool), 'CLEAN')
-            purge[tool] = sum(leg['e'] for leg in self.tools.route(program.purge(TOOL_PURGE_MM, clean=True)))
+            geometry = self.tools.geometry(tool)
+            for mode, profile in enumerate(TOOL_CHANGE_PROFILES):
+                length = profile.purge[tool]
+                if mode != SHORT_CHANGE:
+                    program = FactoryProgram(geometry, 'CLEAN')
+                    length = sum(leg['e'] for leg in self.tools.route(program.purge(length, clean=True)))
+                purge[mode][tool] = length
             if plan.prime:
                 length = max(right-left for left, right in PRIME_LANES)
                 prime[tool] = prime_extrusion(self.tools.tools[tool], length)[1]
+        initial_parked = tuple(0. if plan.auto_load and tool in cassette_tools
+                               else self.tools.parked_retraction[tool] for tool in (0, 1))
         need = self.sd.executor.submit(stock_requirements, job.buffer.getvalue().decode('utf-8'), plan, purge, prime,
-                                       self.tools.gm.allow_absolute_extrude)
+                                       self.tools.gm.allow_absolute_extrude, initial_parked)
         tags = {}
         for tool in cassette_tools:
             name = 'T%d' % tool
@@ -790,6 +843,7 @@ class PrintStart:
                     if sources['T%d' % tool] == 'CASSETTE':
                         tag = tags.get(tool)
                         factory = self.load_cassette(job, tool, plan.targets[tool], tag)
+                        self.tools.parked_retraction[tool] = 0.
                         if tag is not None:
                             phases = factory['e_steps_by_phase']
                             steps = sum(max(0, phases.get(p, 0)) for p in ('L1', 'L4'))

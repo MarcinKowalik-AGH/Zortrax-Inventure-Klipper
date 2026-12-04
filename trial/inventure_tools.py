@@ -8,7 +8,7 @@ from .inventure_factory_core import FactoryProgram, delta32, parameters
 from .inventure_hotend_maintenance import HotendMaintenance
 from .inventure_manual_extrusion import ManualExtrusion, PRINT_DISTANCE
 from .inventure_print_pause import PrintPause
-from .inventure_print_start import PrintStart, TOOL_PURGE_MM
+from .inventure_print_start import FULL_CHANGE, SHORT_CHANGE, TOOL_CHANGE_PROFILES, PrintStart
 from .inventure_tools_core import LOGICAL_EXTRUDERS, e_inverted
 
 MODEL_SHA256 = '2a1abdfb72a5aaf5190f5e7565eaef7b80d0c5ef7346832c36f28284953852f1'
@@ -30,6 +30,7 @@ class ModelTools:
         self.phase = 'idle'
         self.feed = {}
         self.first_path = set()
+        self.parked_retraction = [0., 0.]
         self.print_start = PrintStart(self)
         self.printer.register_event_handler('klippy:connect', self.connect)
         self.printer.register_event_handler('inventure:print_transport_report', self.feed_report)
@@ -376,7 +377,16 @@ class ModelTools:
         self.move((None,None,max(20.,self.entry[2])),4.)
         self.move((p['center_x'],p['center_y']),20.,service=True)
 
-    def change(self, gcmd, t):
+    def _extrude_at_bin(self, distance, speed):
+        # All parts still go through the ordinary selected-tool extrusion
+        # guard, including the native cassette reports and its 5 mm limit.
+        remaining = abs(distance)
+        while remaining:
+            part = min(PRINT_DISTANCE - 1., remaining)
+            self.move((None, None), speed, part if distance > 0. else -part, service=True)
+            remaining -= part
+
+    def change(self, gcmd, t, mode=0):
         self.check(self.sd.is_cmd_from_sd() and self.sd.current_file is not None,
                    'Start the model from Fluidd')
         self.check(self.reference_valid(), 'Run INVENTURE_MODEL_PREPARE first')
@@ -384,6 +394,7 @@ class ModelTools:
         if self.print_start.file is self.file and self.print_start.plan is not None:
             self.check(t in self.print_start.plan.tools, 'T%d was not declared by PRINT_START' % t)
         else:
+            self.check(mode == 0, 'Use PRINT_START before a P1 or P2 tool change')
             self.check(self.bound_tool is not None or t == 0, 'Start the dual coupon with T0')
         try:
             self.live()
@@ -399,11 +410,13 @@ class ModelTools:
             self.check(all(abs(r.get_homing_info().position_endstop) < 1e-6
                            for r in self.home.kin.rails[:2]), 'Unexpected R30 XY endstop frame')
             last = self.bound_tool
+            profile = TOOL_CHANGE_PROFILES[mode]
             if last is not None:
                 self.require_binding()
                 if last == t:
                     return
-                self.print_start.end_inventory()
+                if not profile.retract:
+                    self.print_start.end_inventory()
             current = self.entry if last is None else self.head.get_position()[:3]
             offset = self.offsets[t]
             self.check(offset is not None, 'T1 nozzle offset is unavailable from the MCU')
@@ -411,10 +424,29 @@ class ModelTools:
             limits = self.home.kin.limits
             self.check(all(lo <= v <= hi for v,(lo,hi) in zip(dest, limits)), 'Return outside print area')
             self.check(self.tools[t].get_heater().can_extrude, 'Heat T%d before tool change' % t)
+            if profile.retract:
+                self.check(last is not None and self.tools[last].get_heater().can_extrude,
+                           'Keep the printing nozzle hot for tool-change retraction')
+                door = self.board._door_policy_query()
+                self.check(not door['reject'] and (not door['enabled']
+                             or door['front_door_closed'] and door['lid_closed']),
+                           'Close the front door and top cover while Door lock is enabled')
+                gcmd.respond_info('Tool change | T%d to T%d | %s' %
+                                  (last, t, 'short' if mode == SHORT_CHANGE else 'full'))
+            logical_e = self.gm.get_status(self.printer.get_reactor().monotonic())['gcode_position'][3]
             self.move((None,None,max(20., current[2]+3.,dest[2]+3.)), 4.)
+            fan = self.printer.lookup_object('inventure_print_fan', None) if mode == FULL_CHANGE else None
+            fan_speed = fan.requested if fan is not None else 0.
+            if fan_speed:
+                fan.stop()
+            if profile.retract:
+                outgoing = FactoryProgram(self.geometry(last), 'CLEAN')
+                self.follow(self.route(outgoing.position_bin()),20.,False)
+                self._extrude_at_bin(-profile.retract, profile.speed)
+                self.print_start.end_inventory()
+                self.parked_retraction[last] = profile.retract
             program = FactoryProgram(p, 'CLEAN')
             self.select_tool(t, program, bin_only=last is None and t == 0)
-            logical_e = self.gm.get_status(self.printer.get_reactor().monotonic())['gcode_position'][3]
             self.phase = 'T%d cassette supervision' % t
             # Wait for the existing R30 print supervisor to select the MCU channel.
             reactor = self.printer.get_reactor()
@@ -429,11 +461,22 @@ class ModelTools:
                 reactor.pause(reactor.monotonic()+.05)
             self.phase = 'T%d purge and wipe' % t
             self.print_start.begin_inventory(t, self.jam.monitor.reports[t])
-            self.follow(self.route(program.purge(TOOL_PURGE_MM,clean=True)),15.,True)
+            self._extrude_at_bin(profile.refill(t, self.parked_retraction[t]), profile.speed)
+            if mode == SHORT_CHANGE:
+                self._extrude_at_bin(profile.purge[t], 10.)
+                self.head.dwell(profile.settle)
+                self.head.wait_moves()
+                self.follow(self.route(program.clean()),15.,False)
+            else:
+                self.follow(self.route(program.purge(profile.purge[t],clean=True)),15.,True)
             self.follow(self.route(program.return_to_bin()),20.,False)
+            self._extrude_at_bin(-profile.final_retract[t], 10.)
+            self.parked_retraction[t] = 0.
             self.move(dest[:2],20.)
             self.move((None,None,dest[2]),4.)
             self.gm.base_position[3] = self.head.get_position()[3] - logical_e * self.gm.extrude_factor
+            if fan_speed:
+                self.gcode.run_script_from_command('M106 S%g' % (fan_speed * 255.))
             self.phase = 'T%d printing' % t
         except Exception as exc:
             self.abort(str(exc))
@@ -449,10 +492,10 @@ class ModelTools:
         self.printer.invoke_shutdown('Inventure model aborted at %s: %s' % (self.phase, reason))
 
     def t0(self, gcmd):
-        self.change(gcmd, 0)
+        self.change(gcmd, 0, gcmd.get_int('P', 0, minval=0, maxval=2))
 
     def t1(self, gcmd):
-        self.change(gcmd, 1)
+        self.change(gcmd, 1, gcmd.get_int('P', 0, minval=0, maxval=2))
 
     def outputs_off(self):
         self.gcode.run_script_from_command('TURN_OFF_HEATERS')

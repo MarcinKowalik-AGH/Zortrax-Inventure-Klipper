@@ -29,7 +29,7 @@ from extras.inventure_rfid_core import Tag, counter_block
 
 class CassetteIO:
     """Model the MCU end of the established request, reply and AUTO protocol."""
-    def __init__(self, loop, inputs, failure, inlet_case=None):
+    def __init__(self, loop, inputs, failure, inlet_case=None, keep_buffer=False):
         self.loop, self.inputs, self.failure = loop, inputs, failure
         self.selected = None
         self.lease = 0.
@@ -41,6 +41,7 @@ class CassetteIO:
         self.forward_windows = []
         self.reported_forward = 0
         self.portion_ms = [None, None]
+        self.buffer = [96000, 96000] if keep_buffer else None
         self.rows = [dict(mode=0, fault=0, budget=0, starts=0, pulses=0, forward=0, reverse=0)
                      for _ in range(2)]
         self.actions = dict(select=self.select, mode=self.mode, profile=self.profile,
@@ -81,6 +82,8 @@ class CassetteIO:
         row = self.rows[self.selected]
         steps = round(delta * 960.)
         row['budget'] -= steps
+        if self.buffer is not None:
+            self.buffer[self.selected] -= steps
         if steps >= 0:
             row['forward'] += steps
         else:
@@ -114,12 +117,17 @@ class CassetteIO:
             a = self.inputs[inlet]
             auto = row['mode'] == 1 and self.now < self.lease and self.blocked_tool != tool
             first_demand = self.dropped if tool == 0 else row['forward'] >= 5000
+            # Reinstalling the MCU profile resets its report counter. The
+            # material in the physical cassette buffer stays where it was.
+            supply = self.buffer[tool] if self.buffer is not None else row['budget']
             demand = bool(auto and (self.monitor.recovery
-                                    or (first_demand if not row['starts'] else row['budget'] < 3000)))
+                                    or (first_demand if not row['starts'] else supply < 3000)))
             if a and demand:
                 row['starts'] += 1
                 row['pulses'] += 3
                 row['budget'] = 20160
+                if self.buffer is not None:
+                    self.buffer[tool] = row['budget']
             clock = int(self.now * self.monitor.clock_hz) & 0xffffffff
             fault = 3 if self.failure == 'cassette_fault' and tool == 0 and before_first_wipe else row['fault']
             self.monitor._receive(dict(row, channel=tool, clock=clock, live=int(self.now < self.lease),
@@ -301,7 +309,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
            filename='model.gcode', rejected=None, mesh_heights=None, oem=False, rfid_material=False,
            prime_lane=PRIME_LANES[0], entry='fluidd', stock_short=None, fan_speeds=(), fan_before=0,
            chamber_target=None, hotend_case=None, thermal_case=None, ignore_inlet=False,
-           stock_interrupted=None, nozzle_heat_case=None):
+           stock_interrupted=None, nozzle_heat_case=None, tool_changes=()):
     loop = reactor.Reactor()
     printer = read_config(loop, config, 'offline-model-replay')
     rfid = cassette_reader(printer)
@@ -340,7 +348,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     t.offset_store.commands = dict(read=SimpleNamespace(send=lambda args, **kw:
         dict(token=args[0], status=0, board_id=1234, revision=3, **dict(zip(FIELDS, vector)))))
     raw = dict(tray=0,bin=0,nozzle_contact=1,t0_a=1,t0_b=0,t1_a=1,t1_b=0)
-    io = CassetteIO(loop, raw, failure, inlet_case)
+    io = CassetteIO(loop, raw, failure, inlet_case, keep_buffer=bool(tool_changes))
     loop.monotonic = lambda: io.now
     b.inputs, b.connected, b.status = {'raw':raw}, True, {'armed':1,'fault':0}
     b.procedure_profiles = ({},{},{})
@@ -353,6 +361,9 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     b._control_query = lambda: dict(mode='NATIVE', armed=1, fault=0, latched=0)
     b._door_policy_query = lambda: dict(enabled=False, front_door_closed=False,
                                        lid_closed=False, reject=None)
+    if failure == 'tool_change_door':
+        b._door_policy_query = lambda: dict(enabled=t.print_start.started, front_door_closed=False,
+                                           lid_closed=True, reject=None)
     if thermal_case is not None:
         raw.update(front_door=1, lid=1)
     if inlet_case is not None:
@@ -644,6 +655,54 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
         while io.now < pending and not shutdown:
             tick(min(pending, io.now + .05))
     head.wait_moves = drain
+    dwell_calls = []
+
+    def dwell(seconds):
+        nonlocal pending
+        dwell_calls.append(seconds)
+        pending = max(pending, io.now) + seconds
+
+    head.dwell = dwell
+    if tool_changes:
+        expected_changes = iter(tool_changes)
+        original_change = t.change
+
+        def check_change(gcmd, tool, mode=0):
+            if not t.print_start.started:
+                return original_change(gcmd, tool, mode)
+            old = t.bound_tool
+            saved_origin = tuple(t.origin)
+            saved_position = tuple(head.get_position()[:3])
+            saved_e = gm.get_status(io.now)['gcode_position'][3]
+            i, j, k = len(moves), len(positions), len(dwell_calls)
+            original_change(gcmd, tool, mode)
+            assert t.bound_tool == tool
+            assert abs(gm.get_status(io.now)['gcode_position'][3] - saved_e) < 1e-8
+            new_position = [p + b - a for p, a, b in zip(saved_position, saved_origin, t.origin)]
+            assert all(abs(a - b) < 1e-8 for a, b in zip(head.get_position(), new_position))
+            if old == tool:
+                assert len(moves) == i and len(dwell_calls) == k
+                return
+            expected_tool, expected_mode, retract, refill, finish = next(expected_changes)
+            assert (tool, mode) == (expected_tool, expected_mode)
+            old_e = [e for selected, pos, _, e in positions[j:] if selected == old]
+            new_e = [e for selected, pos, _, e in positions[j:] if selected == tool]
+            assert abs(sum(old_e) + retract) < 1e-8 and all(e < 0 for e in old_e)
+            supplied = sum(e for e in new_e if e > 0)
+            if mode == 2:
+                assert refill+50 <= supplied < refill+53, (tool, supplied)
+            elif mode == 0:
+                assert refill+20 <= supplied < refill+23, (tool, supplied)
+            else:
+                assert abs(supplied-refill) < 1e-8, (tool, supplied)
+            assert abs(sum(e for e in new_e if e < 0) + finish) < 1e-8
+            assert dwell_calls[k:] == ([3.] if mode == 1 else [])
+            assert all(pos[1] > 100 and pos[2] >= 20 for _, pos, _, _ in positions[j:])
+            geometry = t.geometry(tool)
+            press = (geometry['switch_x'], geometry['switch_y'])
+            assert sum(b[:2] == press for a, b in moves[i:]) == 1
+
+        t.change = check_change
     def heat(heater,temp,wait=False):
         nonlocal chamber_started_at, reheat_tripped
         if heater in chamber.zones:
@@ -1006,6 +1065,11 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     assert not t.print_pause.context and not t.print_pause.pending_filament
                     print('PASS stale MCU input during deposition stops the job without recovery motion')
                     return
+                if failure == 'tool_change_door':
+                    assert len(shutdown) == 1 and 'Close the front door and top cover' in shutdown[0]
+                    assert moves[-1][1][:3] == (80., 56., .35)
+                    print('PASS a P1 change refuses an open door before Z, E or selector moves')
+                    return
                 print_heaters = {x[1] for x in stages[len(before_print):]}
                 if thermal_case in pcb_cases:
                     from replay_pause import exercise_pcb
@@ -1083,7 +1147,10 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                         if not paused:
                             expected = io.rows[tool]['forward'] - io.rows[tool]['reverse']
                             expected += reconciled.get(tool, 0) + (1920 if tool in expected_load else 0)
-                            assert record.steps == expected, (tool, record, expected)
+                            assert record.steps - record.retracted == expected, (tool, record, expected)
+                if tool_changes:
+                    assert next(expected_changes, None) is None
+                    print('PASS Orca T0/T1 P1/P2, duplicate selection, mixed cycles, E, offsets and cassette stock')
                 if entry != 'fluidd' and not paused:
                     menu._tick(io.now)
                     assert menu.view.title == 'Print: complete'
@@ -1238,6 +1305,19 @@ dual_heat = ('PRINT_START TOOL=0 T0_TEMP=210 T1_TEMP=220 T0_STANDBY=185 T1_STAND
              '; tor oczekujący\n'+thermal_line+'T1\n'+thermal_line+'T0\n'+test_pass+'PRINT_END\n')
 replay(print_file=dual_heat, expected_tools=(0, 1), prime_lane=None, nozzle_heat_case='ready', entry='oled')
 replay(print_file=dual_heat, expected_tools=(0, 1), prime_lane=None, nozzle_heat_case='stop')
+replay(print_file=dual_heat.replace('T1\n', 'T1 P1\n').replace('T0\n', 'T0 P2\n'),
+       expected_tools=(0, 1), prime_lane=None, nozzle_heat_case='ready')
+
+switch_gcode = ('PRINT_START TOOL=0 T0_TEMP=210 T1_TEMP=220\nM106 S128\nT0 P1\n'+test_pass
+                +'T1 P1\nT1 P2\n'+test_pass+'T0 P2\n'+test_pass+'T1 P2\n'+test_pass
+                +'T0 P1\n'+test_pass+'T1\n'+test_pass+'PRINT_END\n')
+switch_amounts = ((1, 1, 20., 4.04, 2.), (0, 2, 25., 13., 1.5),
+                  (1, 2, 25., 21., 4.), (0, 1, 20., 27., 1.), (1, 0, 0., 20., 0.))
+replay(print_file=numbered_file(switch_gcode), expected_tools=(0, 1), source='CASSETTE', rfid_material=True,
+       fan_speeds=(128, 0, 128, 0, 128, 0), tool_changes=switch_amounts)
+replay(print_file=switch_gcode.replace('T1 P1', 'T1 P3', 1), expected_tools=(0, 1),
+       rejected='use T0 or T1 with optional P1 or P2')
+replay('tool_change_door', print_file=switch_gcode.replace('M106 S128\n', '', 1), expected_tools=(0, 1))
 
 limits = [(0., 170., 310.)] * 2
 active_heat = dual_heat.replace('T1\n', 'M104 S214\nT1\n', 1)
@@ -1327,7 +1407,7 @@ stock_job = ('M82\nPRINT_START TOOL=0 T0_TEMP=220 T1_TEMP=240 PRIME=0\nG1 X10 E6
              'M221S150\nG91\nG1 E2\nG90\nG92 E0\nT1\nG1 E4\nM83\nG1 E-1\nG1 E1\n'
              'M600\nT0\nG1 E2\nPRINT_END\n')
 plan, text = prepare_file(stock_job.encode())
-assert stock_requirements(text, plan, [20, 20], [0, 0], True) == (52, 46)
+assert stock_requirements(text, plan, [(20, 20), (1, 2.02), (50, 50)], [0, 0], True) == (52, 46)
 record = Stock(counter_block(15000).hex())
 reports = [dict(forward=0xffffff00, reverse=0), dict(forward=704, reverse=0),
            dict(forward=704, reverse=1152), dict(forward=1856, reverse=1152)]

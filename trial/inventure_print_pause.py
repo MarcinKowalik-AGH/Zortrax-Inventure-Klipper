@@ -14,6 +14,7 @@ from .inventure_cartridge_rfid import (ACCEPT_USED, HEAT_OPERATIONS, cassette_re
 from .inventure_factory_core import FactoryProgram, FactoryError
 from .inventure_filament_core import SPOOL_SPEED
 from .inventure_jam_motion import JamMotion
+from .inventure_print_start import TOOLS, gcode_line
 from .inventure_print_thermal import ReheatInterrupted
 from .inventure_spool_load import LOAD_MM, UNLOAD_MM, material_result_view
 
@@ -458,8 +459,10 @@ class PrintPause(JamMotion):
         if (job is None or job is not self.sd.current_file or tool is None
                 or self.tools.phase not in ('T0 printing', 'T1 printing')):
             return False
-        if (self.pending_filament is None and
-                line.partition(';')[0].strip().upper() in ('T0', 'T1', 'PRINT_END', 'INVENTURE_MODEL_FINISH')):
+        code = gcode_line(line).upper()
+        selection = TOOLS.fullmatch(code)
+        if (self.pending_filament is None and (selection is not None
+                or code in ('PRINT_END', 'INVENTURE_MODEL_FINISH'))):
             # A signal from the last queued move still belongs to the printing
             # tool. Settle that move before handing off or releasing the job.
             self.head.wait_moves()
@@ -482,7 +485,7 @@ class PrintPause(JamMotion):
         now = self.reactor.monotonic()
         thermal_pause = self.tools.print_thermal.monitor_print(now, line)
         if self.pending_filament is None and not thermal_pause:
-            if self.tools.print_start.wait_for_nozzle(now):
+            if self.tools.print_start.wait_for_nozzle(now, selection):
                 return 'wait_for_nozzle'
             return False
         self.cmd_pause(self.gcode.create_gcode_command('PAUSE', 'PAUSE', {}), from_sd=True)
@@ -1026,6 +1029,7 @@ class PrintPause(JamMotion):
         if reader is not None:
             reader.confirm_load(m.tool, m.rfid_tag)
             reader.account_load_purge(m.rfid_tag, m.purge_steps)
+        self.tools.parked_retraction[m.tool] = 0.
         ctx.needs_flow.discard(m.tool)
         if m.tool == ctx.print_tool:
             # The original print retraction was removed with the filament.

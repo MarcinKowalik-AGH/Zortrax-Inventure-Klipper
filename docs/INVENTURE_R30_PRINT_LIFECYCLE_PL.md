@@ -28,6 +28,31 @@ Odcinek ma 40 mm. Położenie to X18–58 albo X77–117, zależnie od ścieżek
 
 Ruchy w liniach z numeracją `N` i sumą kontrolną są sprawdzane na tych samych współrzędnych, na których wykona je VirtualSD. Host usuwa numerację i sumy tylko z kopii roboczej pliku.
 
+## Zmiana dyszy z OrcaSlicer
+
+W profilu Dual użyj poniższego bloku w **Printer settings → Machine G-code → Change filament G-code**.
+
+```gcode
+{if layer_num >= 0}
+T{next_extruder} P1
+{else}
+T{next_extruder}
+{endif}
+```
+
+W **Machine start G-code** użyj `PRINT_START` z temperaturą każdej używanej dyszy, jak w przykładzie powyżej. Ustaw dodatkową retrakcję Orca przy przełączaniu narzędzi na 0 mm, ponieważ cykle `P1` i `P2` wykonują tę retrakcję. Zwykła retrakcja podczas przejazdów modelu nadal pochodzi z ustawień filamentu. [Pola G-code drukarki](https://github.com/OrcaSlicer/OrcaSlicer/wiki/printer_machine_gcode#change-filament-g-code) · [Zmienne dostępne przy zmianie filamentu](https://github.com/OrcaSlicer/OrcaSlicer/wiki/built_in_placeholders_variables#change-filament-g-code)
+
+| Polecenie | Przebieg |
+|---|---|
+| `PRINT_START` | Przyjęte podanie i wytarcie używanych dysz, następnie rozbieg opisany wyżej. |
+| `T0 P1` / `T1 P1` | Krótki cykl. Odsunięcie stołu, cofnięcie 20 mm nad koszem, wybór i podanie filamentu nową dyszą, 3 s oczekiwania, przetarcie i powrót do wydruku. |
+| `T0 P2` / `T1 P2` | Pełny cykl. Cofnięcie 25 mm, wybór dyszy, podanie, oscylacyjny purge z nominalnym budżetem 50 mm filamentu, przetarcie i powrót do wydruku. Podczas tej procedury nawiew modelu F1 jest wyłączony i po powrocie odzyskuje poprzednią nastawę. |
+| `T0` / `T1` | Dotychczasowy cykl R30. |
+
+Aby wywołać pełny cykl w wybranym bloku Orca, wpisz `P2` w wierszu zmiany dyszy. Ponowne polecenie wyboru tej samej dyszy kończy się bez ruchu. Każdy cykl korzysta z istniejącej trasy przełączania i czyścika. Ilość wstępnego podania uwzględnia rzeczywistą retrakcję pozostawioną przez poprzednią zmianę lub przygotowanie dyszy w `PRINT_START`. Klipper odtwarza logiczne E modelu po procedurze, a kontrola zapasu kasety uwzględnia zużycie na czyszczenie.
+
+Parametry krótkiego cyklu odczytano m.in. z `bunnydecor x1_zsuite_2extruder.zcode`. Dołączony `bunnydecor x1_zsuite_2extruder_settings.txt` podaje Z-Suite 2.32.0.0, Z-PLA i Z-SUPPORT Premium. Szacowane 6 h 20 min i zużycie 18,98/3,88 m zgadzają się z wartościami 22 830 s i 18 984/3 876 mm w pliku. Dwie kopie w archiwum mają SHA-256 `eeb279b0862c3bd2fa915cdb55cd817cea5faf73a2841c11308bdff5f8a00253`. W sprawdzonym strumieniu każda z 191 zmian po wyborze startowym miała podanie i przejazdy po czyściku.
+
 ## Temperatura dysz podczas druku Dual
 
 Po podaniu i rozbiegu obu dysz host ustawia nieaktywną dyszę domyślnie o 20°C niżej od jej ostatniej temperatury roboczej. W kopii roboczej G-code wstawia dogrzewanie z domyślnym wyprzedzeniem 8 sekund według nominalnego czasu ruchów. Przy krótkiej przerwie utrzymuje temperaturę roboczą. Jeżeli dysza wymaga jeszcze dogrzania, Klipper zatrzymuje kursor na jej wyborze. Gdy osiągnie temperaturę zadaną minus 1°C oraz próg ekstruzji, wykonuje dotychczasowe przełączenie i czyszczenie. Podczas czekania działają pauza, anulowanie, nadzór filamentu i ochrona termiczna głowicy.
