@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Prepare a checked Orca job before VirtualSD starts the print."""
+from array import array
+from bisect import bisect_right
 from dataclasses import dataclass
 from hashlib import sha256
 import io
@@ -23,6 +25,8 @@ class PrintPlan:
     mesh: str = 'AUTO'
     prime: bool = True
     chamber_target: float | None = None
+    standby: tuple = (None, None)
+    preheat_time: float = 8.
 
     @property
     def tools(self):
@@ -30,10 +34,12 @@ class PrintPlan:
 
     @classmethod
     def parse(cls, args):
-        allowed = {'TOOL', 'T0_TEMP', 'T1_TEMP', 'LOAD', 'MESH', 'PRIME', 'CHAMBER_TEMP'}
+        allowed = {'TOOL', 'T0_TEMP', 'T1_TEMP', 'LOAD', 'MESH', 'PRIME', 'CHAMBER_TEMP',
+                   'T0_STANDBY', 'T1_STANDBY', 'PREHEAT_TIME'}
         if args.keys() - allowed or args.get('TOOL') not in ('0', '1'):
             raise ValueError('PRINT_START expects TOOL=0 or TOOL=1, T0_TEMP/T1_TEMP '
-                             'and optional CHAMBER_TEMP, LOAD, MESH and PRIME')
+                             'and optional CHAMBER_TEMP, LOAD, MESH, PRIME, T0_STANDBY, '
+                             'T1_STANDBY and PREHEAT_TIME')
         first = int(args['TOOL'])
         load = args.get('LOAD', '0')
         if load not in ('0', '1'):
@@ -49,7 +55,14 @@ class PrintPlan:
         if not re.fullmatch(r'[A-Z0-9][A-Z0-9_.-]{0,47}', mesh):
             raise ValueError('Specify MESH=AUTO, MESH=NONE or a saved profile name')
         chamber = parse_chamber_target(args['CHAMBER_TEMP']) if 'CHAMBER_TEMP' in args else None
-        return cls(first, targets, load == '1', mesh, prime == '1', chamber)
+        standby = tuple(float(args[key]) if key in args else None for key in ('T0_STANDBY', 'T1_STANDBY'))
+        if any(value is not None and (not math.isfinite(value) or value < 0.
+               or (targets[t] is not None and value > targets[t])) for t, value in enumerate(standby)):
+            raise ValueError('PRINT_START standby temperatures must be between zero and the printing target')
+        preheat_time = float(args.get('PREHEAT_TIME', 8.))
+        if not math.isfinite(preheat_time) or preheat_time < 0.:
+            raise ValueError('PRINT_START PREHEAT_TIME must be a non-negative number of seconds')
+        return cls(first, targets, load == '1', mesh, prime == '1', chamber, standby, preheat_time)
 
 
 # Orca may put redundant heater commands, the initial selection and progress
@@ -74,6 +87,8 @@ PRIME_Y = (6., 9.)
 PRIME_MARGIN = 2.
 TOOL_PURGE_MM = 20.
 CHAMBER_HEAT_TIMEOUT = 1800.
+TOOL_HEAT_TIMEOUT = 300.
+DEFAULT_STANDBY_DROP = 20.
 STOCK_MOVES = re.compile(r'^G[01235](?=\s|[A-Z]|$)')
 NUMBERED_COMMAND = re.compile(r'^[GM]\d+')
 STOCK_PASSIVE = frozenset('''G4 G21 M18 M25 M73 M84 M104 M105 M106 M107 M109 M114 M117 M118
@@ -221,6 +236,108 @@ def prepare_file(raw):
     return plan, prepared
 
 
+def schedule_dual_heat(text, plan, limits):
+    """Schedule targets in the checked SD stream using nominal move times."""
+    if plan.tools != (0, 1) or plan.standby == (0., 0.):
+        return text, {}, ()
+    lines = text.splitlines(keepends=True)
+    begin = find_marker(lines) + 1
+    work = list(plan.targets)
+    active, absolute = plan.first, True
+    xyz = [None] * 3
+    elapsed, feed, speed_factor = 0., 0., 1.
+    times = array('d', [0.]) * begin
+    spans = []
+    for i in range(begin, len(lines)):
+        times.append(elapsed)
+        code = gcode_line(lines[i]).upper()
+        if not code:
+            continue
+        if code == 'PRINT_END':
+            break
+        if change := TOOLS.fullmatch(code):
+            tool = int(change[1])
+            if tool != active:
+                spans.append((begin, i, tool, work[tool]))
+                active, begin = tool, i + 1
+        elif temperature := NOZZLE_TEMP.match(code):
+            fields = _parameters(code[temperature.end():], i+1)
+            tool, target = fields.get('T', active), fields.get('S', 0.)
+            _, low, high = limits[active]
+            if tool != active or not low <= target <= high:
+                # The slicer already owns the inactive nozzle or shutdown.
+                return text, {}, ()
+            work[active] = target
+        elif code.split(None, 1)[0] in ('TURN_OFF_HEATERS', 'SET_HEATER_TEMPERATURE'):
+            return text, {}, ()
+        elif code in ('G90', 'G91'):
+            absolute = code == 'G90'
+        elif flow := re.match(r'^M220(?=[\sS]|$)', code):
+            speed_factor = _parameters(code[flow.end():], i+1).get('S', 100.) / 100.
+        elif move := LINEAR_MOVE.match(code) or CURVED_MOVE.match(code):
+            try:
+                axes = _parameters(code[move.end():], i+1)
+            except ValueError:
+                # A nonstandard move keeps its original thermal sequence.
+                return text, {}, ()
+            feed = axes.get('F', feed)
+            delta = [0.] * 3
+            for axis, key in enumerate('XYZ'):
+                if key not in axes:
+                    continue
+                old = xyz[axis]
+                if absolute:
+                    xyz[axis] = axes[key]
+                    if old is not None:
+                        delta[axis] = xyz[axis] - old
+                else:
+                    delta[axis] = axes[key]
+                    if old is not None:
+                        xyz[axis] += delta[axis]
+            if feed > 0. and speed_factor > 0.:
+                elapsed += 60. * math.hypot(*delta) / (feed * speed_factor)
+        elif dwell := re.match(r'^G4(?=[\sP]|$)', code):
+            elapsed += max(0., _parameters(code[dwell.end():], i+1).get('P', 0.)) / 1000.
+
+    commands = {}
+    wait_at_line = {}
+    standby_at_line = []
+    # The last inactive nozzle can go to standby until PRINT_END.
+    spans.append((begin, None, 1-active, work[1-active]))
+    for start, switch, tool, target in spans:
+        standby = plan.standby[tool]
+        if standby is None:
+            standby = max(1., limits[tool][0], target - DEFAULT_STANDBY_DROP)
+        if not 0. < standby < target:
+            continue
+        warm = None
+        if switch is not None:
+            warm = bisect_right(times, times[switch] - plan.preheat_time, start, switch+1) - 1
+            if warm <= start or times[warm] <= times[start]:
+                continue
+            commands[warm] = 'M104 T%d S%g ; Inventure tool preheat\n' % (tool, target)
+            wait_at_line[switch] = (tool, float('%g' % target))
+        commands[start] = 'M104 T%d S%g ; Inventure standby\n' % (tool, standby)
+        standby_at_line.append((start, warm, tool, float('%g' % standby), target))
+
+    if not commands:
+        return text, {}, ()
+    output, wait_at_position, command_positions = [], {}, {}
+    position = 0
+    for i, line in enumerate(lines):
+        if i in commands:
+            command_positions[i] = position
+            output.append(commands[i])
+            position += len(commands[i])
+        if i in wait_at_line:
+            wait_at_position[position] = wait_at_line[i]
+        output.append(line)
+        position += len(line.encode('utf-8'))
+    standby_ranges = tuple((command_positions[start], command_positions.get(warm, position), tool, standby, target)
+                           for start, warm, tool, standby, target in standby_at_line)
+    return ''.join(output), wait_at_position, standby_ranges
+
+
 def prime_extrusion(nozzle, length):
     height = min(.30, .75 * nozzle.nozzle_diameter)
     width = 1.35 * nozzle.nozzle_diameter
@@ -327,6 +444,9 @@ class PrintStart:
         self.pending = False
         self.started = False
         self.inventory = False
+        self.nozzle_handoffs = {}
+        self.nozzle_wait_since = None
+        self.standby_ranges = ()
         self.gcode.register_command('INVENTURE_PRINT_START', self.marker,
                                     desc='Heat and prime the tools from the prepared Orca file')
         self.printer.register_event_handler('virtual_sdcard:reset_file', self.reset)
@@ -396,21 +516,35 @@ class PrintStart:
                 self.mesh_profile = mesh.resolve(plan.mesh) if mesh is not None else None
                 if cube and plan.tools != (int(cube[1]),):
                     raise ValueError('PRINT_START selects a different nozzle than the cube filename')
+                heaters = [tool.get_heater() for tool in self.tools.tools]
+                limits = [(h.min_temp, h.min_extrude_temp, h.max_temp) for h in heaters]
                 for tool in plan.tools:
-                    heater = self.tools.tools[tool].get_heater()
-                    self.tools.check(heater.min_extrude_temp <= plan.targets[tool] <= heater.max_temp,
+                    minimum, low, high = limits[tool]
+                    self.tools.check(low <= plan.targets[tool] <= high,
                                      'PRINT_START temperature is outside the T%d extrusion limits' % tool)
+                    standby = plan.standby[tool]
+                    self.tools.check(not standby or minimum <= standby <= high,
+                                     'PRINT_START standby is outside the T%d heater limits' % tool)
                 if plan.chamber_target is not None:
                     if self.chamber is None:
                         raise ValueError('PRINT_START chamber control is not configured')
                     self.chamber.validate_target(plan.chamber_target)
+                scheduled, handoffs, standby_ranges = self.sd.executor.submit(
+                    schedule_dual_heat, text, plan, limits)
+                self.tools.check(current is self.sd.current_file, 'Print selection changed')
                 self.tools.print_thermal.cancel_end('new_print')
-                job = io.StringIO(text, newline='')
-                job.name = current.name
+                if text != scheduled:
+                    self.gcode.respond_info('PRINT_START | Dual nozzle standby, %g s preheat' % plan.preheat_time)
+                data = scheduled.encode('utf-8')
+                buffer = io.BytesIO(data)
+                buffer.name = current.name
+                job = io.TextIOWrapper(buffer, encoding='utf-8', newline='')
                 current.close()
                 self.sd.current_file = self.file = job
-                self.sd.file_size = len(text.encode('utf-8'))
+                self.sd.file_size = len(data)
                 self.plan = plan
+                self.nozzle_handoffs = handoffs
+                self.standby_ranges = standby_ranges
                 self.pending = True
                 self.started = False
                 self.reactor.register_callback(lambda _: self.prepare(job, plan, resume))
@@ -455,6 +589,36 @@ class PrintStart:
         self.prime_lane = None
         self.started = False
         self.inventory = False
+        self.nozzle_handoffs = {}
+        self.nozzle_wait_since = None
+        self.standby_ranges = ()
+
+    def service_target(self, tool, current):
+        cursor = self.sd.file_position
+        for start, end, index, standby, working in self.standby_ranges:
+            if index == tool and start < cursor <= end and current == standby:
+                return working
+        return current
+
+    def wait_for_nozzle(self, now):
+        handoff = self.nozzle_handoffs.get(self.sd.file_position)
+        if handoff is None or not self.started:
+            return False
+        tool, target = handoff
+        self.tools.live()
+        heater = self.tools.tools[tool].get_heater()
+        actual, commanded = heater.get_temp(now)
+        self.tools.check(commanded == target, 'T%d preheat target changed during printing' % tool)
+        minimum = max(heater.min_extrude_temp, target - 1.)
+        if heater.can_extrude and math.isfinite(actual) and actual >= minimum:
+            self.nozzle_wait_since = None
+            return False
+        if self.nozzle_wait_since is None:
+            self.nozzle_wait_since = now
+            self.gcode.respond_info('Tool change | Waiting for T%d at %g C' % (tool, target))
+        self.tools.check(now < self.nozzle_wait_since + TOOL_HEAT_TIMEOUT,
+                         'T%d did not reach its print temperature' % tool)
+        return True
 
     def sd_error(self):
         if self.plan is not None and self.plan.chamber_target:
@@ -541,7 +705,7 @@ class PrintStart:
             if plan.prime:
                 length = max(right-left for left, right in PRIME_LANES)
                 prime[tool] = prime_extrusion(self.tools.tools[tool], length)[1]
-        need = self.sd.executor.submit(stock_requirements, job.getvalue(), plan, purge, prime,
+        need = self.sd.executor.submit(stock_requirements, job.buffer.getvalue().decode('utf-8'), plan, purge, prime,
                                        self.tools.gm.allow_absolute_extrude)
         tags = {}
         for tool in cassette_tools:
@@ -666,7 +830,8 @@ class PrintStart:
                 self.tools.print_thermal.require_sensor()
                 if plan.chamber_target:
                     self.check_inputs(plan)
-                self.prime_lane = clear_prime_lane(job.getvalue(), plan, self.tools.head.get_position()[:3])
+                self.prime_lane = clear_prime_lane(job.buffer.getvalue().decode('utf-8'), plan,
+                                                   self.tools.head.get_position()[:3])
                 resume()
         except Exception as exc:
             logging.warning('Inventure PRINT_START failed: %s', exc, exc_info=True)

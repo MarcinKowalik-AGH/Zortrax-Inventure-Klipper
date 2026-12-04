@@ -9,7 +9,7 @@ def exercise_pcb(case, tools, raw, io, messages, callbacks, pcb, rear):
     job, cursor = sd.current_file, sd.file_position
     hold = thermal.hold
     assert hold is not None and sd.print_stats.state == 'paused' and not sd.is_active()
-    command = job.getvalue()[cursor:].splitlines()[0]
+    command = job.buffer.getvalue()[cursor:].splitlines()[0].decode('utf-8')
     assert command == (';LAYER_CHANGE' if case == 'layer' else 'G1 Y60 E.2 F600'), command
     assert all(heater.target_temp == 0. for heater in pause.heaters + thermal.chamber.zones)
     assert rear == [1.] and len(callbacks) == 1

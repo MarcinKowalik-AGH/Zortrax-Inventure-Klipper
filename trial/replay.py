@@ -19,7 +19,8 @@ from extras.inventure_factory_core import E_STEPS_PER_MM, FactoryError
 from extras.inventure_hotend_maintenance import FRONT_XY, SERVICE_CLEARANCE
 from extras.inventure_jam_monitor import classify
 from extras.inventure_operator_settings import ControlSettings
-from extras.inventure_print_start import CHAMBER_HEAT_TIMEOUT, PRIME_LANES, PRIME_Y, prepare_file, stock_requirements
+from extras.inventure_print_start import (CHAMBER_HEAT_TIMEOUT, PRIME_LANES, PRIME_Y, prepare_file,
+                                         schedule_dual_heat, stock_requirements)
 from extras.inventure_pad_mesh import DEFAULT, build_mesh
 from extras.inventure_nozzle_offsets import FIELDS
 from extras.inventure_power import HOLD_TIME
@@ -281,7 +282,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
            filename='model.gcode', rejected=None, mesh_heights=None, oem=False, rfid_material=False,
            prime_lane=PRIME_LANES[0], entry='fluidd', stock_short=None, fan_speeds=(), fan_before=0,
            chamber_target=None, hotend_case=None, thermal_case=None, ignore_inlet=False,
-           stock_interrupted=None):
+           stock_interrupted=None, nozzle_heat_case=None):
     loop = reactor.Reactor()
     printer = read_config(loop, config, 'offline-model-replay')
     rfid = cassette_reader(printer)
@@ -363,6 +364,8 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     runout = paused is not None and paused.startswith('runout_')
     jam = paused in ('extruder_jam', 'cassette_jam')
     interrupted_at = None
+    nozzle_waits = []
+    heater_history = []
     head.commanded_pos[:] = [80.,65.,5.,0.]
     head.flush_step_generation = lambda: None
     def move(pos,speed):
@@ -511,6 +514,15 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     def tick(waketime):
         nonlocal busy, next_poll, load_request, chamber_checks
         io.now = max(io.now, waketime)
+        if nozzle_heat_case and t.print_start.nozzle_wait_since is not None:
+            assert not gc.get_mutex().test() and not t.sd.is_cmd_from_sd()
+            cursor = t.sd.file_position
+            assert t.print_start.nozzle_handoffs[cursor][0] != t.bound_tool
+            nozzle_waits.append((cursor, len(moves)))
+            if nozzle_heat_case == 'stop':
+                # Set the worker stop flag as do_pause does, then allow the
+                # modeled worker to retire before completing the command.
+                t.sd.must_pause_work = True
         if hotend_case == 'idle_bore' and t.hotend_maintenance.extrusion is not None:
             wizard = t.hotend_maintenance
             if wizard.refit_needed is not None and not wizard.run.stop_e and not gc.get_mutex().test():
@@ -591,7 +603,8 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
         if (paused in ('runout_end', 'runout_handoff') and interrupted_at is None and t.first_path
                 and t.phase == 'T0 printing' and t.sd.is_cmd_from_sd()):
             boundary = 'PRINT_END\n' if paused == 'runout_end' else '\nT1\n'
-            cursor = print_file.index(boundary) + int(paused == 'runout_handoff')
+            cursor = (t.sd.current_file.buffer.getvalue().index(boundary.encode())
+                      + int(paused == 'runout_handoff'))
             if t.sd.file_position == cursor:
                 interrupted_at = cursor
                 raw['t0_a'] = 0
@@ -618,6 +631,8 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
             stages.append(('heat', heater.get_name()))
         heater.target_temp = temp
         heater.can_extrude = bool(temp)
+        if nozzle_heat_case:
+            heater_history.append((heater.get_name(), temp, t.sd.file_position))
         if temp and thermal_case == 'reheat_trip' and thermal.hold is not None and thermal.hold.reheating and not reheat_tripped:
             reheat_tripped = True
             pcb[0] = thermal.profile[1]
@@ -628,7 +643,18 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
         for ex in t.tools:
             heater = ex.get_heater()
             heater.set_temp = lambda temp, h=heater: heat(h, temp)
-            heater.get_temp = lambda now, h=heater: (h.target_temp, h.target_temp)
+
+    def nozzle_reading(now, heater):
+        wait_since = t.print_start.nozzle_wait_since
+        if nozzle_heat_case and t.sd.file_position in t.print_start.nozzle_handoffs:
+            if wait_since is None or now - wait_since < .49:
+                return heater.target_temp - 10., heater.target_temp
+        return heater.target_temp, heater.target_temp
+
+    for ex in t.tools:
+        heater = ex.get_heater()
+        heater.get_temp = lambda now, h=heater: nozzle_reading(now, h)
+
     def command_heat(heater, target, wait=False):
         if thermal_case in pcb_cases and heater not in chamber.zones:
             heater.set_temp(target)
@@ -879,7 +905,28 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 if failure == 'cancel_open_door':
                     b._door_policy_query = lambda: dict(enabled=True, front_door_closed=False,
                                                        lid_closed=True, reject=None)
+                handoffs = dict(t.print_start.nozzle_handoffs) if nozzle_heat_case else {}
                 t.sd.work_handler(io.now)
+                if nozzle_heat_case:
+                    assert nozzle_waits
+                    for cursor in {pos for pos, _ in nozzle_waits}:
+                        assert len({count for pos, count in nozzle_waits if pos == cursor}) == 1
+                    if nozzle_heat_case == 'stop':
+                        assert t.sd.file_position == nozzle_waits[0][0] and not shutdown
+                        run('INVENTURE_STOP')
+                        assert stats.state == 'cancelled' and sd_closed(t) and not t.print_start.nozzle_handoffs
+                        assert all(ex.heater.target_temp == 0. for ex in t.tools)
+                        print('PASS Stop at the Dual preheat boundary leaves the next tool unselected and switches heaters off')
+                        return
+                    assert stats.state == 'complete' and not shutdown and len(set(pos for pos, _ in nozzle_waits)) == 2
+                    names = [ex.heater.get_name() for ex in t.tools]
+                    for tool, target, standby in ((0, 210, 185), (1, 220, 163)):
+                        settings = [(temp, pos) for name, temp, pos in heater_history if name == names[tool]]
+                        lower = next(i for i, (temp, _) in enumerate(settings) if temp == standby)
+                        preheat = next(pos for temp, pos in settings[lower+1:] if temp == target)
+                        switch = next(pos for pos, handoff in handoffs.items() if handoff[0] == tool)
+                        assert settings[lower][1] < preheat < switch, settings
+                    print('PASS Dual changes issue standby and preheat on both tools and wait at the same SD line')
                 if failure == 'print_fan_error':
                     assert not shutdown and stats.state == 'error', (stats.state, shutdown)
                     assert not rear and thermal.cooldown is None
@@ -1152,6 +1199,34 @@ assert classify('CASSETTE', dict(jam_report, fault=5), 0, ignore_inlet=True) == 
 print('PASS ignoring presence preserves cassette admission, hardware jam, exhausted feed and transport faults')
 dual = ('PRINT_START TOOL=1 T0_TEMP=215 T1_TEMP=210 LOAD=1\n'+test_pass+'T0\n'
         +test_pass+'PRINT_END\n')
+thermal_line = ('G90\nM83\nG1 Z5 F240\nG1 X50 Y50 F1200\nG1 Z0.35 F180\n'
+                'G1 X70 E.08 F120\nG1 X90 E.08 F120\nG1 X100 E.08 F120\nG1 Y60 E.08 F120\n')
+dual_heat = ('PRINT_START TOOL=0 T0_TEMP=210 T1_TEMP=220 T0_STANDBY=185 T1_STANDBY=163 PRIME=0\n'
+             '; tor oczekujący\n'+thermal_line+'T1\n'+thermal_line+'T0\n'+test_pass+'PRINT_END\n')
+replay(print_file=dual_heat, expected_tools=(0, 1), prime_lane=None, nozzle_heat_case='ready', entry='oled')
+replay(print_file=dual_heat, expected_tools=(0, 1), prime_lane=None, nozzle_heat_case='stop')
+
+limits = [(0., 170., 310.)] * 2
+active_heat = dual_heat.replace('T1\n', 'M104 S214\nT1\n', 1)
+plan, checked = prepare_file(active_heat.encode())
+scheduled, switch_targets, standby_ranges = schedule_dual_heat(checked, plan, limits)
+assert list(switch_targets.values()) == [(1, 220.), (0, 214.)]
+assert all(scheduled.encode()[pos:].startswith(('T%d\n' % t).encode())
+           for pos, (t, _) in switch_targets.items())
+assert standby_ranges[1][2:] == (0, 185., 214.)
+assert 'M104 T0 S185 ; Inventure standby' in scheduled
+manual_heat = dual_heat.replace('T1\n', 'M104 T1 S170\nT1\n', 1)
+plan, checked = prepare_file(manual_heat.encode())
+assert schedule_dual_heat(checked, plan, limits) == (checked, {}, ())
+quick_heat = ('PRINT_START TOOL=0 T0_TEMP=210 T1_TEMP=210\n'
+              'G1 X56 Y56 F1200\nG1 X60 Y56 E.1\nT1\nG1 X56 Y56 E.1\nPRINT_END\n')
+plan, checked = prepare_file(quick_heat.encode())
+scheduled, switch_targets, _ = schedule_dual_heat(checked, plan, limits)
+assert not switch_targets and 'Inventure tool preheat' not in scheduled
+assert 'Inventure standby' not in scheduled.partition('\nT1\n')[0]
+assert 'M104 T0 S190 ; Inventure standby' in scheduled
+print('PASS Dual thermal schedule respects material temperature changes, short intervals and slicer thermal commands')
+
 chamber_t0 = 'PRINT_START TOOL=0 T0_TEMP=210 CHAMBER_TEMP=40\n'+test_pass+'PRINT_END\n'
 replay(print_file=chamber_t0, expected_tools=(0,), chamber_target=40.)
 replay(print_file=chamber_t0, expected_tools=(0,), thermal_case='missing_at_start')

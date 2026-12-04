@@ -28,6 +28,14 @@ Odcinek ma 40 mm. Położenie to X18–58 albo X77–117, zależnie od ścieżek
 
 Ruchy w liniach z numeracją `N` i sumą kontrolną są sprawdzane na tych samych współrzędnych, na których wykona je VirtualSD. Host usuwa numerację i sumy tylko z kopii roboczej pliku.
 
+## Temperatura dysz podczas druku Dual
+
+Po podaniu i rozbiegu obu dysz host ustawia nieaktywną dyszę domyślnie o 20°C niżej od jej ostatniej temperatury roboczej. W kopii roboczej G-code wstawia dogrzewanie z domyślnym wyprzedzeniem 8 sekund według nominalnego czasu ruchów. Przy krótkiej przerwie utrzymuje temperaturę roboczą. Jeżeli dysza wymaga jeszcze dogrzania, Klipper zatrzymuje kursor na jej wyborze. Gdy osiągnie temperaturę zadaną minus 1°C oraz próg ekstruzji, wykonuje dotychczasowe przełączenie i czyszczenie. Podczas czekania działają pauza, anulowanie, nadzór filamentu i ochrona termiczna głowicy.
+
+`PRINT_START` przyjmuje opcjonalnie `T0_STANDBY` i `T1_STANDBY` w °C oraz `PREHEAT_TIME` w sekundach. Wartość `0` dla `T0_STANDBY` lub `T1_STANDBY` utrzymuje temperaturę roboczą tego toru. Gdy plik sam steruje temperaturą nieaktywnej dyszy, wykonuje własne polecenia. Zmiany temperatury roboczej aktywnej dyszy po pierwszej warstwie są uwzględniane przy kolejnym dogrzaniu. Serwis zaparkowanej dyszy proponuje jej temperaturę roboczą z przebiegu, jeśli w chwili pauzy miała nastawę podtrzymania.
+
+W sprawdzonej fabrycznej próbce Z-Suite Z-PLA + Z-SUPPORT Premium cele robocze wynosiły 210/220°C. Cele podtrzymania często wynosiły odpowiednio 185°C i 161–164°C. Plik zadawał temperaturę roboczą następnego toru przed poleceniem jego wyboru. Konkretne nastawy dla materiałów można przekazać w `PRINT_START`.
+
 ## Pauza i wymiana filamentu
 
 1. **Pause** w Fluidd, na OLED lub `PAUSE` zapamiętuje plik, pozycję i stan G-code. Po opróżnieniu kolejki ruchu dysza drukująca wykonuje dotychczasową retrakcję 1 mm, jeśli jest rozgrzana. Stół odsuwa się o co najmniej 5 mm, do Z co najmniej 20 mm w zakresie osi, a głowica parkuje nad koszem. Przy braku prześwitu można anulować lub wznowić zwykłą pauzę, a serwis nad koszem wymaga udanego parkowania.
@@ -36,6 +44,8 @@ Ruchy w liniach z numeracją `N` i sumą kontrolną są sprawdzane na tych samyc
 4. **Resume** wymaga potwierdzenia wypływu na torze objętym wymianą i filamentu na wejściach używanych torów. Przywraca drukującą dyszę i temperatury, wznawia tryb AUTO dla drukującej kasety, wraca najpierw w XY, potem w Z i kontynuuje plik od zapisanej komendy. Standardowy limit bezczynności może wyłączyć grzanie. Napędy trzymają pozycję zaparkowanego wydruku, a wznowienie ponownie nagrzewa dyszę.
 
 W obsługiwanym przypadku braku filamentu ten sam serwis otwiera się automatycznie dla właściwej dyszy. `INVENTURE_PAUSE_MATERIAL ACTION=STATUS` pokazuje parkowanie, tor oraz wymagane potwierdzenia.
+
+MCU doładowuje aktywną kasetę porcjami, gdy A potwierdza filament, a B zgłasza zapotrzebowanie. Utrzymanie B po czterech kolejnych porcjach zgłasza `CASSETTE_JAM`. Puste wejście A przechodzi do pauzy z obsługą materiału. R30 obsługuje pełny załadunek kasety w tej pauzie po wyborze **Load**. Starszy R28 miał osobną automatyczną sekwencję R1/R2 dla zacięcia ekstrudera z materiałem obecnym w A. [Wejścia i automat kasety](CASSETTE_START_AND_INPUTS_2026-11-09.md#warunek-startu-pojedynczego-doładowania-auto) · [Odzyskiwanie R28](INVENTURE_FILAMENT_JAM_R28.md#comparison-with-inventure-161-r0323)
 
 Podczas właściwego druku `EXTRUDER_JAM` i `CASSETTE_JAM` dla T0 i T1 uruchamiają tę samą pauzę. Host zatrzymuje podajnik, zachowuje kolejną linię G-code i parkuje nad koszem. Ekran dyszy otwiera opcje wyładunku i załadunku. Po usunięciu zacięcia załaduj filament i wybierz **Filament is flowing**, a następnie **Resume**. Przy wznowieniu host sprawdza poprawność referencji, obecność filamentu i gotowość AUTO używanej kasety. Utrata nadzoru transportu (`MONITOR_ERROR`) nadal uruchamia zabezpieczenie wydruku.
 

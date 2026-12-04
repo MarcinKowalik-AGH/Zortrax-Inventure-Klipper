@@ -151,8 +151,9 @@ class HotendMaintenance:
     def setup(self, tool, mode, edit=False):
         heater = self.heaters[tool]
         ctx = self.pause.context
-        default = ctx.targets[tool] if ctx is not None and ctx.targets[tool] else (
-            self.board.material_service.profiles['T%d' % tool].get('load_temp', self.tools.geometry(tool)['target']))
+        working = self.tools.print_start.service_target(tool, ctx.targets[tool]) if ctx is not None else 0.
+        default = working or self.board.material_service.profiles['T%d' % tool].get(
+            'load_temp', self.tools.geometry(tool)['target'])
         minimum = math.ceil(max(180., heater.min_extrude_temp))
         maximum = math.floor(min(heater.max_temp, self.board.nozzle_service_target_max))
         rows = [self.option('Back', 'SETUP' if edit else 'MENU',

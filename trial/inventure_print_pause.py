@@ -456,8 +456,11 @@ class PrintPause(JamMotion):
                 source = self.monitor.source(name)
                 self.tools.check(source in ('CASSETTE', 'EXTERNAL'), 'Unknown filament source for '+name)
                 self.filament_event(dict(tool=name, reason='RUNOUT' if source == 'EXTERNAL' else 'MATERIAL_MISSING'))
-        thermal_pause = self.tools.print_thermal.monitor_print(self.reactor.monotonic(), line)
+        now = self.reactor.monotonic()
+        thermal_pause = self.tools.print_thermal.monitor_print(now, line)
         if self.pending_filament is None and not thermal_pause:
+            if self.tools.print_start.wait_for_nozzle(now):
+                return 'wait_for_nozzle'
             return False
         self.cmd_pause(self.gcode.create_gcode_command('PAUSE', 'PAUSE', {}), from_sd=True)
         return True
@@ -490,6 +493,7 @@ class PrintPause(JamMotion):
             ctx.change_tool = change_tool
             ctx.needs_flow.add(change_tool)
         self.original_pause(gcmd)
+        self.tools.print_start.nozzle_wait_since = None
         ctx.saved_state = deepcopy(self.gm.saved_states['PAUSE_STATE'])
         self.context = ctx
         self.pending_filament = None
@@ -742,7 +746,8 @@ class PrintPause(JamMotion):
             return menu.open_operator_page()
         name = 'T%d' % tool
         settings = self.board.material_service.profiles[name]
-        target = settings.get(action.lower()+'_temp', ctx.targets[tool] or ctx.targets[ctx.print_tool])
+        working = self.tools.print_start.service_target(tool, ctx.targets[tool])
+        target = settings.get(action.lower()+'_temp', working or ctx.targets[ctx.print_tool])
         limit = min(self.heaters[tool].max_temp, self.board.nozzle_service_target_max)
         temp = min(max(target, 180.), limit) if temperature is None else temperature
         spec = dict(tool=tool, source=source, action=action)
