@@ -1,0 +1,114 @@
+diff --git a/klippy/extras/inventure_factory_core.py b/klippy/extras/inventure_factory_core.py
+--- a/klippy/extras/inventure_factory_core.py
++++ b/klippy/extras/inventure_factory_core.py
+@@ -628,16 +628,22 @@
+                 raise FactoryError('l1_budget_exhausted')
+         return False
+
+-    def _load_l2(self):
+-        p = self.p
+-        yield from self._phase('L2')
+-        yield from self._mode(2)
+-        result = yield dict(kind='wait_a', timeout_s=p['a_timeout'])
+-        _snapshot(result)
+-        yield from self._mode(0)
+-        if not result.get('ok') or not result['a']:
+-            raise FactoryError('l2_a_timeout')
+-        yield from self._move(p['service_x'], p['service_y'])
++    def _load_l2(self, retry_s=None):
++        p = self.p
++        # The print recovery uses the same four portion limit as MCU AUTO.
++        attempts = 1 if retry_s is None else 4
++        timeout = p['a_timeout'] if retry_s is None else retry_s
++        for attempt in range(1, attempts + 1):
++            stage = 'L2' if retry_s is None else 'Feeding %d/%d' % (attempt, attempts)
++            yield from self._phase(stage)
++            yield from self._mode(2)
++            result = yield dict(kind='wait_a', timeout_s=timeout)
++            _snapshot(result)
++            yield from self._mode(0)
++            if result.get('ok') and result['a']:
++                yield from self._move(p['service_x'], p['service_y'])
++                return
++        raise FactoryError('l2_a_timeout')
+
+     def _load_l3(self):
+         p = self.p
+@@ -671,13 +677,13 @@
+             yield from self.park()
+         yield from self._mode(0)
+
+-    def load(self, selection):
++    def load(self, selection, *, inlet_retry_s=None):
+         entry = _snapshot(selection)
+-        if self.stock_sequence or entry['a']:
++        if entry['a'] or (self.stock_sequence and inlet_retry_s is None):
+             short = yield from self._module('load_l1', self._load_l1())
+             if short:
+                 return 'L1'
+-        yield from self._module('load_l2', self._load_l2())
++        yield from self._module('load_l2', self._load_l2(inlet_retry_s))
+         yield from self._module('load_l3', self._load_l3())
+         yield from self._module('load_l4', self._load_l4())
+         return 'L4'
+diff --git a/klippy/extras/inventure_jam_monitor.py b/klippy/extras/inventure_jam_monitor.py
+--- a/klippy/extras/inventure_jam_monitor.py
++++ b/klippy/extras/inventure_jam_monitor.py
+@@ -311,6 +311,7 @@
+             if epoch == self.epoch:
+                 self.stop_recovery()
+             raise
++        return duration
+
+     def _renew(self, now):
+         tool = self.owned_tool
+@@ -379,7 +380,7 @@
+                 or not pause.is_paused or not pause.sd_paused):
+             raise ValueError('Native recovery requires a paused and resumable virtual SD print')
+         self.stop_recovery()
+-        self._start(tool, True)
++        return self._start(tool, True)
+
+     def prepare_resume(self, tool):
+         """Establish the baseline before the virtual SD source may issue E."""
+diff --git a/klippy/extras/inventure_jam_motion.py b/klippy/extras/inventure_jam_motion.py
+--- a/klippy/extras/inventure_jam_motion.py
++++ b/klippy/extras/inventure_jam_motion.py
+@@ -284,7 +284,8 @@
+         self._move(ctx, xy=(ctx.expected[0], ctx.base_xy[1] + 150.))
+         self._move(ctx, xy=self._point(ctx, 0))
+
+-    def reload(self, ctx, transport, guard, progress, *, unload=False, account_purge=None):
++    def reload(self, ctx, transport, guard, progress, *,
++               unload=False, account_purge=None, inlet_retry_s=None):
+         """Run the verified cassette load modules on the existing native lease."""
+         guard()
+         self.validate(ctx)
+@@ -292,7 +293,8 @@
+             raise ValueError('Cassette reload must start above the waste bin')
+         program = FactoryProgram(ctx.params)
+         program.xy = (ctx.params['center_x'], ctx.params['center_y'])
+-        steps = program.unload() if unload else program.load(transport.sample('T%d' % ctx.tool))
++        steps = (program.unload() if unload else program.load(
++            transport.sample('T%d' % ctx.tool), inlet_retry_s=inlet_retry_s))
+         response = None
+         quiet = None
+         purging = False
+@@ -326,6 +328,7 @@
+                     progress(action['name'])
+                     response = None
+                 elif kind == 'mode':
++                    mode_started = self.reactor.monotonic()
+                     response = transport.set_mode('T%d' % ctx.tool, action['mode'], action['monitor'])
+                     previous = response
+                 elif kind == 'move':
+@@ -336,7 +339,8 @@
+                         account_purge(delta32(response['forward'], previous['forward']))
+                     previous = response
+                 elif kind in ('wait_a', 'wait_unload'):
+-                    until = self.reactor.monotonic() + action['timeout_s']
++                    start = mode_started if kind == 'wait_a' and inlet_retry_s is not None else self.reactor.monotonic()
++                    until = start + action['timeout_s']
+                     while True:
+                         check()
+                         response = dict(transport.sample('T%d' % ctx.tool))

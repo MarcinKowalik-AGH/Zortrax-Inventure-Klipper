@@ -1,5 +1,60 @@
 """Pause/resume assertions used by the staged R30 Klipper replay."""
 from types import SimpleNamespace
+from extras.inventure_cartridge_rfid import cassette_reader
+
+
+def exercise_cassette_inlet(case, tools, io, messages, callbacks):
+    pause, sd = tools.print_pause, tools.sd
+    reader = cassette_reader(tools.printer)
+    menu = tools.board.zortrax
+    run = tools.gcode.run_script_from_command
+    ctx = pause.context
+    tool, job, cursor = ctx.print_tool, sd.current_file, sd.file_position
+    row = io.rows[tool]
+    identity = ctx.reload_identity
+    record = reader.stock.rows[identity]
+    steps = record.steps
+
+    assert not io.forward_windows and reader.print_identity(tool) == identity
+    assert len(callbacks) == 1
+    callbacks.pop()(io.now)
+    assert not pause.busy and ctx.entered, pause.status()
+    assert ctx.file_position == sd.file_position == cursor and sd.current_file is job
+    windows = io.forward_windows
+    assert all(selected == tool for selected, _, _ in windows)
+    jam = 'T%d CASSETTE_JAM' % tool
+    if case == 'ok':
+        assert len(windows) == 5 and len({window[2] for window in windows}) == 1
+        assert sd.is_active() and pause.context is None and not ctx.needs_flow
+        assert reader.loaded_tag(tool).identity() == identity and record.steps > steps
+        assert reader.print_identity(tool) == identity and pause.monitor.owned_tool == 'T%d' % tool
+        assert tuple(tools.head.get_position()[:3]) == ctx.position[:3] and tools.bound_tool == tool
+        assert not any('Filament is flowing' in line or jam in line for line in messages)
+        assert any('cassette loaded. Resuming print' in line for line in messages)
+    else:
+        assert not sd.is_active() and ctx.phase == 'paused' and ctx.material is None and ctx.needs_flow == {tool}
+        assert not reader.segment and not pause.can_resume(ctx) and not pause.monitor.owned_tool and not row['mode']
+        assert any(jam in line for line in messages) == (case == 'timeout')
+        if case == 'timeout':
+            assert len(windows) == 4 and all(window[2] == row['forward'] for window in windows)
+            ends = [window[1] for window in windows] + [io.now]
+            assert all(b-a >= io.portion_ms[tool] * .001 for a, b in zip(ends, ends[1:]))
+            assert menu.view.title == 'T%d cassette jam' % tool and 'Cassette load' in dict(menu.view.options)
+            assert record.steps == steps and pause.heaters[tool].target_temp == ctx.targets[tool]
+        elif case in ('lid_during_feed', 'changed_after_feed'):
+            assert menu.view.title == 'Failed' and pause.heaters[tool].target_temp == 0.
+            if case == 'lid_during_feed':
+                assert len(windows) == 1 and row['forward'] == windows[0][2] and record.steps == steps
+            else:
+                assert len(windows) == 5 and record.steps > steps
+                assert 'cassette changed during automatic loading' in ctx.message
+        else:
+            assert not windows and 'Cassette load' in dict(menu.view.options)
+            reason = {'lid_open': 'Close the front door and lid', 'changed': 'cassette changed',
+                      'low_stock': 'cassette needs'}[case]
+            assert any('automatic cassette load not started' in line and reason in line for line in messages)
+        run('CANCEL_PRINT')
+    print('PASS parked cassette inlet recovery T%d %s' % (tool, case))
 
 
 def exercise_pcb(case, tools, raw, io, messages, callbacks, pcb, rear):

@@ -9,12 +9,16 @@ from uuid import uuid4
 
 from greenlet import getcurrent
 
-from .inventure_cartridge_rfid import ACCEPT_USED, HEAT_OPERATIONS, cassette_reader, review_rows, tag_label
+from .inventure_cartridge_rfid import (ACCEPT_USED, HEAT_OPERATIONS, cassette_reader,
+                                      load_stock_reserve, review_rows, tag_label)
 from .inventure_factory_core import FactoryProgram, FactoryError
 from .inventure_filament_core import SPOOL_SPEED
 from .inventure_jam_motion import JamMotion
 from .inventure_print_thermal import ReheatInterrupted
 from .inventure_spool_load import LOAD_MM, UNLOAD_MM, material_result_view
+
+
+MATERIAL_TIMEOUT = 600.
 
 
 @dataclass
@@ -31,6 +35,7 @@ class MaterialOperation:
     cassette_params: dict | None = None
     rfid_tag: object | None = None
     purge_steps: int = 0
+    automatic: bool = False
 
 
 @dataclass
@@ -55,6 +60,8 @@ class PausedPrint:
     needs_flow: set = field(default_factory=set)
     material: MaterialOperation | None = None
     nozzle_reference_changed: bool = False
+    reload_identity: str | None = None
+    automatic_return: bool = False
 
 
 class MaterialCancelled(Exception):
@@ -191,7 +198,8 @@ class PrintPause(JamMotion):
             menu.menu_dialog_requested = phase != 'returning'
             menu._sync_menu_dialog()
         elif ctx.filament_message and (phase in ('parking', 'failed') or phase == 'paused' and not ctx.entered):
-            self._view(menu, ctx, ctx.filament_message, [(message, None),
+            title = 'T%d cassette recovery' % ctx.print_tool if ctx.reload_identity else ctx.filament_message
+            self._view(menu, ctx, title, [(message, None),
                        ('Back to print', ('request', dict(action='job_info')))])
         elif (menu.active is None and (menu.view is None or menu.view.kind == 'job')
                 and menu._native_job()[2] == 'paused'):
@@ -253,7 +261,14 @@ class PrintPause(JamMotion):
         self._guard(ctx)
         raw = self.tools.inputs()
         self.tools.print_thermal.check_automatic_covers(ctx, raw)
+        if ctx.automatic_return or (ctx.material is not None and ctx.material.automatic):
+            self._check_automatic_reload(ctx, raw)
         return raw
+
+    def _check_automatic_reload(self, ctx, raw):
+        self.tools.check(raw.get('front_door') == raw.get('lid') == 1,
+                         'Close the front door and lid for automatic cassette loading')
+        self.tools.print_thermal.before_resume(ctx)
 
     def owns_extrusion(self, tool):
         return (self.context is not None and self.tools.bound_tool == tool
@@ -424,7 +439,15 @@ class PrintPause(JamMotion):
                 return True
             return False
         if self.pending_filament is None:
-            self.pending_filament = (self.tools.file, tool, message)
+            identity = None
+            evidence = event.get('evidence') or {}
+            if (event['reason'] in ('MATERIAL_MISSING', 'CARTRIDGE_ERROR')
+                    and event.get('source') == 'CASSETTE' and event.get('trigger') == 'inlet_clear'
+                    and evidence.get('a') == evidence.get('fault') == 0):
+                reader = cassette_reader(self.printer)
+                if reader is not None:
+                    identity = reader.print_identity(tool)
+            self.pending_filament = (self.tools.file, tool, message, identity)
             logging.info('Inventure filament pause: %s %s', message, event.get('evidence') or event.get('detail'))
         return True
 
@@ -481,10 +504,11 @@ class PrintPause(JamMotion):
             h.target_temp for h in self.heaters)
         ctx = PausedPrint(self.sd.current_file, self.tools.bound_tool, targets)
         if self.pending_filament is not None:
-            job, tool, message = self.pending_filament
+            job, tool, message, identity = self.pending_filament
             self.tools.check(job is ctx.file and tool == ctx.print_tool, 'Filament pause belongs to another job or tool')
             ctx.filament_message = message
-            ctx.message = message + ' - parking over the waste bin'
+            ctx.reload_identity = identity
+            ctx.message = ('T%d cassette recovery' % tool if identity else message) + ' - parking over the waste bin'
             ctx.needs_flow.add(tool)
         if thermal.holds(ctx):
             hold.automatic = hold.automatic and from_sd and not ctx.needs_flow and change_tool is None
@@ -540,12 +564,83 @@ class PrintPause(JamMotion):
         if thermal.holds(ctx):
             self._show_state(ctx, 'paused', thermal.hold.reason)
             return
+        if ctx.reload_identity is not None and self._recover_cassette_inlet(ctx):
+            return
         self._show_state(ctx, 'paused', (ctx.filament_message + '. ' if ctx.filament_message else '')
                          + 'Parked over the waste bin')
         if ctx.filament_message:
             self.open_material(self.board.zortrax, tool=ctx.print_tool)
         elif ctx.change_tool is not None:
             self.open_material(self.board.zortrax, tool=ctx.change_tool)
+
+    def _recover_cassette_inlet(self, ctx):
+        identity, ctx.reload_identity = ctx.reload_identity, None
+        tool = ctx.print_tool
+        name = 'T%d' % tool
+        reader = cassette_reader(self.printer)
+        if reader is None or self.monitor.source(name) != 'CASSETTE':
+            return False
+        try:
+            with self.gcode.get_mutex():
+                self._check_automatic_reload(ctx, self.validate(ctx))
+                options, tag = reader.material_options(dict(
+                    TOOL=name, SPEED_PROFILE='OEM', RFID_IDENTITY=identity, TARGET=ctx.targets[tool]), 'AUTO')
+                self._check_automatic_reload(ctx, self.validate(ctx))
+                params = self.board.material_service.parameters(options, 'AUTO')
+                reader.require_stock(tool, tag, load_stock_reserve(params))
+        except (ValueError, OSError, self.printer.command_error) as exc:
+            if self.context is not ctx:
+                return True
+            self.gcode.respond_info('Inventure pause | %s automatic cassette load not started. %s' % (name, exc))
+            return False
+
+        reader.forget_load(tool)
+        if self.context is not ctx:
+            return True
+        material = MaterialOperation(tool, 'CASSETTE', 'LOAD', params['target'],
+                                     deadline=self.reactor.monotonic() + MATERIAL_TIMEOUT,
+                                     cassette_params=params, rfid_tag=tag, automatic=True)
+        ctx.material = material
+        self._show_state(ctx, 'paused', '%s automatic cassette load' % name)
+        self._material_view(ctx, 'Automatic cassette load')
+        try:
+            loaded = self._prepare_material(ctx)
+        finally:
+            # Charge completed purge steps once, even if a later load step fails.
+            reader.account_load_purge(tag, material.purge_steps)
+            material.purge_steps = 0
+        if not loaded:
+            ctx.material = None
+            ctx.filament_message = '%s cassette jam' % name
+            self.gcode.respond_info('%s CASSETTE_JAM | Automatic cassette load did not confirm transport' % name)
+            return False
+
+        with self.gcode.get_mutex():
+            fresh_tag = reader.read_current(tool)
+            self.validate(ctx)
+            self.tools.check(fresh_tag.identity() == identity, '%s cassette changed during automatic loading' % name)
+            material.rfid_tag = fresh_tag
+        self._confirm_loaded_material(ctx)
+        ctx.material = None
+        self._close_view(ctx)
+        self._resume_after_reload(ctx, name)
+        return True
+
+    def _resume_after_reload(self, ctx, name):
+        gcmd = self.gcode.create_gcode_command('RESUME', 'RESUME', {})
+        ctx.automatic_return = True
+        try:
+            try:
+                with self.gcode.get_mutex():
+                    self._check_resume_inputs(ctx, gcmd)
+            except (ValueError, OSError, self.printer.command_error) as exc:
+                if self.context is ctx:
+                    self._show_state(ctx, 'paused', '%s cassette loaded. %s' % (name, exc))
+                return
+            self._show_state(ctx, 'returning', '%s cassette loaded. Resuming print' % name)
+            self._resume_print(ctx, gcmd)
+        finally:
+            ctx.automatic_return = False
 
     def _wait_heat(self, ctx, tool, target):
         heater = self.heaters[tool]
@@ -575,6 +670,11 @@ class PrintPause(JamMotion):
             raise gcmd.error('Nozzle removal invalidated this print reference. Cancel the print and check nozzle alignment.')
         if self.busy or ctx.phase != 'paused' or ctx.material is not None:
             raise gcmd.error('Wait for parking or finish the filament operation first')
+        self._check_resume_inputs(ctx, gcmd)
+        self._show_state(ctx, 'returning', 'Restoring the print tool and temperature')
+        self._enqueue(ctx, lambda state: self._resume_print(state, gcmd))
+
+    def _check_resume_inputs(self, ctx, gcmd):
         required = self.required_tools()
         if ctx.needs_flow.intersection(required):
             raise gcmd.error('Load filament and confirm flow before resuming')
@@ -583,8 +683,6 @@ class PrintPause(JamMotion):
         for tool in required:
             if not self.tools.print_inlet_allowed(raw, tool, confirm_cassette=True):
                 raise gcmd.error('Insert filament into T%d before resuming' % tool)
-        self._show_state(ctx, 'returning', 'Restoring the print tool and temperature')
-        self._enqueue(ctx, lambda state: self._resume_print(state, gcmd))
 
     def _resume_print(self, ctx, gcmd):
         thermal = self.tools.print_thermal
@@ -844,7 +942,7 @@ class PrintPause(JamMotion):
         if reader is not None:
             reader.forget_load(tool)
         ctx.material = MaterialOperation(tool, source, action, temp,
-                                         deadline=self.reactor.monotonic()+600., cassette_params=params,
+                                         deadline=self.reactor.monotonic()+MATERIAL_TIMEOUT, cassette_params=params,
                                          rfid_tag=tag)
         ctx.needs_flow.add(tool)
         self._material_view(ctx)
@@ -865,18 +963,23 @@ class PrintPause(JamMotion):
                 self.monitor.set_source(name, 'CASSETTE')
                 m.previous_source = previous
             try:
-                self.monitor.begin_recovery(name)
+                duration_ms = self.monitor.begin_recovery(name)
                 def account(steps):
                     m.purge_steps += steps
                 result = self.reload(ctx, self.monitor, lambda: self._guard(ctx),
                                      lambda stage: self._material_view(ctx, stage), unload=op == 'UNLOAD',
+                                     inlet_retry_s=duration_ms * .001 if m.automatic else None,
                                      account_purge=account if op == 'AUTO' and m.rfid_tag is not None else None)
                 if op == 'AUTO' and not result:
+                    if m.automatic:
+                        return False
                     raise FactoryError('Cassette load did not confirm filament transport')
             finally:
                 if self.context is ctx:
                     self._stop_transport(m)
             self._park_at_bin(ctx)
+        if m.automatic:
+            return True
         m.prompt = 'confirm'
         self._material_view(ctx)
 
@@ -910,25 +1013,28 @@ class PrintPause(JamMotion):
         m.prompt = 'confirm'
         self._material_view(ctx)
 
-    def _finish_material(self, ctx):
+    def _confirm_loaded_material(self, ctx):
         m = ctx.material
-        if m.action == 'LOAD':
-            program = FactoryProgram(ctx.params, 'CLEAN')
-            program.xy = ctx.expected[:2]
-            self._follow(ctx, self.tools.route(program.clean()), 15.)
-            self._follow(ctx, self.tools.route(program.return_to_bin()), 20.)
-            raw = self.validate(ctx)
-            self.tools.check(raw['t%d_a' % m.tool] == 1, 'Filament disappeared during cleaning')
-            self.monitor.set_source('T%d' % m.tool, m.source)
-            reader = cassette_reader(self.tools.printer)
-            if reader is not None:
-                reader.confirm_load(m.tool, m.rfid_tag)
-                reader.account_load_purge(m.rfid_tag, m.purge_steps)
-            ctx.needs_flow.discard(m.tool)
-            if m.tool == ctx.print_tool:
-                # The original print retraction was removed with the filament.
-                self._move(ctx, e=-1., speed=5.)
-                ctx.retracted = 1.
+        program = FactoryProgram(ctx.params, 'CLEAN')
+        program.xy = ctx.expected[:2]
+        self._follow(ctx, self.tools.route(program.clean()), 15.)
+        self._follow(ctx, self.tools.route(program.return_to_bin()), 20.)
+        raw = self.validate(ctx)
+        self.tools.check(raw['t%d_a' % m.tool] == 1, 'Filament disappeared during cleaning')
+        self.monitor.set_source('T%d' % m.tool, m.source)
+        reader = cassette_reader(self.tools.printer)
+        if reader is not None:
+            reader.confirm_load(m.tool, m.rfid_tag)
+            reader.account_load_purge(m.rfid_tag, m.purge_steps)
+        ctx.needs_flow.discard(m.tool)
+        if m.tool == ctx.print_tool:
+            # The original print retraction was removed with the filament.
+            self._move(ctx, e=-1., speed=5.)
+            ctx.retracted = 1.
+
+    def _finish_material(self, ctx):
+        if ctx.material.action == 'LOAD':
+            self._confirm_loaded_material(ctx)
         self._end_material(ctx, 'Filament service finished', 'done')
 
     def _stop_transport(self, material):

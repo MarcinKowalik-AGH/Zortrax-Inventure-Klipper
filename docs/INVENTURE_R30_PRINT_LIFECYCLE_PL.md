@@ -45,7 +45,11 @@ W sprawdzonej fabrycznej próbce Z-Suite Z-PLA + Z-SUPPORT Premium cele robocze 
 
 W obsługiwanym przypadku braku filamentu ten sam serwis otwiera się automatycznie dla właściwej dyszy. `INVENTURE_PAUSE_MATERIAL ACTION=STATUS` pokazuje parkowanie, tor oraz wymagane potwierdzenia.
 
-MCU doładowuje aktywną kasetę porcjami, gdy A potwierdza filament, a B zgłasza zapotrzebowanie. Utrzymanie B po czterech kolejnych porcjach zgłasza `CASSETTE_JAM`. Puste wejście A przechodzi do pauzy z obsługą materiału. R30 obsługuje pełny załadunek kasety w tej pauzie po wyborze **Load**. Starszy R28 miał osobną automatyczną sekwencję R1/R2 dla zacięcia ekstrudera z materiałem obecnym w A. [Wejścia i automat kasety](CASSETTE_START_AND_INPUTS_2026-11-09.md#warunek-startu-pojedynczego-doładowania-auto) · [Odzyskiwanie R28](INVENTURE_FILAMENT_JAM_R28.md#comparison-with-inventure-161-r0323)
+MCU doładowuje aktywną kasetę porcjami, gdy A potwierdza filament, a B zgłasza zapotrzebowanie. Utrzymanie B po czterech kolejnych porcjach zgłasza `CASSETTE_JAM`. OEM r0323 ponawia odczyt A po wykryciu pustego wejścia. Automat doładowania wymaga potwierdzenia materiału przez A. [Wejścia i automat kasety](CASSETTE_START_AND_INPUTS_2026-11-09.md#warunek-startu-pojedynczego-doładowania-auto)
+
+Gdy MCU potwierdzi zanik A bez błędu transportu podczas druku z T0 lub T1, R30 zachowuje pozycję w pliku i parkuje nad koszem. Jeśli RFID potwierdzi tę samą kasetę z wystarczającym zapasem i obie osłony są zamknięte, host uruchamia do czterech porcji podajnika L2. Czas porcji pobiera z tego samego profilu co automat B. Puste wejście po czwartej porcji zgłasza `CASSETTE_JAM` i otwiera tę samą obsługę materiału co zacięcie B.
+
+Po potwierdzeniu A następują pomiar impulsów transportu L3 oraz podanie i czyszczenie L4. Po udanym odzyskaniu host ponownie sprawdza RFID i warunki wznowienia, po czym wraca do zapisanej linii. Brak potwierdzenia transportu pozostawia wydruk w pauzie z komunikatem `CASSETTE_JAM`. Przy pustej, podmienionej lub nierozpoznanej kasecie oraz przy szpuli zewnętrznej wydruk czeka na obsługę materiału. Otwarcie osłony przerywa automatyczne podawanie.
 
 Podczas właściwego druku `EXTRUDER_JAM` i `CASSETTE_JAM` dla T0 i T1 uruchamiają tę samą pauzę. Host zatrzymuje podajnik, zachowuje kolejną linię G-code i parkuje nad koszem. Ekran dyszy otwiera opcje wyładunku i załadunku. Po usunięciu zacięcia załaduj filament i wybierz **Filament is flowing**, a następnie **Resume**. Przy wznowieniu host sprawdza poprawność referencji, obecność filamentu i gotowość AUTO używanej kasety. Utrata nadzoru transportu (`MONITOR_ERROR`) nadal uruchamia zabezpieczenie wydruku.
 
@@ -71,6 +75,8 @@ R30 wykorzystuje organizację przebiegu M300 Classic i przyjęte trasy Inventure
 Osiem grup walidacji offline R30 przeszło ze zmienionym hostem. Próby objęły T0, T1, oba warianty dyszy startowej Dual, mesh, zamianę toru rozbiegowego i pominięcie rozbiegu. Sprawdzono rzeczywiste polecenia panelu i makr, pauzę po `M600`, powrót do zapisanego XYZ i E, Stop w czasie ładowania, Cancel w pauzie i podczas druku oraz uruchomienie kolejnego pliku w tej samej sesji. W obu kostkach wznowienie po braku materiału odtworzyło 100 warstw i 3586 ruchów odkładania modelu.
 
 Testy `EXTRUDER_JAM` i `CASSETTE_JAM` przez monitor druku z RFID objęły T0 i T1. Serwis z Fluidd i OLED zachował plik oraz punkt wznowienia, wymagał potwierdzenia wypływu i odmówił powrotu przy otwartych osłonach z włączoną blokadą. W każdym teście po wznowieniu przebieg 100 warstw i 3586 ruchów odkładania modelu pokrył się z próbą bez pauzy.
+
+Symulacja odzyskania A dla T0 i T1 sprawdziła cztery porcje L2 bez ruchu E, potwierdzenie transportu, rozliczenie zużycia i automatyczną kontynuację obu kostek z zachowaniem 3586 ruchów odkładania modelu. Zanik utrzymujący się przez wszystkie cztery porcje zgłosił `CASSETTE_JAM`. Zmiana kasety, niski zapas i otwarcie pokrywy pozostawiły zadanie w pauzie. Automatyczna próba po zaniku A wymaga potwierdzenia na drukarce.
 
 W próbie z numeracją i ruchem względnym obrzeże w lewym przednim obszarze przesunęło kreskę na X77–117. Ten sam plik przeszedł wymianę po `M600` i wznowienie. Numerowany `G28` został odrzucony przed ruchem. Cancel wyłączył grzanie i zamknął zadanie bez przejazdu do kosza przy otwartych drzwiach z włączoną blokadą oraz przy zbyt małym zapasie Z.
 

@@ -5,7 +5,7 @@ import logging
 from pathlib import Path
 
 from .inventure_cartridge_stock import CartridgeStock, Stock
-from .inventure_factory_core import FactoryError
+from .inventure_factory_core import E_STEPS_PER_MM, FactoryError
 from .inventure_fluidd import require_idle
 from .inventure_jam_monitor import REPORT_RETRY, REPORT_TIMEOUT
 from .inventure_material_service import CommandOptions
@@ -28,6 +28,12 @@ STOCK_CHECKPOINT_S = 5.
 def cassette_reader(printer):
     reader = printer.lookup_object('inventure_rfid', None)
     return reader if isinstance(reader, CartridgeRFID) and reader.enabled else None
+
+
+def load_stock_reserve(params):
+    # L1 can fall back to L4. Count the extrusion over the waste bin.
+    return (params['l1_budget'] + params['l1_portion'] + params['final_mm']
+            + 2. * params['purge_e_steps'] / E_STEPS_PER_MM)
 
 
 def tag_label(tag):
@@ -403,6 +409,12 @@ class CartridgeRFID(InventureRFID):
             raise FactoryError('T%d cassette needs %.1f mm and has %.1f mm' % (channel, need_mm, remaining))
         return remaining
 
+    def print_identity(self, channel):
+        segment = self.segment
+        if segment is not None and segment[0] == channel:
+            return segment[3]
+        return None
+
     def begin_print_segment(self, channel, row):
         if self.segment is not None or not row or not row['live'] or row['mode'] != 1:
             raise FactoryError('T%d cassette step counter is unavailable' % channel)
@@ -420,13 +432,13 @@ class CartridgeRFID(InventureRFID):
             stock.open = False
             self.stock.changed()
             raise FactoryError('Printer stopped before starting cassette accounting')
-        self.segment = (channel, stock, row)
+        self.segment = (channel, stock, row, identity)
 
     def _account_transport(self, channel, row):
         segment = self.segment
         if segment is None or channel != segment[0] or row is segment[2]:
             return
-        _, stock, previous = segment
+        _, stock, previous, identity = segment
         try:
             if (self.board.operator_settings.ignore_material_endstops
                     and (row.get('a') == 0 or previous.get('a') == 0)
@@ -443,13 +455,13 @@ class CartridgeRFID(InventureRFID):
             stock.interrupted = True
             self.stock.changed()
             logging.error('Inventure T%d cassette E counters lost continuity', channel)
-        self.segment = (channel, stock, row)
+        self.segment = (channel, stock, row, identity)
 
     def end_print_segment(self, *, final=True):
         segment = self.segment
         if segment is None:
             return
-        channel, stock, previous = segment
+        channel, stock, previous, _ = segment
         # The caller has drained native E before releasing the binding. A
         # read-only final query also works after the feeder lease has stopped.
         verified = False

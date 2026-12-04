@@ -12,8 +12,8 @@ import re
 from shlex import quote
 
 from .inventure_fluidd import require_idle
-from .inventure_cartridge_rfid import cassette_reader
-from .inventure_factory_core import E_STEPS_PER_MM, FactoryProgram
+from .inventure_cartridge_rfid import cassette_reader, load_stock_reserve
+from .inventure_factory_core import FactoryProgram
 from .inventure_preflight_core import MAX_LINE, _parameters, read_regular, relative_name
 
 
@@ -718,10 +718,7 @@ class PrintStart:
                 self.tools.check(loaded is None or loaded.identity() == tag.identity(),
                                  name+' cassette changed while filament is still loaded. Unload first.')
                 params = self.board.material_service.parameters(options, 'AUTO')
-                # L1 can fall back to L4. The fill path seats material; the
-                # rotating purge portions are the filament discarded at the bin.
-                required += (params['l1_budget'] + params['l1_portion'] + params['final_mm']
-                             + 2. * params['purge_e_steps'] / E_STEPS_PER_MM)
+                required += load_stock_reserve(params)
             else:
                 loaded = reader.loaded_tag(tool)
                 self.tools.check(loaded is not None and loaded.identity() == tag.identity(),

@@ -29,7 +29,7 @@ from extras.inventure_rfid_core import Tag, counter_block
 
 class CassetteIO:
     """Model the MCU end of the established request, reply and AUTO protocol."""
-    def __init__(self, loop, inputs, failure):
+    def __init__(self, loop, inputs, failure, inlet_case=None):
         self.loop, self.inputs, self.failure = loop, inputs, failure
         self.selected = None
         self.lease = 0.
@@ -37,6 +37,10 @@ class CassetteIO:
         self.dropped = False
         self.first_purge_seen = False
         self.blocked_tool = None
+        self.inlet_case = inlet_case
+        self.forward_windows = []
+        self.reported_forward = 0
+        self.portion_ms = [None, None]
         self.rows = [dict(mode=0, fault=0, budget=0, starts=0, pulses=0, forward=0, reverse=0)
                      for _ in range(2)]
         self.actions = dict(select=self.select, mode=self.mode, profile=self.profile,
@@ -57,9 +61,14 @@ class CassetteIO:
         tool, mode, _ = args
         assert not mode or not self.rows[tool]['fault']
         self.rows[tool]['mode'] = mode
+        if self.inlet_case and mode == 2:
+            forward = self.rows[tool]['forward']
+            self.forward_windows.append((tool, self.now, forward))
+            self.reported_forward = forward
 
     def profile(self, args):
-        tool, _, _, budget = args
+        tool, _, duration, budget = args
+        self.portion_ms[tool] = duration
         self.rows[tool].update(budget=budget, fault=0)
 
     def renew(self, args):
@@ -92,7 +101,17 @@ class CassetteIO:
             self.dropped = True
             return
         for tool, row in enumerate(self.rows):
-            a = self.inputs['t%d_a' % tool]
+            inlet = 't%d_a' % tool
+            if self.inlet_case and row['mode'] == 2 and self.now < self.lease:
+                passed = self.now - self.forward_windows[-1][1]
+                if passed >= .5 and len(self.forward_windows) >= 4 and self.inlet_case in ('ok', 'changed_after_feed'):
+                    self.inputs[inlet] = 1
+                    if row['forward'] > self.reported_forward:
+                        row['pulses'] += 3
+                        self.reported_forward = row['forward']
+                if passed >= .5 and self.inlet_case == 'lid_during_feed':
+                    self.inputs['lid'] = 0
+            a = self.inputs[inlet]
             auto = row['mode'] == 1 and self.now < self.lease and self.blocked_tool != tool
             first_demand = self.dropped if tool == 0 else row['forward'] >= 5000
             demand = bool(auto and (self.monitor.recovery
@@ -286,6 +305,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     loop = reactor.Reactor()
     printer = read_config(loop, config, 'offline-model-replay')
     rfid = cassette_reader(printer)
+    inlet_case = paused.removeprefix('runout_reload_') if (paused or '').startswith('runout_reload_') else None
     if rfid is None and rfid_material:
         return
     if rfid is not None:
@@ -296,7 +316,11 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 raise FactoryError('T%d cassette RFID: no tag' % channel)
             code = (5, 13)[channel]
             remaining = 1 if channel == stock_short else 12000
-            tag = Tag(b'TAG' + bytes([channel]), code, channel, 20000, remaining,
+            ctx = t.print_pause.context
+            changed = (inlet_case == 'changed' and ctx is not None
+                       or inlet_case == 'changed_after_feed' and ctx is not None and ctx.material is not None)
+            prefix = b'NEW' if changed else b'TAG'
+            tag = Tag(prefix + bytes([channel]), code, channel, 20000, remaining,
                       b'Black', bytes([code]), counter_block(remaining), b'Black')
             rfid._remember(channel, tag)
             return tag
@@ -316,7 +340,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     t.offset_store.commands = dict(read=SimpleNamespace(send=lambda args, **kw:
         dict(token=args[0], status=0, board_id=1234, revision=3, **dict(zip(FIELDS, vector)))))
     raw = dict(tray=0,bin=0,nozzle_contact=1,t0_a=1,t0_b=0,t1_a=1,t1_b=0)
-    io = CassetteIO(loop, raw, failure)
+    io = CassetteIO(loop, raw, failure, inlet_case)
     loop.monotonic = lambda: io.now
     b.inputs, b.connected, b.status = {'raw':raw}, True, {'armed':1,'fault':0}
     b.procedure_profiles = ({},{},{})
@@ -331,6 +355,8 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                                        lid_closed=False, reject=None)
     if thermal_case is not None:
         raw.update(front_door=1, lid=1)
+    if inlet_case is not None:
+        raw.update(front_door=1, lid=int(inlet_case != 'lid_open'))
     if hotend_case is not None:
         raw.update(front_door=1, lid=1)
         b._door_policy_query = lambda: dict(enabled=hotend_case == 'door_interlock',
@@ -401,6 +427,10 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 t.jam.running = True
                 t.jam._tick(io.now)
                 assert mon.latched and (shutdown if failure == 'printing_monitor' else t.print_pause.pending_filament)
+                if inlet_case == 'low_stock':
+                    identity = rfid.print_identity(t.bound_tool)
+                    record = rfid.stock.rows[identity]
+                    record.steps += round((record.remaining - 1) * E_STEPS_PER_MM)
         if (jam and interrupted_at is None and t.bound_tool in t.first_path
                 and t.phase.endswith(' printing') and m.axes_d[3] < 0 and pos[1] < 100):
             tool = t.bound_tool
@@ -988,20 +1018,23 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                         return
                     t.sd.work_handler(io.now)
                 if paused:
-                    from replay_pause import exercise
+                    from replay_pause import exercise, exercise_cassette_inlet
                     if runout or jam:
                         assert not shutdown and t.sd.file_position == interrupted_at
                     assert t.print_pause.context is not None, (paused, stats.state, shutdown, messages[-8:])
                     if fan_speeds:
                         assert printer.lookup_object('fan').get_status(io.now)['speed'] == fan_speeds[0] / 255.
-                    if hotend_case is not None:
+                    if inlet_case is not None:
+                        exercise_cassette_inlet(inlet_case, t, io, messages, background)
+                    elif hotend_case is not None:
                         exercise_hotend(hotend_case, t, raw, io, moves, messages, background)
                         if hotend_case == 'paused_replace':
                             assert not shutdown and sd_closed(t)
                             return
                     else:
                         exercise(paused, t, raw, io, moves, messages, background, rfid_material)
-                    if paused in ('cancel', 'runout_cancel', 'stop_parked'):
+                    if ((inlet_case is not None and inlet_case != 'ok')
+                            or paused in ('cancel', 'runout_cancel', 'stop_parked')):
                         assert stats.state == 'cancelled' and sd_closed(t) and not shutdown
                         assert t.mesh is None or t.mesh.applied is None and gm.move_transform is None
                         return
@@ -1370,9 +1403,13 @@ for selected in (0, 1):
     args = dict(print_file=Path(__file__).with_name(name).read_text(), filename='R30/'+name,
                 expected_tools=(selected,), source='CASSETTE', rfid_material=True)
     baseline = replay(**args)
-    for scenario in ('extruder_jam', 'cassette_jam'):
+    for scenario in ('extruder_jam', 'cassette_jam', 'runout_reload_ok'):
         assert replay(paused=scenario, **args) == baseline
         print('PASS', name, scenario, 'same paused cursor and all 3586 depositing moves after recovery')
+    for case in ('timeout', 'changed', 'changed_after_feed', 'low_stock', 'lid_open', 'lid_during_feed'):
+        start = 'PRINT_START TOOL=%d T%d_TEMP=220\n' % (selected, selected)
+        replay(print_file=start+test_pass+'PRINT_END\n', expected_tools=(selected,),
+               source='CASSETTE', rfid_material=True, paused='runout_reload_'+case)
 replay(print_file=first_layer, expected_tools=(0,), paused='runout_cancel')
 replay(print_file='PRINT_START TOOL=0 T0_TEMP=210\n'+test_pass+'PRINT_END\n',
        expected_tools=(0,), paused='runout_end')
