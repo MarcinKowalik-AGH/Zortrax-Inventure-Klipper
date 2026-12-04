@@ -88,11 +88,22 @@ def migrate(main, files, originals):
         files[name] = (HERE / name).read_text()
 
 
-def update_power_led(main, files, originals, probe=None):
+def update_power_led(main, files, originals, probe=None, *, mcu_power_led=False):
     previous = originals.get(main.with_name(POWER_LED))
     if POWER_LED not in files and previous is None:
         raise ValueError('Missing active ' + POWER_LED)
     body = files[POWER_LED] if POWER_LED in files else previous.decode('utf-8')
+    if mcu_power_led:
+        # Migrate only the Power LED GPIO on this MCU. Keep other outputs and
+        # multi-pin probes under operator control.
+        led_gpio = {LED_OUTPUT: 'pin', LED_PROBE: 'pins'}
+        for name, start, end, section in reversed(list(blocks(body))):
+            if name in led_gpio:
+                pins = [option[2].strip().removeprefix('!').strip().removeprefix('mcu:').strip()
+                        for line in section.splitlines() if (option := OPTION.match(line))
+                        and option[1].lower() == led_gpio[name]]
+                if pins == ['PG13']:
+                    body = body[:start] + body[end:]
     sections = {name: (start, end, section) for name, start, end, section in blocks(body)}
     macro = ROLES[POWER_LED]
     if macro in sections:

@@ -61,6 +61,48 @@ class PowerLedActivationTests(unittest.TestCase):
             main.with_name(panel_config.POWER_LED): body.encode()})
         self.assertEqual(staged, {})
 
+    def test_mcu_migrates_only_named_power_led_gpio_on_pg13(self):
+        main = Path('/config/inventure_model_trial.cfg')
+        path = main.with_name(panel_config.POWER_LED)
+        template = (ROOT/'trial'/path.name).read_text()
+        macro = template.removesuffix(panel_config.LED_CONTROL_CONFIG)
+        for owner in ('[output_pin inventure_power_led]\npin: !mcu:PG13\nvalue: 0\n',
+                      '[static_digital_output inventure_power_led_probe]\npins: PG13 # operator comment\n'):
+            with self.subTest(owner=owner):
+                staged = {}
+                previous = macro + '\n' + owner
+                panel_config.update_power_led(main, staged, {path: previous.encode()}, mcu_power_led=True)
+                self.assertEqual(staged[path.name], template)
+        previous = macro + '\n[output_pin inventure_power_led]\npin: PG4\nvalue: 1\n'
+        staged = {}
+        panel_config.update_power_led(main, staged, {path: previous.encode()}, mcu_power_led=True)
+        self.assertEqual(staged, {})
+
+
+class PowerLedRecoveryTests(unittest.TestCase):
+    error = {'state': 'error', 'state_message': 'pin PG13 is reserved for inventure_power_led\nPrinter is halted'}
+
+    def test_recognizes_only_the_pg13_startup_configuration_error(self):
+        self.assertTrue(installer.power_led_startup_error(self.error))
+        for other in (dict(self.error, state='shutdown'), dict(self.error, state='ready'),
+                      dict(self.error, state_message='pin PG13 is reserved for something_else'),
+                      dict(self.error, state_message='MCU error during connect'), {}):
+            with self.subTest(info=other):
+                self.assertFalse(installer.power_led_startup_error(other))
+
+    def test_requires_mcu_identity_while_halted(self):
+        mcu = {'mcu_version': 'R30 test', 'mcu_constants': {
+            'INVENTURE_POWER_LED_ABI': 1, 'RESERVE_PINS_inventure_power_led': 'PG13'}}
+        with patch.object(installer.base, 'api', return_value={'status': {'mcu': mcu}}) as api:
+            self.assertIs(installer.power_led_recovery_mcu(self.error), mcu)
+            api.assert_called_once_with('/printer/objects/query?mcu')
+            with self.assertRaisesRegex(ValueError, 'state changed'):
+                installer.power_led_recovery_mcu(dict(self.error, state='shutdown'))
+            api.assert_called_once()
+            mcu['mcu_constants'].pop('INVENTURE_POWER_LED_ABI')
+            with self.assertRaisesRegex(ValueError, 'requires identification'):
+                installer.power_led_recovery_mcu(self.error)
+
 
 class CleanupTests(unittest.TestCase):
     def setUp(self):

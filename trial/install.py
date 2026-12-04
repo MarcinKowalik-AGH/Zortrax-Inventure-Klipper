@@ -20,6 +20,7 @@ MODEL_START_CFG = 'inventure_model_start.cfg'
 PRINT_FAN_CFG = 'inventure_print_fan.cfg'
 PRINT_THERMAL_CFG = 'inventure_print_thermal.cfg'
 RFID_CFG = 'inventure_rfid.cfg'
+POWER_LED_RESERVATION_ERROR = 'pin PG13 is reserved for inventure_power_led'
 TEMPERATURE_CONFIGS = {
     'inventure_host_temperature.cfg': 'temperature_sensor Host',
     'inventure_mcu_temperature.cfg': 'inventure_mcu_temperature',
@@ -103,6 +104,28 @@ def require_nozzle_offset_mcu(detected):
     if str(constants.get('INVENTURE_NVM_TIMER_RESUME_ABI')) != '1':
         raise ValueError('Flash the R30 factory-bank image with ADC timing recovery '
                          '(INVENTURE_NVM_TIMER_RESUME_ABI=1)')
+
+
+def power_led_startup_error(info):
+    # Klippy reports this during configuration, before sending it to the MCU.
+    message = str(info.get('state_message', '')).partition('\n')[0].strip()
+    return info.get('state') == 'error' and message == POWER_LED_RESERVATION_ERROR
+
+
+def mcu_owns_power_led(detected):
+    constants = detected.get('mcu_constants', {})
+    return (str(constants.get('INVENTURE_POWER_LED_ABI')) == '1'
+            and constants.get('RESERVE_PINS_inventure_power_led') == 'PG13')
+
+
+def power_led_recovery_mcu(info):
+    if not power_led_startup_error(info):
+        raise ValueError('Klipper state changed during Power LED recovery. Run the installer again.')
+    detected = base.api('/printer/objects/query?mcu')['status'].get('mcu', {})
+    if not mcu_owns_power_led(detected):
+        raise ValueError('Power LED recovery requires identification of the MCU that owns PG13')
+    return detected
+
 
 def config_files(config):
     heaters = (config.parent/'inventure_heaters.cfg').read_text()
@@ -211,7 +234,8 @@ def stage_model_runtime(base_host, target):
                        cwd=target, check=True)
 
 
-def require_running_features(mcu_temperature, installed_rfid, operator_rfid, power_led_mode=None):
+def require_running_features(mcu_temperature, installed_rfid, operator_rfid, power_led_mode=None,
+                             *, mcu_power_led=False):
     status = base.api('/printer/objects/query?' + '&'.join(PANEL_STATUS_FIELDS))['status']
     require_panel_status(status)
     if power_led_mode is not None:
@@ -221,11 +245,13 @@ def require_running_features(mcu_temperature, installed_rfid, operator_rfid, pow
         status = base.api(endpoint)['status']
         config = status['configfile']['config']
         probe = status['configfile']['settings'].get(panel_config.LED_PROBE)
+        led = status.get('inventure_power_led', {})
         if ((panel_config.LED_OUTPUT in config) != (power_led_mode == 'output')
                 or (probe is not None) != (power_led_mode == 'pg13_high')
                 or (probe is not None and tuple(probe.get('pins', ())) != ('PG13',))
                 or (panel_config.LED_CONTROL in config) != (power_led_mode == 'managed')
-                or (power_led_mode == 'managed' and status.get('inventure_power_led', {}).get('pin') != 'PG13')):
+                or (power_led_mode == 'managed' and led.get('pin') != 'PG13')
+                or (power_led_mode == 'managed' and mcu_power_led and led.get('breathing_supported') is not True)):
             raise ValueError('Ready Klipper did not load the staged Power LED configuration')
     help_data = base.api('/printer/gcode/help')
     commands = help_data.get('help', help_data)
@@ -266,8 +292,10 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
     kiauh_origin = base.regular_bytes(host.parent/KIAUH_ORIGIN) if trial_active else None
     if restore and kiauh_origin is not None:
         raise ValueError('This R30 installation came from stock KIAUH without an earlier Inventure runtime')
-    detected = base.idle_mcu()
+    recover_led = trial_active and not restore and power_led_startup_error(live.get('info', {}))
+    detected = power_led_recovery_mcu(live['info']) if recover_led else base.idle_mcu()
     mcu = base.require_mcu(detected)
+    mcu_power_led = mcu_owns_power_led(detected)
     if str(detected['mcu_constants'].get('INVENTURE_NATIVE_Z_UART_WINDOW_ABI')) != '1':
         raise ValueError('R30-Z-UART-R2 is required')
     if base.XY_STEP_HOST_PROFILES.get(mcu['mcu_release']) != 'r30':
@@ -276,8 +304,11 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         require_nozzle_offset_mcu(detected)
     if temperatures:
         require_temperature_mcu(detected)
+    if recover_led:
+        print('Recovering the R30 host from the PG13 Power LED configuration error.', flush=True)
     if trial_active:
-        check_trial_heaters()
+        if not recover_led:
+            check_trial_heaters()
         saved = base.regular_bytes(host.parent/'base-service.conf')
         if saved is None:  # First public trial saved the original directly.
             saved = base.regular_bytes(host.parent/'previous-service.conf')
@@ -342,7 +373,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         if previous_start is not None:
             cfg[MODEL_START_CFG] = previous_start.decode()
         panel_config.migrate(main, cfg, originals)
-        panel_config.update_power_led(main, cfg, originals, power_led_probe)
+        panel_config.update_power_led(main, cfg, originals, power_led_probe, mcu_power_led=mcu_power_led)
         stage = directory/'config'
         stage.mkdir()
         _copy_includes(originals, config.parent, stage)
@@ -375,6 +406,8 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
                     or staged.get('temperature_sensor Host', 'sensor_type', fallback=None) != 'temperature_host'):
                 raise ValueError('The staged temperature includes must supply the Host CPU sensor and the Inventure MCU sensor')
         report = panel_config.audit(config_module, stage/main.name)
+        if recover_led and report['power_led_mode'] not in ('managed', 'disabled'):
+            raise ValueError('The staged Power LED configuration still uses a host GPIO output')
         report_path = directory/'klipper-config-audit.json'
         report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')
         print('Klipper include audit '+str(report_path), flush=True)
@@ -395,25 +428,39 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         return
     subprocess.run(['sudo','-v'],check=True)
     transaction = base.InstallTransaction(directory,updates,unit,False,web_root)
-    confirmed = base.idle_mcu()
+    current = base.discover()
+    if current['pid'] != live['pid']:
+        raise ValueError('Klipper restarted while staging')
+    confirmed = power_led_recovery_mcu(current['info']) if recover_led else base.idle_mcu()
     base.require_mcu(confirmed)
+    if mcu_owns_power_led(confirmed) != mcu_power_led:
+        raise ValueError('MCU Power LED capabilities changed while staging')
     if not restore:
         require_nozzle_offset_mcu(confirmed)
     if mcu_temperature:
         require_temperature_mcu(confirmed)
-    if base.discover()['pid'] != live['pid']:
-        raise ValueError('Klipper restarted while staging')
     if not restore and any(base.regular_bytes(p) != data for p,data in originals.items()):
         raise ValueError('Original configuration changed during preparation')
-    if trial_active:
+    if trial_active and not recover_led:
         check_trial_heaters()
     try:
         transaction.activate_files()
         result = base.wait_ready(target, main, observation_path=directory/'startup-observation.json')
         if result.get('firmware_restart_required'):
             raise ValueError('MCU did not reach Ready')
+        if recover_led:
+            recovered = base.idle_mcu()
+            base.require_mcu(recovered)
+            require_nozzle_offset_mcu(recovered)
+            check_trial_heaters()
+            if not mcu_owns_power_led(recovered):
+                raise ValueError('The recovered host did not identify the MCU Power LED owner')
+            if mcu_temperature:
+                require_temperature_mcu(recovered)
+            base.json_write(directory/'power-led-recovery.json', recovered)
         if not restore:
-            require_running_features(mcu_temperature, installed_rfid, operator_rfid, report['power_led_mode'])
+            require_running_features(mcu_temperature, installed_rfid, operator_rfid, report['power_led_mode'],
+                                     mcu_power_led=mcu_power_led)
         if web_source is not None:
             transaction.web_previous = base.fluidd_web.activate(web_source, web_root, base.fluidd_web.R30_TOOL_TAG)
             if not base.fluidd_web.same_build(web_source, web_root):

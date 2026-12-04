@@ -50,7 +50,20 @@ W trybie pulsowania STM32 wykonuje lokalnie PWM 100 Hz i pięciosekundowy cykl j
 
 Zaktualizuj i uruchom hosta na dotychczasowym IVB przed wgraniem [obrazu R30 z pulsowaniem](../mcu/r30-power-led/). Host sam dobierze sterowanie podłączonym MCU. Obraz `RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bd8f7a7b09fd` jest przeznaczony dla V9 z InventureBoot 1.7. Wgraj `INVENTUR.IVB` z karty FAT32 po sprawdzeniu `SHA256SUMS`. Pozostawienie starego IVB daje ręczne On i Off. Włączanie, wygaszanie i pulsowanie nowego obrazu pozostają do sprawdzenia na drukarce.
 
-`--power-led-probe off` wyłącza przypisanie projektowe przy aktualizacji hosta. Instalator zachowuje własną sekcję `[output_pin inventure_power_led]`, jeśli operator wcześniej ją skonfigurował.
+`--power-led-probe off` wyłącza przypisanie projektowe przy aktualizacji hosta. Po wykryciu MCU, który rezerwuje PG13, instalator migruje przypisania projektowych sekcji Power LED na tym pinie. Zachowuje własne wyjścia skonfigurowane na innych pinach.
+
+#### Odzyskanie po wcześniejszym wgraniu IVB
+
+Przy błędzie `pin PG13 is reserved for inventure_power_led` uruchom na Orange Pi aktualny instalator z gałęzi R30 mimo stanu `Printer is halted`.
+
+```bash
+cd ~/inventure-r30-nvm &&
+git fetch origin refs/heads/codex/inventure-r30-rfid &&
+git switch --detach FETCH_HEAD &&
+python3 trial/install.py --apply --rfid
+```
+
+Instalator odczytuje identyfikację MCU, migruje konfigurację diody i sprawdza start Klippera z tym samym IVB. Po `Ready` sprawdza stan spoczynku, zabezpieczenia MCU i dostępność sterowania diodą. Błąd weryfikacji przywraca poprzednią konfigurację i usługę. Po pomyślnym starcie stan diody pokaże `INVENTURE_POWER_LED ACTION=STATUS` w Fluidd.
 
 ## Przedni przycisk Power
 
