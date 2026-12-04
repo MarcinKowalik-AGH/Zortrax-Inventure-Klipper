@@ -14,6 +14,7 @@ from extras.inventure_menu_core import SettingsStore
 from extras.inventure_oled_render import Frame, get_oem_assets
 from extras.inventure_operator_settings import ControlSettings
 from extras.inventure_power import HOLD_TIME
+from extras.inventure_power_led import RESPONSE as POWER_LED_RESPONSE
 from test_orange_pi_door_policy import policy
 
 PROBE = 'static_digital_output inventure_power_led_probe'
@@ -234,7 +235,7 @@ def exercise_panel_roles(replay):
     replay.press('Back')
     replay.press('Power button LED')
     assert menu.view.title == 'Power button LED'
-    if lookup('output_pin inventure_power_led', None) is None:
+    if lookup('inventure_power_led', None) is None and lookup('output_pin inventure_power_led', None) is None:
         probe = lookup(PROBE, None) is not None
         expected = 'PG13 HIGH at startup' if probe else 'Output disabled'
         assert menu.view.data['reason'] == expected
@@ -258,13 +259,22 @@ def exercise_panel_roles(replay):
 def exercise_led_output(replay):
     oled, menu = replay.oled, replay.menu
     lookup = replay.printer.lookup_object
-    led = lookup('output_pin inventure_power_led')
+    owner = lookup('inventure_power_led', None)
+    if owner is None:
+        led = lookup('output_pin inventure_power_led')
+        queue, pin = led.gcrq, led.mcu_pin
+        send = led._set_pin
+    else:
+        owner.build_config()
+        owner.ready()
+        queue, pin = owner.queue, owner.gpio
+        send = owner.write_gpio
     writes = []
     before_rgb = oled.lighting.requested
     # Use Klipper's real SET_PIN handler and digital output translation. The
     # connection and lookahead queue boundary are simulated.
-    with patch.object(led.gcrq, 'queue_gcode_request', lambda value: led._set_pin(replay.now, value)), \
-            patch.object(led.mcu_pin, 'set_digital', lambda when, value: writes.append(value)):
+    with patch.object(queue, 'queue_gcode_request', lambda value: send(replay.now, value)), \
+            patch.object(pin, 'set_digital', lambda when, value: writes.append(value)):
         replay.run('INVENTURE_POWER_LED ACTION=ON')
         oled._observe_external_activity()
         webhook = lookup('webhooks')._endpoints['gcode/script']
@@ -280,7 +290,61 @@ def exercise_led_output(replay):
         replay.run('INVENTURE_ZORTRAX OP=OPEN ACTION=power_led PROMPT=1')
         replay.run(replay.button('Off'))
         assert writes[-3:] == [0., 1., 0.] and oled.lighting.requested == before_rgb
-    print('PASS Power button LED uses native SET_PIN from Fluidd and OLED independently of sleep and chamber RGB')
+        replay.run('INVENTURE_POWER_LED ACTION=STATUS')
+        assert replay.messages[-1].endswith('OFF (OFF)' if owner is not None else 'Off')
+    print('PASS Power button LED uses the native digital queue from Fluidd and OLED without waking the panel')
+
+
+def exercise_led_breathing(replay):
+    led = replay.printer.lookup_object('inventure_power_led', None)
+    if led is None:
+        return
+    requested = []
+    current = 1
+
+    def exchange(args):
+        nonlocal current
+        mode, = args
+        requested.append(mode)
+        if mode != 255:
+            current = mode
+        return dict(mode=current, reject=0)
+
+    with patch.object(led.mcu, 'get_constants', return_value={'INVENTURE_POWER_LED_ABI': 1}), \
+            patch.object(led.mcu, 'lookup_query_command', return_value=SimpleNamespace(send=exchange)) as wire:
+        led.build_config()
+    assert wire.call_args.args == ('inventure_power_led mode=%c', POWER_LED_RESPONSE)
+    assert led.gpio is None
+    led.ready()
+    led.sync(replay.now)
+    assert requested == [1]
+    replay.oled._display_phase('notice')
+    led.sync(replay.now)
+    assert requested == [1]
+    replay.run('INVENTURE_OLED_SLEEP')
+    for _ in range(10):
+        led.sync(replay.now)
+    assert requested == [1, 2]
+    replay.run('INVENTURE_POWER_LED ACTION=STATUS')
+    assert replay.messages[-1].endswith('BREATHE (AUTO)')
+    replay.run('INVENTURE_OLED_WAKE')
+    led.sync(replay.now)
+    assert requested[-2:] == [255, 1]
+
+    replay.run('INVENTURE_ZORTRAX OP=OPEN ACTION=power_led PROMPT=1')
+    replay.run(replay.button('Breathe'))
+    assert requested[-1] == 2 and led.control == 'BREATHE'
+    replay.run('INVENTURE_ZORTRAX OP=OPEN ACTION=power_led PROMPT=1')
+    replay.run(replay.button('Off'))
+    replay.run('INVENTURE_OLED_SLEEP')
+    led.sync(replay.now)
+    replay.run('INVENTURE_OLED_WAKE')
+    led.sync(replay.now)
+    assert requested[-1] == 0 and led.control == 'OFF'
+    replay.run('INVENTURE_ZORTRAX OP=OPEN ACTION=power_led PROMPT=1')
+    replay.run(replay.button('Automatic'))
+    assert requested[-1] == 1 and led.control == 'AUTO'
+    print('PASS Power LED MCU command binding, sleep and wake, manual override and shared Fluidd controls')
 
 
 def exercise_menu_navigation(replay, path):
@@ -715,7 +779,8 @@ if __name__ == '__main__':
     with TemporaryDirectory() as temp:
         path = Path(temp)
         replay = SpoolReplay(path/'inventure_jam_sources.json')
-        configure_led = replay.printer.lookup_object('output_pin inventure_power_led', None) is None
+        configure_led = all(replay.printer.lookup_object(name, None) is None for name in
+                            ('output_pin inventure_power_led', 'inventure_power_led'))
         try:
             exercise(replay, path)
         finally:
@@ -745,6 +810,13 @@ if __name__ == '__main__':
         replay = SpoolReplay(path/'led_sources.json', led_config)
         try:
             exercise_led_output(replay)
+        finally:
+            replay.printer.send_event('klippy:disconnect')
+            replay.loop.finalize()
+
+        replay = SpoolReplay(path/'led_breathing_sources.json')
+        try:
+            exercise_led_breathing(replay)
         finally:
             replay.printer.send_event('klippy:disconnect')
             replay.loop.finalize()

@@ -1,0 +1,30 @@
+--- a/klippy/extras/inventure_oled.py
++++ b/klippy/extras/inventure_oled.py
+@@ -468,6 +468,9 @@
+         if self.sleep_phase in ('notice','off') and phase in ('awake','dim'):
+             self._oem_render_cache=None
+         self.sleep_phase=phase
++        power_led = self.printer.lookup_object('inventure_power_led', None)
++        if power_led is not None:
++            power_led.display_sleep(phase == 'off')
+         self.notice_at=None
+         self.notice_level = self.stream.fade_step = 16
+         self.render_at=0.
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -675,6 +675,15 @@
+         if action in ('go_status','back','cancel_no','question_no'):self.view=None;return
+         if action=='question_yes':return self._info('Confirmation','No bound question is active; open the intended operation')
+         if action == 'power_led':
++            managed = self._status('inventure_power_led')
++            if managed:
++                mode = {'ON': 'On', 'OFF': 'Off', 'BREATHE': 'Breathing'}.get(managed['mode'], 'pending')
++                rows = [('Back', ('close', {})), ('State: ' + mode, None),
++                        ('On', ('power_led', {'action': 'ON'})), ('Off', ('power_led', {'action': 'OFF'}))]
++                if managed['breathing_supported']:
++                    rows.extend((('Automatic', ('power_led', {'action': 'AUTO'})),
++                                 ('Breathe', ('power_led', {'action': 'BREATHE'}))))
++                return self._set_view('choice', 'Power button LED', rows)
+             led = self._status('output_pin inventure_power_led')
+             if not led:
+                 probe = self._obj('static_digital_output inventure_power_led_probe')

@@ -41,14 +41,14 @@ class PowerLedActivationTests(unittest.TestCase):
             return staged.get(path.name, previous)
 
         enabled = update(body)
-        self.assertIn('PG13 HIGH at startup', enabled)
-        self.assertTrue(enabled.endswith(panel_config.LED_PROBE_CONFIG))
+        self.assertIn('_INVENTURE_POWER_LED ACTION=', enabled)
+        self.assertTrue(enabled.endswith(panel_config.LED_CONTROL_CONFIG))
         self.assertEqual(update(enabled), enabled)
-        self.assertEqual(update(body + '\n' + panel_config.LED_PROBE_CONFIG).count(
-                         '[' + panel_config.LED_PROBE + ']'), 1)
+        migrated = update(body + '\n' + panel_config.LED_PROBE_CONFIG)
+        self.assertEqual(migrated, enabled)
 
         disabled = update(enabled, 'off')
-        self.assertNotIn('[' + panel_config.LED_PROBE + ']', disabled)
+        self.assertNotIn('[' + panel_config.LED_CONTROL + ']', disabled)
         self.assertEqual(update(disabled), disabled)
         self.assertEqual(update(disabled, 'on'), enabled)
 

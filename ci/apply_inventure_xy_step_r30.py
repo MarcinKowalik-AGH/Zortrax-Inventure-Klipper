@@ -8,7 +8,9 @@ RELEASE = 'RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR'
 
 
 def overlay(destination, *, native_z_uart=False, panel_controls=False, mcu_temperature=False,
-            nozzle_offsets=False):
+            nozzle_offsets=False, power_led=False):
+    if power_led and not panel_controls:
+        raise ValueError('The Power LED extension requires the R30 panel controls')
     source = parent_overlay(destination)
     for path in source.iterdir():
         if path.suffix in ('.c', '.inc', '.h', '.py'):
@@ -105,6 +107,8 @@ _Static_assert(INVENTURE_XY_SETUP <= INVENTURE_XY_MIN_PERIOD - INVENTURE_XY_FAST
         install_native_z_uart(source)
     if panel_controls:
         install_panel_controls(source)
+    if power_led:
+        install_power_led(source)
     if mcu_temperature:
         script.write_text(replace(
             script.read_text(), '    base.apply_rc7(root, original, expected)\n',
@@ -216,6 +220,16 @@ def install_panel_controls(source):
     script = source/'build_thermal_test.py'
     script.write_text(replace(script.read_text(), "'inventure_panel.c',",
                               "'inventure_panel.c', 'inventure_rgb_pwm.inc',"))
+
+
+def install_power_led(source):
+    panel = source/'inventure_panel.c'
+    anchor = '#include "inventure_rgb_pwm.inc"'
+    panel.write_text(replace(panel.read_text(), anchor, anchor + '\n#include "inventure_power_led.inc"'))
+    shutil.copy2(ROOT/'restored/panel_r30/inventure_power_led.inc', source)
+    script = source/'build_thermal_test.py'
+    script.write_text(replace(script.read_text(), "'inventure_rgb_pwm.inc',",
+                              "'inventure_rgb_pwm.inc', 'inventure_power_led.inc',"))
 
 
 def install_native_z_uart(source):

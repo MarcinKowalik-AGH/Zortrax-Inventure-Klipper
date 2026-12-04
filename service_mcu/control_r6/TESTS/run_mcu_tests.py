@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parents[1]
 REPO=ROOT.parents[1]
 PROGRAMS=('test_control_board.c','test_t0_heat_board.c','test_motor_board.c','test_load_stream.c',
           'test_factory_session.c','test_z_home.c','test_load15_joint.c','test_cassette_load_joint.c',
-          'test_r22_full_cycles.c','test_panel_rgb_pwm.c')
+          'test_r22_full_cycles.c','test_panel_rgb_pwm.c','test_power_led.c')
 def main():
     compiler=shutil.which('gcc')
     if not compiler:raise SystemExit('A C11 host compiler (gcc) is required for register mocks')

@@ -27,18 +27,30 @@ Aktywny `inventure_model_trial.cfg` dołącza `inventure_panel.cfg`. W **Klipper
 | --- | --- |
 | `inventure_oled.cfg` → `inventure_display.cfg` | Transport i ustawienia obrazu OLED, w tym jasność, kontrast i timery |
 | `inventure_chamber_rgb.cfg` | Sterowanie listwami RGB w komorze i sygnalizacja błędu |
-| `inventure_power_led.cfg` | Fabryczny stan PG13 HIGH przy starcie R30. **Power button LED** pokazuje aktywną konfigurację. Własne potwierdzone wyjście `output_pin` udostępnia On i Off. |
+| `inventure_power_led.cfg` | Dioda Power na PG13. **Power button LED** pokazuje stan i udostępnia ręczne sterowanie. Firmware z obsługą diody dodaje tryb automatyczny i pulsowanie. |
 | `inventure_panel_buttons.cfg` | **Panel buttons** obejmuje Up, Down, OK i Power oraz czasy przytrzymania i powtarzania. |
 
-`INVENTURE_POWER_LED ACTION=STATUS` pokazuje stan konfiguracji i żądany stan wyjścia. `INVENTURE_PANEL_BUTTONS_STATUS` raportuje ostatnią świeżą próbkę czterech przycisków. Oba polecenia działają przy wygaszonym OLED. Po potwierdzeniu połączenia i polaryzacji LED można użyć `[output_pin inventure_power_led]` w pliku diody. `value: 1` wtedy żąda jej włączenia po starcie, a `shutdown_value: 0` wyłączenia przy błędzie MCU.
+`INVENTURE_POWER_LED ACTION=STATUS` podaje tryb i stan wyjścia. `INVENTURE_PANEL_BUTTONS_STATUS` raportuje ostatnią świeżą próbkę czterech przycisków. Oba polecenia działają przy wygaszonym OLED.
 
 ### PG13 na płycie V9
 
-Aplikacja fabryczna r0323 (`SHA-256 9b980ba04531fac4425b77a23969076d24d8f25629fc2a501ac05d262c142268`) konfiguruje PG13 jako wyjście push-pull w `0x08012AC4`. Funkcja `0x08012AFC` zapisuje maskę `0x2000` do dolnej połowy `GPIOG_BSRR` (`0x40021818`), co ustawia stan wysoki. Wołają ją start (`0x08018DE0`) i ścieżka wybudzania (`0x08018D0E`). Weryfikacji na płycie wymaga połączenie PG13 z diodą przycisku.
+Aplikacja fabryczna r0323 (`SHA-256 9b980ba04531fac4425b77a23969076d24d8f25629fc2a501ac05d262c142268`) konfiguruje PG13 jako wyjście push-pull w `0x08012AC4`. Funkcja `0x08012AFC` ustawia PG13 w stan wysoki przy starcie (`0x08018DE0`) i wybudzeniu (`0x08018D0E`). Po instalacji hosta `28a54b3` operator potwierdził, że ten stan zapala niebieski symbol na fizycznej drukarce. Potwierdzony jest jeden kanał i kolor niebieski.
 
-Aktualizacja istniejącego R30 i instalacja z KIAUH domyślnie konfigurują `[static_digital_output inventure_power_led_probe]` z `pins: PG13`. Po **Ready** odczyt `INVENTURE_POWER_LED ACTION=STATUS` oraz **Settings → Power button LED** pokazują `PG13 HIGH at startup`. Świecenie niebieskiego symbolu weryfikuje się na drukarce. Natywny Klipper ustawia PG13 podczas konfiguracji STM32 z obecnym IVB R30.
+Aktualizacja zastępuje statyczne włączenie PG13 sekcją `[inventure_power_led]`. Na dotychczasowym IVB działają `INVENTURE_POWER_LED ACTION=ON` i `ACTION=OFF` przez kolejkę cyfrową Klippera. Po uruchomieniu dioda świeci stale.
 
-`python3 trial/install.py --apply --power-led-probe off` usuwa konfigurację PG13 i zapisuje wybór dla następnych aktualizacji. `--power-led-probe on` przywraca HIGH przy starcie. Instalator zachowuje osobno skonfigurowane wyjście `[output_pin inventure_power_led]`.
+| Polecenie `INVENTURE_POWER_LED` | Działanie na firmware z obsługą diody |
+| --- | --- |
+| `ACTION=AUTO` | Domyślnie światło stałe po wybudzeniu, pulsowanie po wygaszeniu OLED. |
+| `ACTION=ON` | Ręczne światło stałe do zmiany trybu. |
+| `ACTION=OFF` | Ręczne wygaszenie do zmiany trybu. |
+| `ACTION=BREATHE` | Ręczne pulsowanie, także przy włączonym OLED. |
+| `ACTION=STATUS` | Odczyt trybu sterowania i stanu potwierdzonego przez MCU. |
+
+W trybie pulsowania STM32 wykonuje lokalnie PWM 100 Hz i pięciosekundowy cykl jasności. Orange Pi zleca zmianę trybu po wygaszeniu lub wybudzeniu panelu. Kolejne impulsy nie wymagają transmisji po UART. MCU wraca do światła stałego po resecie lub własnym zatrzymaniu awaryjnym. Na włączonym hoście ręczny wybór ma pierwszeństwo do ponownego wybrania **Automatic**.
+
+Zaktualizuj i uruchom hosta na dotychczasowym IVB przed wgraniem [obrazu R30 z pulsowaniem](../mcu/r30-power-led/). Host sam dobierze sterowanie podłączonym MCU. Obraz `RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bd8f7a7b09fd` jest przeznaczony dla V9 z InventureBoot 1.7. Wgraj `INVENTUR.IVB` z karty FAT32 po sprawdzeniu `SHA256SUMS`. Pozostawienie starego IVB daje ręczne On i Off. Włączanie, wygaszanie i pulsowanie nowego obrazu pozostają do sprawdzenia na drukarce.
+
+`--power-led-probe off` wyłącza przypisanie projektowe przy aktualizacji hosta. Instalator zachowuje własną sekcję `[output_pin inventure_power_led]`, jeśli operator wcześniej ją skonfigurował.
 
 ## Przedni przycisk Power
 
@@ -54,7 +66,7 @@ Przycisk korzysta z raportów PA15 i progu 300 ms. Pauza wywołuje wspólne `PAU
 
 Ręczne uśpienie w R30 obejmuje panel i światło komory. Chłodzenie i napędy nadal obsługują dotychczasowe procedury. Automatyczny sen używa własnego czasu i ustawienia **Sleep lighting**. Błąd ma pierwszeństwo i sygnalizuje się co sekundę. W Fluidd te same akcje panelu można wywołać jako `INVENTURE_OLED_SLEEP` i `INVENTURE_OLED_WAKE`.
 
-Oryginalny r0323 obsługuje krótkie puszczenie w `0x08015B48`, a przytrzymanie w `0x08015BAC`. Próg odpowiada 300 taktom SysTick skonfigurowanego na 1 kHz. Ścieżka pauzy ustawia magentę przez `0x0801AC60`, wejście do menu przywraca biel przez `0x0801AC3C`, a właściwy sen gasi RGB przez `0x0801AC88`. Analiza potwierdza wyjścia PE3/PE2/PE4 dla oświetlenia komory. Zdjęcie Zortraxa pokazuje niebieską diodę symbolu Power. Przypisanie tej diody do wyjścia płyty V9 wymaga potwierdzenia połączenia. Warunkowa gałąź resetu OEM jest związana z wewnętrznym stanem 8, którego wejście z normalnego menu nadal wymaga potwierdzenia. [Audyt OLED, Power i RGB](https://docs.google.com/document/d/1BD4Gxa2wBT-RkAxm1g2zZN8KKvB3RmWT/edit) · [Zdjęcie producenta, strona 2](https://zortrax.com/wp-content/uploads/2018/08/Zortrax_Inventure_Product_Brochure_14.08.18-1.pdf#page=2) · [Audyt pauzy, materiału i snu](https://docs.google.com/document/d/15-eMOJ9YpZTnF0kWe-_DXJNCMjnTLDrQ/edit)
+Oryginalny r0323 obsługuje krótkie puszczenie w `0x08015B48`, a przytrzymanie w `0x08015BAC`. Próg odpowiada 300 taktom SysTick skonfigurowanego na 1 kHz. Ścieżka pauzy ustawia magentę przez `0x0801AC60`, wejście do menu przywraca biel przez `0x0801AC3C`, a właściwy sen gasi RGB przez `0x0801AC88`. Analiza potwierdza wyjścia PE3/PE2/PE4 dla oświetlenia komory. Warunkowa gałąź resetu OEM jest związana z wewnętrznym stanem 8, którego wejście z normalnego menu nadal wymaga potwierdzenia. [Audyt OLED, Power i RGB](https://docs.google.com/document/d/1BD4Gxa2wBT-RkAxm1g2zZN8KKvB3RmWT/edit) · [Audyt pauzy, materiału i snu](https://docs.google.com/document/d/15-eMOJ9YpZTnF0kWe-_DXJNCMjnTLDrQ/edit)
 
 ## Instalacja i kontrola
 
@@ -73,6 +85,8 @@ Próbę Power na drukarce zacznij na postoju w trybie **Dynamic**. Otwórz menu 
 
 ## Walidacja programowa
 
+- Obraz PG13 zbudowano dwa razy z tym samym SHA-256. Test rejestrów sprawdza pięciosekundowy cykl, przepełnienie zegara, spóźnioną krawędź PWM i powrót do światła stałego po zatrzymaniu STM32.
+- Test przypiętego Klippera sprawdza ręczne On i Off z dotychczasowym IVB, a z podmienionym słownikiem MCU potwierdza wyłączną obsługę PG13 przez nowe firmware. Symulacja panelu obejmuje uśpienie, wybudzenie oraz ręczne przejęcie i ponowne włączenie automatyki.
 - Dwie kompilacje GNU Arm 14.2.1 dały jednakowe pliki IVB i słowniki. Model rejestrów sprawdza 128 kombinacji RGB i PWM, priorytet błędu oraz cykl po resecie kolejki timerów. W 384 próbach na skompilowanym ARM sprawdzono okres sekundy, zmianę koloru podczas niskiej fazy PWM, przepełnienie zegara oraz spóźnione wywołanie.
 - Odtwarzanie na przypiętym Klipperze sprawdza polecenia Fluidd, przyciski OLED, fazy grzania i podawania w realnej procedurze ładowania, zwykłą pauzę, błąd oraz odroczenie transmisji w oknie natywnego Z.
 - Model panelu obejmuje 41 stron, 194 pozycje i 225 przejść, oba tryby timerów oraz podgląd Fluidd po zgaszeniu panelu. Instalator przeszedł aktualizację PANEL1 z zachowaniem własnych timerów i jasności oraz powrót po zasymulowanym błędzie uruchomienia.

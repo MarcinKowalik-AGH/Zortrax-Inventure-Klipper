@@ -18,10 +18,10 @@ STEP_CONSTANTS = {
 
 
 def build(kit, destination, *, native_z_uart=False, panel_controls=False, mcu_temperature=False,
-          nozzle_offsets=False):
+          nozzle_offsets=False, power_led=False):
     parent.RELEASE = RELEASE
     parent.overlay = partial(overlay, native_z_uart=native_z_uart, panel_controls=panel_controls,
-                             mcu_temperature=mcu_temperature, nozzle_offsets=nozzle_offsets)
+                             mcu_temperature=mcu_temperature, nozzle_offsets=nozzle_offsets, power_led=power_led)
     parent.build(kit, destination)
     dictionary = json.loads((destination/'klipper.dict').read_text())
     for key, expected in STEP_CONSTANTS.items():
@@ -38,6 +38,13 @@ def build(kit, destination, *, native_z_uart=False, panel_controls=False, mcu_te
             'inventure_rgb_error active=%c',
     } <= dictionary['commands'].keys():
         raise RuntimeError('Unexpected R30 panel controls ABI')
+    power_led_abi = dictionary['config'].get('INVENTURE_POWER_LED_ABI', 0)
+    if power_led_abi != int(power_led) or power_led and (
+            dictionary['config'].get('INVENTURE_POWER_LED_PERIOD_MS') != 5000
+            or dictionary['config'].get('RESERVE_PINS_inventure_power_led') != 'PG13'
+            or 'inventure_power_led mode=%c' not in dictionary['commands']
+            or 'inventure_power_led_state mode=%c reject=%c' not in dictionary['responses']):
+        raise RuntimeError('Unexpected R30 Power LED ABI')
     temperature_abi = dictionary['config'].get('INVENTURE_MCU_TEMPERATURE_ABI', 0)
     if temperature_abi != int(mcu_temperature) or mcu_temperature and (
             dictionary['config'].get('ADC_MAX') != 4095
@@ -64,7 +71,7 @@ def build(kit, destination, *, native_z_uart=False, panel_controls=False, mcu_te
         native_z_uart_window_abi=uart_window, rgb_pwm_abi=rgb_pwm, rgb_error_cycle_ms=rgb_error_ms,
         mcu_temperature_abi=temperature_abi, nozzle_offsets_abi=offset_abi,
         nozzle_offsets_banks_abi=dictionary['config'].get('INVENTURE_NOZZLE_OFFSETS_BANKS_ABI', 0),
-        nvm_timer_resume_abi=flash_resume_abi,
+        nvm_timer_resume_abi=flash_resume_abi, power_led_abi=power_led_abi,
         pa7='TIM3/TIM2 constant, TIM14 one-shot', pa6='TIM6/DMA1 Stream1/TIM13',
         oled='SPI2/DMA1 Stream4', hardware_tested=False), indent=2)+'\n')
 
@@ -77,7 +84,8 @@ if __name__ == '__main__':
     parser.add_argument('--panel-controls', action='store_true')
     parser.add_argument('--mcu-temperature', action='store_true')
     parser.add_argument('--nozzle-offsets', action='store_true')
+    parser.add_argument('--power-led', action='store_true')
     args = parser.parse_args()
     build(args.kit.resolve(), args.destination.resolve(), native_z_uart=args.native_z_uart,
           panel_controls=args.panel_controls, mcu_temperature=args.mcu_temperature,
-          nozzle_offsets=args.nozzle_offsets)
+          nozzle_offsets=args.nozzle_offsets, power_led=args.power_led)

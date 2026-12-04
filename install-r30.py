@@ -293,7 +293,7 @@ def install(args):
         transaction.activate_files()
         first = ready(target, main, args, directory/'startup-observation.json')
         r30.require_running_features(mcu_temperature=True, installed_rfid=True, operator_rfid=True,
-                                     power_led_mode='pg13_high')
+                                     power_led_mode='managed')
         transaction.settings_changed = True
         groups = base.dashboard.setup(
             base.dashboard.BASE, directory, apply=True, wait=30, english=True,

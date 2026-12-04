@@ -17,11 +17,14 @@ POWER_LED = 'inventure_power_led.cfg'
 LED_OUTPUT = 'output_pin inventure_power_led'
 LED_PROBE = 'static_digital_output inventure_power_led_probe'
 LED_PROBE_CONFIG = '\n[' + LED_PROBE + ']\npins: PG13\n'
+LED_CONTROL = 'inventure_power_led'
+LED_CONTROL_CONFIG = '\n[' + LED_CONTROL + ']\n'
 LED_DISABLED = '# OEM PG13 HIGH disabled by operator\n'
-# Keep the two shipped signatures to replace stock macros while retaining operator edits.
+# Update the shipped macros and preserve operator edits.
 LEGACY_LED_MACRO_SHAS = {
     '74c8eb8a8813dcc3e1d98338deb396e1029a69b49fe6fcb896a21f4fe2969355',
     '82fa6cf57c4727820519aab9b777a379c5f434633a2426942bad2d2e9f53f6db',
+    '05a1a0539c659a3914f6088bbeb5935eb9cd9410c83e83e84c708a2c9517ba09',
 }
 ROLES = {
     OLED: 'inventure_oled',
@@ -99,20 +102,26 @@ def update_power_led(main, files, originals, probe=None):
             template = (HERE / POWER_LED).read_text()
             new = next(text for name, _, _, text in blocks(template) if name == macro)
             body = body[:start] + new.rstrip() + section[len(old):] + body[end:]
+    control = sections.get(LED_CONTROL)
+    static = sections.get(LED_PROBE)
     if LED_OUTPUT in sections:
         if probe == 'on':
             raise ValueError('A Power button LED output is already configured')
-    elif probe == 'off':
-        if LED_PROBE in sections:
-            if LED_PROBE_CONFIG not in body:
-                raise ValueError('Remove the edited PG13 section from ' + POWER_LED)
-            body = body.replace(LED_PROBE_CONFIG, '', 1)
-        if not body.startswith(LED_DISABLED):
-            body = LED_DISABLED + body
-    elif probe == 'on' or not body.startswith(LED_DISABLED):
-        body = body.removeprefix(LED_DISABLED)
-        if LED_PROBE not in sections:
-            body = body.rstrip() + '\n' + LED_PROBE_CONFIG
+    elif static is not None and static[2].strip() != LED_PROBE_CONFIG.strip():
+        if probe is not None:
+            raise ValueError('Remove the edited PG13 section from ' + POWER_LED)
+    else:
+        if static is not None:
+            body = body.replace(static[2], '', 1)
+        if probe == 'off':
+            if control is not None:
+                body = body.replace(control[2], '', 1)
+            if not body.startswith(LED_DISABLED):
+                body = LED_DISABLED + body
+        elif probe == 'on' or not body.startswith(LED_DISABLED):
+            body = body.removeprefix(LED_DISABLED)
+            if control is None:
+                body = body.rstrip() + '\n' + LED_CONTROL_CONFIG
     if body.encode() != previous:
         files[POWER_LED] = body
 
@@ -142,12 +151,18 @@ def audit(module, main):
             or not set(ROLES) <= set(tree[PANEL]) or DISPLAY not in tree[OLED]):
         raise ValueError('The R30 root must include each panel role through '+PANEL)
     led_output = parsed.has_section(LED_OUTPUT)
-    if led_output and sections[LED_OUTPUT] != [POWER_LED]:
-        raise ValueError('Place the Power button LED output in inventure_power_led.cfg')
     led_probe = parsed.has_section(LED_PROBE)
-    if led_probe and (led_output or sections[LED_PROBE] != [POWER_LED]
-                      or parsed.get(LED_PROBE, 'pins', fallback='').strip() != 'PG13'):
-        raise ValueError('The V9 Power LED probe requires exclusive PG13 HIGH in ' + POWER_LED)
+    led_control = parsed.has_section(LED_CONTROL)
+    owners = [name for name in (LED_OUTPUT, LED_PROBE, LED_CONTROL) if parsed.has_section(name)]
+    if len(owners) > 1 or any(sections[name] != [POWER_LED] for name in owners):
+        raise ValueError('Use one Power button LED output in ' + POWER_LED)
+    if led_probe and parsed.get(LED_PROBE, 'pins', fallback='').strip() != 'PG13':
+        raise ValueError('The V9 Power LED probe requires PG13 HIGH')
+    led_mode = 'pg13_high' if led_probe else 'disabled'
+    if led_output:
+        led_mode = 'output'
+    if led_control:
+        led_mode = 'managed'
 
     saved = [line[5:-1] for line in main.read_text().splitlines()
              if line.startswith('#*# [') and line.endswith(']')]
@@ -159,6 +174,6 @@ def audit(module, main):
                                   for (section, option), owners in sorted(options.items())
                                   if len(owners) > 1],
                 panel_section_owners={section: filename for filename, section in panel_roles.items()},
-                power_led_output_configured=led_output, power_led_probe_pin='PG13' if led_probe else None,
-                power_led_mode='output' if led_output else 'pg13_high' if led_probe else 'disabled',
+                power_led_output_configured=led_output or led_control, power_led_probe_pin='PG13' if led_probe else None,
+                power_led_mode=led_mode,
                 saved_sections=saved)

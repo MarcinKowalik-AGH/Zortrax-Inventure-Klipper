@@ -193,7 +193,8 @@ def stage_model_runtime(base_host, target):
                    'inventure_manual_extrusion.py', 'inventure_pad_mesh.py', 'inventure_nozzle_offsets.py',
                    'inventure_power.py', 'inventure_panel_buttons.py', 'inventure_cartridge_rfid.py',
                    'inventure_cartridge_stock.py', 'inventure_print_fan.py', 'inventure_hotend_maintenance.py',
-                   'inventure_print_thermal.py', 'inventure_operator_settings.py', 'inventure_oled_locale.py'):
+                   'inventure_print_thermal.py', 'inventure_operator_settings.py', 'inventure_oled_locale.py',
+                   'inventure_power_led.py'):
         shutil.copyfile(HERE/module, target/'klippy/extras'/module)
     shutil.copyfile(HERE/'inventure_r30_menu_sprites.json',
                     target/'klippy/extras/inventure_r30_menu_sprites.json')
@@ -204,7 +205,8 @@ def stage_model_runtime(base_host, target):
                   'oled-temperature.patch', 'pad-mesh.patch', 'nozzle-offsets.patch', 'front-power.patch',
                   'panel-config.patch', 'calibration-recovery.patch', 'cartridge-rfid.patch',
                   'oled-menu-refresh.patch', 'models-start.patch', 'cartridge-stock.patch', 'print-fan.patch',
-                  'hotend-maintenance.patch', 'print-thermal.patch', 'operator-settings.patch'):
+                  'hotend-maintenance.patch', 'print-thermal.patch', 'operator-settings.patch',
+                  'power-led.patch'):
         subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                        cwd=target, check=True)
 
@@ -213,13 +215,17 @@ def require_running_features(mcu_temperature, installed_rfid, operator_rfid, pow
     status = base.api('/printer/objects/query?' + '&'.join(PANEL_STATUS_FIELDS))['status']
     require_panel_status(status)
     if power_led_mode is not None:
-        status = base.api('/printer/objects/query?configfile=settings')['status']
-        settings = status['configfile']['settings']
-        probe = settings.get(panel_config.LED_PROBE)
-        output = panel_config.LED_OUTPUT in settings
-        if (output != (power_led_mode == 'output')
+        endpoint = '/printer/objects/query?configfile=config,settings'
+        if power_led_mode == 'managed':
+            endpoint += '&inventure_power_led'
+        status = base.api(endpoint)['status']
+        config = status['configfile']['config']
+        probe = status['configfile']['settings'].get(panel_config.LED_PROBE)
+        if ((panel_config.LED_OUTPUT in config) != (power_led_mode == 'output')
                 or (probe is not None) != (power_led_mode == 'pg13_high')
-                or (probe is not None and tuple(probe.get('pins', ())) != ('PG13',))):
+                or (probe is not None and tuple(probe.get('pins', ())) != ('PG13',))
+                or (panel_config.LED_CONTROL in config) != (power_led_mode == 'managed')
+                or (power_led_mode == 'managed' and status.get('inventure_power_led', {}).get('pin') != 'PG13')):
             raise ValueError('Ready Klipper did not load the staged Power LED configuration')
     help_data = base.api('/printer/gcode/help')
     commands = help_data.get('help', help_data)
@@ -433,7 +439,7 @@ if __name__ == '__main__':
     profile.add_argument('--restore', action='store_true')
     profile.add_argument('--temperatures', action='store_true', help='Enable the Host and MCU temperature includes')
     profile.add_argument('--power-led-probe', choices=('on', 'off'),
-                         help='Enable or persistently disable OEM PG13 HIGH for the V9 Power button')
+                         help='Enable or persistently disable the PG13 output for the V9 Power button')
     profile.add_argument('--cleanup', action='store_true',
                          help='Repair Moonraker docs and archive obsolete installed R30 runtimes')
     parser.add_argument('--purge-archives', action='store_true',
