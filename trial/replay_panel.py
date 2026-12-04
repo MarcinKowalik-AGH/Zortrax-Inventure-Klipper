@@ -294,6 +294,10 @@ def exercise_menu_navigation(replay, path):
         invoking = selected()
         window = menu.view_status()['window']
         pick(invoking)
+        replay.press('Start printing')
+        assert menu.view.title == 'Start printing?' and sd.current_file is None
+        replay.press('No / Back')
+        assert selected() == 'Start printing' and sd.current_file is None
         pick('Back to models')
         assert selected() == invoking and menu.view_status()['window'] == window
         pick('Back')

@@ -1,15 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Prepare a checked Orca job before VirtualSD starts the print."""
 from dataclasses import dataclass
+from hashlib import sha256
 import io
 import logging
 import math
 from pathlib import Path
 import re
+from shlex import quote
 
 from .inventure_fluidd import require_idle
 from .inventure_cartridge_rfid import cassette_reader
-from .inventure_preflight_core import MAX_LINE, _parameters, read_regular
+from .inventure_preflight_core import MAX_LINE, _parameters, read_regular, relative_name
 
 
 @dataclass(frozen=True)
@@ -218,6 +220,7 @@ class PrintStart:
         self.file = self.plan = None
         self.mesh_profile = None
         self.prime_lane = None
+        self.reviewed_file = None
         self.active_load = None
         self.pending = False
         self.started = False
@@ -248,27 +251,32 @@ class PrintStart:
                                  'Select the file again to repeat PRINT_START')
                 self.tools.require_binding()
                 return resume()
+            reviewed = self.reviewed_file
             try:
                 filename = Path(current.name)
                 size = self.sd.file_size
                 logging.info('Inventure SD selection %r (%d bytes, position %d)',
                              current.name, size, self.sd.file_position)
                 cube = re.fullmatch(r'Inventure_R30_Kostka20_PLA_T([01])\.gcode', filename.name, re.I)
-                current.seek(0)
-                try:
-                    marker = find_marker(current)
-                finally:
-                    current.seek(self.sd.file_position)
-                if marker is None:
-                    if cube:
-                        raise ValueError('Cube is missing PRINT_START. Select the installed copy in R30.')
-                    return resume()
+                if reviewed is None:
+                    current.seek(0)
+                    try:
+                        marker = find_marker(current)
+                    finally:
+                        current.seek(self.sd.file_position)
+                    if marker is None:
+                        if cube:
+                            raise ValueError('Cube is missing PRINT_START. Select the installed copy in R30.')
+                        return resume()
                 self.tools.check(self.sd.file_position == 0, 'PRINT_START requires the beginning of the file')
                 require_idle(self.board)
                 root = Path(self.sd.sdcard_dirname).absolute()
                 name = Path(current.name).relative_to(root).as_posix()
                 raw = self.sd.executor.submit(read_regular, root, name)
                 self.tools.check(current is self.sd.current_file, 'Print selection changed')
+                if reviewed is not None and (name != reviewed['name']
+                                             or sha256(raw).hexdigest() != reviewed['sha256']):
+                    raise ValueError('Model changed after preview. Select the file again.')
                 plan, text = prepare_file(raw)
                 mesh = self.tools.mesh
                 self.mesh_profile = mesh.resolve(plan.mesh) if mesh is not None else None
@@ -296,6 +304,25 @@ class PrintStart:
 
         self.sd.do_resume = prepare_and_resume
         self.sd.do_cancel = cancel_print
+
+    def start_reviewed(self, identity):
+        # The menu holds the G-code mutex. Bind this one dispatch to the
+        # reviewed bytes, then let the same SD owner prepare them for printing.
+        name = relative_name(identity['name'])
+        require_idle(self.board)
+        previous = self.sd.current_file
+        self.reviewed_file = identity
+        try:
+            self.gcode.run_script_from_command('SDCARD_PRINT_FILE FILENAME=' + quote(name))
+        except self.printer.command_error as exc:
+            loaded = self.sd.current_file
+            if loaded is not None and loaded is not previous and not self.sd.is_active() and not self.pending:
+                self.sd.do_cancel()
+                self.sd.print_stats.state = 'error'
+                self.sd.print_stats.error_message = str(exc)
+            raise
+        finally:
+            self.reviewed_file = None
 
     def reset(self):
         mesh = getattr(self.tools, 'mesh', None)

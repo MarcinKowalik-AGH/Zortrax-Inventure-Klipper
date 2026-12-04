@@ -126,10 +126,12 @@ class PrintPause(JamMotion):
         return previous
 
     def _protect_motion(self):
-        def protect(command):
+        def protect(name, command):
             def guarded(gcmd):
                 if self.context is not None and self.worker is not getcurrent():
                     raise gcmd.error('Print parked. Use filament service, RESUME or CANCEL_PRINT')
+                if name == 'SDCARD_PRINT_FILE' and self.tools.print_start.pending:
+                    raise gcmd.error('PRINT_START is already preparing a file')
                 return command(gcmd)
             return guarded
 
@@ -139,7 +141,7 @@ class PrintPause(JamMotion):
                      'M23', 'M26', 'SDCARD_PRINT_FILE', 'SDCARD_RESET_FILE'):
             previous = self.gcode.register_command(name, None)
             if previous is not None:
-                self.gcode.register_command(name, protect(previous))
+                self.gcode.register_command(name, protect(name, previous))
         def hold_drives(command):
             def guarded(gcmd):
                 if self.context is not None:

@@ -1,0 +1,86 @@
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -846,13 +846,21 @@
+         else:rows=[action]
+         return self._set_view('info',action.replace('_',' ').title(),[('Back',('close',{}))]+[(str(row),None) for row in rows],data={'readings':rows})
+
++    def _starting_print(self):
++        pause = self._print_pause()
++        return pause is not None and pause.owns_job() and pause.tools.print_start.pending
++
+     def _job_view(self):
+         job=self._native_job();state=job[2]
+         options=[('Back',('close',{}))]
+         pause = self._print_pause()
+         ctx = pause.context if pause is not None and state == 'paused' else None
+         missing = ctx is not None and ctx.print_tool in ctx.needs_flow and ctx.filament_message
+-        if state=='printing':
++        if self._starting_print():
++            state = 'preparing'
++            options.append(('Stop this print', ('print_stop_confirm', {})))
++            options.append((self._status('print_stats')['filename'], None))
++        elif state=='printing':
+             options.append(('Pause current print',('request',dict(action='pause'))))
+             if getattr(self.board, 'filament_jam', None) is not None:
+                 options.append(('Filament recovery', ('request', dict(action='filament_jam'))))
+@@ -871,6 +879,8 @@
+                     options.append(('Change material', ('paused_material', dict(operation='MENU', pause=ctx.token))))
+                 else:
+                     options.append((ctx.message, None))
++        elif state == 'error':
++            return self._info('Operation unavailable', self._status('print_stats')['message'])
+         title = missing or 'Print: '+str(state or 'idle')
+         return self._set_view('job',title,options,
+             data={'job_file':job[1],'state':state,'print_pause':ctx.token if ctx is not None else None})
+@@ -894,6 +904,8 @@
+         choices=[('Back to models',('browse',{})),('File '+str(identity['size'])+' bytes',None)]
+         if name.lower().endswith('.json'):
+             choices.append(('Check manifest (P15)',('request',dict(action='check_model',name=name,identity=identity))))
++        elif Path(name).suffix in ('.gcode', '.gco') and self._obj('inventure_tools') is not None:
++            choices.insert(1, ('Start printing', ('model_confirm', dict(identity=identity))))
+         else:choices.append(('Needs P15 manifest',None))
+         return self._set_view('preview',Path(name).name,choices,data=identity, icon='activity:sd_read')
+
+@@ -1383,6 +1395,17 @@
+             self.view=None;return
+         if verb=='browse':return self._browse()
+         if verb=='preview':return self._preview(args['name'])
++        if verb == 'model_confirm':
++            identity = args['identity']
++            return self._set_view('confirm', 'Start printing?', [
++                ('No / Back', ('preview', dict(name=identity['name']))),
++                ('Yes / Start', ('model_start', args)),
++                (identity['name'], None)], icon='activity:sd_read')
++        if verb == 'model_start':
++            if self.active is not None or self.fan_session is not None:
++                raise MenuError('Finish the current procedure or fan test before starting the print')
++            self._obj('inventure_tools').print_start.start_reviewed(args['identity'])
++            return self._job_view()
+         if verb=='fan_page':return self._fan_page(args['channel'])
+         if verb=='fan_end':return self._end_fan()
+         if verb=='request':
+@@ -1672,6 +1695,13 @@
+                     return self.reactor.monotonic() + .25
+                 if self.view is not None and self.view.data.get('pad_mesh_progress'):
+                     mesh.menu_view(self, progress=True)
++            if (self.active is None and not self.executing and self.view is not None
++                    and self.view.kind == 'job' and self.view.data.get('state') in ('preparing', 'printing')
++                    and not self._starting_print()):
++                job = self._native_job()
++                if job[2] != self.view.data['state'] and (job[0] is None or job[2] != 'standby'):
++                    self._job_view()
++                    self._sync_menu_dialog()
+             filament=self._obj('inventure_filament')
+             ctx=getattr(self.board,'load_test_context',None)
+             spool = getattr(self.board, 'spool_load', None)
+--- a/klippy/extras/inventure_menu_presentation.py
++++ b/klippy/extras/inventure_menu_presentation.py
+@@ -8,7 +8,7 @@
+                          'language', 'sorting', 'doorlock', 'filecheck', 'spool'))
+ _SHARED_ICONS = frozenset(('sd_read', 'fan_upper', 'fan_lower', 'heat_nozzle', 'clean_nozzle',
+                            'cooling', 'link_status', 'oled_brightness'))
+-_SUBMENU_ACTIONS = frozenset(('request', 'display_edit', 'preview', 'fan_page', 'exchange_steps',
++_SUBMENU_ACTIONS = frozenset(('request', 'display_edit', 'preview', 'model_confirm', 'fan_page', 'exchange_steps',
+                               'jam_test', 'jam_test_temperature', 'jam_test_confirm',
+                               'jam_report', 'jam_source_menu', 'spool_temperature',
+                               'paused_material', 'print_change', 'print_stop_confirm'))

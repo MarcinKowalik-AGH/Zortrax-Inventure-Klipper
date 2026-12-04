@@ -10,6 +10,8 @@ PRINT_START TOOL={initial_tool}{if is_extruder_used[0]} T0_TEMP={first_layer_tem
 
 W **Machine end G-code** wpisz `PRINT_END`. Klipper przejmuje bazowanie, wybór dyszy i przygotowanie filamentu.
 
+Gotowy plik G-code prześlij do katalogu plików Fluidd. Na panelu wybierz **Zortrax Inventure → Models → Browse SD card**, następnie plik, **Start printing** i **Yes / Start**. Lista odczytuje katalog G-code Orange Pi. Wybrany plik przechodzi ten sam `SDCARD_PRINT_FILE` i `PRINT_START` co start z Fluidd. Zmiana zawartości po podglądzie wymaga ponownego wyboru pliku. Ekran **Print: preparing** pozwala wybrać **Stop this print** w trakcie przygotowania.
+
 1. Po starcie z Fluidd host sprawdza plik, deklaracje dysz, tackę, kosz i źródła filamentu. `LOAD=1` może uruchomić przyjętą procedurę ładowania kasety. `LOAD=0` sprawdza już załadowane tory.
 2. Po ewentualnym ładowaniu wykonywany jest roboczy Home XYZ. Kontakt Z mierzy dysza T0. Nad koszem drukarka nagrzewa używane dysze i wykonuje przyjęte podanie oraz przetarcie każdej dyszy.
 3. Każda używana dysza wykonuje po jednej linii rozbiegowej. W druku Dual najpierw przygotowywana jest druga dysza, następnie dysza startowa. Układ kończy na dyszy zadeklarowanej przez `TOOL`.
@@ -54,3 +56,5 @@ Osiem grup walidacji offline R30 przeszło ze zmienionym hostem. Próby objęły
 W próbie z numeracją i ruchem względnym obrzeże w lewym przednim obszarze przesunęło kreskę na X77–117. Ten sam plik przeszedł wymianę po `M600` i wznowienie. Numerowany `G28` został odrzucony przed ruchem. Cancel wyłączył grzanie i zamknął zadanie bez przejazdu do kosza przy otwartych drzwiach z włączoną blokadą oraz przy zbyt małym zapasie Z.
 
 Symulowane uruchomienia instalacji KIAUH i aktualizacji istniejącego R30 osiągnęły **Ready**. Przyczepność nowych linii oraz nowy park po zakończeniu wymagają próby na drukarce.
+
+Testy menu uruchomiły plik T0 z OLED oraz plik Dual z kasetami RFID przez makro `INVENTURE_MODELS`. Sprawdzono potwierdzenie, powrót do wybranego pliku, Stop przed Home, odmowę przy braku tacki, podmianę pliku i odrzucenie drugiego startu podczas przygotowania. Symulacja aktualizacji z RC 2 potwierdziła rejestrację menu po starcie Klippera oraz zachowanie konfiguracji, PID i danych kalibracji.

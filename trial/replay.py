@@ -117,9 +117,14 @@ def numbered_file(program):
     return ''.join(lines)
 
 
+def pick_panel(menu, run, label):
+    menu.view.selected = [text for text, _ in menu.view.options].index(label)
+    run(menu.panel_select_command(True))
+
+
 def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=(), paused=None,
            filename='model.gcode', rejected=None, mesh_heights=None, oem=False, rfid_material=False,
-           prime_lane=PRIME_LANES[0]):
+           prime_lane=PRIME_LANES[0], entry='fluidd'):
     loop = reactor.Reactor()
     printer = read_config(loop, config, 'offline-model-replay')
     rfid = cassette_reader(printer)
@@ -341,8 +346,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
             else:
                 buttons = ('Pause current print', 'Yes / Start')
             for caption in buttons:
-                menu.view.selected = [label for label, _ in menu.view.options].index(caption)
-                gc.run_script_from_command(menu.panel_select_command(True))
+                pick_panel(menu, gc.run_script_from_command, caption)
         gc.register_command('REPLAY_OLED_JOB_ACTION', act_on_panel)
     if paused == 'front_power':
         def request_pause_from_power(gcmd):
@@ -375,27 +379,79 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 loop.register_callback = lambda cb, **kw: background.append(cb)
                 if failure == 'missing_filament':
                     raw['t%d_a' % expected_tools[0]] = 0
-                start_command = 'SDCARD_PRINT_FILE FILENAME='+filename
+                if failure == 'missing_tray':
+                    raw['tray'] = 1
+                menu = b.zortrax
+                run = gc.run_script_from_command
+
+                def pick(label):
+                    if entry == 'models_macro':
+                        prefix = '// action:prompt_button %s|' % label
+                        run(next(row[len(prefix):] for row in reversed(messages) if row.startswith(prefix)))
+                    else:
+                        pick_panel(menu, run, label)
+
+                if entry == 'oled':
+                    run('INVENTURE_MAIN_MENU')
+                    pick('Models')
+                    pick('Browse SD card')
+                elif entry == 'models_macro':
+                    run('INVENTURE_MODELS')
+                if entry != 'fluidd':
+                    pick(filename)
+                    pick('Start printing')
+                    assert menu.view.kind == 'confirm' and not t.sd.current_file and not background
+                    assert not stages and not moves
+                    if failure == 'cancelled':
+                        pick('No / Back')
+                        assert menu.view.kind == 'preview' and menu.view.options[menu.view.selected][0] == 'Start printing'
+                        assert not t.sd.current_file and not background and not moves
+                        pick('Start printing')
+                    if failure == 'changed_review':
+                        test_file.write_text(print_file.replace('T0_TEMP=210', 'T0_TEMP=211'))
+
+                def start():
+                    if entry == 'fluidd':
+                        run('SDCARD_PRINT_FILE FILENAME='+filename)
+                    else:
+                        pick('Yes / Start')
+
                 if rejected:
                     try:
-                        gc.run_script_from_command(start_command)
+                        start()
                     except printer.command_error as exc:
                         assert rejected in str(exc) and test_file.name in str(exc), str(exc)
                     else:
                         raise AssertionError('Invalid SD file started')
                     assert stats.state == 'error' and rejected in stats.error_message
                     assert not t.sd.is_active() and not background and not moves and not stages
-                    print('PASS SD file rejected before movement:', rejected)
+                    if entry != 'fluidd':
+                        assert sd_closed(t) and menu.view.title == 'Operation unavailable'
+                    print('PASS', entry, 'SD file rejected before movement:', rejected)
                     return
-                gc.run_script_from_command(start_command)
+                start()
                 assert t.print_start.pending and not t.sd.is_active() and not stages
+                if entry != 'fluidd':
+                    assert stats.filename == filename and menu.view.title == 'Print: preparing'
                 plan = t.print_start.plan
                 if failure == 'cancelled':
-                    gc.run_script_from_command('CANCEL_PRINT')
+                    if entry == 'oled':
+                        pending = t.sd.current_file
+                        try:
+                            run('SDCARD_PRINT_FILE FILENAME=other.gcode')
+                        except printer.command_error as exc:
+                            assert 'already preparing a file' in str(exc)
+                        else:
+                            raise AssertionError('A second start replaced the pending OLED job')
+                        assert pending is t.sd.current_file
+                        pick('Stop this print')
+                        pick('Yes / Stop')
+                    else:
+                        run('CANCEL_PRINT')
                     background.pop()(io.now)
                     assert not t.sd.is_active() and not t.print_start.pending and not stages
                     assert stats.state == 'cancelled' and sd_closed(t)
-                    print('PASS PRINT_START cancelled before movement')
+                    print('PASS', entry, 'PRINT_START cancelled before movement')
                     return
                 background.pop()(io.now)
                 if failure == 'stop_loading':
@@ -405,17 +461,21 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     assert all(ex.heater.target_temp == 0 for ex in t.tools)
                     print('PASS INVENTURE_STOP cancels the owned cassette loader before Home')
                     return
-                if failure in ('missing_filament', 'load_refused', 'rfid_missing'):
+                if failure in ('missing_filament', 'load_refused', 'rfid_missing', 'missing_tray'):
                     assert not t.sd.is_active() and stats.state == 'error' and not positions
                     expected = [('load', expected_load[0])] if failure == 'load_refused' else []
                     assert stages == expected
                     message = {
-                        'load_refused': 'T%d cassette load failed: load witness',
-                        'missing_filament': 'Insert filament into T%d',
-                        'rfid_missing': 'T%d cassette RFID: no tag',
-                    }[failure] % expected_tools[0]
+                        'load_refused': 'T{tool} cassette load failed: load witness',
+                        'missing_filament': 'Insert filament into T{tool}',
+                        'rfid_missing': 'T{tool} cassette RFID: no tag',
+                        'missing_tray': 'Seat the platform tray and waste bin',
+                    }[failure].format(tool=expected_tools[0])
                     assert stats.error_message == message, stats.error_message
-                    print('PASS PRINT_START refuses', failure)
+                    if entry != 'fluidd':
+                        menu._tick(io.now)
+                        assert menu.view.data['reason'] == message
+                    print('PASS', entry, 'PRINT_START refuses', failure)
                     return
                 before_print = [('load', tool) for tool in expected_load] + ['home']
                 assert stages == before_print and t.sd.is_active()
@@ -467,6 +527,9 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                         return
                     t.sd.work_handler(io.now)
                 assert not shutdown and stats.state == 'complete'
+                if entry != 'fluidd' and not paused:
+                    menu._tick(io.now)
+                    assert menu.view.title == 'Print: complete'
                 assert t.bound_tool is None and t.shared.motion_queue is None and kin.limits == limits
                 assert all(not ex.heater.can_extrude for ex in t.tools)
                 assert print_heaters == {t.tools[i].heater.get_name() for i in expected_tools}
@@ -509,8 +572,8 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     assert len(paths) == 3586 and len({xyz[2] for xyz, e in paths}) == 100
                     assert all(inverted == (tool == 0) for tool, pos, inverted, e in positions)
                     return paths
-                print('PASS PRINT_START Fluidd file, selected tools %s, full cassette load %s' %
-                      (expected_tools, expected_load), 'with RFID' if rfid_material else '')
+                print('PASS PRINT_START %s file, selected tools %s, full cassette load %s' %
+                      (entry, expected_tools, expected_load), 'with RFID' if rfid_material else '')
             return
         gc.run_script_from_command('INVENTURE_MODEL_PREPARE')
         t.sd.current_file = SimpleNamespace(name=str(job))
@@ -592,6 +655,14 @@ replay('stop_loading', source='CASSETTE', print_file=dual, expected_tools=(0, 1)
 replay('load_refused', source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
 replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1), rfid_material=True)
 replay('rfid_missing', source='CASSETTE', print_file=first_layer, expected_tools=(0,), rfid_material=True)
+replay(print_file=first_layer, expected_tools=(0,), entry='oled', filename="Próby PLA/Model #2; Jan's.gcode")
+replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1),
+       entry='models_macro', rfid_material=True)
+replay('cancelled', print_file=first_layer, expected_tools=(0,), entry='oled')
+replay('missing_tray', print_file=first_layer, expected_tools=(0,), entry='oled')
+replay('changed_review', print_file=first_layer, expected_tools=(0,), entry='oled',
+       rejected='Model changed after preview')
+replay(print_file='G1 X50\nPRINT_END\n', entry='oled', rejected='Put PRINT_START before the first motion')
 
 for invalid in ('G1 X50\n'+first_layer, first_layer.replace('G90', 'T1\nG90'),
                 first_layer.replace('G90', 'M104 T1 S210\nG90'),

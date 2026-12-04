@@ -177,7 +177,7 @@ def stage_model_runtime(base_host, target):
                   'material-menu.patch', 'manual-extrusion.patch', 'chamber-cooling.patch',
                   'oled-temperature.patch', 'pad-mesh.patch', 'nozzle-offsets.patch', 'front-power.patch',
                   'panel-config.patch', 'calibration-recovery.patch', 'cartridge-rfid.patch',
-                  'oled-menu-refresh.patch'):
+                  'oled-menu-refresh.patch', 'models-start.patch'):
         subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                        cwd=target, check=True)
 
