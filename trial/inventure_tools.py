@@ -5,6 +5,7 @@ import logging
 from pathlib import Path
 from hashlib import sha256
 from .inventure_factory_core import FactoryProgram, delta32, parameters
+from .inventure_hotend_maintenance import HotendMaintenance
 from .inventure_manual_extrusion import ManualExtrusion, PRINT_DISTANCE
 from .inventure_print_pause import PrintPause
 from .inventure_print_start import PrintStart, TOOL_PURGE_MM
@@ -69,10 +70,12 @@ class ModelTools:
         self.print_start.connect()
         self.print_pause = PrintPause(self)
         self.manual_extrusion = ManualExtrusion(self)
+        self.hotend_maintenance = HotendMaintenance(self)
         for tool, ex in enumerate(self.tools):
             original = ex.check_move
             def guarded(move, idx, original=original, tool=tool):
-                if self.manual_extrusion.owns_move(tool, move):
+                if (self.manual_extrusion.owns_move(tool, move)
+                        or self.hotend_maintenance.owns_extrusion(tool, move)):
                     return original(move, idx)
                 if ((not any(move.axes_d[:2]) or move.axes_r[idx] < 0.)
                         and abs(move.axes_d[idx]) > PRINT_DISTANCE):
@@ -319,8 +322,8 @@ class ModelTools:
             self.check(not leg['e'] or allow_e, 'Unexpected extrusion during selection')
             self.move((leg['x'],leg['y']),min(max_speed,leg['speed']),leg['e'],service=True,guard=guard)
 
-    def select_tool(self, tool, program, *, bin_only=False, follow=None):
-        offset = self.offsets[tool]
+    def select_tool(self, tool, program, *, bin_only=False, follow=None, apply_offset=True):
+        offset = self.offsets[tool] if apply_offset else self.origin
         self.check(offset is not None, 'T1 nozzle offset is unavailable from the MCU')
         self.jam.monitor.stop_recovery()
         self.running = True

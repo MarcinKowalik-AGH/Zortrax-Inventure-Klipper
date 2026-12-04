@@ -1,0 +1,67 @@
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -507,7 +507,7 @@
+         pause = self._print_pause()
+         if pause is not None and pause.context is not None and page['page'] in (
+                 'material', 'model_material', 'support_material', 'load_model', 'load_support',
+-                'spool_model', 'spool_support'):
++                'spool_model', 'spool_support', 'pause_material', 'heads'):
+             data['print_pause'] = pause.context.token
+         view = self._set_view('choice', page['title'], options, data=data)
+         view.option_icons = tuple(navigation.item_icon(node) for node in items)
+@@ -521,7 +521,7 @@
+         oled = self._obj('inventure_oled')
+         navigation = oled.oem_menu
+         pause = self._print_pause()
+-        if (navigation.page == 'material' and navigation.items()[index].action == 'back'
++        if (navigation.page in ('material', 'pause_material') and navigation.items()[index].action == 'back'
+                 and pause is not None and pause.context is not None):
+             return self.open('job_info')
+         navigation.focus(index)
+@@ -596,6 +596,12 @@
+     def open(self,action,**params):
+         if self.stopped:raise MenuError('Menu lifecycle ended; reconnect first')
+         if not isinstance(action,str) or not action:raise MenuError('Specify a stable menu ACTION identifier')
++        hotend = getattr(self.board, 'hotend_maintenance', None)
++        if hotend is not None:
++            if hotend.run is not None or action == 'hotend_maintenance':
++                return hotend.open()
++            if action in ('maintenance_t0', 'maintenance_t1'):
++                return hotend.open(int(action[-1]))
+         if action == 'bed_mesh':
+             mesh = self._obj('inventure_pad_mesh')
+             if mesh is None:
+@@ -898,6 +904,9 @@
+                 self.last_pause_view = job
+                 if ctx.phase == 'paused' and ctx.entered:
+                     options.append(('Change material', ('paused_material', dict(operation='MENU', pause=ctx.token))))
++                    options.append(('Hotend maintenance', ('request', dict(action='hotend_maintenance'))))
++                    if ctx.nozzle_reference_changed:
++                        options.append(('Nozzle changed - cancel print', None))
+                 else:
+                     options.append((ctx.message, None))
+         elif state == 'error':
+@@ -1352,6 +1361,8 @@
+         self._info('Operation cancelled','Current owner stopped; no recovery movement requested')
+
+     def _dispatch_choice(self,verb,args):
++        if verb == 'hotend_maintenance':
++            return self.board.hotend_maintenance.select(**args)
+         if verb == 'pad_mesh':
+             self.gcode.run_script_from_command(args['command'])
+             mesh = self._obj('inventure_pad_mesh')
+--- a/klippy/extras/inventure_fluidd.py
++++ b/klippy/extras/inventure_fluidd.py
+@@ -129,6 +129,12 @@
+
+
+ def require_idle(board):
++    hotend = getattr(board, 'hotend_maintenance', None)
++    if hotend is not None and not hotend.owns_worker():
++        if hotend.run is not None or hotend.refit_needed is not None:
++            raise ValueError('Finish hotend maintenance and confirm the nozzle is fitted')
++        if not hotend.covers_reclosed():
++            raise ValueError('Close the front door and lid after hotend maintenance')
+     now = board.reactor.monotonic()
+     sd = board.printer.lookup_object('virtual_sdcard', None)
+     stats = board.printer.lookup_object('print_stats', None)

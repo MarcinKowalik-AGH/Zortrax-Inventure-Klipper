@@ -53,6 +53,7 @@ class PausedPrint:
     change_tool: int | None = None
     needs_flow: set = field(default_factory=set)
     material: MaterialOperation | None = None
+    nozzle_reference_changed: bool = False
 
 
 class MaterialCancelled(Exception):
@@ -127,9 +128,25 @@ class PrintPause(JamMotion):
         return previous
 
     def _protect_motion(self):
-        def protect(name, command):
+        def protect(name, command, *, heat=False):
             def guarded(gcmd):
-                if self.context is not None and self.worker is not getcurrent():
+                hotend = self.tools.hotend_maintenance
+                hotend_worker = hotend.owns_worker()
+                if hotend.run is not None and not hotend_worker:
+                    raise gcmd.error('Hotend maintenance is active')
+                if not hotend_worker and name in ('G0', 'G1', 'G28', 'FORCE_MOVE',
+                                                  'RESTORE_GCODE_STATE', 'M23', 'SDCARD_PRINT_FILE'):
+                    if hotend.refit_needed is not None:
+                        raise gcmd.error('Refit the nozzle and confirm before moving the printer')
+                    try:
+                        covers_closed = hotend.covers_reclosed()
+                    except (ValueError, OSError) as exc:
+                        raise gcmd.error(str(exc)) from exc
+                    if not covers_closed:
+                        raise gcmd.error('Close the front door and lid after hotend maintenance')
+                if heat:
+                    return command(gcmd)
+                if self.context is not None and self.worker is not getcurrent() and not hotend_worker:
                     raise gcmd.error('Print parked. Use filament service, RESUME or CANCEL_PRINT')
                 if name == 'SDCARD_PRINT_FILE' and self.tools.print_start.pending:
                     raise gcmd.error('PRINT_START is already preparing a file')
@@ -145,8 +162,14 @@ class PrintPause(JamMotion):
             previous = self.gcode.register_command(name, None)
             if previous is not None:
                 self.gcode.register_command(name, protect(name, previous))
+        for name in ('SET_HEATER_TEMPERATURE', 'M104', 'M109', 'M141'):
+            previous = self.gcode.register_command(name, None)
+            if previous is not None:
+                self.gcode.register_command(name, protect(name, previous, heat=True))
         def hold_drives(command):
             def guarded(gcmd):
+                if self.tools.hotend_maintenance.run is not None:
+                    return gcmd.respond_info('Inventure | Holding hotend service position. Cancel maintenance first.')
                 if self.context is not None:
                     return gcmd.respond_info('Inventure | Holding the paused position. Cancel the file to disable drives.')
                 return command(gcmd)
@@ -208,6 +231,9 @@ class PrintPause(JamMotion):
 
     def validate(self, ctx):
         self._guard(ctx)
+        hotend = self.tools.hotend_maintenance
+        self.tools.check(hotend.owns_worker() or hotend.covers_reclosed(),
+                         'Close the front door and lid after hotend maintenance')
         if not self.tools.running:
             self.tools.require_binding()
         self.tools.check(tuple(self.head.get_position()) == ctx.expected,
@@ -327,6 +353,7 @@ class PrintPause(JamMotion):
 
     def can_resume(self, ctx):
         return (ctx.phase == 'paused' and ctx.material is None
+                and self.tools.hotend_maintenance.run is None and not ctx.nozzle_reference_changed
                 and not ctx.needs_flow.intersection(self.required_tools()))
 
     def request_change(self, tool=None):
@@ -506,6 +533,10 @@ class PrintPause(JamMotion):
         ctx = self.context
         if ctx is None:
             return self.original_resume(gcmd)
+        if self.tools.hotend_maintenance.run is not None:
+            raise gcmd.error('Finish hotend maintenance before resuming')
+        if ctx.nozzle_reference_changed:
+            raise gcmd.error('Nozzle removal invalidated this print reference. Cancel the print and check nozzle alignment.')
         if self.busy or ctx.phase != 'paused' or ctx.material is not None:
             raise gcmd.error('Wait for parking or finish the filament operation first')
         required = self.required_tools()
@@ -564,6 +595,8 @@ class PrintPause(JamMotion):
         return self.original_clear(gcmd)
 
     def cmd_cancel(self, gcmd):
+        if self.tools.hotend_maintenance.run is not None:
+            self.tools.hotend_maintenance.cancel()
         if not self.owns_job():
             self._clear()
             return self.original_cancel(gcmd)
@@ -594,6 +627,8 @@ class PrintPause(JamMotion):
             tools.close_job('cancelled')
 
     def cmd_stop(self, gcmd):
+        if self.tools.hotend_maintenance.run is not None:
+            return self.tools.hotend_maintenance.cancel()
         if self.owns_job() and not self.tools.printer.is_shutdown():
             return self.gcode.run_script_from_command('CANCEL_PRINT')
         return self.original_stop(gcmd)
@@ -623,6 +658,8 @@ class PrintPause(JamMotion):
 
     def _material_context(self):
         ctx = self.context
+        if self.tools.hotend_maintenance.run is not None or self.tools.hotend_maintenance.refit_needed is not None:
+            raise FactoryError('Finish hotend maintenance before servicing filament')
         if ctx is None or ctx.phase != 'paused' or not ctx.entered:
             raise FactoryError('Wait for the nozzle to park over the waste bin')
         return ctx

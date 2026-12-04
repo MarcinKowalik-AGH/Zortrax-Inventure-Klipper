@@ -37,6 +37,8 @@ Ruchy w liniach z numeracją `N` i sumą kontrolną są sprawdzane na tych samyc
 
 W obsługiwanym przypadku braku filamentu ten sam serwis otwiera się automatycznie dla właściwej dyszy. `INVENTURE_PAUSE_MATERIAL ACTION=STATUS` pokazuje parkowanie, tor oraz wymagane potwierdzenia.
 
+Po zaparkowaniu **Hotend maintenance** prowadzi do czyszczenia lub wymiany dyszy z przodu. **Clean nozzle** pozwala wznowić po potwierdzeniu wypływu. Odkręcenie dyszy wymaga ponownego sprawdzenia jej ustawienia po anulowaniu zadania. [Serwis hotendu T0/T1](INVENTURE_HOTEND_MAINTENANCE_R30.md)
+
 ## Koniec, Cancel i Stop
 
 | Polecenie lub przycisk | Przebieg |

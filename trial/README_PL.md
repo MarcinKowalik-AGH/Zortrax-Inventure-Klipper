@@ -5,6 +5,8 @@ Instalator dodaje `Inventure_R30_Pierwsza_Warstwa_T0.gcode` do Fluidd. Plik wywo
 
 [Start, kreski rozbiegowe, pauza, M600, Cancel i Stop](../docs/INVENTURE_R30_PRINT_LIFECYCLE_PL.md)
 
+[Czyszczenie, przepłukanie hotendu i wymiana dyszy T0/T1](../docs/INVENTURE_HOTEND_MAINTENANCE_R30.md)
+
 ## Machine G-code w Orca
 
 W profilu z dwoma filamentami przypisz pierwszy do fizycznej T0, drugi do T1. Makro otrzymuje indeks pierwszego filamentu i temperatury pierwszej warstwy dla używanych filamentów. Wymagana jest zgodność tej kolejności z komendami `T0` i `T1` w pliku. [Zmienne OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer_WIKI/blob/main/developer_reference/built_in_placeholders_variables.md)
