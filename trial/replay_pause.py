@@ -116,17 +116,17 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
         masks = []
         light.command = SimpleNamespace(send=lambda args, reqclock: masks.append(args[0]))
         light._tick(io.now)
-        assert light.state == 'pausing' and masks == [5]
+        assert light.state == 'paused' and masks == [5]
     work()
     ctx = pause.context
     assert ctx.phase == 'paused' and ctx.file_position == cursor, pause.status()
     assert sd.current_file is job and not sd.is_active()
     if scenario == 'front_power':
         light._tick(io.now)
-        assert light.state == 'pause_menu' and masks == [5, 7]
+        assert light.state == 'paused' and masks == [5]
         assert menu.view.kind == 'job'
         assert {'Resume this print', 'Stop this print', 'Change material'} <= dict(menu.view.options).keys()
-        print('PASS PA15 uses the registered R30 PAUSE, magenta parking and white job menu')
+        print('PASS PA15 uses the registered R30 PAUSE and retains purple when the job menu opens')
     if scenario == 'low_clearance':
         assert not ctx.entered and len(moves) == baseline
         reject('INVENTURE_PAUSE_MATERIAL', 'Wait for the nozzle to park')

@@ -118,6 +118,10 @@ def mcu_owns_power_led(detected):
             and constants.get('RESERVE_PINS_inventure_power_led') == 'PG13')
 
 
+def mcu_rgb_scenes(detected):
+    return str(detected.get('mcu_constants', {}).get('INVENTURE_RGB_SCENE_ABI')) == '1'
+
+
 def power_led_recovery_mcu(info):
     if not power_led_startup_error(info):
         raise ValueError('Klipper state changed during Power LED recovery. Run the installer again.')
@@ -229,15 +233,17 @@ def stage_model_runtime(base_host, target):
                   'panel-config.patch', 'calibration-recovery.patch', 'cartridge-rfid.patch',
                   'oled-menu-refresh.patch', 'models-start.patch', 'cartridge-stock.patch', 'print-fan.patch',
                   'hotend-maintenance.patch', 'print-thermal.patch', 'operator-settings.patch',
-                  'power-led.patch'):
+                  'power-led.patch', 'lighting-scenes.patch'):
         subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                        cwd=target, check=True)
 
 
 def require_running_features(mcu_temperature, installed_rfid, operator_rfid, power_led_mode=None,
-                             *, mcu_power_led=False):
+                             *, mcu_power_led=False, rgb_scenes=False):
     status = base.api('/printer/objects/query?' + '&'.join(PANEL_STATUS_FIELDS))['status']
     require_panel_status(status)
+    if rgb_scenes and status['inventure_lighting'].get('mcu_rgb_scenes') is not True:
+        raise ValueError('Ready Klipper did not activate the MCU RGB scene interface')
     if power_led_mode is not None:
         endpoint = '/printer/objects/query?configfile=config,settings'
         if power_led_mode == 'managed':
@@ -460,7 +466,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
             base.json_write(directory/'power-led-recovery.json', recovered)
         if not restore:
             require_running_features(mcu_temperature, installed_rfid, operator_rfid, report['power_led_mode'],
-                                     mcu_power_led=mcu_power_led)
+                                     mcu_power_led=mcu_power_led, rgb_scenes=mcu_rgb_scenes(confirmed))
         if web_source is not None:
             transaction.web_previous = base.fluidd_web.activate(web_source, web_root, base.fluidd_web.R30_TOOL_TAG)
             if not base.fluidd_web.same_build(web_source, web_root):

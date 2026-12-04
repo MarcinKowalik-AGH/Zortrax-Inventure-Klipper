@@ -104,7 +104,7 @@ int main(void)
     unsigned darkest = 256, brightest = 0, prior = 256;
     for (unsigned frame = 0; frame < POWER_LED_CYCLE_FRAMES; frame++) {
         unsigned phase = (frame + POWER_LED_CYCLE_FRAMES / 2u) % POWER_LED_CYCLE_FRAMES;
-        unsigned level = power_led_brightness(phase);
+        unsigned level = led_breath_level(phase);
         assert(power_led_phase == phase);
         uint32_t elapsed = edge();
         assert(high == (level != 0));

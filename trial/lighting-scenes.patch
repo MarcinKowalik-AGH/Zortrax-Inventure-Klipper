@@ -1,0 +1,75 @@
+--- a/klippy/extras/inventure_oled.py
++++ b/klippy/extras/inventure_oled.py
+@@ -452,18 +452,20 @@
+                                     for name in heaters.get_all_heaters()))
+
+     def _display_phase(self,phase):
+-        mode = 0
+-        if phase in ('notice', 'off'):
+-            mode = (3 if self.power.standby else
+-                    {'manual': 0, 'dynamic': 1, 'white': 2, 'off': 3}[self.sleep_light])
+-        if mode != self._sleep_light_mode:
+-            command = self.board.commands.get('oled_sleep_light')
+-            if command is not None and self.connected and not self.shutdown_latched:
+-                try:
+-                    command.send([mode])
+-                    self._sleep_light_mode = mode
+-                except Exception as exc:
+-                    logging.info('Inventure OLED sleep lighting unavailable: %s', exc)
++        lighting = getattr(self, 'lighting', None)
++        if lighting is None or lighting.command is None:
++            mode = 0
++            if phase in ('notice', 'off'):
++                mode = (3 if self.power.standby else
++                        {'manual': 0, 'dynamic': 1, 'white': 2, 'off': 3}[self.sleep_light])
++            if mode != self._sleep_light_mode:
++                command = self.board.commands.get('oled_sleep_light')
++                if command is not None and self.connected and not self.shutdown_latched:
++                    try:
++                        command.send([mode])
++                        self._sleep_light_mode = mode
++                    except Exception as exc:
++                        logging.info('Inventure OLED sleep lighting unavailable: %s', exc)
+         if self.sleep_phase==phase:return
+         if self.sleep_phase in ('notice','off') and phase in ('awake','dim'):
+             self._oem_render_cache=None
+@@ -471,6 +473,8 @@
+         power_led = self.printer.lookup_object('inventure_power_led', None)
+         if power_led is not None:
+             power_led.display_sleep(phase == 'off')
++        if lighting is not None:
++            lighting.wake()
+         self.notice_at=None
+         self.notice_level = self.stream.fade_step = 16
+         self.render_at=0.
+@@ -482,12 +486,8 @@
+         self.power.standby = False
+         if self.sleep_phase in ('notice','off'):
+             self.wake_wait=True
+-            self.power.woke = True
+         if self.sleep_phase!='awake':
+             self._display_phase('awake')
+-            lighting = getattr(self, 'lighting', None)
+-            if lighting is not None:
+-                lighting.wake()
+             self._wake()
+
+     def _sleep_frame(self):
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -570,9 +570,14 @@
+         if action == 'led_brightness' and not self.capability(action)['available']:
+             return self._info('LED brightness', 'Requires the R30 panel MCU')
+         if action == 'oled_sleep_light':
++            lighting = self.board.operator_lighting
++            follow, dynamic = 'Keep current light', 'Dynamic (magenta)'
++            if lighting.command is not None:
++                follow = 'Follow light mode'
++                dynamic = 'Breathing' if lighting.scene_command is not None else 'Dim blue'
+             return self._set_view('choice', 'Sleep lighting', [('Back', ('close', {}))] +
+                 [(label, ('display_save', {'SLEEP_LIGHT': value})) for value, label in
+-                 (('manual','Keep current light'),('dynamic','Dynamic (magenta)'),('white','White'),('off','Off'))])
++                 (('manual',follow),('dynamic',dynamic),('white','White'),('off','Off'))])
+         if action == 'oled_sleep_mode':
+             current = bool(values.get('sleep_enabled', oled.configured_sleep))
+             return self._set_view('choice', 'Sleep mode', [

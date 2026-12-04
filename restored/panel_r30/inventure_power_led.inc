@@ -1,27 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // V9 front Power LED, confirmed active-high on PG13.
+#include "inventure_led_breath.h"
+
 DECL_CONSTANT_STR("RESERVE_PINS_inventure_power_led", "PG13");
 DECL_CONSTANT("INVENTURE_POWER_LED_ABI", 1);
-DECL_CONSTANT("INVENTURE_POWER_LED_PERIOD_MS", 5000);
+DECL_CONSTANT("INVENTURE_POWER_LED_PERIOD_MS", LED_BREATH_PERIOD_MS);
 
-#define POWER_LED_PWM_TICKS (CONFIG_CLOCK_FREQ / 100u)
-#define POWER_LED_CYCLE_FRAMES 500u
+#define POWER_LED_PWM_TICKS (CONFIG_CLOCK_FREQ / LED_BREATH_HZ)
+#define POWER_LED_CYCLE_FRAMES LED_BREATH_FRAMES
 enum { POWER_LED_OFF, POWER_LED_ON, POWER_LED_BREATHE, POWER_LED_QUERY = 255 };
 static struct gpio_out power_led_pin;
 static uint8_t power_led_mode, power_led_falling;
 static uint16_t power_led_phase;
 static uint32_t power_led_high_ticks;
-
-static uint16_t
-power_led_brightness(uint16_t phase)
-{
-    unsigned half = POWER_LED_CYCLE_FRAMES / 2u;
-    unsigned ramp = phase <= half ? phase : POWER_LED_CYCLE_FRAMES - phase;
-    unsigned x = ramp * 256u / half;
-    // Smoothstep easing with squared duty for the low-brightness portion.
-    unsigned eased = (x * x * (768u - 2u * x) + 32768u) >> 16;
-    return (eased * eased + 128u) >> 8;
-}
 
 static uint_fast8_t
 power_led_edge(struct timer *timer)
@@ -32,7 +23,7 @@ power_led_edge(struct timer *timer)
         duration = POWER_LED_PWM_TICKS - power_led_high_ticks;
         power_led_falling = 0;
     } else {
-        uint16_t level = power_led_brightness(power_led_phase);
+        uint16_t level = led_breath_level(power_led_phase);
         power_led_phase++;
         if (power_led_phase == POWER_LED_CYCLE_FRAMES)
             power_led_phase = 0;

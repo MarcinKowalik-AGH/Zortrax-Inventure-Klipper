@@ -89,6 +89,66 @@ error_step(unsigned mask)
     expect_mask(pending && !rgb_on ? 0 : mask);
 }
 
+static void
+scene(unsigned mask, unsigned level, unsigned effect)
+{
+    uint32_t args[] = {mask, level, effect};
+    command_inventure_rgb_scene(args);
+}
+
+static void
+exercise_scenes(void)
+{
+    scene(1, 16, RGB_ERROR);
+    expect_mask(1);
+    error_step(2);
+    uint32_t next = error_pending->waketime;
+    scene(1, 16, RGB_ERROR);
+    assert(error_pending->waketime == next);
+    error_step(4);
+    scene(5, 16, RGB_STEADY);
+    assert(!error_pending && !pending);
+    expect_mask(5);
+
+    now = UINT32_MAX - CONFIG_CLOCK_FREQ / 2;
+    uint32_t start = now;
+    scene(4, 16, RGB_BREATHE);
+    uint32_t deadline = pending->waketime;
+    scene(4, 16, RGB_BREATHE);
+    assert(pending->waketime == deadline);
+    for (unsigned frame = 0; frame < LED_BREATH_FRAMES; frame++) {
+        unsigned phase = (frame + LED_BREATH_FRAMES / 2) % LED_BREATH_FRAMES;
+        uint32_t duty = led_breath_level(phase);
+        assert(now == start + frame * RGB_PERIOD);
+        assert(rgb_breath_phase == (phase + 1) % LED_BREATH_FRAMES);
+        expect_mask(duty ? 4 : 0);
+        uint32_t duration = RGB_PERIOD;
+        if (duty && duty < 256) {
+            uint32_t high = RGB_PERIOD * duty / 256;
+            edge(high, 0);
+            duration -= high;
+        }
+        edge(duration, led_breath_level((phase + 1) % LED_BREATH_FRAMES) ? 4 : 0);
+    }
+    assert(now == start + 5u * CONFIG_CLOCK_FREQ);
+    assert(rgb_applied_level == 16 && rgb_breathing);
+    scene(4, 16, RGB_STEADY);  // Same color/level at the peak must still stop PWM.
+    assert(!pending && !rgb_breathing);
+    expect_mask(4);
+    scene(4, 6, RGB_BREATHE);
+    expect_mask(4);
+    assert(rgb_on_ticks == RGB_PERIOD * 6 / 16);
+    now = pending->waketime + 2 * RGB_PERIOD;
+    assert(pending->func(pending) == SF_RESCHEDULE);
+    assert(pending->waketime == now + RGB_PERIOD * 10 / 16);
+    scene(1, 16, RGB_ERROR);
+    assert(!pending && error_pending && !rgb_breathing);
+    expect_mask(1);
+    scene(2, 16, RGB_STEADY);
+    assert(!error_pending);
+    expect_mask(2);
+}
+
 int
 main(void)
 {
@@ -167,6 +227,8 @@ main(void)
     assert(pending == &rgb_timer && rgb_applied_level == 6);
     expect_mask(7);
 
+    exercise_scenes();
+
     // The board trip first turns the light red. Klipper drops every timer,
     // and then invokes the production shutdown callbacks.
     arg[0] = 1;
@@ -186,6 +248,8 @@ main(void)
     arg[0] = 7;
     command_inventure_rgb_pwm(arg);
     command_inventure_rgb(arg);
+    scene(0, 1, RGB_STEADY);
+    scene(4, 16, RGB_BREATHE);
     expect_mask(2);
     error_step(4);
     error_step(1);
@@ -201,7 +265,7 @@ main(void)
     rgb_error_source = RGB_ERROR_NONE;
     error_pending = NULL;
     pending = NULL;
-    command_inventure_rgb_pwm(arg);
+    scene(4, 16, RGB_BREATHE);
     assert(pending == &rgb_timer);
     pending = NULL;
     inventure_rgb_error_shutdown();
@@ -210,5 +274,5 @@ main(void)
     expect_mask(1);
     error_step(2);
     assert(error_pending == &rgb_error_timer && !rgb_running);
-    puts("PASS PWM masks and levels, 1 s red-green-blue before and after shutdown, sleep and fault priority");
+    puts("PASS all PWM masks and levels, 1 s RGB cycle, 5 s breathing, atomic handoff, wrap and local fault priority");
 }

@@ -2,7 +2,7 @@
 
 Użyj jednej instancji Klippera, Moonrakera i Fluidd z KIAUH na Orange Pi z Armbianem. Uruchom Klippera i Moonrakera ze startowym `printer.cfg` z KIAUH. Przy tym pliku normalny jest stan Klippera `startup` lub `error` związany z brakiem skonfigurowanego MCU. Moonraker ma odpowiadać na lokalnym porcie 7125. Usługi dodatkowe, takie jak Crowsnest, KlipperScreen i Spoolman, mogą być już zainstalowane. Własne włączenia i makra w aktywnym `printer.cfg` wykraczają poza startowy profil KIAUH.
 
-Wymagana jest płyta Inventure z InventureBoot 1.7 i obrazem `RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-710d47cd5819`. To obraz z działającej konfiguracji R30. Jeśli płyta nadal pracuje na fabrycznym firmware, najpierw przygotuj MCU według instrukcji wydania RC 1.0. Instalator hosta sprawdza istniejący obraz przez P4 w trybie odczytu. [Firmware i instrukcja RC 1.0](../releases/rc-1.0/README.md)
+Wymagana jest płyta Inventure z InventureBoot 1.7 i jednym ze sprawdzanych obrazów R30. Instalator przyjmuje bazowy `RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-710d47cd5819`, obraz z pulsowaniem Power `…-bd8f7a7b09fd` oraz obraz z efektami RGB komory `…-bea330f4a73c`. Jeśli płyta nadal pracuje na fabrycznym firmware, przygotuj MCU według instrukcji RC 1.0. Instalator hosta sprawdza obraz przez P4 w trybie odczytu. [Instrukcja RC 1.0](../releases/rc-1.0/README.md) · [Obraz z efektami RGB](../mcu/r30-rgb-scenes/)
 
 ## Instalacja
 

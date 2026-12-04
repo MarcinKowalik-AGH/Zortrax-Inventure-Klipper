@@ -20,6 +20,9 @@ FIELD = ROOT/'releases/rc-1.0/field-config'
 base = r30.base
 MCU_RELEASE = base.MCU_XY_STEP_R30_DIR_RELEASE
 MCU_VERSION = MCU_RELEASE + '-710d47cd5819'
+MCU_POWER_LED_VERSION = MCU_RELEASE + '-bd8f7a7b09fd'
+MCU_RGB_SCENE_VERSION = MCU_RELEASE + '-bea330f4a73c'
+MCU_VERSIONS = (MCU_VERSION, MCU_POWER_LED_VERSION, MCU_RGB_SCENE_VERSION)
 PAD = 'inventure_nozzle_pad.json'
 LEVEL = 'inventure_platform_level.json'
 MESH = 'inventure_pad_mesh.json'
@@ -160,8 +163,13 @@ def stage_config(target, stage, live, args):
 
 def matched_mcu(status):
     constants = status.get('mcu_constants', {})
-    if constants.get('INVENTURE_MCU_RELEASE') != MCU_RELEASE or status.get('mcu_version') != MCU_VERSION:
-        raise ValueError('Expected MCU '+MCU_VERSION+'. Observed: '+str(status.get('mcu_version')))
+    version = status.get('mcu_version')
+    if constants.get('INVENTURE_MCU_RELEASE') != MCU_RELEASE or version not in MCU_VERSIONS:
+        raise ValueError('Expected a published R30 MCU ('+', '.join(MCU_VERSIONS)+'). Observed: '+str(version))
+    if version != MCU_VERSION and not r30.mcu_owns_power_led(status):
+        raise ValueError('The matched R30 firmware must expose the MCU Power LED owner')
+    if version == MCU_RGB_SCENE_VERSION and not r30.mcu_rgb_scenes(status):
+        raise ValueError('The matched R30 firmware must expose the MCU RGB scenes')
     if str(constants.get('INVENTURE_NATIVE_Z_UART_WINDOW_ABI')) != '1':
         raise ValueError('The matched R30 firmware must expose the native Z UART window')
     r30.require_temperature_mcu(status)
@@ -189,7 +197,7 @@ def require_field_pad(pad, measurement):
 
 def uart_preflight(python, target, args, directory, calibration):
     argv = [python, str(r30.HERE/'r30_mcu_probe.py'), str(target),
-            args.serial, str(args.baud), MCU_VERSION]
+            args.serial, str(args.baud), *MCU_VERSIONS]
     if calibration is not None:
         argv.append('--read-pad')
     stream = subprocess.run(argv, capture_output=True, text=True, timeout=45)
@@ -264,7 +272,7 @@ def install(args):
     commit = subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], text=True).strip()
     calibration = (directory/'config'/PAD).read_bytes() if args.restore_field_calibration else None
     report = dict(installer_commit=commit, source_commit=base.bootstrap.SOURCE_COMMIT,
-                  mcu_expected=MCU_VERSION, config=main, serial=args.serial, baud=args.baud,
+                  mcu_expected=MCU_VERSIONS, config=main, serial=args.serial, baud=args.baud,
                   fluidd_build_commit=base.fluidd_web.R30_LOADED_LABEL_COMMIT,
                   field_calibration=bool(calibration), retired_stock_web_updaters=retired,
                   directory=directory, status='OFFLINE_PASS')
@@ -292,8 +300,10 @@ def install(args):
     try:
         transaction.activate_files()
         first = ready(target, main, args, directory/'startup-observation.json')
+        detected = first['objects']['mcu']
         r30.require_running_features(mcu_temperature=True, installed_rfid=True, operator_rfid=True,
-                                     power_led_mode='managed')
+                                     power_led_mode='managed', mcu_power_led=r30.mcu_owns_power_led(detected),
+                                     rgb_scenes=r30.mcu_rgb_scenes(detected))
         transaction.settings_changed = True
         groups = base.dashboard.setup(
             base.dashboard.BASE, directory, apply=True, wait=30, english=True,

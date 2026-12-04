@@ -22,7 +22,7 @@ class InventurePower:
         self.probe_at = self.reactor.NEVER
         self.released_at = -self.reactor.NEVER
         self.pending = False
-        self.standby = self.woke = False
+        self.standby = False
         self.last_action = None
         self.gcode.register_command('INVENTURE_OLED_SLEEP', self.cmd_sleep,
                                     desc='Put the idle front panel and chamber light in standby')
@@ -188,9 +188,7 @@ class InventurePower:
                 or self.panel._display_working(now)):
             raise gcmd.error('Standby requires an idle printer with heater targets off')
         self.standby = True
-        self.woke = False
         self.panel._display_phase('off')
-        self.panel.lighting.wake()
         self.panel._wake()
         gcmd.respond_info('Inventure front panel in standby')
 

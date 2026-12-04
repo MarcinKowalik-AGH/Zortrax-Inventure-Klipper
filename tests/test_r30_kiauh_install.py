@@ -79,24 +79,24 @@ max_accel: 1000
         parser = reader.get_msgparser.return_value
         parser.get_version_info.return_value = ('different', '')
         parser.get_constants.return_value = {}
-        self.assertEqual(r30_mcu_probe.read_board(reader, installer.MCU_VERSION, False)['mcu_version'],
+        self.assertEqual(r30_mcu_probe.read_board(reader, installer.MCU_VERSIONS, False)['mcu_version'],
                          'different')
         reader.send_with_response.assert_not_called()
         parser.get_version_info.return_value = (installer.MCU_VERSION, '')
         reader.send_with_response.return_value = {'is_shutdown': 1}
-        self.assertNotIn('board', r30_mcu_probe.read_board(reader, installer.MCU_VERSION, True))
+        self.assertNotIn('board', r30_mcu_probe.read_board(reader, installer.MCU_VERSIONS, True))
         reader.send_with_response.assert_called_once_with('get_config', 'config')
         reader.send_with_response.reset_mock()
         reader.send_with_response.side_effect = [{'is_shutdown': 0}, {}, {}, {'token': 57}]
         with patch.object(r30_mcu_probe, 'randbits', return_value=57):
-            self.assertEqual(r30_mcu_probe.read_board(reader, installer.MCU_VERSION, True)['pad']['token'], 57)
+            self.assertEqual(r30_mcu_probe.read_board(reader, installer.MCU_VERSIONS, True)['pad']['token'], 57)
         self.assertEqual([call.args[0] for call in reader.send_with_response.call_args_list],
                          ['get_config', 'inventure_query', 'inventure_control action=0 mode=0',
                           'inventure_nozzle_offsets_query token=57'])
         reader.send_with_response.side_effect = [{'is_shutdown': 0}, {}, {}, {'token': 56}]
         with patch.object(r30_mcu_probe, 'randbits', return_value=57), \
                 self.assertRaisesRegex(ValueError, 'did not match'):
-            r30_mcu_probe.read_board(reader, installer.MCU_VERSION, True)
+            r30_mcu_probe.read_board(reader, installer.MCU_VERSIONS, True)
 
     def test_fluidd_site_adds_readable_asset_directories_and_keeps_local_config(self):
         web = installer.base.fluidd_web

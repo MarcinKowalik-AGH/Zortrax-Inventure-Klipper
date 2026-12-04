@@ -6,12 +6,12 @@ from secrets import randbits
 import sys
 
 
-def read_board(reader, expected_version, read_pad):
+def read_board(reader, expected_versions, read_pad):
     parser = reader.get_msgparser()
     version, _ = parser.get_version_info()
     constants = parser.get_constants()
     result = dict(mcu_version=version, mcu_constants=constants)
-    if version != expected_version:
+    if version not in expected_versions:
         return result
     result['config'] = reader.send_with_response('get_config', 'config')
     if result['config'].get('is_shutdown') != 0:
@@ -30,7 +30,7 @@ def read_board(reader, expected_version, read_pad):
     return result
 
 
-def observe(runtime, serial_path, baud, expected_version, read_pad):
+def observe(runtime, serial_path, baud, expected_versions, read_pad):
     sys.path.insert(0, str(runtime/'klippy'))
     import reactor
     import serial
@@ -50,7 +50,7 @@ def observe(runtime, serial_path, baud, expected_version, read_pad):
             # sequence (which normally changes the baud and sends a frame).
             if not reader._start_session(link):
                 raise TimeoutError('No Klipper response on %s at %s baud' % (serial_path, baud))
-            result.update(read_board(reader, expected_version, read_pad))
+            result.update(read_board(reader, expected_versions, read_pad))
         except Exception as exc:
             result['error'] = str(exc)
         finally:
@@ -75,7 +75,7 @@ if __name__ == '__main__':
     parser.add_argument('runtime', type=Path)
     parser.add_argument('serial')
     parser.add_argument('baud', type=int)
-    parser.add_argument('mcu_version')
+    parser.add_argument('mcu_version', nargs='+')
     parser.add_argument('--read-pad', action='store_true')
     args = parser.parse_args()
     try:

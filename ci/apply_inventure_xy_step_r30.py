@@ -216,10 +216,11 @@ def install_panel_controls(source):
     tail = 'DECL_COMMAND(command_inventure_rgb,"inventure_rgb mask=%c");'
     end = text.index(tail, start) + len(tail)
     panel.write_text(text[:start]+'#include "inventure_rgb_pwm.inc"'+text[end:])
-    shutil.copy2(ROOT/'restored/panel_r30/inventure_rgb_pwm.inc', source)
+    for name in ('inventure_rgb_pwm.inc', 'inventure_led_breath.h'):
+        shutil.copy2(ROOT/'restored/panel_r30'/name, source)
     script = source/'build_thermal_test.py'
     script.write_text(replace(script.read_text(), "'inventure_panel.c',",
-                              "'inventure_panel.c', 'inventure_rgb_pwm.inc',"))
+                              "'inventure_panel.c', 'inventure_rgb_pwm.inc', 'inventure_led_breath.h',"))
 
 
 def install_power_led(source):

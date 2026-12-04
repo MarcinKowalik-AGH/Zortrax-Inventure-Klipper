@@ -38,6 +38,11 @@ def build(kit, destination, *, native_z_uart=False, panel_controls=False, mcu_te
             'inventure_rgb_error active=%c',
     } <= dictionary['commands'].keys():
         raise RuntimeError('Unexpected R30 panel controls ABI')
+    rgb_scene = dictionary['config'].get('INVENTURE_RGB_SCENE_ABI', 0)
+    if rgb_scene != int(panel_controls) or panel_controls and (
+            dictionary['config'].get('INVENTURE_RGB_BREATH_PERIOD_MS') != 5000
+            or 'inventure_rgb_scene mask=%c level=%c effect=%c' not in dictionary['commands']):
+        raise RuntimeError('Unexpected R30 RGB scene ABI')
     power_led_abi = dictionary['config'].get('INVENTURE_POWER_LED_ABI', 0)
     if power_led_abi != int(power_led) or power_led and (
             dictionary['config'].get('INVENTURE_POWER_LED_PERIOD_MS') != 5000
@@ -69,6 +74,7 @@ def build(kit, destination, *, native_z_uart=False, panel_controls=False, mcu_te
         timer_period_ticks=224, high_ticks=147, nominal_low_ticks=77,
         low_floor_us=.75, dma_latency_allowance_us=.50, ramp_step_implementation='Thumb-2',
         native_z_uart_window_abi=uart_window, rgb_pwm_abi=rgb_pwm, rgb_error_cycle_ms=rgb_error_ms,
+        rgb_scene_abi=rgb_scene,
         mcu_temperature_abi=temperature_abi, nozzle_offsets_abi=offset_abi,
         nozzle_offsets_banks_abi=dictionary['config'].get('INVENTURE_NOZZLE_OFFSETS_BANKS_ABI', 0),
         nvm_timer_resume_abi=flash_resume_abi, power_led_abi=power_led_abi,

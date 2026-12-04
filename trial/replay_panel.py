@@ -9,7 +9,7 @@ from unittest.mock import patch
 from replay_spool import SpoolReplay, config
 from validate import model_print_fan
 from extras.inventure_jam_monitor import classify
-from extras.inventure_lighting import LightingSettings, RGB_STATE
+from extras.inventure_lighting import BREATHE, ERROR_CYCLE, STEADY, LightingSettings, RGB_SCENE, RGB_STATE
 from extras.inventure_menu_core import SettingsStore
 from extras.inventure_oled_render import Frame, get_oem_assets
 from extras.inventure_operator_settings import ControlSettings
@@ -153,7 +153,7 @@ def exercise_power(replay, calls, tick):
         finish()
         tick()
         assert power.standby and oled.sleep_phase == 'off'
-        assert sleep_light == [3] and calls[-1][0] == 0
+        assert not sleep_light and calls[-1] == (4, 1)
         sample(0, .02)
         gesture()  # A short Power in standby is ignored, including release.
         assert oled.sleep_phase == 'off' and not pending
@@ -164,14 +164,16 @@ def exercise_power(replay, calls, tick):
         tick()
         assert power.last_action == 'wake' and not power.standby
         assert oled.sleep_phase == 'awake' and not oled.wake_gesture
-        assert sleep_light == [3, 0] and calls[-1][0] == 7 and not pending
+        assert not sleep_light and calls[-1] == (2, 8) and not pending
         oled.wake_wait = False  # The display tests exercise actual frame ACK.
 
         # The Fluidd console uses the same sleep and wake command handlers.
         replay.run('INVENTURE_OLED_SLEEP')
-        assert power.standby and sleep_light[-1] == 3
+        tick()
+        assert power.standby and not sleep_light and calls[-1] == (4, 1)
         replay.run('INVENTURE_OLED_WAKE')
-        assert oled.sleep_phase == 'awake' and sleep_light[-1] == 0
+        tick()
+        assert oled.sleep_phase == 'awake' and not sleep_light and calls[-1] == (2, 8)
         oled.wake_wait = False
         heater = replay.printer.lookup_object('extruder').get_heater()
         with patch.object(heater, 'target_temp', 210.):
@@ -573,6 +575,7 @@ def exercise(replay, path):
     oled._apply_display_settings()
     exercise_panel_roles(replay)
     calls = []
+    scenes = []
     reads = []
     errors = []
     constants = {'INVENTURE_RGB_PWM_ABI': 1}
@@ -584,13 +587,15 @@ def exercise(replay, path):
     def query(args):
         assert args == []
         reads.append(True)
-        mask, level = light.requested
+        mask, level = light.requested[:2]
         return dict(mask=mask, applied_mask=mask, level=level, applied_level=level, sleep=0, fault=0)
 
     def command(format, cq):
         assert cq is not None
         if format == 'inventure_rgb_error active=%c':
             return SimpleNamespace(send=lambda args, reqclock: errors.append(args[0]))
+        if format == RGB_SCENE:
+            return SimpleNamespace(send=lambda args, reqclock: scenes.append(tuple(args)))
         assert format == 'inventure_rgb_pwm mask=%c level=%c'
         return SimpleNamespace(send=lambda args, reqclock: calls.append(tuple(args)))
 
@@ -769,10 +774,94 @@ def exercise(replay, path):
     with patch.object(oled.power, 'hold_time', HOLD_TIME):
         exercise_power(replay, calls, tick)
 
+    constants['INVENTURE_RGB_SCENE_ABI'] = 1
+    with patch.object(oled, 'mcu', fake_mcu):
+        light._build_config()
+    legacy_packets = len(calls), len(errors)
+    stats.reset()
+    replay.run('INVENTURE_DISPLAY_CONTROL LIGHT=DYNAMIC SLEEP_LIGHT=MANUAL')
+    tick()
+    assert scenes[-1] == (2, 8, STEADY)
+    with patch.object(heater, 'get_temp', lambda now: (25., 210.)):
+        tick()
+    assert scenes[-1] == (1, 8, STEADY)
+    for state, mask in (('printing', 7), ('paused', 5), ('complete', 4)):
+        stats.state = state
+        tick()
+        assert scenes[-1] == (mask, 8, STEADY)
+
+    thermal = replay.printer.lookup_object('inventure_print_thermal')
+    chamber = replay.printer.lookup_object('inventure_chamber chamber')
+    chamber.connect()
+    with patch.object(thermal, 'cooldown', object()), patch.object(thermal, 'chamber', chamber), \
+            patch.object(chamber.zones[0], 'get_temp', lambda now: (25., 40.)):
+        tick()
+    assert light.state == 'finished' and scenes[-1] == (4, 8, STEADY)
+
+    # A previous print completion must disappear when a new service really
+    # starts. The old print_stats record stays available after service ends.
+    previous_count = len(scenes)
+    replay.run('INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210')
+    replay.until('FLOW')
+    tick()
+    assert scenes[previous_count:] == [(7, 8, STEADY)]
+    replay.run('INVENTURE_STOP')
+    replay.idle()
+    replay.tick()
+    tick()
+    assert stats.state == 'complete' and scenes[-1] == (2, 8, STEADY), (stats.state, light.state, scenes[-3:])
+
+    stats.state = 'error'
+    menu._info('Procedure ended', 'Previous failure', result={'phase': 'failed'})
+    tick()
+    previous_count = len(scenes)
+    assert scenes[-1] == (1, 8, ERROR_CYCLE)
+    for _ in range(6):
+        replay.now += 1.
+        tick()
+    assert len(scenes) == previous_count
+    native.running = True
+    tick()
+    assert len(scenes) == previous_count  # The critical Z window defers RGB.
+    native.running = False
+    tick()
+    assert stats.state == 'error' and scenes[previous_count:] == [(2, 8, STEADY)]
+
+    stats.error_message = 'A different print error'
+    tick()
+    assert scenes[-1] == (1, 8, ERROR_CYCLE)
+    stats.reset()
+    menu.view = None
+    replay.run('INVENTURE_OLED_SLEEP')
+    tick()
+    assert scenes[-1] == (4, 8, BREATHE)
+    previous_count = len(scenes)
+    for _ in range(6):
+        replay.now += 1.
+        tick()
+    assert len(scenes) == previous_count
+    replay.run('INVENTURE_OLED_WAKE')
+    tick()
+    assert scenes[previous_count:] == [(2, 8, STEADY)]
+    oled._display_phase('off')  # The display timer can expire during a print.
+    for state, mask in (('printing', 7), ('paused', 5)):
+        stats.state = state
+        tick()
+        assert scenes[-1] == (mask, 8, STEADY)
+    stats.reset()
+    tick()
+    assert scenes[-1] == (4, 8, BREATHE)
+    replay.run('INVENTURE_OLED_WAKE')
+    tick()
+    assert scenes[-1] == (2, 8, STEADY)
+    replay.run('INVENTURE_LIGHT_STATUS')
+    assert '"mcu_rgb_scenes": true' in replay.messages[-1]
+    assert (len(calls), len(errors)) == legacy_packets
+
     light._shutdown()
     assert light.timer.waketime == replay.loop.NEVER
     assert light.get_status()['state'] == 'error'
-    print('PASS panel controls, service heat/feed, pause, one-second legacy cycle and MCU fault ownership')
+    print('PASS automatic RGB, new procedure clears previous result, local MCU error and sleep without UART refresh')
 
 
 if __name__ == '__main__':
