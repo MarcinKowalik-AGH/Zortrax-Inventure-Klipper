@@ -102,7 +102,7 @@
 +            led = self._status('output_pin inventure_power_led')
 +            if not led:
 +                probe = self._obj('static_digital_output inventure_power_led_probe')
-+                reason = 'PG13 HIGH probe active' if probe is not None else 'PG13 probe available'
++                reason = 'PG13 HIGH at startup' if probe is not None else 'Output disabled'
 +                return self._info('Power button LED', reason)
 +            return self._set_view('choice', 'Power button LED', [('Back', ('close', {})),
 +                ('State: ' + ('On' if led['value'] else 'Off'), None),

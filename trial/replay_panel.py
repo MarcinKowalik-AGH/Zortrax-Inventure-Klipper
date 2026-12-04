@@ -236,20 +236,21 @@ def exercise_panel_roles(replay):
     assert menu.view.title == 'Power button LED'
     if lookup('output_pin inventure_power_led', None) is None:
         probe = lookup(PROBE, None) is not None
-        expected = 'PG13 HIGH probe active' if probe else 'PG13 probe available'
+        expected = 'PG13 HIGH at startup' if probe else 'Output disabled'
         assert menu.view.data['reason'] == expected
         setup = lookup('mcu')._config_helper._config_cmds
         pg13 = [cmd for cmd in setup if 'pin=PG13 ' in cmd]
         assert pg13 == (['set_digital_out pin=PG13 value=1'] if probe else [])
         replay.run('INVENTURE_POWER_LED')
-        expected = 'Probe active: PG13 HIGH. Observe the button' if probe else 'Use --power-led-probe on'
+        expected = 'PG13 HIGH at startup' if probe else 'Output disabled. Use --power-led-probe on'
         assert replay.messages[-1].endswith(expected)
         replay.run('INVENTURE_POWER_LED ACTION=ON')
         assert replay.messages[-1].endswith(expected)
         replay.run('INVENTURE_POWER_LED ACTION=OFF')
-        assert replay.messages[-1].endswith('--power-led-probe off' if probe else expected)
+        assert replay.messages[-1].endswith(
+            'Use --power-led-probe off to remove PG13 HIGH' if probe else expected)
         assert [cmd for cmd in setup if 'pin=PG13 ' in cmd] == pg13
-        print('PASS Power LED Fluidd and OLED status and PG13 setup:', 'HIGH probe' if probe else 'unassigned')
+        print('PASS Power LED Fluidd and OLED status and PG13 setup:', 'OEM HIGH' if probe else 'disabled')
     replay.press('Back')
     print('PASS separate OLED, chamber RGB and front panel key owners and shared Settings entries')
 

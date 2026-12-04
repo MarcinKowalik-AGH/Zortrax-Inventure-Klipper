@@ -17,8 +17,12 @@ POWER_LED = 'inventure_power_led.cfg'
 LED_OUTPUT = 'output_pin inventure_power_led'
 LED_PROBE = 'static_digital_output inventure_power_led_probe'
 LED_PROBE_CONFIG = '\n[' + LED_PROBE + ']\npins: PG13\n'
-# Stock macro shipped in a727dc5 through 1256efc. Preserve edited macros.
-LEGACY_LED_MACRO_SHA = '74c8eb8a8813dcc3e1d98338deb396e1029a69b49fe6fcb896a21f4fe2969355'
+LED_DISABLED = '# OEM PG13 HIGH disabled by operator\n'
+# Keep the two shipped signatures to replace stock macros while retaining operator edits.
+LEGACY_LED_MACRO_SHAS = {
+    '74c8eb8a8813dcc3e1d98338deb396e1029a69b49fe6fcb896a21f4fe2969355',
+    '82fa6cf57c4727820519aab9b777a379c5f434633a2426942bad2d2e9f53f6db',
+}
 ROLES = {
     OLED: 'inventure_oled',
     'inventure_chamber_rgb.cfg': 'inventure_lighting',
@@ -81,7 +85,7 @@ def migrate(main, files, originals):
         files[name] = (HERE / name).read_text()
 
 
-def update_power_led(main, files, originals, probe):
+def update_power_led(main, files, originals, probe=None):
     previous = originals.get(main.with_name(POWER_LED))
     if POWER_LED not in files and previous is None:
         raise ValueError('Missing active ' + POWER_LED)
@@ -91,19 +95,24 @@ def update_power_led(main, files, originals, probe):
     if macro in sections:
         start, end, section = sections[macro]
         old = section.rstrip()
-        if sha256(old.encode()).hexdigest() == LEGACY_LED_MACRO_SHA:
+        if sha256(old.encode()).hexdigest() in LEGACY_LED_MACRO_SHAS:
             template = (HERE / POWER_LED).read_text()
             new = next(text for name, _, _, text in blocks(template) if name == macro)
             body = body[:start] + new.rstrip() + section[len(old):] + body[end:]
-    if probe == 'on':
-        if LED_OUTPUT in sections:
+    if LED_OUTPUT in sections:
+        if probe == 'on':
             raise ValueError('A Power button LED output is already configured')
+    elif probe == 'off':
+        if LED_PROBE in sections:
+            if LED_PROBE_CONFIG not in body:
+                raise ValueError('Remove the edited PG13 section from ' + POWER_LED)
+            body = body.replace(LED_PROBE_CONFIG, '', 1)
+        if not body.startswith(LED_DISABLED):
+            body = LED_DISABLED + body
+    elif probe == 'on' or not body.startswith(LED_DISABLED):
+        body = body.removeprefix(LED_DISABLED)
         if LED_PROBE not in sections:
             body = body.rstrip() + '\n' + LED_PROBE_CONFIG
-    elif probe == 'off' and LED_PROBE in sections:
-        if LED_PROBE_CONFIG not in body:
-            raise ValueError('Remove the edited PG13 probe section from ' + POWER_LED)
-        body = body.replace(LED_PROBE_CONFIG, '', 1)
     if body.encode() != previous:
         files[POWER_LED] = body
 
@@ -151,4 +160,5 @@ def audit(module, main):
                                   if len(owners) > 1],
                 panel_section_owners={section: filename for filename, section in panel_roles.items()},
                 power_led_output_configured=led_output, power_led_probe_pin='PG13' if led_probe else None,
+                power_led_mode='output' if led_output else 'pg13_high' if led_probe else 'disabled',
                 saved_sections=saved)

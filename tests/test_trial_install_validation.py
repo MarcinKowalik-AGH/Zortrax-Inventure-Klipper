@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('trial_installer', ROOT/'trial/install.py')
 installer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(installer)
-from trial import maintenance
+from trial import maintenance, panel_config
 
 
 class NozzleFirmwareTests(unittest.TestCase):
@@ -27,6 +27,39 @@ class NozzleFirmwareTests(unittest.TestCase):
             installer.require_nozzle_offset_mcu(detected)
         constants['INVENTURE_NVM_TIMER_RESUME_ABI'] = 1
         installer.require_nozzle_offset_mcu(detected)
+
+
+class PowerLedActivationTests(unittest.TestCase):
+    def test_existing_stock_high_migration_and_persistent_opt_out(self):
+        body = (ROOT/'releases/rc-1.0/field-config'/panel_config.POWER_LED).read_text()
+        main = Path('/config/inventure_model_trial.cfg')
+        path = main.with_name(panel_config.POWER_LED)
+
+        def update(previous, probe=None):
+            staged = {}
+            panel_config.update_power_led(main, staged, {path: previous.encode()}, probe)
+            return staged.get(path.name, previous)
+
+        enabled = update(body)
+        self.assertIn('PG13 HIGH at startup', enabled)
+        self.assertTrue(enabled.endswith(panel_config.LED_PROBE_CONFIG))
+        self.assertEqual(update(enabled), enabled)
+        self.assertEqual(update(body + '\n' + panel_config.LED_PROBE_CONFIG).count(
+                         '[' + panel_config.LED_PROBE + ']'), 1)
+
+        disabled = update(enabled, 'off')
+        self.assertNotIn('[' + panel_config.LED_PROBE + ']', disabled)
+        self.assertEqual(update(disabled), disabled)
+        self.assertEqual(update(disabled, 'on'), enabled)
+
+    def test_preserves_an_operator_bound_output_and_edited_macro(self):
+        body = ('[output_pin inventure_power_led]\npin: !PG13\nvalue: 0\n\n'
+                '[gcode_macro INVENTURE_POWER_LED]\ngcode:\n    M117 Custom\n')
+        main = Path('/config/inventure_model_trial.cfg')
+        staged = {}
+        panel_config.update_power_led(main, staged, {
+            main.with_name(panel_config.POWER_LED): body.encode()})
+        self.assertEqual(staged, {})
 
 
 class CleanupTests(unittest.TestCase):

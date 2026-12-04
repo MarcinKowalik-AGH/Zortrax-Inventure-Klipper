@@ -56,6 +56,8 @@ POLISH = {
     'Printer status': 'Stan drukarki',
     'Firmware version': 'Wersja firmware',
     'Power button LED': 'Dioda przycisku Power',
+    'PG13 HIGH at startup': 'PG13 HIGH po starcie',
+    'Output disabled': 'Wyjście wyłączone',
     'Panel buttons': 'Przyciski panelu',
     'Panel and OLED': 'Panel i OLED',
     'Sleep lighting': 'Światło w uśpieniu',

@@ -113,10 +113,11 @@ def stage_config(target, stage, live, args):
     (stage/r30.RFID_CFG).write_bytes((r30.HERE/r30.RFID_CFG).read_bytes())
     main.write_text(r30.before_save_block(main.read_text(), '[include %s]' % r30.RFID_CFG))
     module = base.updater.klipper_config_module(target)
-    parsed, _ = _read_tree(module, main)
+    parsed, originals = _read_tree(module, main)
     feature_files = {main.name: main.read_text()}
     r30.print_fan_config_files(main, parsed, feature_files)
     r30.print_thermal_config_files(main, parsed, feature_files)
+    r30.panel_config.update_power_led(main, feature_files, originals)
     for name, text in feature_files.items():
         (stage/name).write_text(text)
     for section, option, value in (
@@ -291,7 +292,8 @@ def install(args):
     try:
         transaction.activate_files()
         first = ready(target, main, args, directory/'startup-observation.json')
-        r30.require_running_features(mcu_temperature=True, installed_rfid=True, operator_rfid=True)
+        r30.require_running_features(mcu_temperature=True, installed_rfid=True, operator_rfid=True,
+                                     power_led_mode='pg13_high')
         transaction.settings_changed = True
         groups = base.dashboard.setup(
             base.dashboard.BASE, directory, apply=True, wait=30, english=True,

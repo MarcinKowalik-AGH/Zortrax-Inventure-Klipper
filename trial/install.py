@@ -209,14 +209,18 @@ def stage_model_runtime(base_host, target):
                        cwd=target, check=True)
 
 
-def require_running_features(mcu_temperature, installed_rfid, operator_rfid, power_led_probe=None):
+def require_running_features(mcu_temperature, installed_rfid, operator_rfid, power_led_mode=None):
     status = base.api('/printer/objects/query?' + '&'.join(PANEL_STATUS_FIELDS))['status']
     require_panel_status(status)
-    if power_led_probe is not None:
+    if power_led_mode is not None:
         status = base.api('/printer/objects/query?configfile=settings')['status']
-        probe_active = panel_config.LED_PROBE in status['configfile']['settings']
-        if probe_active != (power_led_probe == 'on'):
-            raise ValueError('Ready Klipper did not load the requested Power LED probe state')
+        settings = status['configfile']['settings']
+        probe = settings.get(panel_config.LED_PROBE)
+        output = panel_config.LED_OUTPUT in settings
+        if (output != (power_led_mode == 'output')
+                or (probe is not None) != (power_led_mode == 'pg13_high')
+                or (probe is not None and tuple(probe.get('pins', ())) != ('PG13',))):
+            raise ValueError('Ready Klipper did not load the staged Power LED configuration')
     help_data = base.api('/printer/gcode/help')
     commands = help_data.get('help', help_data)
     if not {'M106', 'M107'} <= commands.keys():
@@ -403,7 +407,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         if result.get('firmware_restart_required'):
             raise ValueError('MCU did not reach Ready')
         if not restore:
-            require_running_features(mcu_temperature, installed_rfid, operator_rfid, power_led_probe)
+            require_running_features(mcu_temperature, installed_rfid, operator_rfid, report['power_led_mode'])
         if web_source is not None:
             transaction.web_previous = base.fluidd_web.activate(web_source, web_root, base.fluidd_web.R30_TOOL_TAG)
             if not base.fluidd_web.same_build(web_source, web_root):
@@ -429,7 +433,7 @@ if __name__ == '__main__':
     profile.add_argument('--restore', action='store_true')
     profile.add_argument('--temperatures', action='store_true', help='Enable the Host and MCU temperature includes')
     profile.add_argument('--power-led-probe', choices=('on', 'off'),
-                         help='Apply or remove the OEM PG13 HIGH check for the V9 Power button')
+                         help='Enable or persistently disable OEM PG13 HIGH for the V9 Power button')
     profile.add_argument('--cleanup', action='store_true',
                          help='Repair Moonraker docs and archive obsolete installed R30 runtimes')
     parser.add_argument('--purge-archives', action='store_true',

@@ -27,16 +27,18 @@ Aktywny `inventure_model_trial.cfg` dołącza `inventure_panel.cfg`. W **Klipper
 | --- | --- |
 | `inventure_oled.cfg` → `inventure_display.cfg` | Transport i ustawienia obrazu OLED, w tym jasność, kontrast i timery |
 | `inventure_chamber_rgb.cfg` | Sterowanie listwami RGB w komorze i sygnalizacja błędu |
-| `inventure_power_led.cfg` | Niebieska dioda symbolu Power. **Power button LED** udostępnia On i Off po skonfigurowaniu potwierdzonego wyjścia. |
+| `inventure_power_led.cfg` | Fabryczny stan PG13 HIGH przy starcie R30. **Power button LED** pokazuje aktywną konfigurację. Własne potwierdzone wyjście `output_pin` udostępnia On i Off. |
 | `inventure_panel_buttons.cfg` | **Panel buttons** obejmuje Up, Down, OK i Power oraz czasy przytrzymania i powtarzania. |
 
 `INVENTURE_POWER_LED ACTION=STATUS` pokazuje stan konfiguracji i żądany stan wyjścia. `INVENTURE_PANEL_BUTTONS_STATUS` raportuje ostatnią świeżą próbkę czterech przycisków. Oba polecenia działają przy wygaszonym OLED. Po potwierdzeniu połączenia i polaryzacji LED można użyć `[output_pin inventure_power_led]` w pliku diody. `value: 1` wtedy żąda jej włączenia po starcie, a `shutdown_value: 0` wyłączenia przy błędzie MCU.
 
-### Próba PG13 na płycie V9
+### PG13 na płycie V9
 
 Aplikacja fabryczna r0323 (`SHA-256 9b980ba04531fac4425b77a23969076d24d8f25629fc2a501ac05d262c142268`) konfiguruje PG13 jako wyjście push-pull w `0x08012AC4`. Funkcja `0x08012AFC` zapisuje maskę `0x2000` do dolnej połowy `GPIOG_BSRR` (`0x40021818`), co ustawia stan wysoki. Wołają ją start (`0x08018DE0`) i ścieżka wybudzania (`0x08018D0E`). Weryfikacji na płycie wymaga połączenie PG13 z diodą przycisku.
 
-Na postoju z wyłączonymi celami grzania uruchom `python3 trial/install.py --apply --power-led-probe on`. Po **Ready** sprawdź, czy symbol Power świeci. `INVENTURE_POWER_LED ACTION=STATUS` i **Settings → Power button LED** pokażą tryb próby. Natywne `[static_digital_output]` ustawia wyłącznie fabryczny stan HIGH podczas konfiguracji MCU. Powrót do zwykłego ustawienia zapewnia `python3 trial/install.py --apply --power-led-probe off`. Zmiana konfiguracji pinu powoduje automatyczne ponowne skonfigurowanie STM32. Oba tryby korzystają z obecnego IVB R30.
+Aktualizacja istniejącego R30 i instalacja z KIAUH domyślnie konfigurują `[static_digital_output inventure_power_led_probe]` z `pins: PG13`. Po **Ready** odczyt `INVENTURE_POWER_LED ACTION=STATUS` oraz **Settings → Power button LED** pokazują `PG13 HIGH at startup`. Świecenie niebieskiego symbolu weryfikuje się na drukarce. Natywny Klipper ustawia PG13 podczas konfiguracji STM32 z obecnym IVB R30.
+
+`python3 trial/install.py --apply --power-led-probe off` usuwa konfigurację PG13 i zapisuje wybór dla następnych aktualizacji. `--power-led-probe on` przywraca HIGH przy starcie. Instalator zachowuje osobno skonfigurowane wyjście `[output_pin inventure_power_led]`.
 
 ## Przedni przycisk Power
 
@@ -56,10 +58,11 @@ Oryginalny r0323 obsługuje krótkie puszczenie w `0x08015B48`, a przytrzymanie 
 
 ## Instalacja i kontrola
 
-Aktualizacja Power używa dotychczasowego IVB R30 z obsługą PA15 i PANEL2 oraz poprawką czasu po zapisie Flash. Na bezczynnej drukarce z wyłączonymi celami grzania poczekaj na **Ready** i zainstaluj hosta przez `python3 trial/install.py --apply` z właściwego commita gałęzi `codex/inventure-r30-dual-bringup`. Odczyt `mcu_error_cycle: true` w `INVENTURE_LIGHT_STATUS` potwierdza aktywację cyklu w STM32.
+Aktualizacja Power używa dotychczasowego IVB R30 z obsługą PA15 i PANEL2 oraz poprawką czasu po zapisie Flash. Na bezczynnej drukarce z wyłączonymi celami grzania poczekaj na **Ready** i zainstaluj hosta przez `python3 trial/install.py --apply` z właściwego commita gałęzi `codex/inventure-r30-rfid`. Odczyt `mcu_error_cycle: true` w `INVENTURE_LIGHT_STATUS` potwierdza aktywację cyklu w STM32.
 
 ```gcode
 INVENTURE_VERSION
+INVENTURE_POWER_LED ACTION=STATUS
 INVENTURE_OLED_STATUS
 INVENTURE_LIGHT_STATUS
 ```
