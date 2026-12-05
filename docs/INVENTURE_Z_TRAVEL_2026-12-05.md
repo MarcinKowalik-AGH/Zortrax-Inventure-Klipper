@@ -98,3 +98,41 @@ material-service descent. No printer connection or physical test was performed
 while preparing this change. After installation, check the reported effective
 speed and observe the next intended material operation and its ZMAX stop;
 there is no need to repeat full Home or calibration acceptance runs.
+
+## Profil 60/20 po odczycie M300 i poprawka instalacji KIAUH
+
+M300 Classic `orange-pi` w commicie `3c578a9a7ca3f5f76ea6efc5617955be41d89fa8`
+czyta `home_travel_speed` i `z_lift_speed` z `m300_classic_services.cfg`.
+W Inventure wspólny plik `inventure_motion.cfg` definiuje żądane
+`xy_travel_speed: 60` i `z_lift_speed: 20`. Instalator KIAUH dołącza ten
+sam plik co instalator aktualizacji. Dotychczasowy plik operatora ma
+pierwszeństwo. Wartość Z `auto` pozostaje obsługiwana.
+
+W natywnym trybie Klippera wspólny XY obejmuje dojazd nad kosz przy próbie
+modelu, powrót po zmianie dyszy, wznowienie XYZ oraz dojazd serwisu hotendu
+do przodu. Proceduralny Z obejmuje też prześwit parkowania po zakończeniu.
+Odcinki krótkiego i pełnego czyszczenia używają dotychczasowych nastaw.
+
+W kasetach i szpulach T0/T1 limit XY jest stosowany tylko do oznaczonych
+odcinków przejazdowych obsługi materiału po uzyskaniu referencji, w sesji
+OEM. Obejmuje dojazd i parkowanie przy koszu oraz przejazdy do przodu
+i powrót szpuli. Natywny ruch podlega `max_velocity` i `max_z_velocity`.
+W trybie serwisowym MCU stosuje osobny limit zdarzeń i łagodzenie ruchu.
+Wczesne zakończenie szukania dolnej krańcówki pozostaje obsługiwane przez PE12.
+
+Instalacja i aktualizacja migracją podnoszą domyślne `[printer]`
+`max_velocity` z 30 na 60 mm/s i `max_z_velocity` z 8,3 na 20 mm/s w
+plikach będących właścicielami tych opcji. Indywidualne wartości i
+przyspieszenia zostają zachowane. Niemodyfikowany wcześniejszy plik
+ruchu jest rozpoznawany po sumie kontrolnej i przechodzi z AUTO na 20.
+Można ustawić niższe prędkości ścieżek modelu w Orca niezależnie od
+dojazdów procedur. `INVENTURE_MOTION_STATUS` pokazuje nastawy i ich
+wartości skuteczne. Przełączanie narzędzia, przecieranie i pomiar Home Z
+są obsługiwane osobnymi prędkościami. Próba mechaniki z Z=20 mm/s
+pozostaje otwarta.
+
+Weryfikacja na zainstalowanych modułach Klippy objęła 9 etapów offline,
+21 testów instalatora, przygotowanie konfiguracji KIAUH oraz dodatkowe
+odtworzenie żądań MCU z limitami testowymi 60/20. Sprawdzono kierunek Z,
+maskę PE12, prędkości przejazdowe oraz prędkości selektora dla obu torów.
+Wyniki odnoszą się do symulacji. Aktualizacja korzysta z istniejącego IVB R30.

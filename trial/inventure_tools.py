@@ -10,7 +10,7 @@ from .inventure_manual_extrusion import ManualExtrusion, PRINT_DISTANCE
 from .inventure_print_pause import PrintPause
 from .inventure_print_start import FULL_CHANGE, SHORT_CHANGE, TOOL_CHANGE_PROFILES, PrintStart
 from .inventure_tools_core import LOGICAL_EXTRUDERS, e_inverted
-from .inventure_travel import z_lift_speed
+from .inventure_travel import xy_travel_speed, z_lift_speed
 
 MODEL_SHA256 = '2a1abdfb72a5aaf5190f5e7565eaef7b80d0c5ef7346832c36f28284953852f1'
 T0_ORIGIN = (0., 0., 0.)
@@ -376,7 +376,7 @@ class ModelTools:
                    'Unexpected XYZ origin')
         p = self.geometry(0)
         self.move((None,None,max(20.,self.entry[2])),z_lift_speed(self.printer))
-        self.move((p['center_x'],p['center_y']),20.,service=True)
+        self.move((p['center_x'],p['center_y']),xy_travel_speed(self.printer),service=True)
 
     def _extrude_at_bin(self, distance, speed):
         # All parts still go through the ordinary selected-tool extrusion
@@ -473,7 +473,7 @@ class ModelTools:
             self.follow(self.route(program.return_to_bin()),20.,False)
             self._extrude_at_bin(-profile.final_retract[t], 10.)
             self.parked_retraction[t] = 0.
-            self.move(dest[:2],20.)
+            self.move(dest[:2],xy_travel_speed(self.printer))
             self.move((None,None,dest[2]),z_lift_speed(self.printer))
             self.gm.base_position[3] = self.head.get_position()[3] - logical_e * self.gm.extrude_factor
             if fan_speed:
@@ -526,7 +526,7 @@ class ModelTools:
             self.check(low <= clearance <= high, 'Insufficient Z clearance to park')
             program = FactoryProgram(self.geometry(self.bound_tool), 'CLEAN')
             program.xy = (x, y)
-            self.move((None, None, clearance), 4., guard=guard)
+            self.move((None, None, clearance), z_lift_speed(self.printer), guard=guard)
             self.follow(self.route(program.park()), 20., False, guard=guard)
         except (ValueError, self.printer.command_error) as exc:
             self.gcode.respond_info('Inventure | Park skipped or stopped: '+str(exc))

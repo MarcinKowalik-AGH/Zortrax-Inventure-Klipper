@@ -120,6 +120,7 @@ def stage_config(target, stage, live, args):
     feature_files = {main.name: main.read_text()}
     r30.print_fan_config_files(main, parsed, feature_files)
     r30.print_thermal_config_files(main, parsed, feature_files)
+    r30.motion_config_files(main, parsed, feature_files)
     r30.panel_config.update_power_led(main, feature_files, originals)
     for name, text in feature_files.items():
         (stage/name).write_text(text)
@@ -128,6 +129,7 @@ def stage_config(target, stage, live, args):
             ('virtual_sdcard', 'path', live['gcodes']),
             ('temperature_sensor Host', 'sensor_path', args.host_temperature_path)):
         _set_scalar(module, main, section, option, value)
+    r30.update_motion_limits(module, main)
     report = r30.panel_config.audit(module, main)
     base.json_write(stage.parent/'klipper-config-audit.json', report)
 

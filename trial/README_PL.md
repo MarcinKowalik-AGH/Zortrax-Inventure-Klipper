@@ -260,34 +260,30 @@ Model odpowiedzi MCU w `replay_spool.py` sprawdza oba tory przez zainstalowany K
 
 ## Orange Pi
 
-### Wspólna prędkość przejazdów stołu Z
+### Prędkości dojazdów w procedurach
 
-Aktualizacja hosta dodaje `inventure_motion.cfg` z sekcją:
+Domyślne żądania w pliku `inventure_motion.cfg` są w mm/s.
 
 ```ini
 [inventure_travel]
-z_lift_speed: auto
+xy_travel_speed: 60
+z_lift_speed: 20
 ```
 
-`auto` używa mniejszej z prędkości `[stepper_z] homing_speed` i
-`[inventure_native_z] coarse_speed`, ograniczonej przez `[printer] max_z_velocity`.
-Na konfiguracji referencyjnej to 8 mm/s zamiast poprzednich 2 mm/s przy zjeździe
-do ZMAX. Można wpisać własną wartość, np. `z_lift_speed: 8.0`, i wykonać
-`RESTART`. Zakres ustawienia wynosi 0.1–20 mm/s; limit osi Z nadal obowiązuje.
-`INVENTURE_MOTION_STATUS` pokazuje wartość używaną przez hosta.
+Instalator podnosi wcześniejsze standardowe limity `[printer]`
+z 30 na 60 mm/s w XY i z 8,3 na 20 mm/s w Z. Zachowuje indywidualnie
+ustawione limity, przyspieszenie Z i własny plik ruchu. Podmienia też
+nieedytowaną poprzednią wersję pliku z ustawieniem Z AUTO.
+AUTO wyznacza nastawę Z jako mniejszą z prędkości bazowania
+`[stepper_z] homing_speed` i zgrubnej `[inventure_native_z] coarse_speed`.
+W konfiguracji referencyjnej jest to 8 mm/s. Po zmianie wpisów wykonaj
+`RESTART` i odczytaj `INVENTURE_MOTION_STATUS`.
 
-To wspólne ustawienie obejmuje obsługę kasety i szpuli T0/T1, parkowanie i powrót
-przy zmianie dyszy, pauzie oraz serwisie hotendu. OLED i Fluidd korzystają z tych
-samych procedur. Przy bazowaniu serwisowym nadal działa krańcówka PE12.
-Końcowy pomiar kontaktowy Home Z, jego zwalnianie, kolejność i geometria pozostają
-osobnym, dotychczasowym profilem. Ręczne **Move platform** zachowuje własną prędkość.
-Prędkości E i ruchy selektora również mają osobne ustawienia.
-
-Istniejąca sekcja `[inventure_travel]`, własny plik, `SAVE_CONFIG` i jawne
-`Z_SPEED` w profilach procedur nie są zastępowane. Jawne prędkości Z również
-podlegają limitowi osi. Plik konfiguracyjny ma tę samą rolę co ustawienia ruchu M300.
-Aktualizacja nie wymaga wymiany obecnego zgodnego MCU R30.
-Szczegóły zakresu i walidacji: [wspólne przejazdy Z](../docs/INVENTURE_Z_TRAVEL_2026-12-05.md).
+Szybkie odcinki XY obsługi materiału w trybie OEM używają limitu z tego
+pliku i własnego toru ruchu MCU. Zjazd do ZMAX nadal kończy PE12.
+Wolne odcinki mające kontakt z krańcówką XY, selektorem, szczotką lub
+polem pomiarowym zachowują własne profile. Szczegóły i zakres prób są
+w [raporcie przejazdów](../docs/INVENTURE_Z_TRAVEL_2026-12-05.md).
 
 Po zatrzymaniu poprzedniej próby wykonaj `FIRMWARE_RESTART` w Fluidd i poczekaj na `Ready`. Instalację uruchom przy bezczynnej drukarce, z wyłączonymi celami grzania. W pobranej wersji repozytorium wykonaj poniższe polecenie.
 

@@ -1,0 +1,55 @@
+--- a/klippy/extras/inventure_factory_core.py
++++ b/klippy/extras/inventure_factory_core.py
+@@ -425,7 +425,8 @@
+
+     def position_bin(self, leg=None):
+         return (yield from self._module('position_bin',
+-            self._move(self.p['center_x'], self.p['center_y'], leg=leg)))
++            self._move(self.p['center_x'], self.p['center_y'],
++                       leg='transit' if leg is None else leg)))
+
+     def return_to_bin(self):
+         # Leave the brush in Y before moving across its width to the bin center.
+@@ -440,7 +441,7 @@
+         center = (p['center_x'], p['center_y'])
+         if self.xy != center:
+             side = -1 if self.xy[0] < center[0] else 1
+-            yield from self._move(center[0] + side * p['park_span']/2., center[1])
++            yield from self._move(center[0] + side * p['park_span']/2., center[1], leg='transit')
+         return (yield from self._center())
+
+     def purge(self, mm, clean=False):
+@@ -641,7 +642,7 @@
+             _snapshot(result)
+             yield from self._mode(0)
+             if result.get('ok') and result['a']:
+-                yield from self._move(p['service_x'], p['service_y'])
++                yield from self._move(p['service_x'], p['service_y'], leg='transit')
+                 return
+         raise FactoryError('l2_a_timeout')
+
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -4240,6 +4240,13 @@
+             raise ValueError('Pad contact sweep is outside the MCU stroke limit')
+         if not master:return dict(f['snapshot'],ok=True,sent_steps=0)
+         speed=action['speed']
++        if (action.get('leg') in ('transit', 'spool_front', 'spool_return')
++                and f['operation'] in ('AUTO', 'UNLOAD', 'SPOOL_LOAD', 'SPOOL_UNLOAD')
++                and f['reference_valid'] and f['session'] and p['speed_profile']=='OEM'
++                and not (e or home or probe or sweep or mask)):
++            motion=self.printer.lookup_object('inventure_travel', None)
++            if motion is not None:
++                speed=min(speed,motion.xy_requested)
+         if sweep:requested_rate=math.ceil(XY_STEPS_PER_MM*speed)
+         else:requested_rate=max(1,math.ceil(Z_STEPS_PER_MM*speed if probe else master*speed/length))
+         if 'platform_level_run' in f and not home and not probe:
+@@ -4275,7 +4282,7 @@
+         leg=action.get('leg')
+         if leg:
+             f['motion_legs'][leg]=dict(start=pos[:2],target=[x,y],
+-                requested_speed=action['speed'],effective_speed=round(rate*length/master,6),
++                requested_speed=speed,effective_speed=round(rate*length/master,6),
+                 rate=rate,reason=row['reason'],drivers=row['drivers'])
+         if action['kind']=='retract_until_quiet':
+             if action.get('reset_quiet') or 'unload_quiet' not in f:

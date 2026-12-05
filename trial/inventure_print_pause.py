@@ -14,7 +14,7 @@ from .inventure_cartridge_rfid import (ACCEPT_USED, HEAT_OPERATIONS, cassette_re
 from .inventure_factory_core import FactoryProgram, FactoryError
 from .inventure_filament_core import SPOOL_SPEED
 from .inventure_jam_motion import JamMotion
-from .inventure_travel import z_lift_speed
+from .inventure_travel import xy_travel_speed, z_lift_speed
 from .inventure_print_start import TOOLS, gcode_line
 from .inventure_print_thermal import ReheatInterrupted
 from .inventure_spool_load import LOAD_MM, UNLOAD_MM, material_result_view
@@ -295,7 +295,7 @@ class PrintPause(JamMotion):
             raise FactoryError('Heat the selected nozzle before moving filament')
         x, y = xy if xy is not None else (None, None)
         velocity = speed or 20.
-        if xy is not None:
+        if xy is not None and not returning:
             velocity = min(20., velocity)
         self.extrusion_caller = getcurrent() if e else None
         try:
@@ -707,7 +707,7 @@ class PrintPause(JamMotion):
         # until the same SD stream takes ownership again.
         self.monitor.prepare_resume(tool)
         if ctx.entered:
-            self._move(ctx, xy=ctx.position[:2], returning=True)
+            self._move(ctx, xy=ctx.position[:2], speed=xy_travel_speed(self.printer), returning=True)
             self._move(ctx, z=ctx.position[2], speed=z_lift_speed(self.printer))
         if ctx.retracted:
             self._move(ctx, e=ctx.retracted, speed=5.)

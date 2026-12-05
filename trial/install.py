@@ -99,6 +99,25 @@ def motion_config_files(main, parsed, files):
     files[main.name] = before_save_block(files[main.name], '[include %s]' % name)
 
 
+def update_motion_limits(module, main):
+    """Raise the prior stock R30 limits in their owning staged files."""
+    from inventure_bootstrap_config import _option_owners, _set_scalar
+    parsed, owners, _ = _option_owners(module, main)
+    changed = set()
+    motion = owners.get(('inventure_travel', 'z_lift_speed'))
+    if (motion is not None and motion.name == 'inventure_motion.cfg'
+            and not parsed.has_option('inventure_travel', 'xy_travel_speed')
+            and sha256(motion.read_bytes()).hexdigest() ==
+            'a8b5d1d9d2712b306bd0b2f333907740a5ad394d1211fb26746311cae153bfd1'):
+        motion.write_bytes((HERE/motion.name).read_bytes())
+        changed.add(motion)
+    for option, old, target in (('max_velocity', 30., 60), ('max_z_velocity', 8.3, 20)):
+        if parsed.getfloat('printer', option, fallback=None) == old:
+            _set_scalar(module, main, 'printer', option, target)
+            changed.add(owners['printer', option])
+    return changed
+
+
 def require_temperature_mcu(detected):
     constants = detected['mcu_constants']
     if constants.get('MCU') != 'stm32f207xx' or str(constants.get('INVENTURE_MCU_TEMPERATURE_ABI')) != '1':
@@ -195,7 +214,7 @@ def validate_offline(python, target, config, directory):
         ('replay_nozzle_offsets.py', 'MCU nozzle calibration, recovery and shared save controls (simulation)'),
         ('replay_mesh.py', 'Five-pad mesh, Tune, tool changes and print transform (simulation)'),
         ('replay_spool.py', 'Tool card, cassette/spool service and interlocks (simulation)'),
-        ('replay_motion.py', 'Shared Z travel speed and PE12 material-service stops (simulation)'),
+        ('replay_motion.py', 'Shared XY/Z transit and PE12 material-service stops (simulation)'),
         ('replay_oled.py', 'OLED menu, UART budget, sleep and Fluidd preview (simulation)'),
         ('replay_platform.py', 'Manual platform lowering and PE12 stop (simulation)'),
         ('replay_panel.py', 'M300 panel controls, procedure colors and LED errors (simulation)'),
@@ -243,7 +262,8 @@ def stage_model_runtime(base_host, target):
                   'panel-config.patch', 'calibration-recovery.patch', 'cartridge-rfid.patch',
                   'oled-menu-refresh.patch', 'models-start.patch', 'cartridge-stock.patch', 'print-fan.patch',
                   'hotend-maintenance.patch', 'print-thermal.patch', 'operator-settings.patch',
-                  'power-led.patch', 'lighting-scenes.patch', 'cassette-inlet.patch', 'motion.patch'):
+                  'power-led.patch', 'lighting-scenes.patch', 'cassette-inlet.patch', 'motion.patch',
+                  'xy-transit.patch'):
         subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                        cwd=target, check=True)
 
@@ -397,6 +417,10 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         _copy_includes(originals, config.parent, stage)
         for name,value in cfg.items():
             (stage/name).write_text(value)
+        moved_limits = {path.relative_to(stage.resolve()) for path in
+                        update_motion_limits(config_module, stage/main.name)}
+        for path in moved_limits:
+            cfg[str(path)] = (stage/path).read_text()
         if previous_start is not None:
             start_profile = stage/MODEL_START_CFG
             for extruder in ('extruder', 'extruder1'):
@@ -413,8 +437,9 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
             after = value.encode()
             if before == after:
                 continue
-            migrated = (trial_active and name in (MODEL_START_CFG, panel_config.POWER_LED)
-                        and originals.get(path) == before)
+            migrated = ((Path(name) in moved_limits
+                         or trial_active and name in (MODEL_START_CFG, panel_config.POWER_LED))
+                        and originals.get(path.resolve()) == before)
             if before is not None and name != DISPLAY_CFG and not migrated and (not trial_active or path != main):
                 raise ValueError('Existing trial config differs: '+str(path))
             updates[path] = (before, after)

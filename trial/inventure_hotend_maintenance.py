@@ -13,7 +13,7 @@ from .inventure_factory_core import E_STEPS_PER_MM, FactoryProgram, FactoryError
 from .inventure_filament_core import SPOOL_SPEED
 from .inventure_fluidd import require_idle
 from .inventure_material_service import WAIT_SECONDS
-from .inventure_travel import z_lift_speed
+from .inventure_travel import xy_travel_speed, z_lift_speed
 
 
 # r0323 0x08016600 calls the fixed carriage point 11 (56000, 21120 XY steps).
@@ -349,7 +349,7 @@ class HotendMaintenance:
             self.remember(run)
             if run.pause is not None:
                 run.pause.tool, run.pause.params = run.tool, program.p
-            self.move(run, xy=FRONT_XY)
+            self.move(run, xy=FRONT_XY, speed=xy_travel_speed(self.printer))
             self.tools.require_binding()
             self.heaters[run.tool].set_temp(run.target)
             run.hot = True

@@ -325,7 +325,8 @@ class MotionConfigTests(unittest.TestCase):
             installer.motion_config_files(main, parsed, files)
             self.assertTrue(files[main.name].endswith(tail))
             self.assertEqual(files[main.name].count('[include inventure_motion.cfg]'), 1)
-            self.assertIn('z_lift_speed: auto', files['inventure_motion.cfg'])
+            self.assertIn('z_lift_speed: 20', files['inventure_motion.cfg'])
+            self.assertIn('xy_travel_speed: 60', files['inventure_motion.cfg'])
             custom = '# Operator settings\n[inventure_travel]\nz_lift_speed: 6.25\n'
             main.with_name('inventure_motion.cfg').write_text(custom)
             files = {main.name: body}
