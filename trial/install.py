@@ -90,6 +90,15 @@ def print_thermal_config_files(main, parsed, files):
         files[main.name] = before_save_block(files[main.name], '[include %s]' % path.name)
 
 
+def motion_config_files(main, parsed, files):
+    if parsed.has_section('inventure_travel'):
+        return
+    name = 'inventure_motion.cfg'
+    existing = base.regular_bytes(main.with_name(name))
+    files[name] = (HERE / name).read_text() if existing is None else existing.decode('utf-8')
+    files[main.name] = before_save_block(files[main.name], '[include %s]' % name)
+
+
 def require_temperature_mcu(detected):
     constants = detected['mcu_constants']
     if constants.get('MCU') != 'stm32f207xx' or str(constants.get('INVENTURE_MCU_TEMPERATURE_ABI')) != '1':
@@ -186,6 +195,7 @@ def validate_offline(python, target, config, directory):
         ('replay_nozzle_offsets.py', 'MCU nozzle calibration, recovery and shared save controls (simulation)'),
         ('replay_mesh.py', 'Five-pad mesh, Tune, tool changes and print transform (simulation)'),
         ('replay_spool.py', 'Tool card, cassette/spool service and interlocks (simulation)'),
+        ('replay_motion.py', 'Shared Z travel speed and PE12 material-service stops (simulation)'),
         ('replay_oled.py', 'OLED menu, UART budget, sleep and Fluidd preview (simulation)'),
         ('replay_platform.py', 'Manual platform lowering and PE12 stop (simulation)'),
         ('replay_panel.py', 'M300 panel controls, procedure colors and LED errors (simulation)'),
@@ -221,7 +231,7 @@ def stage_model_runtime(base_host, target):
                    'inventure_power.py', 'inventure_panel_buttons.py', 'inventure_cartridge_rfid.py',
                    'inventure_cartridge_stock.py', 'inventure_print_fan.py', 'inventure_hotend_maintenance.py',
                    'inventure_print_thermal.py', 'inventure_operator_settings.py', 'inventure_oled_locale.py',
-                   'inventure_power_led.py'):
+                   'inventure_power_led.py', 'inventure_travel.py'):
         shutil.copyfile(HERE/module, target/'klippy/extras'/module)
     shutil.copyfile(HERE/'inventure_r30_menu_sprites.json',
                     target/'klippy/extras/inventure_r30_menu_sprites.json')
@@ -233,7 +243,7 @@ def stage_model_runtime(base_host, target):
                   'panel-config.patch', 'calibration-recovery.patch', 'cartridge-rfid.patch',
                   'oled-menu-refresh.patch', 'models-start.patch', 'cartridge-stock.patch', 'print-fan.patch',
                   'hotend-maintenance.patch', 'print-thermal.patch', 'operator-settings.patch',
-                  'power-led.patch', 'lighting-scenes.patch', 'cassette-inlet.patch'):
+                  'power-led.patch', 'lighting-scenes.patch', 'cassette-inlet.patch', 'motion.patch'):
         subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                        cwd=target, check=True)
 
@@ -265,7 +275,8 @@ def require_running_features(mcu_temperature, installed_rfid, operator_rfid, pow
         raise ValueError('Ready host did not register the Inventure F1 print fan')
     if not {'INVENTURE_PRINT_THERMAL_STATUS', 'INVENTURE_COOLDOWN_CANCEL'} <= commands.keys():
         raise ValueError('Ready host did not register the Inventure PCB and chamber cooling controls')
-    if not {'INVENTURE_IGNORE_MATERIAL_ENDSTOPS', 'INVENTURE_LANGUAGE'} <= commands.keys():
+    if not {'INVENTURE_IGNORE_MATERIAL_ENDSTOPS', 'INVENTURE_LANGUAGE',
+            'INVENTURE_MOTION_STATUS'} <= commands.keys():
         raise ValueError('Ready host did not register the Inventure operator settings')
     if not {'PRINT_START', 'PRINT_END', 'M141', 'M191', 'INVENTURE_MODEL_FEED_STATUS',
             'PAUSE', 'RESUME', 'CANCEL_PRINT', 'INVENTURE_STOP', 'M600',
@@ -372,6 +383,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         temperature_config_files(main, parsed, originals, cfg, temperatures)
         print_fan_config_files(main, parsed, cfg)
         print_thermal_config_files(main, parsed, cfg)
+        motion_config_files(main, parsed, cfg)
         display = stock_display_update(config, originals)
         if display is not None:
             cfg[DISPLAY_CFG] = display

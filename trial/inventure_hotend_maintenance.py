@@ -13,6 +13,7 @@ from .inventure_factory_core import E_STEPS_PER_MM, FactoryProgram, FactoryError
 from .inventure_filament_core import SPOOL_SPEED
 from .inventure_fluidd import require_idle
 from .inventure_material_service import WAIT_SECONDS
+from .inventure_travel import z_lift_speed
 
 
 # r0323 0x08016600 calls the fixed carriage point 11 (56000, 21120 XY steps).
@@ -341,7 +342,7 @@ class HotendMaintenance:
                 height = max(height, run.pause.position[2] + SERVICE_CLEARANCE)
             self.tools.check(height <= self.head.get_kinematics().limits[2][1],
                              'Platform has insufficient clearance for front-door hotend service')
-            self.move(run, z=height, speed=4.)
+            self.move(run, z=height, speed=z_lift_speed(self.printer))
             program = FactoryProgram(self.tools.geometry(run.tool), 'CLEAN')
             self.tools.select_tool(run.tool, program, apply_offset=run.pause is not None,
                                    follow=lambda legs, speed, allow_e: self.follow(run, legs, speed))

@@ -10,6 +10,7 @@ from .inventure_manual_extrusion import ManualExtrusion, PRINT_DISTANCE
 from .inventure_print_pause import PrintPause
 from .inventure_print_start import FULL_CHANGE, SHORT_CHANGE, TOOL_CHANGE_PROFILES, PrintStart
 from .inventure_tools_core import LOGICAL_EXTRUDERS, e_inverted
+from .inventure_travel import z_lift_speed
 
 MODEL_SHA256 = '2a1abdfb72a5aaf5190f5e7565eaef7b80d0c5ef7346832c36f28284953852f1'
 T0_ORIGIN = (0., 0., 0.)
@@ -374,7 +375,7 @@ class ModelTools:
         self.check(self.gm.base_position[:3] == self.origin == self.gm.homing_position[:3],
                    'Unexpected XYZ origin')
         p = self.geometry(0)
-        self.move((None,None,max(20.,self.entry[2])),4.)
+        self.move((None,None,max(20.,self.entry[2])),z_lift_speed(self.printer))
         self.move((p['center_x'],p['center_y']),20.,service=True)
 
     def _extrude_at_bin(self, distance, speed):
@@ -434,7 +435,7 @@ class ModelTools:
                 gcmd.respond_info('Tool change | T%d to T%d | %s' %
                                   (last, t, 'short' if mode == SHORT_CHANGE else 'full'))
             logical_e = self.gm.get_status(self.printer.get_reactor().monotonic())['gcode_position'][3]
-            self.move((None,None,max(20., current[2]+3.,dest[2]+3.)), 4.)
+            self.move((None,None,max(20., current[2]+3.,dest[2]+3.)), z_lift_speed(self.printer))
             fan = self.printer.lookup_object('inventure_print_fan', None) if mode == FULL_CHANGE else None
             fan_speed = fan.requested if fan is not None else 0.
             if fan_speed:
@@ -473,7 +474,7 @@ class ModelTools:
             self._extrude_at_bin(-profile.final_retract[t], 10.)
             self.parked_retraction[t] = 0.
             self.move(dest[:2],20.)
-            self.move((None,None,dest[2]),4.)
+            self.move((None,None,dest[2]),z_lift_speed(self.printer))
             self.gm.base_position[3] = self.head.get_position()[3] - logical_e * self.gm.extrude_factor
             if fan_speed:
                 self.gcode.run_script_from_command('M106 S%g' % (fan_speed * 255.))

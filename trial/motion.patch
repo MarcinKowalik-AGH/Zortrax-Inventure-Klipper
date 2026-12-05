@@ -1,0 +1,31 @@
+--- a/klippy/extras/inventure_factory_core.py
++++ b/klippy/extras/inventure_factory_core.py
+@@ -150,7 +150,7 @@
+     unload_l1=(0., 250.), unload_l2=(0., 250.), unload_speed1=(.1, 10.),
+     unload_speed2=(.1, 10.), unload_quiet=(.021, 30.),
+     unload_a_timeout=(.05, 30.), home_xy_max=(1., 250.),
+-    home_z_max=(1., 300.), home_speed=(.1, 20.), z_speed=(.1, 5.),
++    home_z_max=(1., 300.), home_speed=(.1, 20.), z_speed=(.1, 20.),
+     center_x=(-50., 250.), center_y=(-50., 250.),
+     approach_x=(-50., 250.), switch_x=(-50., 250.), switch_y=(-50., 250.),
+     service_x=(-50., 250.), service_y=(-50., 250.),
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -3727,10 +3727,14 @@
+ 
+     def _factory_parameters(self, gcmd, operation):
+         from .inventure_factory_core import parameters
++        profiles = getattr(self, 'procedure_profiles', None)
+         if hasattr(self, 'material_service'):
+-            return self.material_service.parameters(gcmd, operation)
+-        return parameters(gcmd, getattr(self, 'procedure_profiles', None), operation,
+-                          max_target=getattr(self, 'nozzle_service_target_max', LEGACY_SERVICE_TARGET_MAX_C))
++            p = self.material_service.parameters(gcmd, operation)
++        else:
++            p = parameters(gcmd, profiles, operation,
++                           max_target=getattr(self, 'nozzle_service_target_max', LEGACY_SERVICE_TARGET_MAX_C))
++        motion = self.printer.lookup_object('inventure_travel', None)
++        return p if motion is None else motion.service_parameters(gcmd, p, operation, profiles)
+ 
+     def _factory_start(self,gcmd,read_only=False,operation='AUTO',nozzle_parameters=None,platform=None,
+                        enter_service=False, cassette_jog=False, native_homing=None, spool_run=None):

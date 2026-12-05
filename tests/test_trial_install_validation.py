@@ -253,6 +253,7 @@ class OfflineValidationTests(unittest.TestCase):
         (self.directory/'replay_nozzle_offsets.py').write_text("print('nozzle offsets replay executed')\n")
         (self.directory/'replay_mesh.py').write_text("print('mesh replay executed')\n")
         (self.directory/'replay_spool.py').write_text("print('spool replay executed')\n")
+        (self.directory/'replay_motion.py').write_text("print('motion replay executed')\n")
         (self.directory/'replay_oled.py').write_text("print('OLED replay executed')\n")
         (self.directory/'replay_platform.py').write_text("print('platform replay executed')\n")
         (self.directory/'replay_panel.py').write_text("print('panel replay executed')\n")
@@ -265,7 +266,7 @@ class OfflineValidationTests(unittest.TestCase):
         (self.directory/'replay.py').write_text(
             "import logging\nlogging.error('injected cassette fault')\nprint('PASS injected fault')\n")
         self.run_validation()
-        self.assertEqual(self.stdout.getvalue().count('PASS '), 8)
+        self.assertEqual(self.stdout.getvalue().count('PASS '), 9)
         self.assertNotIn('injected cassette fault', self.stdout.getvalue())
         self.assertEqual(self.stderr.getvalue(), '')
         self.assertIn(str(self.log), self.stdout.getvalue())
@@ -311,6 +312,35 @@ class TemperatureInstallTests(unittest.TestCase):
             installer.require_temperature_mcu({'mcu_constants': constants})
         constants['INVENTURE_MCU_TEMPERATURE_ABI'] = 1
         installer.require_temperature_mcu({'mcu_constants': constants})
+
+
+class MotionConfigTests(unittest.TestCase):
+    def test_installs_before_autosave_and_preserves_a_disconnected_custom_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            main = Path(temp)/'inventure_model_trial.cfg'
+            tail = '#*# <---------------------- SAVE_CONFIG ---------------------->\n#*# [extruder]\n'
+            body = '[printer]\nkinematics: corexy\n' + tail
+            files = {main.name: body}
+            parsed = ConfigParser()
+            installer.motion_config_files(main, parsed, files)
+            self.assertTrue(files[main.name].endswith(tail))
+            self.assertEqual(files[main.name].count('[include inventure_motion.cfg]'), 1)
+            self.assertIn('z_lift_speed: auto', files['inventure_motion.cfg'])
+            custom = '# Operator settings\n[inventure_travel]\nz_lift_speed: 6.25\n'
+            main.with_name('inventure_motion.cfg').write_text(custom)
+            files = {main.name: body}
+            installer.motion_config_files(main, parsed, files)
+            self.assertEqual(files['inventure_motion.cfg'], custom)
+
+    def test_active_inline_or_included_settings_have_one_owner_on_upgrade(self):
+        main = Path('/config/inventure_model_trial.cfg')
+        parsed = ConfigParser()
+        parsed.read_string('[inventure_travel]\nz_lift_speed: 6.25\n')
+        for body in ('[include operator_motion.cfg]\n#*# SAVE_CONFIG retained\n',
+                     '[inventure_travel]\nz_lift_speed: 6.25\n#*# SAVE_CONFIG retained\n'):
+            files = {main.name: body}
+            installer.motion_config_files(main, parsed, files)
+            self.assertEqual(files, {main.name: body})
 
 
 if __name__ == '__main__':

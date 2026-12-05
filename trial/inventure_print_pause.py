@@ -14,6 +14,7 @@ from .inventure_cartridge_rfid import (ACCEPT_USED, HEAT_OPERATIONS, cassette_re
 from .inventure_factory_core import FactoryProgram, FactoryError
 from .inventure_filament_core import SPOOL_SPEED
 from .inventure_jam_motion import JamMotion
+from .inventure_travel import z_lift_speed
 from .inventure_print_start import TOOLS, gcode_line
 from .inventure_print_thermal import ReheatInterrupted
 from .inventure_spool_load import LOAD_MM, UNLOAD_MM, material_result_view
@@ -560,7 +561,7 @@ class PrintPause(JamMotion):
         if not ctx.filament_message and self.heaters[ctx.tool].can_extrude:
             self._move(ctx, e=-1., speed=5.)
             ctx.retracted = 1.
-        self._move(ctx, z=z, speed=4.)
+        self._move(ctx, z=z, speed=z_lift_speed(self.printer))
         self._park_at_bin(ctx)
         ctx.entered = True
         thermal = self.tools.print_thermal
@@ -707,7 +708,7 @@ class PrintPause(JamMotion):
         self.monitor.prepare_resume(tool)
         if ctx.entered:
             self._move(ctx, xy=ctx.position[:2], returning=True)
-            self._move(ctx, z=ctx.position[2], speed=4.)
+            self._move(ctx, z=ctx.position[2], speed=z_lift_speed(self.printer))
         if ctx.retracted:
             self._move(ctx, e=ctx.retracted, speed=5.)
         with self.gcode.get_mutex():
