@@ -432,6 +432,8 @@ def clear_prime_lane(stream, plan, entry):
     candidates = list(PRIME_LANES)
     if not plan.prime:
         return None
+    if isinstance(stream, bytes):
+        stream = stream.decode('utf-8')
     position = tuple(entry)
     absolute = True
     in_body = False
@@ -547,7 +549,8 @@ class PrintStart:
                 if reviewed is not None and (name != reviewed['name']
                                              or sha256(raw).hexdigest() != reviewed['sha256']):
                     raise ValueError('Model changed after preview. Select the file again.')
-                plan, text = prepare_file(raw)
+                plan, text = self.sd.executor.submit(prepare_file, raw)
+                self.tools.check(current is self.sd.current_file, 'Print selection changed')
                 mesh = self.tools.mesh
                 self.mesh_profile = mesh.resolve(plan.mesh) if mesh is not None else None
                 if cube and plan.tools != (int(cube[1]),):
@@ -896,8 +899,12 @@ class PrintStart:
                 self.tools.print_thermal.require_sensor()
                 if plan.chamber_target:
                     self.check_inputs(plan)
-                self.prime_lane = clear_prime_lane(job.buffer.getvalue().decode('utf-8'), plan,
-                                                   self.tools.head.get_position()[:3])
+                # The full file may take seconds to scan on the printer host.
+                # Keep the reactor available for the native heater PWM updates.
+                lane = self.sd.executor.submit(clear_prime_lane, job.buffer.getvalue(), plan,
+                                               tuple(self.tools.head.get_position()[:3]))
+                self.check_job(job)
+                self.prime_lane = lane
                 resume()
         except Exception as exc:
             logging.warning('Inventure PRINT_START failed: %s', exc, exc_info=True)

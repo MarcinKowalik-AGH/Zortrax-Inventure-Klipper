@@ -19,8 +19,8 @@ from extras.inventure_factory_core import E_STEPS_PER_MM, FactoryError
 from extras.inventure_hotend_maintenance import FRONT_XY, SERVICE_CLEARANCE
 from extras.inventure_jam_monitor import classify
 from extras.inventure_operator_settings import ControlSettings
-from extras.inventure_print_start import (CHAMBER_HEAT_TIMEOUT, PRIME_LANES, PRIME_Y, prepare_file,
-                                         schedule_dual_heat, stock_requirements)
+from extras.inventure_print_start import (CHAMBER_HEAT_TIMEOUT, PRIME_LANES, PRIME_Y, clear_prime_lane,
+                                         prepare_file, schedule_dual_heat, stock_requirements)
 from extras.inventure_pad_mesh import DEFAULT, build_mesh
 from extras.inventure_nozzle_offsets import FIELDS
 from extras.inventure_power import HOLD_TIME
@@ -825,8 +825,17 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 test_file.parent.mkdir(parents=True, exist_ok=True)
                 test_file.write_text(print_file)
                 t.sd.sdcard_dirname = temp
-                t.sd.executor = SimpleNamespace(submit=lambda func, *args, **kw: func(*args, **kw),
-                                                wrap_obj=lambda stream: stream)
+                gcode_checks = []
+
+                def submit(func, *args, **kwargs):
+                    result = func(*args, **kwargs)
+                    if func in (prepare_file, clear_prime_lane):
+                        gcode_checks.append(func)
+                    if func is clear_prime_lane and failure == 'prime_scan_shutdown':
+                        shutdown.append('MCU stopped while scanning the prime lane')
+                    return result
+
+                t.sd.executor = SimpleNamespace(submit=submit, wrap_obj=lambda stream: stream)
                 if rfid_material:
                     rfid.stock = CartridgeStock(Path(temp)/'stock.json')
                     rfid.executor = t.sd.executor
@@ -945,6 +954,13 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     print('PASS', entry, 'PRINT_START cancelled before movement')
                     return
                 background.pop()(io.now)
+                if failure == 'prime_scan_shutdown':
+                    assert gcode_checks == [prepare_file, clear_prime_lane] and shutdown
+                    assert stages == ['home'] and not positions and sd_closed(t)
+                    assert stats.state == 'error' and not t.sd.is_active()
+                    assert stats.error_message == 'PRINT_START was interrupted'
+                    print('PASS SD stays closed when shutdown occurs during the background prime scan')
+                    return
                 if thermal_case == 'missing_at_start':
                     assert not moves and not stages and not rear and sd_closed(t)
                     assert stats.state == 'error' and 'Head PCB sensor PC4 is stale (#194)' in stats.error_message
@@ -1003,6 +1019,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     assert chamber.get_status(io.now)['zone_targets'] == [chamber_target]*2
                     assert not chamber.check_busy(io.now)
                 assert stages == before_print and t.sd.is_active()
+                assert gcode_checks[-2:] == [prepare_file, clear_prime_lane]
                 if failure == 'cancel_open_door':
                     b._door_policy_query = lambda: dict(enabled=True, front_door_closed=False,
                                                        lid_closed=True, reject=None)
@@ -1386,6 +1403,7 @@ for invalid in (chamber_t0.replace('CHAMBER_TEMP=40', 'CHAMBER_TEMP=nan'),
     raise AssertionError('PRINT_START accepted an invalid chamber target or trailing heat')
 replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
 replay('stop_loading', source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
+replay('prime_scan_shutdown', print_file=first_layer, expected_tools=(0,))
 replay('load_refused', source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
 replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1), rfid_material=True)
 replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), rfid_material=True,
