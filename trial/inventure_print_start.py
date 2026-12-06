@@ -740,9 +740,28 @@ class PrintStart:
         return factory
 
     def check_stock(self, job, plan, sources, reader):
-        cassette_tools = [t for t in plan.tools if sources['T%d' % t] == 'CASSETTE']
+        cassette_tools = tuple(t for t in plan.tools if sources['T%d' % t] == 'CASSETTE')
         if reader is None or not cassette_tools:
-            return {}, ()
+            return {}, (), cassette_tools if plan.auto_load else ()
+        tags, reserves = {}, {}
+        for tool in cassette_tools:
+            name = 'T%d' % tool
+            options, tag = reader.material_options({'TOOL': name}, 'AUTO', preview=True)
+            self.check_job(job)
+            self.board._fresh_inputs()
+            self.tools.check(reader.inlet_present(tool) is not None,
+                             name+' filament inlet status is unavailable')
+            loaded = reader.loaded_tag(tool)
+            if loaded is None:
+                self.tools.check(plan.auto_load,
+                                 name+' cassette is not confirmed loaded. Use Load before printing.')
+                params = self.board.material_service.parameters(options, 'AUTO')
+                reserves[tool] = load_stock_reserve(params)
+            else:
+                self.tools.check(loaded.identity() == tag.identity(),
+                                 name+' cassette changed while filament is still loaded. Unload first.')
+            tags[tool] = tag
+
         purge = [[0., 0.] for _ in TOOL_CHANGE_PROFILES]
         prime = [0., 0.]
         for tool in plan.tools:
@@ -756,30 +775,15 @@ class PrintStart:
             if plan.prime:
                 length = max(right-left for left, right in PRIME_LANES)
                 prime[tool] = prime_extrusion(self.tools.tools[tool], length)[1]
-        initial_parked = tuple(0. if plan.auto_load and tool in cassette_tools
-                               else self.tools.parked_retraction[tool] for tool in (0, 1))
+        initial_parked = tuple(0. if tool in reserves else self.tools.parked_retraction[tool] for tool in (0, 1))
         need = self.sd.executor.submit(stock_requirements, job.buffer.getvalue().decode('utf-8'), plan, purge, prime,
                                        self.tools.gm.allow_absolute_extrude, initial_parked)
-        tags = {}
-        for tool in cassette_tools:
-            name = 'T%d' % tool
-            options, tag = reader.material_options({'TOOL': name}, 'AUTO', preview=True)
-            self.check_job(job)
-            required = need[tool]
-            if plan.auto_load:
-                loaded = reader.loaded_tag(tool)
-                self.tools.check(loaded is None or loaded.identity() == tag.identity(),
-                                 name+' cassette changed while filament is still loaded. Unload first.')
-                params = self.board.material_service.parameters(options, 'AUTO')
-                required += load_stock_reserve(params)
-            else:
-                loaded = reader.loaded_tag(tool)
-                self.tools.check(loaded is not None and loaded.identity() == tag.identity(),
-                                 name+' cassette is not confirmed loaded. Use Load before printing.')
+        self.check_job(job)
+        for tool, tag in tags.items():
+            required = need[tool] + reserves.get(tool, 0.)
             available = reader.require_stock(tool, tag, required)
-            self.gcode.respond_info('PRINT_START | %s has %.1f mm and needs %.1f mm' % (name, available, required))
-            tags[tool] = tag
-        return tags, need
+            self.gcode.respond_info('PRINT_START | T%d has %.1f mm and needs %.1f mm' % (tool, available, required))
+        return tags, need, tuple(reserves)
 
     def begin_inventory(self, tool, row):
         if self.inventory and self.tools.input_sources()['T%d' % tool] == 'CASSETTE':
@@ -837,24 +841,35 @@ class PrintStart:
             sources = self.check_inputs(plan, before_load=True)
             reader = cassette_reader(self.printer)
             with self.gcode.get_mutex():
-                tags, need = self.check_stock(job, plan, sources, reader)
-            if plan.auto_load:
-                for tool in plan.tools:
-                    if sources['T%d' % tool] == 'CASSETTE':
-                        tag = tags.get(tool)
-                        factory = self.load_cassette(job, tool, plan.targets[tool], tag)
-                        self.tools.parked_retraction[tool] = 0.
-                        if tag is not None:
-                            phases = factory['e_steps_by_phase']
-                            steps = sum(max(0, phases.get(p, 0)) for p in ('L1', 'L4'))
-                            reader.account_load_purge(tag, steps)
+                tags, need, load_tools = self.check_stock(job, plan, sources, reader)
+            for tool in load_tools:
+                tag = tags.get(tool)
+                factory = self.load_cassette(job, tool, plan.targets[tool], tag)
+                self.tools.parked_retraction[tool] = 0.
+                if tag is not None:
+                    phases = factory['e_steps_by_phase']
+                    steps = sum(max(0, phases.get(p, 0)) for p in ('L1', 'L4'))
+                    reader.account_load_purge(tag, steps)
             with self.gcode.get_mutex():
                 self.check_job(job)
+                current_sources = self.check_inputs(plan)
+                self.tools.check(all(current_sources['T%d' % tool] == sources['T%d' % tool] for tool in plan.tools),
+                                 'Filament source changed during PRINT_START')
                 for tool, tag in tags.items():
+                    if load_tools and tool not in load_tools:
+                        # The other nozzle's load may have taken minutes. Check the
+                        # cassette we kept again before taking the print reference.
+                        current = reader.read_current(tool)
+                        self.check_job(job)
+                        self.tools.check(current.identity() == tag.identity(),
+                                         'T%d cassette changed while filament is still loaded. Unload first.' % tool)
+                        self.board._fresh_inputs()
                     loaded = reader.loaded_tag(tool)
                     self.tools.check(loaded is not None and loaded.identity() == tag.identity(),
                                      'T%d cassette load identity could not be confirmed' % tool)
                     reader.require_stock(tool, loaded, need[tool])
+                    if plan.auto_load and tool not in load_tools:
+                        self.gcode.respond_info('PRINT_START | T%d cassette already loaded' % tool)
                 self.inventory = reader is not None
                 self.tools.print_thermal.select_materials(plan.tools)
                 self.tools.phase = 'home_xyz'

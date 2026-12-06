@@ -309,7 +309,8 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
            filename='model.gcode', rejected=None, mesh_heights=None, oem=False, rfid_material=False,
            prime_lane=PRIME_LANES[0], entry='fluidd', stock_short=None, fan_speeds=(), fan_before=0,
            chamber_target=None, hotend_case=None, thermal_case=None, ignore_inlet=False,
-           stock_interrupted=None, nozzle_heat_case=None, tool_changes=()):
+           stock_interrupted=None, nozzle_heat_case=None, tool_changes=(), restore_loads=False,
+           stock_mm=12000):
     loop = reactor.Reactor()
     printer = read_config(loop, config, 'offline-model-replay')
     rfid = cassette_reader(printer)
@@ -323,10 +324,12 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
             if failure == 'rfid_missing':
                 raise FactoryError('T%d cassette RFID: no tag' % channel)
             code = (5, 13)[channel]
-            remaining = 1 if channel == stock_short else 12000
+            remaining = 1 if channel == stock_short else stock_mm
             ctx = t.print_pause.context
             changed = (inlet_case == 'changed' and ctx is not None
                        or inlet_case == 'changed_after_feed' and ctx is not None and ctx.material is not None)
+            if failure == 'cassette_changed_during_load' and channel not in expected_load:
+                changed = ('load', expected_load[0]) in stages
             prefix = b'NEW' if changed else b'TAG'
             tag = Tag(prefix + bytes([channel]), code, channel, 20000, remaining,
                       b'Black', bytes([code]), counter_block(remaining), b'Black')
@@ -827,9 +830,13 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 if rfid_material:
                     rfid.stock = CartridgeStock(Path(temp)/'stock.json')
                     rfid.executor = t.sd.executor
-                    if failure not in ('rfid_missing', 'unconfirmed_stock') and not expected_load:
+                    if failure not in ('rfid_missing', 'unconfirmed_stock'):
                         for tool in expected_tools:
-                            rfid.confirm_load(tool, rfid.read_current(tool))
+                            if tool not in expected_load:
+                                rfid.confirm_load(tool, rfid.read_current(tool))
+                    if restore_loads:
+                        assert rfid._checkpoint()
+                        rfid.stock, rfid.loaded = CartridgeStock(rfid.stock.path), [None, None]
                 background = []
                 loop.register_callback = lambda cb, **kw: background.append(cb)
                 if ignore_inlet:
@@ -966,9 +973,13 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     print('PASS INVENTURE_STOP cancels the owned cassette loader before Home')
                     return
                 if stock_short is not None or failure in ('missing_filament', 'load_refused', 'rfid_missing',
-                                                          'missing_tray', 'unconfirmed_stock'):
-                    assert not t.sd.is_active() and stats.state == 'error' and not positions
-                    expected = [('load', expected_load[0])] if failure == 'load_refused' else []
+                                                          'missing_tray', 'unconfirmed_stock',
+                                                          'cassette_changed_during_load'):
+                    assert not t.sd.is_active() and stats.state == 'error' and not positions and not shutdown
+                    expected = [('load', tool) for tool in expected_load] if failure in (
+                        'load_refused', 'cassette_changed_during_load') else []
+                    if failure == 'load_refused':
+                        expected = expected[:1]
                     assert stages == expected
                     message = ('T%d cassette needs' % stock_short if stock_short is not None else {
                         'load_refused': 'T{tool} cassette load failed: load witness',
@@ -976,6 +987,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                         'rfid_missing': 'T{tool} cassette RFID: no tag',
                         'missing_tray': 'Seat the platform tray and waste bin',
                         'unconfirmed_stock': 'T{tool} cassette is not confirmed loaded',
+                        'cassette_changed_during_load': 'T{tool} cassette changed while filament is still loaded',
                     }[failure].format(tool=expected_tools[0]))
                     assert stats.error_message.startswith(message), stats.error_message
                     if entry != 'fluidd':
@@ -1376,6 +1388,13 @@ replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=
 replay('stop_loading', source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
 replay('load_refused', source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
 replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1), rfid_material=True)
+replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), rfid_material=True,
+       restore_loads=True, stock_mm=60)
+replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(1,), rfid_material=True,
+       entry='oled')
+replay('cassette_changed_during_load', source='CASSETTE', print_file=dual, expected_tools=(0, 1),
+       expected_load=(1,), rfid_material=True)
+replay(print_file=dual, expected_tools=(0, 1))
 replay('rfid_missing', source='CASSETTE', print_file=first_layer, expected_tools=(0,), rfid_material=True)
 replay('unconfirmed_stock', source='CASSETTE', print_file=first_layer, expected_tools=(0,), rfid_material=True)
 replay(source='CASSETTE', print_file=first_layer, expected_tools=(0,), rfid_material=True, stock_short=0)
