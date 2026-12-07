@@ -506,8 +506,8 @@ class ModelTools:
         elif self.printer.lookup_object('fan', None) is not None:
             self.gcode.run_script_from_command('M107')
 
-    def park_finished_job(self):
-        """Use the accepted bin route only with a valid native reference."""
+    def park_finished_job(self, *, lower_to_z_max=False):
+        """Lower the platform before using the accepted bin route."""
         try:
             def guard():
                 self.require_binding()
@@ -523,10 +523,15 @@ class ModelTools:
             x, y, z = self.head.get_position()[:3]
             low, high = self.head.get_kinematics().limits[2]
             clearance = max(20., z + 5.)
+            if lower_to_z_max:
+                self.check(low <= z <= high, 'Current Z is outside native travel limits')
+                self.move((None, None, high), z_lift_speed(self.printer), guard=guard)
+                self.gcode.respond_info('Inventure | Platform at Z max %.3f mm' % high)
             self.check(low <= clearance <= high, 'Insufficient Z clearance to park')
             program = FactoryProgram(self.geometry(self.bound_tool), 'CLEAN')
             program.xy = (x, y)
-            self.move((None, None, clearance), z_lift_speed(self.printer), guard=guard)
+            if not lower_to_z_max:
+                self.move((None, None, clearance), z_lift_speed(self.printer), guard=guard)
             self.follow(self.route(program.park()), 20., False, guard=guard)
         except (ValueError, self.printer.command_error) as exc:
             self.gcode.respond_info('Inventure | Park skipped or stopped: '+str(exc))
@@ -560,7 +565,7 @@ class ModelTools:
             self.outputs_off()
             self.print_start.end_inventory()
             self.jam.monitor.stop_recovery()
-            self.park_finished_job()
+            self.park_finished_job(lower_to_z_max=True)
         finally:
             self.close_job('finished')
         self.print_thermal.arm_end(job, targets)

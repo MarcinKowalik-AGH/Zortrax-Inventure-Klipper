@@ -86,8 +86,8 @@ Po zaparkowaniu **Hotend maintenance** prowadzi do czyszczenia lub wymiany dyszy
 
 | Polecenie lub przycisk | Przebieg |
 |---|---|
-| `PRINT_END` | Dokańcza bufor ruchu, wyłącza grzałki i skonfigurowany wentylator wydruku, zatrzymuje AUTO kasety, opuszcza stół i parkuje nad koszem przy prawidłowej referencji i prześwicie. Zwalnia kolejkę E, mesh i offset dyszy. |
-| **Cancel** w Fluidd, **Stop this print** na OLED, `CANCEL_PRINT` | Wyłącza cele grzania, zamyka plik, przerywa należące do niego przygotowanie lub serwis i zwalnia zasoby wydruku. Po zatrzymaniu zwykłego druku wykonuje ten sam park, jeśli stan osi i czujników oraz prześwit na to pozwalają. |
+| `PRINT_END` | Dokańcza bufor ruchu, wyłącza grzałki i skonfigurowany wentylator wydruku oraz zatrzymuje AUTO kasety. Jeżeli referencja i zabezpieczenia pozwalają na ruch, opuszcza stół do górnego limitu współrzędnej Z. Przy dostatecznym prześwicie głowica następnie parkuje nad koszem. Zwalnia kolejkę E, mesh i offset dyszy. |
+| **Cancel** w Fluidd, **Stop this print** na OLED, `CANCEL_PRINT` | Wyłącza cele grzania, zamyka plik, przerywa należące do niego przygotowanie lub serwis i zwalnia zasoby wydruku. Po zatrzymaniu zwykłego druku opuszcza stół na prześwit potrzebny do parkowania głowicy nad koszem, jeśli stan osi i czujników na to pozwala. |
 | `INVENTURE_STOP` | Podczas zarządzanego wydruku R30 wywołuje jego anulowanie. Poza wydrukiem nadal zatrzymuje dotychczasowe operacje sterownika. |
 | `M112` | Awaryjnie zatrzymuje Klippera. Park serwisowy jest częścią kontrolowanego zakończenia. |
 

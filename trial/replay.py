@@ -1023,6 +1023,9 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 if failure == 'cancel_open_door':
                     b._door_policy_query = lambda: dict(enabled=True, front_door_closed=False,
                                                        lid_closed=True, reject=None)
+                elif failure == 'finish_open_door':
+                    b._door_policy_query = lambda: dict(enabled=t.phase == 'finishing',
+                        front_door_closed=False, lid_closed=True, reject=None)
                 handoffs = dict(t.print_start.nozzle_handoffs) if nozzle_heat_case else {}
                 t.sd.work_handler(io.now)
                 if nozzle_heat_case:
@@ -1077,6 +1080,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                         assert moves[-1][1][:3] == (80., 56., 138. if failure == 'no_cancel_park' else .35)
                     else:
                         assert any('Parked over the waste bin' in message for message in messages)
+                        assert head.get_position()[2] == 20.
                     print('PASS cancel/stop retires the file, both heaters, E, offsets and cassette AUTO:', failure)
                     if failure == 'cancel_running':
                         next_file = test_file.with_name('after-cancel.gcode')
@@ -1133,6 +1137,18 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                         return
                     t.sd.work_handler(io.now)
                 assert not shutdown and stats.state == 'complete'
+                if failure == 'finish_open_door':
+                    assert moves[-1][1][:3] == (80., 56., .35)
+                    assert any('Park skipped or stopped: Close the front door' in m for m in messages)
+                    assert not any('Platform at Z max' in m for m in messages)
+                else:
+                    z_max = limits[2][1]
+                    assert head.get_position()[2] == z_max
+                    assert any('Platform at Z max %.3f mm' % z_max in m for m in messages)
+                    if failure == 'finish_near_limit':
+                        assert moves[-1][0][:3] == (80., 56., 138.)
+                        assert moves[-1][1][:3] == (80., 56., z_max)
+                        assert any('Park skipped or stopped: Insufficient Z clearance' in m for m in messages)
                 assert thermal.cooldown is not None and rear[-1:] == [1.]
                 if menu.view is not None and menu.view.kind == 'job':
                     assert menu.view.title == 'Cooling chamber'
@@ -1544,6 +1560,11 @@ for scenario, command in (('cancel_running', 'CANCEL_PRINT'), ('oled_stop', 'REP
     layer = test_pass if scenario != 'no_cancel_park' else test_pass.replace('Z0.35', 'Z138')
     replay(scenario, source='CASSETTE', print_file='PRINT_START TOOL=0 T0_TEMP=210\n'
            +layer+command+'\nPRINT_END\n', expected_tools=(0,))
+
+replay('finish_near_limit', print_file=fan_start + test_pass.replace('Z0.35', 'Z138') + 'PRINT_END\n',
+       expected_tools=(0,))
+replay('finish_open_door', print_file=fan_start + test_pass + 'PRINT_END\n', expected_tools=(0,))
+print('PASS PRINT_END lowers to the native Z limit even when XY cannot park and honors the door interlock')
 
 front_move = 'G90\nM83\nG1 Z5 F240\nG1 X23 Y6 F1200\nG1 Z0.3 F180\nG1 X31 E.25 F600\n'
 start = 'PRINT_START TOOL=0 T0_TEMP=210\n'
