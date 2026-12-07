@@ -78,6 +78,8 @@ Po potwierdzeniu A następują pomiar impulsów transportu L3 oraz podanie i czy
 
 Podczas właściwego druku `EXTRUDER_JAM` i `CASSETTE_JAM` dla T0 i T1 uruchamiają tę samą pauzę. Host zatrzymuje podajnik, zachowuje kolejną linię G-code i parkuje nad koszem. Ekran dyszy otwiera opcje wyładunku i załadunku. Po usunięciu zacięcia załaduj filament i wybierz **Filament is flowing**, a następnie **Resume**. Przy wznowieniu host sprawdza poprawność referencji, obecność filamentu i gotowość AUTO używanej kasety. Utrata nadzoru transportu (`MONITOR_ERROR`) nadal uruchamia zabezpieczenie wydruku.
 
+Jeśli ręczne **Cassette load** podczas pauzy nie potwierdzi transportu, host zatrzymuje podajnik, wyłącza grzanie obsługiwanej dyszy i blokuje kolejną próbę **Load** tylko dla tego toru i tej pauzy. Najpierw wykonaj **Cassette unload**, sprawdź tor filamentu i potwierdź wyjęcie przy pustym wejściu A. Można też anulować wydruk. Nie wyłącza to wykrywania zacięcia ani wymogu potwierdzenia wypływu przed **Resume**.
+
 W zgłoszonej próbie T0 `PRINT_START` zakończył przygotowanie i rozpoczęła się pierwsza warstwa. Host zaklasyfikował ujemny bilans `-82` kroków jako `EXTRUDER_JAM` przy obecnym filamencie i kodzie `fault=0` w raporcie transportu. Poprzedni host kierował to zdarzenie do `shutdown`. Ten zapis opisuje decyzję monitora i jej skutek.
 
 Po zaparkowaniu **Hotend maintenance** prowadzi do czyszczenia lub wymiany dyszy z przodu. **Clean nozzle** pozwala wznowić po potwierdzeniu wypływu. Odkręcenie dyszy wymaga ponownego sprawdzenia jej ustawienia po anulowaniu zadania. [Serwis hotendu T0/T1](INVENTURE_HOTEND_MAINTENANCE_R30.md)

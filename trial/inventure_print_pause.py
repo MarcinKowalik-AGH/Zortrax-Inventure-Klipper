@@ -21,6 +21,7 @@ from .inventure_spool_load import LOAD_MM, UNLOAD_MM, material_result_view
 
 
 MATERIAL_TIMEOUT = 600.
+CASSETTE_RELOAD_BLOCKED = "Unload and check the cassette filament path before loading again."
 
 
 @dataclass
@@ -60,6 +61,7 @@ class PausedPrint:
     filament_message: str = ''
     change_tool: int | None = None
     needs_flow: set = field(default_factory=set)
+    failed_cassette_loads: set = field(default_factory=set)
     material: MaterialOperation | None = None
     nozzle_reference_changed: bool = False
     reload_identity: str | None = None
@@ -796,7 +798,8 @@ class PrintPause(JamMotion):
                     filament_message=ctx.filament_message or None,
                     pcb_cooling=self.tools.print_thermal.holds(ctx),
                     can_resume=self.can_resume(ctx),
-                    needs_flow=['T%d' % tool for tool in sorted(ctx.needs_flow)])
+                    needs_flow=['T%d' % tool for tool in sorted(ctx.needs_flow)],
+                    cassette_reload_blocked=['T%d' % tool for tool in sorted(ctx.failed_cassette_loads)])
 
     def cmd_material(self, gcmd):
         action = gcmd.get('ACTION', 'MENU').upper()
@@ -847,6 +850,11 @@ class PrintPause(JamMotion):
             menu._obj('inventure_oled').oem_menu.open_page(page)
             return menu.open_operator_page()
         name = 'T%d' % tool
+        if source == 'CASSETTE' and action == 'LOAD' and tool in ctx.failed_cassette_loads:
+            return self._view(menu, ctx, name+' Cassette load', [
+                ('Back to print', ('request', dict(action='job_info'))),
+                ('Unload and inspect filament path first', None),
+                self._option('Cassette unload', ctx, 'MENU', tool=tool, source=source, action='UNLOAD')])
         settings = self.board.material_service.profiles[name]
         working = self.tools.print_start.service_target(tool, ctx.targets[tool])
         target = settings.get(action.lower()+'_temp', working or ctx.targets[ctx.print_tool])
@@ -929,6 +937,8 @@ class PrintPause(JamMotion):
             raise FactoryError('The paused filament prompt has expired')
 
     def _start_material(self, ctx, tool, source, action, temp, rfid_identity=None):
+        if source == 'CASSETTE' and action == 'LOAD' and tool in ctx.failed_cassette_loads:
+            raise FactoryError(CASSETTE_RELOAD_BLOCKED)
         raw = self.validate(ctx)
         name = 'T%d' % tool
         current_source = self.monitor.source(name)
@@ -977,7 +987,9 @@ class PrintPause(JamMotion):
                 if op == 'AUTO' and not result:
                     if m.automatic:
                         return False
-                    raise FactoryError('Cassette load did not confirm filament transport')
+                    ctx.failed_cassette_loads.add(m.tool)
+                    raise FactoryError('%s: cassette transport not confirmed. %s'
+                                       % (name, CASSETTE_RELOAD_BLOCKED))
             finally:
                 if self.context is ctx:
                     self._stop_transport(m)
@@ -1038,8 +1050,13 @@ class PrintPause(JamMotion):
             ctx.retracted = 1.
 
     def _finish_material(self, ctx):
-        if ctx.material.action == 'LOAD':
+        m = ctx.material
+        if m.action == 'LOAD':
             self._confirm_loaded_material(ctx)
+        elif m.tool in ctx.failed_cassette_loads and m.source == 'CASSETTE':
+            if self.validate(ctx)['t%d_a' % m.tool]:
+                raise FactoryError('Cassette inlet is not empty; remove the filament before confirming')
+            ctx.failed_cassette_loads.discard(m.tool)
         self._end_material(ctx, 'Filament service finished', 'done')
 
     def _stop_transport(self, material):

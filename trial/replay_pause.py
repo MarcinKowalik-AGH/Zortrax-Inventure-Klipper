@@ -265,6 +265,32 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
         raw_key = name.lower()+'_a'
         oled = not explicit_change and scenario not in ('external', 'runout_inlet', 'extruder_jam')
         role = 'Support' if service_tool else 'Model'
+        if scenario == 'cassette_jam' and rfid_material:
+            real_reload = pause.reload
+            pause.reload = lambda *args, **kwargs: False
+            try:
+                pause.open_material(menu, tool=service_tool, source='CASSETTE', action='LOAD')
+                target = (245, 240)[service_tool]
+                choose('Start at %g C' % target, oled=True)
+                work()
+                assert ctx.material is None and not pause.monitor.owned_tool
+                assert pause.heaters[service_tool].target_temp == 0.
+                assert pause.status()['cassette_reload_blocked'] == [name]
+                assert not sd.is_active() and sd.file_position == cursor
+                reject('RESUME', 'confirm flow')
+                pause.open_material(menu, tool=service_tool, source='CASSETTE', action='LOAD')
+                assert 'Unload and inspect filament path first' in dict(menu.view.options)
+                assert not any(label.startswith('Start at ') for label, _ in menu.view.options)
+                try:
+                    pause._start_material(ctx, service_tool, 'CASSETTE', 'LOAD', target)
+                except ValueError as exc:
+                    assert 'Unload and check' in str(exc)
+                else:
+                    raise AssertionError('Repeated unverified cassette load accepted')
+                assert not callbacks and not pause.monitor.owned_tool
+            finally:
+                pause.reload = real_reload
+            pause.open_material(menu, tool=service_tool)
         for action in ('UNLOAD', 'LOAD'):
             if quick_change and action == 'UNLOAD':
                 choose('Cassette unload' if source == 'CASSETTE' else 'Spool unload', oled=oled)
@@ -285,13 +311,19 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
                 target = (245, 240)[service_tool]
                 if action == 'LOAD':
                     assert ('RFID length: 12.0 m', None) in menu.view.options
-            choose('Start at %g C' % target, oled=oled)
+            blocked_unload = action == 'UNLOAD' and service_tool in ctx.failed_cassette_loads
+            if blocked_unload:
+                choose('Set temperature', oled=oled)
+                choose('%g C' % target, oled=oled)
+            else:
+                choose('Start at %g C' % target, oled=oled)
             reject('RESUME', 'finish the filament operation')
             work()
             assert ctx.material and ctx.material.prompt == 'confirm', pause.status()
             if rfid_material and source == 'CASSETTE':
-                assert ctx.params['material'] == ('Z-PETG', 'Z-SUPPORT-PLUS')[service_tool]
-                assert ctx.material.rfid_tag is not None
+                if not blocked_unload:
+                    assert ctx.params['material'] == ('Z-PETG', 'Z-SUPPORT-PLUS')[service_tool]
+                    assert ctx.material.rfid_tag is not None
                 assert ctx.params['target'] == target
                 if action == 'LOAD':
                     assert ctx.material.purge_steps > 0
@@ -316,6 +348,7 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
             if action == 'UNLOAD' and service_tool == print_tool:
                 reject('RESUME', 'confirm flow')
             assert bool(raw[raw_key]) == (action == 'LOAD')
+            assert not ctx.failed_cassette_loads
         assert not ctx.needs_flow
 
     raw['front_door'] = raw['lid'] = 0
