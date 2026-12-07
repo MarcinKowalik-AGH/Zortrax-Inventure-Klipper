@@ -1,0 +1,92 @@
+--- a/klippy/extras/inventure_jam_monitor.py
++++ b/klippy/extras/inventure_jam_monitor.py
+@@ -1,6 +1,8 @@
+ # SPDX-License-Identifier: GPL-3.0-or-later
+ """Native-print filament supervision using the R13 transport counters."""
+-from .inventure_factory_core import delta32, feeder_budget, parameters
++import logging
++
++from .inventure_factory_core import E_STEPS_PER_MM, delta32, feeder_budget, parameters
+ from .inventure_jam_sources import JamSources
+
+
+@@ -21,6 +23,7 @@
+ REPORT_TIMEOUT = .4
+ REPORT_RETRY = .12
+ REPORT_MAX_QUERIES = 3
++PULSE_MOTION_WINDOW_STEPS = 3 * E_STEPS_PER_MM
+
+
+ class TransportSuperseded(ValueError):
+@@ -48,7 +51,10 @@
+     # Its ABI does not report planner block boundaries; compare at MCU samples.
+     advanced = previous_forward is not None and delta32(report['forward'], previous_forward) > 0
+     retracted = previous_reverse is not None and delta32(report['reverse'], previous_reverse) > 0
+-    exhausted = (advanced or retracted) and report['budget'] < 0
++    # A quiet B can leave the portion budget negative during healthy extrusion.
++    # Honor independently reported faults even when P confirms recent motion.
++    exhausted = ((advanced or retracted) and report['budget'] < 0
++                 and not report.get('filament_motion'))
+     if fault or exhausted:
+         if nearly_empty is True:
+             return 'RUNOUT'
+@@ -66,7 +72,8 @@
+     else:
+         trigger = 'feed_without_top_up'
+     evidence = {k: row[k] for k in ('a', 'b', 'pulses', 'starts', 'retry',
+-                                    'fault', 'forward', 'reverse', 'budget') if k in row}
++                                    'fault', 'forward', 'reverse', 'budget',
++                                    'pulse_age_ms', 'unverified_e_steps') if k in row}
+     return dict(tool=tool, source=source, reason=reason, trigger=trigger, evidence=evidence)
+
+
+@@ -253,8 +260,39 @@
+             balance = (prev['budget'] - delta32(row['forward'], prev['forward'])
+                        + delta32(row['reverse'], prev['reverse']))
+         sampled = dict(row, budget=balance)
++        if (prev and not self.recovery and row['starts'] == prev['starts']
++                and row['a'] and prev['a'] and not (row['fault'] or prev['fault'])):
++            self._track_pulse_motion(sampled, prev, before_auto)
++            if balance < 0 and sampled['filament_motion'] and prev.get('budget_floor', prev['budget']) >= 0:
++                logging.info('Inventure %s cassette filament motion confirmed at budget=%d, starts=%d, pulses=%d',
++                             tool, balance, row['starts'], row['pulses'])
+         self.allowances[idx] = sampled
+         return sampled, prev
++
++    @staticmethod
++    def _track_pulse_motion(row, previous, before_auto):
++        # The P counter has no direction. Qualify new edges only while E
++        # advances beyond its previous maximum and the cassette is idle.
++        previous_floor = previous.get('budget_floor', previous['budget'])
++        floor = min(row['budget'], previous_floor)
++        last_pulse = previous.get('motion_pulse_budget')
++        confirmed = previous.get('filament_motion', False)
++        if (not before_auto and floor < previous_floor == previous['budget']
++                and row['mode'] == previous.get('mode') == 1
++                and not (row['running'] or previous['running'] or row['b'] or previous['b'])
++                and row['reverse'] == previous['reverse']):
++            edges = delta32(row['pulses'], previous['pulses'])
++            if edges and previous_floor - floor <= edges * PULSE_MOTION_WINDOW_STEPS:
++                confirmed = edges >= 2 or (last_pulse is not None
++                                           and last_pulse - floor < PULSE_MOTION_WINDOW_STEPS)
++                last_pulse = floor
++        unverified = None if last_pulse is None else last_pulse - floor
++        # Track the remaining window across an ordinary pause or tool change.
++        # Idle time and retract/unretract never restore any of that distance.
++        row.update(budget_floor=floor, motion_pulse_budget=last_pulse,
++                   unverified_e_steps=unverified,
++                   filament_motion=confirmed and unverified is not None
++                   and unverified < PULSE_MOTION_WINDOW_STEPS)
+
+     def _start(self, tool, recover, *, manual=False):
+         self._ensure_native(tool)
+@@ -402,7 +440,8 @@
+         if self.source(tool) == 'CASSETTE':
+             row, _ = self._print_sample(tool, row)
+         inlet_ok = row['a'] or (self.source(tool) == 'EXTERNAL' and self._ignore_print_inlet())
+-        if not inlet_ok or row.get('fault') or row.get('budget', 0) < 0:
++        has_supply = row.get('budget', 0) >= 0 or row.get('filament_motion', False)
++        if not inlet_ok or row.get('fault') or not has_supply:
+             self.stop_recovery()
+             raise ValueError('Filament transport is not ready to resume the print')
+         self.print_tool = tool

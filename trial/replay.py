@@ -17,7 +17,7 @@ from extras.inventure_cartridge_rfid import cassette_reader
 from extras.inventure_cartridge_stock import CartridgeStock, Stock
 from extras.inventure_factory_core import E_STEPS_PER_MM, FactoryError
 from extras.inventure_hotend_maintenance import FRONT_XY, SERVICE_CLEARANCE
-from extras.inventure_jam_monitor import classify
+from extras.inventure_jam_monitor import JamMonitor, classify
 from extras.inventure_operator_settings import ControlSettings
 from extras.inventure_print_start import (CHAMBER_HEAT_TIMEOUT, PRIME_LANES, PRIME_Y, clear_prime_lane,
                                          prepare_file, schedule_dual_heat, stock_requirements)
@@ -1326,6 +1326,64 @@ assert classify('CASSETTE', jam_report, 0, ignore_inlet=True) == 'CASSETTE_JAM'
 assert classify('CASSETTE', dict(jam_report, fault=0, budget=-1), 0, ignore_inlet=True) == 'EXTRUDER_JAM'
 assert classify('CASSETTE', dict(jam_report, fault=5), 0, ignore_inlet=True) == 'MONITOR_ERROR'
 print('PASS ignoring presence preserves cassette admission, hardware jam, exhausted feed and transport faults')
+
+
+def replay_cassette_motion(tool):
+    sd = SimpleNamespace(current_file=object())
+    objects = {'virtual_sdcard': sd}
+    printer = SimpleNamespace(lookup_object=objects.get, register_event_handler=lambda *_: None)
+    loop = SimpleNamespace(register_timer=lambda callback: callback)
+    monitor = JamMonitor(SimpleNamespace(printer=printer, reactor=loop))
+    # Reconstruct the reported T0 trip at -92 steps with 132 edges after Home
+    # and no new feeder starts. The intervening pulse times are modeled.
+    initial = 374041 - 100 * E_STEPS_PER_MM - 92
+    end = 374041 - initial
+    wire = dict(a=1, b=0, running=0, mode=0, fault=0, starts=13, pulses=410,
+                forward=initial, reverse=100746, budget=20160)
+    monitor._print_sample(tool, wire, before_auto=True)
+
+    def report(**changes):
+        wire.update(changes)
+        row, previous = monitor._print_sample(tool, wire)
+        reason = classify('CASSETTE', row, previous['forward'], previous_reverse=previous['reverse'])
+        return row, reason
+
+    for advance in (*range(E_STEPS_PER_MM, end, E_STEPS_PER_MM), end):
+        row, reason = report(mode=1, forward=initial + advance, pulses=410 + 132 * advance // end)
+        assert reason is None
+    assert row['budget'] == -92 and row['filament_motion'] and row['starts'] == 13
+    assert classify('CASSETTE', dict(row, fault=3), row['forward']) == 'CASSETTE_JAM'
+    assert classify('CASSETTE', dict(row, a=0), row['forward']) == 'MATERIAL_MISSING'
+    assert classify('CASSETTE', dict(row, fault=4), row['forward']) == 'MONITOR_ERROR'
+
+    # A pause, retract, and return can turn P without advancing new material.
+    # Their edges must not renew the travel allowed without transport evidence.
+    forward = wire['forward'] + E_STEPS_PER_MM
+    row, reason = report(forward=forward)
+    assert reason is None and row['unverified_e_steps'] == E_STEPS_PER_MM
+    report(mode=0, reverse=wire['reverse'] + E_STEPS_PER_MM, pulses=543)
+    row, _ = monitor._print_sample(tool, wire, before_auto=True)
+    assert row['filament_motion']
+    report(mode=1)
+    row, reason = report(forward=forward + E_STEPS_PER_MM, pulses=544)
+    assert reason is None and row['unverified_e_steps'] == E_STEPS_PER_MM
+    row, reason = report(forward=forward + 2 * E_STEPS_PER_MM)
+    assert reason is None and row['unverified_e_steps'] == 2 * E_STEPS_PER_MM
+    row, reason = report(forward=forward + 3 * E_STEPS_PER_MM)
+    assert reason == 'EXTRUDER_JAM' and row['unverified_e_steps'] == 3 * E_STEPS_PER_MM
+
+    # A new print or portion must acquire its own P evidence.
+    row, _ = report(starts=14)
+    assert row['budget'] == 20160 and not row.get('filament_motion')
+    sd.current_file = object()
+    row, _ = monitor._print_sample(tool, wire, before_auto=True)
+    assert row['budget'] == 100 * E_STEPS_PER_MM and not row.get('filament_motion')
+
+
+for tool in ('T0', 'T1'):
+    replay_cassette_motion(tool)
+print('PASS both cassette tools use P for continued extrusion with no top-up and pause on loss of motion')
+
 dual = ('PRINT_START TOOL=1 T0_TEMP=215 T1_TEMP=210 LOAD=1\n'+test_pass+'T0\n'
         +test_pass+'PRINT_END\n')
 thermal_line = ('G90\nM83\nG1 Z5 F240\nG1 X50 Y50 F1200\nG1 Z0.35 F180\n'
