@@ -537,9 +537,10 @@ class SpoolReplay:
         def refresh_status():
             self.refresh()
             self.board.status['armed'] = self.board.control_reply['armed']
+            return dict(self.board.status)
 
         self.board._fresh_board_status = refresh_status
-        moves, feeder = [], []
+        moves, feeder, selector_moves = [], [], []
         transport = dict(tool=None, mode=0, fault=0, clock=0)
 
         def mode(args):
@@ -565,7 +566,11 @@ class SpoolReplay:
         def move(position, speed):
             move = Move(head, head.get_position(), position, speed)
             extruder = head.get_extruder()
-            assert not any(move.axes_d[:3])
+            if any(move.axes_d[:3]):
+                assert not move.axes_d[3]
+                selector_moves.append(tuple(position))
+                head.commanded_pos[:] = position
+                return
             assert tools.shared.motion_queue == extruder.get_name()
             tool = LOGICAL_EXTRUDERS.index(extruder.get_name())
             assert tools.shared.stepper.get_dir_inverted()[0] == e_inverted(tool)
@@ -581,7 +586,99 @@ class SpoolReplay:
             return ('SAVE_GCODE_STATE NAME=_ui_retract\nM83\nG1 E%g F300\n'
                     'RESTORE_GCODE_STATE NAME=_ui_retract' % length)
 
-        self.reject(jog(1), 'Finish loading filament')
+        kin, home = head.get_kinematics(), tools.home
+        initial_limits = list(kin.limits)
+        initial_position = list(head.commanded_pos)
+        initial_last = home.last_result
+        homes = []
+
+        def bottom():
+            homes.append('Z')
+            head.commanded_pos[2] = 130.
+            kin.limits[2] = (0., 139.35)
+
+        def xy_home(axis, factor):
+            homes.append(axis)
+            index = 'XY'.index(axis)
+            kin.limits[index] = (0., 155.)
+            head.commanded_pos[index] = 5.
+
+        def measure_nozzle(tool, temperature):
+            self.now += 1.1
+            self.refresh()
+            voltage = temperature * self.board.NOZZLE_MV_PER_C / self.board.ADC_REFERENCE_MV
+            self.board._deliver_adc(tool, [(self.now, voltage)], self.now)
+
+        with patch.object(home, '_home_bottom', bottom), \
+                patch.object(home, '_home_limit', xy_home), \
+                patch.object(home, '_operator_clearance', lambda _: None):
+            for tool in (0, 1):
+                name = 'T%d' % tool
+                source = ('EXTERNAL', 'UNKNOWN')[tool]
+                self.sources.set(name, source)
+                self.board.inputs['raw'][name.lower()+'_a'] = 0
+                tools.manual_extrusion.invalidate()
+                kin.limits[:] = [(1., -1.)] * 3
+                home.last_result = None
+                homes.clear()
+                selector_moves.clear()
+                moves.clear()
+                heater = tools.tools[tool].heater
+                heater.set_pwm = lambda *_: None
+                self.run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=250' % LOGICAL_EXTRUDERS[tool])
+                assert not selector_moves and tools.manual_extrusion.selection is None
+                measure_nozzle(tool, heater.min_extrude_temp - 5.)
+                assert not tools.tools[tool].get_status(self.now)['can_extrude']
+                self.run('INVENTURE_ZORTRAX OP=OPEN ACTION=select_%s PROMPT=1' % name.lower())
+                assert self.menu.view.title == 'Select nozzle %s?' % name
+                targets = tuple(nozzle.heater.target_temp for nozzle in tools.tools)
+                with patch.object(heater, 'set_temp', wraps=heater.set_temp) as set_temperature:
+                    if tool:
+                        self.press('Yes / Start')
+                    else:
+                        self.run(self.button('Yes / Start'))
+                    set_temperature.assert_not_called()
+                assert tuple(nozzle.heater.target_temp for nozzle in tools.tools) == targets
+                assert homes == ['Z', 'Y', 'X'] and len(selector_moves) == 4
+                assert tools.manual_extrusion.selection == (tool, source)
+                assert head.get_extruder() is tools.tools[tool] and heater.target_temp == 250.
+                self.reject(jog(1), 'Heat the selected nozzle')
+                measure_nozzle(tool, 180.)
+                assert tools.tools[tool].get_status(self.now)['can_extrude']
+                self.run(jog(2))
+                assert homes == ['Z', 'Y', 'X'] and len(selector_moves) == 4
+                assert moves == [(tool, 2.)] and heater.target_temp == 250.
+                self.run(jog(-2))
+                assert homes == ['Z', 'Y', 'X'] and len(selector_moves) == 4
+                assert moves == [(tool, 2.), (tool, -2.)] and heater.target_temp == 250.
+                self.run('INVENTURE_ZORTRAX OP=OPEN ACTION=select_%s PROMPT=1' % name.lower())
+                self.run(self.button('Yes / Start'))
+                assert homes == ['Z', 'Y', 'X'] and len(selector_moves) == 4
+                self.run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=0' % LOGICAL_EXTRUDERS[tool])
+                self.board.inputs['raw'][name.lower()+'_a'] = 1
+                measure_nozzle(tool, 25.)
+            self.run('SET_HEATER_TEMPERATURE HEATER=extruder TARGET=250')
+            self.enabled, self.doors = 1, 1
+            tools.manual_extrusion.invalidate()
+            homes.clear()
+            self.run('INVENTURE_ZORTRAX OP=OPEN ACTION=select_t0 PROMPT=1')
+            self.reject(self.button('Yes / Start'), 'Close the front door and top cover')
+            assert not homes and tools.tools[0].heater.target_temp == 250.
+            self.enabled, self.doors = 0, 3
+            self.run('INVENTURE_ZORTRAX OP=OPEN ACTION=select_t0 PROMPT=1')
+            with patch.object(tools, 'follow', side_effect=ValueError('Interrupted selector')):
+                self.reject(self.button('Yes / Start'), 'Interrupted selector')
+            assert tools.manual_extrusion.selection is None and tools.manual_extrusion.owner is None
+            assert head.get_extruder() is tools.tools[1] and tools.tools[0].heater.target_temp == 250.
+            self.run('SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0')
+        kin.limits[:] = initial_limits
+        head.commanded_pos[:] = initial_position
+        home.last_result = initial_last
+        moves.clear()
+        print('PASS Fluidd Select T0/T1 and E-only buttons preserve the requested heater target')
+
+        head.get_extruder().heater.can_extrude = False
+        self.reject(jog(1), 'Heat the selected nozzle')
         for tool, source in product((0, 1), ('CASSETTE', 'EXTERNAL')):
             name = 'T%d' % tool
             feeder.clear()
@@ -634,13 +731,19 @@ class SpoolReplay:
             with patch.object(self.board, '_fresh_inputs', side_effect=TimeoutError('No live MCU input reply')):
                 self.reject(jog(1), 'No live MCU input reply')
             self.board.inputs['raw'][name.lower()+'_a'] = 0
-            self.reject(jog(1), 'Load filament in '+name)
+            self.run(jog(1))
+            assert moves == [(tool, 1.)]
+            moves.clear()
             self.board.inputs['raw'][name.lower()+'_a'] = 1
             assert not moves
             self.run('RESPOND TYPE=command MSG="action:prompt_end"')
             assert self.messages[-1] == '// action:prompt_end'
+            other_heater = tools.tools[1-tool].heater
+            other_ready = other_heater.can_extrude
+            other_heater.can_extrude = False
             self.run('ACTIVATE_EXTRUDER EXTRUDER='+LOGICAL_EXTRUDERS[1-tool])
-            self.reject(jog(1), 'Choose the nozzle identified by the last load')
+            self.reject(jog(1), 'Heat the selected nozzle')
+            other_heater.can_extrude = other_ready
             self.run('ACTIVATE_EXTRUDER EXTRUDER='+LOGICAL_EXTRUDERS[tool])
             self.reject(jog(100.01), '0.1 to 100 mm')
             self.enabled = 1
@@ -671,7 +774,7 @@ class SpoolReplay:
             self.run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=0' % LOGICAL_EXTRUDERS[tool])
             self.run('INVENTURE_STOP')
             assert tools.manual_extrusion.selection is None
-            self.reject(jog(1), 'Finish loading filament')
+            assert tools.tools[tool].get_status(self.now)['can_extrude'] == (heater.can_extrude and heater.get_temp(self.now)[0] >= heater.min_extrude_temp)
             if source == 'CASSETTE':
                 self.device.scenario = 'unload_hold_a'
                 self.run('INVENTURE_UNLOAD TOOL=%s TEMP=230' % name)
@@ -693,13 +796,6 @@ class SpoolReplay:
                 measure(25.)
                 self.device.scenario = 'short'
                 moves.clear()
-        self.run('INVENTURE_ZORTRAX OP=OPEN ACTION=select_t1 PROMPT=1')
-        assert self.menu.view.title == 'Select nozzle T1?'
-        self.idle()
-        self.run(self.button('Yes / Start'))
-        self.until(None)
-        assert tools.manual_extrusion.selection == (1, 'EXTERNAL')
-        assert head.get_extruder() is tools.tools[1]
         self.printer.send_event('inventure:before_home')
         assert head.get_extruder() is tools.tools[0] and tools.shared.motion_queue is None
         print('PASS Fluidd 100 mm on T0/T1 after real reheating commands, cold, delayed MCU data and live interlocks')
@@ -827,33 +923,7 @@ class SpoolReplay:
             self.run(self.button('Material removed'))
             assert self.until(None)['phase'] == 'done'
             self.idle()
-            for tool in (0, 1):
-                heat(tool)
-                name = 'T%d' % tool
-                self.run('INVENTURE_ZORTRAX OP=OPEN ACTION=select_%s PROMPT=1' % name.lower())
-                self.run(self.button('Yes / Start'))
-                context = self.board.load_test_context
-                assert context['target'] == 250. and 'cooldown_until' not in context['factory']
-                self.until(None)
-                assert tools.manual_extrusion.selection == (tool, self.sources.values[name])
-                assert tools.tools[tool].heater.target_temp == 250.
-                measure(tool, 250.)
-                assert tools.tools[tool].get_status(self.now)['can_extrude']
-                self.run('TURN_OFF_HEATERS')
-            heat(0)
-            self.run('INVENTURE_ZORTRAX OP=OPEN ACTION=select_t0 PROMPT=1')
-            self.run(self.button('Yes / Start'))
-            initial_stop = self.board._control_stop_outputs
-
-            def stop_and_turn_off():
-                stop = initial_stop()
-                self.run('TURN_OFF_HEATERS')
-                return stop
-
-            with patch.object(self.board, '_control_stop_outputs', stop_and_turn_off):
-                self.until(None)
-            assert tools.tools[0].heater.target_temp == 0.
-        print('PASS hot cassette unload, spool load, cooling cancel, PWM handoff and T0/T1 selection at 250 C')
+        print('PASS hot cassette unload, spool load, cooling cancel and PWM handoff')
 
 
 def exercise_rfid(replay):

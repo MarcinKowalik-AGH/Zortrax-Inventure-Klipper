@@ -1,0 +1,8 @@
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -1172,3 +1172,5 @@
+         if action.startswith('fan_'):self._fan_page(params.get('channel',0))
+         elif self.active is not None:self._running_view()
++        elif action in ('select_t0','select_t1'):
++            self._info('Nozzle selected', 'T%s selected' % action[-1], action=action)
+         else:self._info('Command accepted','Read the current owner status; no physical result was inferred',action=action)

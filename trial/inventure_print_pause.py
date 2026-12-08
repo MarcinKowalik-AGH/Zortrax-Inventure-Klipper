@@ -94,6 +94,7 @@ class PrintPause(JamMotion):
         self.material_timer = self.reactor.register_timer(self._material_timeout)
         self.busy = False
         self.worker = self.extrusion_caller = None
+        self.manual_e_restore = None
         self.resuming_file = None
         self.pending_filament = None
         self.sd.before_r30_line = self.before_sd_line
@@ -167,6 +168,12 @@ class PrintPause(JamMotion):
                         raise gcmd.error('Close the front door and lid after hotend maintenance')
                 if heat:
                     return command(gcmd)
+                if (name == 'RESTORE_GCODE_STATE' and self.context is not None
+                        and gcmd.get('NAME', '') == '_ui_retract'
+                        and not gcmd.get_int('MOVE', 0)
+                        and self.manual_e_restore == self.context.token):
+                    self.manual_e_restore = None
+                    return command(gcmd)
                 if self.context is not None and self.worker is not getcurrent() and not hotend_worker:
                     raise gcmd.error('Print parked. Use filament service, RESUME or CANCEL_PRINT')
                 if name == 'SDCARD_PRINT_FILE' and self.tools.print_start.pending:
@@ -230,6 +237,7 @@ class PrintPause(JamMotion):
     def _clear(self, *args):
         self.resuming_file = None
         self.pending_filament = None
+        self.manual_e_restore = None
         ctx = self.context
         if ctx is None:
             return

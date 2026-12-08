@@ -249,6 +249,25 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
         assert tuple(tools.head.get_position()) == ctx.expected
         print('PASS idle heater cutoff retains the parked XYZ reference')
 
+    if scenario == 'manual_e':
+        nozzle = tools.tools[ctx.tool]
+        assert nozzle.get_status(io.now)['can_extrude']
+        target = nozzle.heater.target_temp
+        parked = tuple(tools.head.get_position())
+        state = (tools.gm.absolute_coord, tools.gm.allow_absolute_extrude)
+        for distance in (2, -2):
+            run('SAVE_GCODE_STATE NAME=_ui_retract\nM83\nG1 E%d F300\n'
+                'RESTORE_GCODE_STATE NAME=_ui_retract' % distance)
+            assert pause.context is ctx and sd.current_file is job and sd.file_position == cursor
+            assert tuple(tools.head.get_position()) == ctx.expected
+            assert tuple(tools.head.get_position()[:3]) == parked[:3]
+            assert nozzle.heater.target_temp == target
+            assert (tools.gm.absolute_coord, tools.gm.allow_absolute_extrude) == state
+            assert pause.manual_e_restore is None and not pause.monitor.owned_tool
+        assert abs(tools.head.get_position()[3] - parked[3]) < 1e-8
+        reject('RESTORE_GCODE_STATE NAME=_ui_retract', 'Print parked')
+        print('PASS Fluidd extrude and retract while paused preserve the heater target and job')
+
     if explicit_change:
         if scenario == 'pause_then_change':
             run('INVENTURE_CHANGE')

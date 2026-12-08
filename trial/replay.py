@@ -1476,6 +1476,9 @@ for invalid in (chamber_t0.replace('CHAMBER_TEMP=40', 'CHAMBER_TEMP=nan'),
         continue
     raise AssertionError('PRINT_START accepted an invalid chamber target or trailing heat')
 replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
+for source in ('EXTERNAL', 'CASSETTE'):
+    replay(source=source, print_file=first_layer.replace('PRINT_END', 'PAUSE\nG1 X82 E.2 F600\nPRINT_END'),
+           expected_tools=(0,), paused='manual_e')
 replay('stop_loading', source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))
 replay('prime_scan_shutdown', print_file=first_layer, expected_tools=(0,))
 replay('load_refused', source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1))

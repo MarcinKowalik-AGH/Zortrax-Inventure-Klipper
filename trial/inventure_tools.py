@@ -164,6 +164,9 @@ class ModelTools:
         if not ok:
             raise self.printer.command_error(reason)
 
+    def cmd_select(self, gcmd):
+        self.manual_extrusion.select(gcmd.get_int('TOOL', minval=0, maxval=1))
+
     def inputs(self):
         now = self.printer.get_reactor().monotonic()
         b = self.board

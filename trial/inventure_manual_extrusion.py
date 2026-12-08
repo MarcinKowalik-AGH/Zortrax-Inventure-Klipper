@@ -4,6 +4,7 @@ import math
 
 from greenlet import getcurrent
 
+from .inventure_factory_core import FactoryProgram
 from .inventure_fluidd import native_control_state, require_idle, select_native_control
 from .inventure_tools_core import LOGICAL_EXTRUDERS, e_inverted
 
@@ -57,9 +58,8 @@ class ManualExtrusion:
             return
         name = 'T%d' % tool
         source = self.monitor.source(name)
-        if source in ('CASSETTE', 'EXTERNAL'):
-            self._activate(tool)
-            self.selection = (tool, source)
+        self._activate(tool)
+        self.selection = (tool, source)
 
     def hot(self, tool, now):
         heater = self.tools.tools[tool].get_heater()
@@ -67,22 +67,9 @@ class ManualExtrusion:
         return heater.can_extrude and math.isfinite(actual) and actual >= heater.min_extrude_temp
 
     def available(self, tool, now):
-        # Fluidd reads this status on its own schedule. The jog takes fresh
-        # MCU readbacks before it binds the shared E motor, independent of
-        # the timing of the periodic GPIO and board reports.
-        b = self.board
-        slot = self.selection
-        name = 'T%d' % tool
-        pause = self.tools.print_pause
-        return bool(slot and slot[0] == tool and slot[1] == self.monitor.source(name)
-                    and self.head.get_extruder() is self.tools.tools[tool]
-                    and self.owner is None and self.tools.file is None
-                    and not self.tools.running and not self.tools.print_start.pending
-                    and not pause.busy and pause.context is None
-                    and not getattr(self.tools.home, 'sequence_running', False)
-                    and not self.printer.is_shutdown() and b.connected
-                    and b.load_test_context is None and b.feeder_run_context is None
-                    and not b.status.get('fault') and self.hot(tool, now))
+        # Match Klipper's temperature readiness in Fluidd. Ownership and the
+        # physical nozzle are checked when the requested movement starts.
+        return self.hot(tool, now)
 
     def wrap_status(self, tool, previous):
         def status(now):
@@ -95,8 +82,7 @@ class ManualExtrusion:
     def wrap_g1(self, previous):
         def move(gcmd):
             params = gcmd.get_command_parameters()
-            if ('E' not in params or set(params) - {'G', 'E', 'F'} or self.tools.sd.is_cmd_from_sd()
-                    or self.tools.print_pause.context is not None):
+            if ('E' not in params or set(params) - {'G', 'E', 'F'} or self.tools.sd.is_cmd_from_sd()):
                 return previous(gcmd)
             if 'F' not in params or (self.tools.gm.absolute_coord and self.tools.gm.allow_absolute_extrude):
                 raise gcmd.error('Use a relative E-only move with an explicit feed rate')
@@ -133,21 +119,90 @@ class ManualExtrusion:
                          and self.head.get_extruder() is self.tools.tools[tool],
                          'The confirmed nozzle or its filament source changed')
         self.tools.check(self.hot(tool, self.reactor.monotonic()), 'Heat the selected nozzle above its extrusion threshold')
-        raw = self.tools.inputs()
-        self.tools.check(raw.get(name.lower()+'_a') == 1, 'Load filament in '+name)
+        status = self.board._fresh_board_status()
+        self.tools.check(not status.get('fault') and status.get('armed'), 'MCU is not ready for extrusion')
+        self.board._fresh_inputs()
 
-    def jog(self, distance, speed):
+    def _select_nozzle(self, tool):
+        home = self.tools.home
+        self.tools.check(self.tools.gm.move_transform is None, 'Clear the active mesh before selecting a nozzle')
+        self.tools.check(not home.sequence_running, 'Wait for the current homing operation')
+        self.selection = None
+        home.sequence_running = True
+        initial_extruder = self.head.get_extruder()
+        try:
+            self.tools.gcode.respond_info('T%d | Selecting nozzle' % tool)
+            home._require_native()
+            kin = self.head.get_kinematics()
+            homed = kin.get_status(self.reactor.monotonic())['homed_axes']
+            if ('z' not in homed or home.last_result is None
+                    or not home.last_result.get('reference_established')):
+                home._home_bottom()
+            elif self.head.get_position()[2] < 19.:
+                home._move_to([None, None, 19.], home.park_speed)
+            home._operator_clearance(19.)
+            for axis in 'YX':
+                if not home._xy_valid(axis):
+                    home._home_limit(axis, home.xy_speed_factor)
+
+            def guard():
+                require_idle(self.board)
+                home._require_native()
+                self.tools.check(self.head.get_extruder() is initial_extruder, 'The requested nozzle changed')
+                self.tools.inputs()
+                door = self.board._door_policy_query()
+                self.tools.check(not door['reject'] and (not door['enabled']
+                                 or door['front_door_closed'] and door['lid_closed']),
+                                 'Close the front door and top cover while Door lock is enabled')
+
+            program = FactoryProgram(self.tools.geometry(tool), 'SELECT')
+            program.xy = self.head.get_position()[:2]
+            self.tools.follow(self.tools.route(program.select_tool()), 20., False, guard=guard)
+            guard()
+            self._activate(tool)
+            self.selection = (tool, self.monitor.source('T%d' % tool))
+        finally:
+            home.sequence_running = False
+
+    def select(self, tool):
         require_idle(self.board)
-        slot = self.selection
-        self.tools.check(slot is not None and self.owner is None and self.tools.file is None
+        self.tools.check(tool in (0, 1) and self.owner is None and self.tools.file is None
                          and self.tools.shared.motion_queue is None and not self.tools.print_start.pending
                          and not self.tools.print_pause.busy and not self.tools.home.sequence_running,
-                         'Finish loading filament on the selected nozzle before manual extrusion')
-        tool, source = slot
+                         'Wait for the current printer operation to finish')
         name = 'T%d' % tool
+        source = self.monitor.source(name)
         self.tools.check(not self.monitor.owned_tool, 'Finish the current filament transport first')
-        self.tools.check(self.head.get_extruder() is self.tools.tools[tool],
-                         'Choose the nozzle identified by the last load or selection')
+        if self.selection is not None and self.selection[0] == tool:
+            self._activate(tool)
+            self.selection = (tool, source)
+            return
+        select_native_control(self.board, native_control_state(self.board))
+        self.board._fresh_board_status()
+        raw = self.board._fresh_inputs()['raw']
+        self.tools.check(raw.get('tray') == raw.get('bin') == 0, 'Check tray and waste bin')
+        door = self.board._door_policy_query()
+        self.tools.check(not door['reject'] and (not door['enabled']
+                         or door['front_door_closed'] and door['lid_closed']),
+                         'Close the front door and top cover while Door lock is enabled')
+        self.owner = getcurrent()
+        try:
+            self._select_nozzle(tool)
+        finally:
+            self.owner = None
+
+    def jog(self, distance, speed):
+        if self.tools.print_pause.context is not None:
+            return self.jog_paused(distance, speed)
+        require_idle(self.board)
+        self.tools.check(self.owner is None and self.tools.file is None
+                         and self.tools.shared.motion_queue is None and not self.tools.print_start.pending
+                         and not self.tools.print_pause.busy and not self.tools.home.sequence_running,
+                         'Wait for the current printer operation to finish')
+        tool = self.tools.tools.index(self.head.get_extruder())
+        name = 'T%d' % tool
+        source = self.monitor.source(name)
+        self.tools.check(not self.monitor.owned_tool, 'Finish the current filament transport first')
         self.tools.check(self.hot(tool, self.reactor.monotonic()),
                          'Heat the selected nozzle above its extrusion threshold')
         self.head.wait_moves()
@@ -157,15 +212,18 @@ class ManualExtrusion:
                          'Close the front door and top cover while Door lock is enabled')
         select_native_control(self.board, native_control_state(self.board))
         self.board._fresh_board_status()
-        self.board._fresh_inputs()
-        self._check(slot)
-
+        raw = self.board._fresh_inputs()['raw']
         self.owner = getcurrent()
         try:
+            self.tools.check(self.selection is not None and self.selection[0] == tool,
+                             'Choose Select %s before moving filament' % name)
+            self.selection = (tool, source)
+            slot = self.selection
+            self._check(slot)
             self.tools.shared.stepper.set_dir_inverted(e_inverted(tool))
             self.tools.shared.sync_to_extruder(LOGICAL_EXTRUDERS[tool])
             mode = None
-            if source == 'CASSETTE':
+            if source == 'CASSETTE' and raw.get(name.lower()+'_a') == 1:
                 mode = 1 if distance > 0. else 4
                 self.monitor.begin_manual_jog(name)
                 row = self.monitor.set_mode(name, mode)
@@ -179,6 +237,47 @@ class ManualExtrusion:
                 self.owner = None
                 if not self.printer.is_shutdown():
                     self.tools.shared.sync_to_extruder(None)
+
+    def jog_paused(self, distance, speed):
+        pause = self.tools.print_pause
+        ctx = pause.context
+        self.tools.check(ctx.phase == 'paused' and ctx.entered and not pause.busy
+                         and ctx.material is None and self.owner is None,
+                         'Wait for the print to park and finish any filament operation')
+        tool = ctx.tool
+        self.tools.check(tool in (0, 1) and self.head.get_extruder() is self.tools.tools[tool],
+                         'The parked nozzle is unavailable')
+        self.tools.check(self.hot(tool, self.reactor.monotonic()), 'Heat the selected nozzle above its extrusion threshold')
+        name = 'T%d' % tool
+        source = self.monitor.source(name)
+        raw = pause.validate(ctx)
+        self.tools.check(self.monitor.owned_tool is None, 'Finish the current filament transport first')
+        self.selection = (tool, source)
+        self.owner = getcurrent()
+        try:
+            mode = None
+            if source == 'CASSETTE' and raw.get(name.lower()+'_a') == 1:
+                mode = 1 if distance > 0. else 4
+                self.monitor._start(name, True, manual=True)
+                row = self.monitor.set_mode(name, mode)
+                self.tools.check(row['a'] and not row['fault'], 'Cassette transport is unavailable')
+            remaining = abs(distance)
+            while remaining:
+                part = min(4., remaining)
+                if mode is not None:
+                    row = self.monitor.sample(name)
+                    self.tools.check(row['a'] and row['mode'] == mode and not row['fault'],
+                                     'Cassette transport stopped')
+                pause._move_locked(ctx, e=part if distance > 0. else -part,
+                                   speed=min(speed, MAX_SPEED))
+                remaining -= part
+            pause.manual_e_restore = ctx.token
+        finally:
+            try:
+                if self.monitor.owned_tool == name:
+                    self.monitor.stop_recovery()
+            finally:
+                self.owner = None
 
     def _move(self, slot, distance, speed, mode):
         extruder = self.tools.tools[slot[0]]
