@@ -17,7 +17,7 @@ UNLOAD_MM = 100.
 TEMPERATURES_PER_PAGE = 8
 PHASE_TITLES = {
     'HOME': 'Homing for spool', 'PARK': 'Moving to waste bin',
-    'SWITCH': 'Selecting nozzle', 'HEAT': 'Heating nozzle',
+    'SWITCH': 'Selecting nozzle', 'HEAT': 'Heating nozzle', 'Cooling nozzle': 'Cooling nozzle',
     'SPOOL_FRONT': 'Moving to front', 'SPOOL_FEED': 'Loading material',
     'SPOOL_CLEANUP': 'Hot nozzle', 'SPOOL_RETURN': 'Returning to bin',
     'SPOOL_RETRACT': 'Retracting filament', 'SPOOL_REMOVE': 'Remove spool filament',

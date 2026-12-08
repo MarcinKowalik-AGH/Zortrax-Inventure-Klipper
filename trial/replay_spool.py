@@ -728,6 +728,133 @@ class SpoolReplay:
         assert self.oled.oem_menu.page == 'model_material'
         print('PASS OLED keeps the physical cursor and rejects stale selection while updating status')
 
+    def verify_hot_material_service(self):
+        from extras.inventure_tools_core import LOGICAL_EXTRUDERS
+
+        tools = self.printer.lookup_object('inventure_tools')
+        heaters = self.printer.lookup_object('heaters')
+        stepper_enable = self.printer.lookup_object('stepper_enable')
+        self.board.adc_accepting = True
+        self.enabled, self.doors = 0, 3
+        for nozzle in tools.tools:
+            tools.print_thermal.guard_heater(nozzle.heater)
+
+        def measure(tool, temperature):
+            self.now += 1.1
+            self.refresh()
+            voltage = temperature * self.board.NOZZLE_MV_PER_C / self.board.ADC_REFERENCE_MV
+            self.board._deliver_adc(tool, [(self.now, voltage)], self.now)
+
+        def heat(tool):
+            self.run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=250' % LOGICAL_EXTRUDERS[tool])
+            measure(tool, 250.)
+            tools.tools[tool].heater.last_pwm_value = .2
+
+        def wait_for_pwm_off(at):
+            self.now = max(self.now, at)
+            for heater in heaters.heaters.values():
+                if not heater.target_temp:
+                    heater.last_pwm_value = 0.
+            self.refresh()
+            return self.now
+
+        service_attempts = []
+        initial_control = self.device.control
+
+        def control(args):
+            if tuple(args) == (1, 2):
+                assert not any(h.target_temp or h.last_pwm_value for h in heaters.heaters.values())
+                service_attempts.append(self.now)
+                if len(service_attempts) == 1:
+                    return dict(self.board.control_reply, active=1, reject=2)
+            return initial_control(args)
+
+        with patch.object(self.loop, 'pause', wait_for_pwm_off), \
+                patch.object(stepper_enable, 'motor_off',
+                             lambda: self.printer.send_event('stepper_enable:motor_off', self.now)), \
+                patch.dict(self.board.commands, control=support.Wire(control)):
+            self.sources.set('T0', 'CASSETTE')
+            self.device.a = 1
+            for abort in (True, False):
+                self.menu._tick(self.now)
+                assert self.menu.active is None, self.menu.get_status(self.now)['active']
+                heat(0)
+                self.run('INVENTURE_TOOL_MATERIAL TOOL=T0 SOURCE=EXTERNAL ACTION=UNLOAD')
+                self.run(self.button('Yes / Start'))
+                context = self.board.load_test_context
+                assert context['factory']['operation'] == 'UNLOAD'
+                assert 'cooldown_until' in context['factory']
+                assert tools.tools[0].heater.target_temp == 0.
+                before = len(self.device.packets)
+                self.tick()
+                assert not self.device.active() and len(self.device.packets) == before
+                if abort:
+                    self.run('INVENTURE_STOP')
+                    self.idle()
+                    assert not tools.tools[0].heater.target_temp
+                else:
+                    measure(0, context['target'] + 8.)
+                    self.tick()
+                    assert 'cooldown_until' not in context['factory']
+                    assert self.device.active() and len(self.device.packets) > before
+                    for _ in range(600):
+                        self.tick()
+                        assert self.board.load_test_context is context, self.board.load_test_last.get('reason')
+                    assert context['factory']['phase'] == 'HEAT'
+                    measure(0, context['target'])
+                    for _ in range(2000):
+                        if context['factory'].get('material_prompt') is not None:
+                            break
+                        self.tick()
+                        assert self.board.load_test_context is context, self.board.load_test_last.get('reason')
+                    else:
+                        raise AssertionError('No cassette unload completion prompt')
+                    self.run(self.button('Finish / heaters off'))
+                    self.until(None)
+                    assert self.board.load_test_last['phase'] == 'done'
+            assert service_attempts[1] > service_attempts[0]
+            heat(0)
+            self.run('INVENTURE_TOOL_MATERIAL TOOL=T0 SOURCE=EXTERNAL ACTION=LOAD')
+            self.run(self.button('Z-ABS'))
+            self.run(self.button('Load at 275 C'))
+            context = self.board.load_test_context
+            assert context['factory']['operation'] == 'SPOOL_LOAD'
+            assert context['target'] == 275. and 'cooldown_until' not in context['factory']
+            assert not tools.tools[0].heater.target_temp
+            self.until('FLOW')
+            self.run(self.button('Filament is flowing'))
+            self.until('FINISH')
+            self.run(self.button('Material removed'))
+            assert self.until(None)['phase'] == 'done'
+            self.idle()
+            for tool in (0, 1):
+                heat(tool)
+                name = 'T%d' % tool
+                self.run('INVENTURE_ZORTRAX OP=OPEN ACTION=select_%s PROMPT=1' % name.lower())
+                self.run(self.button('Yes / Start'))
+                context = self.board.load_test_context
+                assert context['target'] == 250. and 'cooldown_until' not in context['factory']
+                self.until(None)
+                assert tools.manual_extrusion.selection == (tool, self.sources.values[name])
+                assert tools.tools[tool].heater.target_temp == 250.
+                measure(tool, 250.)
+                assert tools.tools[tool].get_status(self.now)['can_extrude']
+                self.run('TURN_OFF_HEATERS')
+            heat(0)
+            self.run('INVENTURE_ZORTRAX OP=OPEN ACTION=select_t0 PROMPT=1')
+            self.run(self.button('Yes / Start'))
+            initial_stop = self.board._control_stop_outputs
+
+            def stop_and_turn_off():
+                stop = initial_stop()
+                self.run('TURN_OFF_HEATERS')
+                return stop
+
+            with patch.object(self.board, '_control_stop_outputs', stop_and_turn_off):
+                self.until(None)
+            assert tools.tools[0].heater.target_temp == 0.
+        print('PASS hot cassette unload, spool load, cooling cancel, PWM handoff and T0/T1 selection at 250 C')
+
 
 def exercise_rfid(replay):
     import struct
@@ -1089,6 +1216,7 @@ if __name__ == '__main__':
             replay.verify_direct_cassette()
             replay.verify_menu_telemetry()
             replay.verify_fluidd_jog()
+            replay.verify_hot_material_service()
         finally:
             executor = replay.printer.lookup_object('aio_executor', None)
             if executor is not None:

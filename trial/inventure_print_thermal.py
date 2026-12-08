@@ -102,6 +102,12 @@ class PrintThermal:
         original = heater.set_temp
 
         def set_temp(target):
+            pending = getattr(self.board, 'pending_selection_heating', None)
+            if pending is None:
+                context = getattr(self.board, 'load_test_context', None) or {}
+                pending = (context.get('factory') or {}).get('restore_native_targets')
+            if pending is not None:
+                pending.pop(heater, None)
             hold = self.hold
             if target and hold is not None:
                 pause = self.tools.print_pause

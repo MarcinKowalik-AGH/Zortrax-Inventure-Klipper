@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Use the native E planner for Fluidd jogs after a verified material load."""
+"""Jog the confirmed nozzle on the native E planner while idle."""
 import math
 
 from greenlet import getcurrent

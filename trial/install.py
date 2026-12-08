@@ -264,7 +264,8 @@ def stage_model_runtime(base_host, target):
                   'hotend-maintenance.patch', 'print-thermal.patch', 'operator-settings.patch',
                   'power-led.patch', 'lighting-scenes.patch', 'cassette-inlet.patch', 'motion.patch',
                   'xy-transit.patch', 'cassette-motion.patch', 'cassette-load-result.patch',
-                  'unload-source-review.patch', 'cooling-output-recovery.patch', 'material-recovery.patch'):
+                  'unload-source-review.patch', 'cooling-output-recovery.patch', 'material-recovery.patch',
+                  'hot-material-service.patch'):
         subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                        cwd=target, check=True)
 

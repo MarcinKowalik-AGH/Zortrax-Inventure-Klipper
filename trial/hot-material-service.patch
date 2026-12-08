@@ -1,0 +1,230 @@
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -2904,5 +2904,6 @@
+         if factory.get('pad_measurement') and not context.get('cold_pad'):
+             self._pad_temperatures(context)
+-        elif temperature>=selected_max:
++        elif temperature>=selected_max and not (factory.get('cooldown_until') is not None
++                                                 and not context['duty'] and not factory['heat_started']):
+             raise ValueError('Nozzle overtemperature')
+         counter=self.status.get('p0')
+@@ -2917,5 +2918,7 @@
+         if not context['reached_target'] and not context.get('factory_preparing',False):
+             if now-context['start']>=300.:raise ValueError('Nozzle did not reach target within 300 seconds')
+-            if dual_heaters is None and now-context['start']>=60. and temperature<context['start_temperature']+5.:
++            start_temperature = context['start_temperature']
++            if (dual_heaters is None and start_temperature < context['target'] - 5.
++                    and now - context['start'] >= 60. and temperature < start_temperature + 5.):
+                 raise ValueError('Nozzle temperature did not rise by 5C within 60 seconds')
+         return temperature
+@@ -3765,4 +3768,7 @@
+         cartridge=None
+         reader=None
++        material_handoff = enter_service and (spool_run is not None or cassette_jog
++                                               or operation in ('AUTO', 'UNLOAD', 'SELECT'))
++        native_targets = {}
+         if not read_only and operation in ('AUTO','UNLOAD','SPOOL_LOAD','SPOOL_UNLOAD'):
+             from .inventure_cartridge_rfid import cassette_reader
+@@ -3779,5 +3785,5 @@
+                 if reader is not None and operation in ('AUTO','UNLOAD'):
+                     if operation=='AUTO':
+-                        self._operator_service_preflight()
++                        self._operator_service_preflight(check_heaters=not material_handoff)
+                     gcmd,cartridge=reader.material_options(gcmd,operation)
+                 p=self._factory_parameters(gcmd, 'MANUAL' if spool_run is not None else operation)
+@@ -3867,5 +3873,12 @@
+             if enter_service:
+                 self._nozzle_service_cutoff(p['tool'], p['target'])
+-                self._enter_operator_service()
++                native_targets = self._enter_operator_service(release_heat=material_handoff)
++                if operation == 'SELECT' and native_targets:
++                    from .inventure_tools_core import LOGICAL_EXTRUDERS
++                    heaters = self.printer.lookup_object('heaters')
++                    selected = heaters.lookup_heater(LOGICAL_EXTRUDERS[p['tool']])
++                    # SELECT powers no heater in SERVICE. Use the existing
++                    # native target to admit a nozzle that is already hot.
++                    p['target'] = max(p['target'], min(service_max, native_targets.get(selected, 0.)))
+             if cartridge is not None:
+                 from .inventure_cartridge_rfid import tag_label
+@@ -3885,4 +3898,5 @@
+             self.cmd_load_test(HeatCommand(),nozzle_test=True,pad_empty=True,cold_pad=cold_pad)
+         elif nozzle_test:self.cmd_load_test(HeatCommand(),nozzle_test=True)
++        elif material_handoff:self.cmd_load_test(HeatCommand(), material_cooldown=True)
+         else:self.cmd_load_test(HeatCommand())
+         context=self.load_test_context;now=self.reactor.monotonic()
+@@ -3896,4 +3910,11 @@
+             mode=0,monitor=0,total_deadline=now+timeout,heat_started=False,
+             operation=operation,started=now,module_stack=[],module_history=[],selection_commanded=False)
++        factory = context['factory']
++        if context.pop('material_cooldown', False):
++            factory.update(phase='Cooling nozzle', cooldown_until=now + min(300., timeout))
++            gcmd.respond_info('T%d | Cooling below %g C before material service'
++                              % (p['tool'], self._nozzle_heating_upper(context)))
++        if operation == 'SELECT' and native_targets:
++            factory['restore_native_targets'] = native_targets
+         if reader is not None:
+             reader.forget_load(p['tool'])
+@@ -4832,12 +4853,24 @@
+                 self.filament_jam.monitor.set_source('T%d' % context['tool'], 'CASSETTE')
+             f['result']=dict(action);f['cleaning_done']=bool(action.get('cleaning_done'))
+-            self._load_test_cancel('factory_load_completed' if f['operation']=='AUTO'
+-                else 'factory_procedure_completed',phase='done')
+-            if not any(key in f for key in ('xy_budget','pad_budget','platform_level_run','native_homing','spool_run')):self._control_abort()
+-            if (self.load_test_context is None and f['selection_commanded']
+-                    and action.get('success') is True
+-                    and (f['operation'], action.get('terminal')) in (
+-                        ('AUTO', 'L1'), ('AUTO', 'L4'), ('SPOOL_LOAD', 'SPOOL_LOAD'), ('SELECT', 'SELECT'))):
+-                self.printer.send_event('inventure:factory_selected', context['tool'])
++            targets = f.get('restore_native_targets')
++            if targets:
++                self.pending_selection_heating = targets
++            try:
++                self._load_test_cancel('factory_load_completed' if f['operation']=='AUTO'
++                    else 'factory_procedure_completed',phase='done')
++                stop = None
++                if not any(key in f for key in
++                           ('xy_budget','pad_budget','platform_level_run','native_homing','spool_run')):
++                    stop = self._control_abort()
++                if (self.load_test_context is None and f['selection_commanded']
++                        and action.get('success') is True
++                        and (f['operation'], action.get('terminal')) in (
++                            ('AUTO', 'L1'), ('AUTO', 'L4'), ('SPOOL_LOAD', 'SPOOL_LOAD'), ('SELECT', 'SELECT'))):
++                    self.printer.send_event('inventure:factory_selected', context['tool'])
++                    if targets:
++                        self._restore_selection_heat(targets, stop)
++            finally:
++                if targets is not None:
++                    self.pending_selection_heating = None
+             return None
+         raise ValueError('Unknown factory action '+kind)
+@@ -4861,4 +4894,25 @@
+         # polls. Fresh ADC/cable/tach checks and heater readback still run here.
+         temperature=self._load_test_safety(context,control_state=self.control_last if waiting else None)
++        if 'cooldown_until' in f:
++            if temperature >= self._nozzle_heating_upper(context):
++                if now >= f['cooldown_until']:
++                    raise ValueError('Nozzle did not cool enough to start material service')
++                return
++            tag = f.get('load_rfid_tag')
++            if tag is not None:
++                from .inventure_cartridge_rfid import cassette_reader
++                reader = cassette_reader(self.printer)
++                if reader is None:
++                    raise ValueError('Cassette RFID reader became unavailable while cooling')
++                current = reader.read_current(context['tool'])
++                if self.load_test_context is not context:
++                    return
++                if current.identity() != tag.identity():
++                    raise ValueError('Cassette changed while the nozzle was cooling')
++                f['load_rfid_tag'] = current
++                if self._load_test_safety(context) >= self._nozzle_heating_upper(context):
++                    return
++            f.pop('cooldown_until')
++            f['phase'] = 'HOME'
+         if ('z_home_settings' in f and context['ready_latched']
+                 and not f.get('pad_measurement')):
+@@ -4894,5 +4947,5 @@
+             context['next_report']=now+5.;self._load_test_emit(context)
+
+-    def cmd_load_test(self,gcmd,nozzle_test=False,pad_empty=False,cold_pad=False):
++    def cmd_load_test(self,gcmd,nozzle_test=False,pad_empty=False,cold_pad=False, *, material_cooldown=False):
+         action=str(gcmd.get('ACTION','STATUS')).upper()
+         if action in ('AUTO','PARAMS'):
+@@ -4965,5 +5018,8 @@
+                 baseline=self._cassette_gpio_snapshot()
+                 temperature,state=self.panel_temperature(int(tool[1]),self.reactor.monotonic())
+-                if state!='valid' or temperature>=min(cutoff,target+NOZZLE_HEAT_WINDOW_C):
++                if state != 'valid':
++                    raise ValueError('Nozzle is not ready for controlled heating')
++                needs_cooldown = temperature >= min(cutoff, target + NOZZLE_HEAT_WINDOW_C)
++                if needs_cooldown and not material_cooldown:
+                     raise ValueError('Nozzle is not ready for controlled heating')
+             except Exception as exc:raise gcmd.error(str(exc))
+@@ -4981,4 +5037,6 @@
+             if nozzle_test and batch and 'pad' in batch:
+                 context['pad_run_id']=batch['pad']['run_id']
++            if needs_cooldown:
++                context['material_cooldown'] = True
+             self.load_test_context=context
+             context['timer']=self.reactor.register_timer(lambda t:self._load_test_tick(context,t),now+.25)
+@@ -5073,5 +5131,5 @@
+         self.commands['feeder'].send([i,direction,duration])
+
+-    def _operator_service_preflight(self, manual_fan=False, homing=None):
++    def _operator_service_preflight(self, manual_fan=False, homing=None, *, check_heaters=True):
+         if manual_fan and not getattr(self, 'manual_fan_starting', False):
+             raise ValueError('Fan test cancelled before start')
+@@ -5084,12 +5142,50 @@
+             raise ValueError('Native homing is still running')
+         heaters = self.printer.lookup_object('heaters', None)
+-        if heaters is not None and any(h.target_temp or h.last_pwm_value for h in heaters.heaters.values()):
++        if check_heaters and heaters is not None and any(
++                h.target_temp or h.last_pwm_value for h in heaters.heaters.values()):
+             raise ValueError('Set native heater targets to zero before starting SERVICE heating or motion')
+         return state
+
+-    def _enter_operator_service(self, manual_fan=False, homing=None):
+-        state = self._operator_service_preflight(manual_fan=manual_fan, homing=homing)
++    def _release_material_heat(self):
++        heaters = self.printer.lookup_object('heaters', None)
++        if heaters is None:
++            return {}, False
++        targets = {h: h.target_temp for h in heaters.heaters.values() if h.target_temp}
++        if not targets and not any(h.last_pwm_value for h in heaters.heaters.values()):
++            return targets, False
++        heaters.turn_off_all_heaters()
++        deadline = self.reactor.monotonic() + 10.
++        while any(h.last_pwm_value for h in heaters.heaters.values()):
++            now = self.reactor.monotonic()
++            if self.printer.is_shutdown() or now >= deadline:
++                raise ValueError('Native heater power did not stop for material service')
++            self.reactor.pause(now + .1)
++        return targets, True
++
++    def _restore_selection_heat(self, targets, stop):
++        from .inventure_fluidd import native_control_state, require_idle, select_native_control
++        restored = []
++        try:
++            if (not stop or stop['mode'] not in ('OFF', 'SERVICE')
++                    or any(stop[key] for key in ('active', 'fault', 'latched', 'reject'))):
++                raise ValueError('MCU did not confirm the end of nozzle selection')
++            require_idle(self)
++            select_native_control(self, native_control_state(self))
++            for heater, target in tuple(targets.items()):
++                heater.set_temp(target)
++                restored.append(heater)
++        except Exception as exc:
++            for heater in restored:
++                heater.set_temp(0.)
++            self.gcode.respond_info('Nozzle selected | Could not restore the heating targets: ' + str(exc))
++
++    def _enter_operator_service(self, manual_fan=False, homing=None, *, release_heat=False):
++        state = self._operator_service_preflight(manual_fan=manual_fan, homing=homing,
++                                                 check_heaters=not release_heat)
++        targets, drained = self._release_material_heat() if release_heat else ({}, False)
++        if drained:
++            state = self._operator_service_preflight(manual_fan=manual_fan, homing=homing)
+         if state['mode'] == 'SERVICE':
+-            return
++            return targets
+         if state['mode'] == 'NATIVE':
+             head = self.printer.lookup_object('toolhead', None)
+@@ -5115,4 +5211,12 @@
+         try:
+             state = self._control_query(1, CONTROL_MODES.index('SERVICE'))
++            # A queued native OFF write can still be in flight when Klipper
++            # has accepted it. The MCU confirms the physical heater handoff.
++            deadline = self.reactor.monotonic() + 2.
++            while (drained and state['mode'] == 'NATIVE' and state['reject'] == CONTROL_REJECTS[2]
++                   and not state['fault'] and not state['latched'] and self.reactor.monotonic() < deadline):
++                self.reactor.pause(self.reactor.monotonic() + .1)
++                self._operator_service_preflight(manual_fan=manual_fan, homing=homing)
++                state = self._control_query(1, CONTROL_MODES.index('SERVICE'))
+         except Exception:
+             self._control_stop_outputs()
+@@ -5121,4 +5225,5 @@
+             raise ValueError('MCU did not enter SERVICE mode: %s' % (state['reject'] or state['mode']))
+         self._control_schedule()
++        return targets
+
+     def _feeder_service_preflight(self,allow_run=False,allow_active=False,allow_load=False,
