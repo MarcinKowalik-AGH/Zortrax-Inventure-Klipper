@@ -16,6 +16,7 @@ from toolhead import Move
 from extras.inventure_cartridge_rfid import cassette_reader
 from extras.inventure_cartridge_stock import CartridgeStock, Stock
 from extras.inventure_factory_core import E_STEPS_PER_MM, FactoryError
+from extras.inventure_fluidd import bind_operator_heaters
 from extras.inventure_hotend_maintenance import FRONT_XY, SERVICE_CLEARANCE
 from extras.inventure_jam_monitor import JamMonitor, classify
 from extras.inventure_operator_settings import ControlSettings
@@ -362,6 +363,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     refresh()
     b._fresh_inputs = refresh
     b._control_query = lambda: dict(mode='NATIVE', armed=1, fault=0, latched=0)
+    bind_operator_heaters(b)
     b._door_policy_query = lambda: dict(enabled=False, front_door_closed=False,
                                        lid_closed=False, reject=None)
     if failure == 'tool_change_door':

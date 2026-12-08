@@ -17,7 +17,8 @@ from .inventure_jam_motion import JamMotion
 from .inventure_travel import xy_travel_speed, z_lift_speed
 from .inventure_print_start import TOOLS, gcode_line
 from .inventure_print_thermal import ReheatInterrupted
-from .inventure_spool_load import LOAD_MM, UNLOAD_MM, material_result_view, temperature_options
+from .inventure_spool_load import (LOAD_MM, UNLOAD_MM, main_temperature,
+                                   material_result_view, temperature_options)
 
 
 MATERIAL_TIMEOUT = 600.
@@ -47,6 +48,7 @@ class MaterialOperation:
     rfid_tag: object | None = None
     purge_steps: int = 0
     automatic: bool = False
+    operator_target: float | None = None
 
 
 @dataclass
@@ -671,7 +673,8 @@ class PrintPause(JamMotion):
         self.tools.check(math.isfinite(target) and heater.min_extrude_temp <= target <= heater.max_temp,
                          'The saved or selected nozzle temperature is outside extrusion limits')
         self.validate(ctx)
-        heater.set_temp(target)
+        if heater.target_temp != target:
+            heater.set_temp(target)
         deadline = self.reactor.monotonic() + 300.
         while True:
             self.validate(ctx)
@@ -882,26 +885,28 @@ class PrintPause(JamMotion):
         name = 'T%d' % tool
         if source == 'CASSETTE' and action == 'LOAD' and tool in ctx.failed_cassette_loads and not path_checked:
             return self._cassette_retry_view(menu, ctx, tool, 'Cassette transport not confirmed')
-        settings = self.board.material_service.profiles[name]
-        working = self.tools.print_start.service_target(tool, ctx.targets[tool])
-        target = settings.get(action.lower()+'_temp', working or ctx.targets[ctx.print_tool])
+        main_target = main_temperature(self.board, tool)
         limit = min(self.heaters[tool].max_temp, self.board.nozzle_service_target_max)
-        temp = min(max(target, 180.), limit) if temperature is None else temperature
+        temp = main_target if main_target is not None else temperature
         spec = dict(tool=tool, source=source, action=action)
         if path_checked:
             spec['path_checked'] = True
         tag = None
-        reader = cassette_reader(self.tools.printer) if source == 'CASSETTE' else None
-        if reader is not None:
+        if source == 'CASSETTE':
             operation = HEAT_OPERATIONS[action]
-            options, tag = reader.material_options(
-                dict(TOOL=name, SPEED_PROFILE='OEM', TARGET=temperature, RFID_IDENTITY=rfid_identity),
-                operation, preview=True)
-            if operation == 'AUTO' or tag is not None:
-                params = self.board.material_service.parameters(options, operation)
-                temp = None if params['target_requires_override'] else params['target']
-            if operation == 'AUTO':
-                spec['rfid_identity'] = tag.identity()
+            options = dict(TOOL=name, SPEED_PROFILE='OEM', TARGET=temp, RFID_IDENTITY=rfid_identity)
+            reader = cassette_reader(self.tools.printer)
+            if reader is not None:
+                options, tag = reader.material_options(options, operation, preview=True)
+                if operation == 'AUTO':
+                    spec['rfid_identity'] = tag.identity()
+            params = self.board.material_service.parameters(options, operation)
+            temp = None if params['target_requires_override'] else params['target']
+        elif temp is None:
+            if action == 'LOAD':
+                temp = self.board.spool_load.load_temperature(tool, 127 if tool else 128)
+            else:
+                temp = self.board.material_service.parameters(dict(TOOL=name), 'UNLOAD')['target']
         title = '%s %s %s' % (name, 'Cassette' if source == 'CASSETTE' else 'Spool', action.lower())
         role = 'support' if tool else 'model'
         page = role+'_material'
@@ -909,8 +914,12 @@ class PrintPause(JamMotion):
             page = ('load_' if temperature is None else 'spool_')+role
         rows = [('Back', ('operator_page', dict(page=page)))]
         if temp is not None and 180. <= temp <= limit:
-            rows.append(self._option('Start at %g C' % temp, ctx, 'START', temp=temp, **spec))
-        rows.append(self._option('Set temperature', ctx, 'TEMP', temperature=temperature, **spec))
+            rows.append(self._option('Start at %g C' % temp, ctx, 'START', temp=temp,
+                                     reviewed_main=main_target, fallback_temp=temperature, **spec))
+        if main_target is None:
+            rows.append(self._option('Set temperature', ctx, 'TEMP', temperature=temperature, **spec))
+        elif not 180. <= main_target <= limit:
+            rows.append(('Use 180-%g C in Fluidd' % limit, None))
         if tag is not None:
             reviews = review_rows(tag) if action == 'LOAD' else ['Loaded material: '+tag_label(tag)]
             rows.extend((label, None) for label in reviews)
@@ -954,16 +963,24 @@ class PrintPause(JamMotion):
         if self.busy:
             raise FactoryError('Wait for the current filament movement')
         if operation == 'TEMP':
-            limit = min(self.heaters[args['tool']].max_temp, self.board.nozzle_service_target_max)
             page = args.pop('temperature_page', 0)
+            tool = args['tool']
+            if main_temperature(self.board, tool) is not None:
+                return self.open_material(menu, **args)
+            limit = min(self.heaters[tool].max_temp, self.board.nozzle_service_target_max)
             back = self._option('Back', ctx, 'MENU', **args)[1]
             start = {key: value for key, value in args.items() if key != 'temperature'}
             rows = temperature_options(
                 limit, page, back,
-                lambda temp: self._option('', ctx, 'START', temp=temp, **start)[1],
+                lambda temp: self._option('', ctx, 'START', temp=temp, fallback_temp=temp, **start)[1],
                 lambda next_page: self._option('', ctx, 'TEMP', temperature_page=next_page, **args)[1])
             return self._view(menu, ctx, 'Filament temperature', rows)
         if operation == 'START' and ctx.material is None:
+            reviewed_main = args.pop('reviewed_main', None)
+            fallback_temp = args.pop('fallback_temp', None)
+            if main_temperature(self.board, args['tool']) != reviewed_main:
+                return self.open_material(menu, temperature=fallback_temp,
+                                          **{key: value for key, value in args.items() if key != 'temp'})
             self._start_material(ctx, **args)
         elif operation in ('MORE', 'FINISH') and ctx.material is not None:
             self._continue_material(ctx, operation)
@@ -994,7 +1011,7 @@ class PrintPause(JamMotion):
             reader.forget_load(tool)
         ctx.material = MaterialOperation(tool, source, action, temp,
                                          deadline=self.reactor.monotonic()+MATERIAL_TIMEOUT, cassette_params=params,
-                                         rfid_tag=tag)
+                                         rfid_tag=tag, operator_target=main_temperature(self.board, tool))
         ctx.needs_flow.add(tool)
         self._material_view(ctx)
         self._enqueue(ctx, self._prepare_material)
@@ -1004,6 +1021,11 @@ class PrintPause(JamMotion):
         name = 'T%d' % m.tool
         self._select(ctx, m.tool, self.tools.geometry(m.tool))
         self._park_at_bin(ctx)
+        if not m.automatic and main_temperature(self.board, m.tool) != m.operator_target:
+            # Honor a new main setpoint (including Off) entered while parking.
+            self._end_material(ctx, 'Nozzle temperature changed. Open filament service again.', 'failed',
+                               keep_target=True)
+            return
         self._wait_heat(ctx, m.tool, m.temperature)
         if m.source == 'CASSETTE':
             op = 'UNLOAD' if m.action == 'UNLOAD' else 'AUTO'
@@ -1119,11 +1141,15 @@ class PrintPause(JamMotion):
                 self.monitor.set_source('T%d' % material.tool, material.previous_source)
                 material.previous_source = None
 
-    def _end_material(self, ctx, message, phase):
+    def _end_material(self, ctx, message, phase, *, keep_target=False):
         m = ctx.material
         ctx.material = None
         self.reactor.update_timer(self.material_timer, self.reactor.NEVER)
-        self.heaters[m.tool].set_temp(ctx.targets[m.tool] if phase == 'done' else 0.)
+        heater = self.heaters[m.tool]
+        if phase != 'done' and not keep_target:
+            heater.set_temp(0.)
+        elif phase == 'done' and m.operator_target is None and heater.target_temp == m.temperature:
+            heater.set_temp(ctx.targets[m.tool])
         self._show_state(ctx, 'paused', message)
         menu = self.board.zortrax
         if phase == 'failed' and m.action == 'LOAD' and m.tool in ctx.failed_cassette_loads:

@@ -875,10 +875,12 @@ class SpoolReplay:
                 self.menu._tick(self.now)
                 assert self.menu.active is None, self.menu.get_status(self.now)['active']
                 heat(0)
+                measure(0, 262.)
                 self.run('INVENTURE_TOOL_MATERIAL TOOL=T0 SOURCE=EXTERNAL ACTION=UNLOAD')
+                assert self.menu.view.title == 'T0 unload at 250C?'
                 self.run(self.button('Yes / Start'))
                 context = self.board.load_test_context
-                assert context['factory']['operation'] == 'UNLOAD'
+                assert context['factory']['operation'] == 'UNLOAD' and context['target'] == 250.
                 assert 'cooldown_until' in context['factory']
                 assert tools.tools[0].heater.target_temp == 0.
                 before = len(self.device.packets)
@@ -912,10 +914,14 @@ class SpoolReplay:
             heat(0)
             self.run('INVENTURE_TOOL_MATERIAL TOOL=T0 SOURCE=EXTERNAL ACTION=LOAD')
             self.run(self.button('Z-ABS'))
-            self.run(self.button('Load at 275 C'))
+            old_review = self.button('Load at 250 C')
+            self.run('SET_HEATER_TEMPERATURE HEATER=extruder TARGET=245')
+            self.run(old_review)
+            self.idle()
+            self.run(self.button('Load at 245 C'))
             context = self.board.load_test_context
             assert context['factory']['operation'] == 'SPOOL_LOAD'
-            assert context['target'] == 275. and 'cooldown_until' not in context['factory']
+            assert context['target'] == 245. and 'cooldown_until' not in context['factory']
             assert not tools.tools[0].heater.target_temp
             self.until('FLOW')
             self.run(self.button('Filament is flowing'))
@@ -923,7 +929,30 @@ class SpoolReplay:
             self.run(self.button('Material removed'))
             assert self.until(None)['phase'] == 'done'
             self.idle()
-        print('PASS hot cassette unload, spool load, cooling cancel and PWM handoff')
+            for tool, source, action in product((0, 1), ('CASSETTE', 'EXTERNAL'), ('LOAD', 'UNLOAD')):
+                self.menu._tick(self.now)
+                name = 'T%d' % tool
+                self.sources.set(name, source)
+                self.device.a = 1
+                heat(1 - tool)
+                target = 232. + tool
+                self.run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=%g' % (LOGICAL_EXTRUDERS[tool], target))
+                measure(tool, target)
+                self.run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=%s ACTION=%s' % (name, source, action))
+                select = self.press if tool else lambda label: self.run(self.button(label))
+                if source == 'CASSETTE':
+                    assert 'at %gC?' % target in self.menu.view.title
+                    select('Yes / Start')
+                else:
+                    if action == 'LOAD':
+                        select('External Support' if tool else 'External')
+                    assert 'Set temperature' not in dict(self.menu.view.options)
+                    select('%s at %g C' % (action.title(), target))
+                context = self.board.load_test_context
+                assert context and (context['tool'], context['target']) == (tool, target)
+                self.run('INVENTURE_STOP')
+                self.idle()
+        print('PASS T0 and T1 use the main target for cassette and spool load/unload; updated review, cooldown, cancel and PWM handoff')
 
 
 def exercise_rfid(replay):

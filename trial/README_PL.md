@@ -244,7 +244,9 @@ Odtwarzanie w Klipperze sprawdza pauzę bez wymiany, wymianę szpuli i kasety, o
 
 ## Ręczna obsługa szpuli
 
-Wybierz **Material → Model/Support → Load the model/support material → Load from spool** na OLED. W Fluidd to samo menu otwiera `INVENTURE_MATERIAL_MENU`. Dla PLA ze szpuli wybierz **External** dla T0 lub **External Support** dla T1 i ustaw 210°C. Menu pokazuje temperaturę zapisaną dla danego toru albo 210°C dla materiału dowolnego. **Set temperature** pozwala ustawić temperaturę konkretnego filamentu. Makro konsoli przyjmuje ją wprost.
+Przyciski **Load** i **Unload** kasety i szpuli używają temperatury, którą ustawisz dla T0 lub T1 w głównym oknie Fluidd. Zasada działa też podczas pauzy. Gdy nastawa wynosi 0°C lub pochodzi z pliku wydruku, menu korzysta z ustawień serwisu lub profilu materiału. Okno potwierdzenia pokazuje temperaturę operacji. Po zmianie nastawy przed startem menu pokazuje ją do ponownego potwierdzenia.
+
+Wybierz **Material → Model/Support → Load the model/support material → Load from spool** na OLED. W Fluidd to samo menu otwiera `INVENTURE_MATERIAL_MENU`. Dla szpuli dowolnego materiału wybierz **External** dla T0 lub **External Support** dla T1. Gdy nie ustawisz temperatury w Fluidd, menu pokazuje temperaturę zapisaną dla danego toru albo domyślne 210°C dla tej opcji. **Set temperature** pozwala wtedy wskazać temperaturę filamentu. Makro konsoli przyjmuje własny parametr `TEMP`.
 
 ```gcode
 INVENTURE_LOAD_SPOOL TOOL=T0 TEMP=210
@@ -254,7 +256,7 @@ Dla drugiego toru wykonaj `INVENTURE_LOAD_SPOOL TOOL=T1 TEMP=210` po zakończeni
 
 Sekwencję oparto na r0323 `0x08014800` i `0x080149B0`. Po przygotowaniu pozycji, wyborze dyszy i nagrzaniu używa punktu przedniego 12 dla T0 lub 13 dla T1, przeliczonego do istniejącej ramy SERVICE. W trakcie podania pracuje tylko E z prędkością około 3 mm/s i limitem 250 mm. Wyczerpanie limitu bez potwierdzenia wypływu kończy sesję błędem. Trasa powrotna prowadzi przez punkt boczny 10 dla T0 lub 9 dla T1, a potem nad kosz. Przy włączonej globalnej blokadzie drzwi dostęp do usunięcia resztki następuje po potwierdzonym wyłączeniu grzania i napędów oraz zwolnieniu zamków. Po zamknięciu drukarka ponownie bazuje osie przed przejazdem nad kosz. [Instrukcja montażu szpuli](https://support.zortrax.com/spool-holder-installation/)
 
-Wyładunek korzysta z tej samej trasy serwisowej. Osobna ścieżka r0323 zaczyna się pod `0x080148DC` i używa cofania E z limitem 100 mm. W karcie **Tool → Manual spool → Unload** albo na OLED pod **Material → Model/Support → Unload the model/support material** wybierz temperaturę materiału. Gdy filament się cofnie, wybierz **Stop retracting** albo poczekaj na koniec odcinka. Następnie wyjmij filament i wybierz **Filament removed**. W konsoli polecenie `INVENTURE_UNLOAD_SPOOL TOOL=T0 TEMP=210` rozpoczyna tę samą sekwencję dla PLA przy 210°C.
+Wyładunek korzysta z tej samej trasy serwisowej. Osobna ścieżka r0323 zaczyna się pod `0x080148DC` i używa cofania E z limitem 100 mm. W karcie **Tool → Manual spool → Unload** albo na OLED pod **Material → Model/Support → Unload the model/support material** sprawdź temperaturę w potwierdzeniu. Gdy filament się cofnie, wybierz **Stop retracting** albo poczekaj na koniec odcinka. Następnie wyjmij filament i wybierz **Filament removed**. W konsoli polecenie `INVENTURE_UNLOAD_SPOOL TOOL=T0 TEMP=210` rozpoczyna tę samą sekwencję przy 210°C.
 
 Przy **Door lock → Enabled** OLED i Fluidd proszą o zamknięcie przednich drzwi i górnej klapy przed potwierdzeniem **Material removed** lub **Filament removed**. Przy **Disabled** obie procedury szpuli pomijają ten warunek od startu do powrotu głowicy nad kosz. Oba ustawienia wymagają prawidłowo osadzonej płyty i kosza.
 

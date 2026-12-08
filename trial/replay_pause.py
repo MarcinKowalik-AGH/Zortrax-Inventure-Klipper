@@ -232,10 +232,14 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
         return
 
     if scenario == 'front_power':
-        run('INVENTURE_TOOL_MATERIAL TOOL=T%d SOURCE=EXTERNAL ACTION=UNLOAD' % (1 - print_tool))
-        choose('Start at 210 C')
+        service_tool = 1 - print_tool
+        name = 'T%d' % service_tool
+        tools.board.material_service.profiles[name]['unload_temp'] = 215.
+        run('M104 T%d S100' % service_tool)
+        run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=EXTERNAL ACTION=UNLOAD' % name)
+        choose('Start at 215 C')
         work()
-        assert ctx.material is not None and ctx.material.prompt == 'confirm'
+        assert ctx.material is not None and ctx.material.prompt == 'confirm' and ctx.material.temperature == 215.
         run('REPLAY_FRONT_POWER')
         assert ctx.material is None and menu.view.title == 'Cancelled'
         assert sd.current_file is job and sd.file_position == cursor and not sd.is_active()
@@ -332,6 +336,11 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
             raw[raw_key] = 1
             print('PASS %s expired unload releases the service and keeps the print paused' % name)
         for action in (('LOAD',) if retry else ('UNLOAD', 'LOAD')):
+            if scenario in ('external', 'cassette'):
+                # Exercise a setpoint that differs from the print and material
+                # defaults on the two tools' real Fluidd temperature handlers.
+                run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=%g' % (
+                    ('extruder', 'extruder1')[service_tool], 247. if action == 'LOAD' else 241.))
             if retry:
                 run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=CASSETTE ACTION=LOAD' % name)
                 assert 'Filament reinserted' in dict(menu.view.options)
@@ -353,11 +362,13 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
                     assert menu.view.title == name+' Cassette unload'
             if action == 'LOAD':
                 raw[raw_key] = 1
-            target = 210
+            target = 210 if source == 'EXTERNAL' and action == 'LOAD' else 230
             if rfid_material and source == 'CASSETTE':
                 target = (245, 240)[service_tool]
                 if action == 'LOAD':
                     assert ('RFID length: 12.0 m', None) in menu.view.options
+            if scenario in ('external', 'cassette'):
+                target = 247 if action == 'LOAD' else 241
             blocked_unload = action == 'UNLOAD' and service_tool in ctx.failed_cassette_loads
             if blocked_unload:
                 choose('Set temperature', oled=oled)
@@ -369,6 +380,7 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
             reject('RESUME', 'finish the filament operation')
             work()
             assert ctx.material and ctx.material.prompt == 'confirm', pause.status()
+            assert ctx.material.temperature == target
             if rfid_material and source == 'CASSETTE':
                 if not blocked_unload:
                     assert ctx.params['material'] == ('Z-PETG', 'Z-SUPPORT-PLUS')[service_tool]
@@ -390,6 +402,8 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
             choose('Filament removed' if action == 'UNLOAD' else 'Filament is flowing', oled=oled)
             work()
             assert ctx.material is None and not pause.monitor.owned_tool, pause.status()
+            if scenario in ('external', 'cassette'):
+                assert pause.heaters[service_tool].target_temp == target
             assert menu.view.title == 'Done' and menu.view.render()['icon'] == 'oem:0x0802DC10'
             assert menu.view.options[menu.view.selected][0] == 'OK'
             choose('OK', oled=oled)

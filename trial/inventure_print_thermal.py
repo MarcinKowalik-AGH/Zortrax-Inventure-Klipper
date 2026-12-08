@@ -117,7 +117,8 @@ class PrintThermal:
                     raise self.gcode.error('Head PCB cooling owns the heaters. Wait for cooling or cancel the print.')
             if not self.applying_ramp and (self.pending_end is not None or self.cooldown is not None):
                 self.cancel_end('heater_command')
-            return original(target)
+            original(target)
+            heater.inventure_operator_target = None
 
         heater.set_temp = set_temp
 

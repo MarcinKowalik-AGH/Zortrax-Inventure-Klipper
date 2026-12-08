@@ -88,7 +88,7 @@ Po zaparkowaniu **Hotend maintenance** prowadzi do czyszczenia lub wymiany dyszy
 
 ## Wyładunek i ręczne ruchy na postoju
 
-**Unload** w karcie T0 lub T1 otwiera procedurę przypisaną do zapisanego źródła filamentu. **Set temperature** pokazuje po osiem wartości co 5°C na stronie. Pełny stan menu jest dostępny przez `INVENTURE_ZORTRAX OP=STATUS`.
+**Unload** w karcie T0 lub T1 otwiera procedurę przypisaną do zapisanego źródła filamentu. **Load** i **Unload** kasety i szpuli przejmują temperaturę ustawioną przez operatora dla tej dyszy w Fluidd. Przy braku ręcznej nastawy stosują ustawienia serwisu lub profil materiału. Ta sama reguła obowiązuje podczas pauzy. Pełny stan menu jest dostępny przez `INVENTURE_ZORTRAX OP=STATUS`.
 
 Na postoju **Select T0** i **Select T1** wykonują mechaniczny wybór dyszy w trybie natywnym. Po restarcie wybierz dyszę przed ręcznym podawaniem. Wyboru można dokonać przed nagrzaniem albo po nim. Nastawy temperatur w Fluidd pozostają pod kontrolą operatora. Po osiągnięciu `min_extrude_temp` wybranej dyszy Fluidd udostępnia **Extrude** i **Retract**. Wyczytana konfiguracja korzysta z domyślnego progu Klippera 170°C.
 

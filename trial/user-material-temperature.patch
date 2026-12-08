@@ -1,0 +1,74 @@
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -802,6 +802,14 @@
+                 and self._enabled('inventure_filament'))
+             operation=SERVICE_ACTIONS[action][0] if action in SERVICE_ACTIONS else 'HEAT'
+             service = getattr(self.board, 'material_service', None)
++            material_temperature = (not native_filament and operation in ('AUTO', 'UNLOAD')
++                                    and action.startswith(('load_cartridge_', 'unload_')))
++            if material_temperature:
++                from .inventure_spool_load import main_temperature
++                fallback_target = params.get('TARGET')
++                main_target = main_temperature(self.board, tool)
++                if main_target is not None:
++                    params['TARGET'] = main_target
+             if service is not None and not native_filament and operation in ('AUTO','UNLOAD','MANUAL'):
+                 if operation != 'MANUAL':
+                     params.setdefault('SPEED_PROFILE','OEM')
+@@ -827,6 +835,11 @@
+             for key in ('MAX_POWER','DURATION'):params.setdefault(key,parsed[key.lower()])
+             if not parsed['target_requires_override']:
+                 params.setdefault('TARGET',parsed['target'])
++            if material_temperature:
++                # The review must describe the target still selected when the
++                # operator confirms it. These keys never reach the MCU.
++                params['_main_target'] = main_target
++                params['_fallback_target'] = fallback_target
+             if action.startswith('select_'):
+                 title='Select nozzle T%d?'%tool
+             else:
+@@ -1046,6 +1059,15 @@
+
+     def _execute(self,action,params):
+         if self.stopped:raise MenuError('Host lifecycle ended')
++        if '_main_target' in params:
++            from .inventure_spool_load import main_temperature
++            previous = params.pop('_main_target')
++            fallback = params.pop('_fallback_target')
++            if main_temperature(self.board, int(action[-1])) != previous:
++                params.pop('TARGET', None)
++                if fallback is not None:
++                    params['TARGET'] = fallback
++                return self.open(action, **params)
+         if action in SERVICE_ACTIONS:
+             # Prefer the full native P13 contract when that qualified profile is
+             # installed. R7 SERVICE explicitly handles preinserted cartridges.
+@@ -1460,6 +1482,12 @@
+                 self, args['tool'], unload=args.get('unload', False),
+                 material=args.get('material'), page=args.get('page', 0))
+         if verb == 'spool_start':
++            from .inventure_spool_load import main_temperature
++            tool = int(args['TOOL'][-1])
++            if main_temperature(self.board, tool) != args.get('main_target'):
++                if args.get('unload'):
++                    return self.board.spool_load.menu_unload(self, tool)
++                return self.board.spool_load.menu_material(self, tool, args['material'])
+             command = 'INVENTURE_UNLOAD_SPOOL' if args.get('unload') else 'INVENTURE_LOAD_SPOOL'
+             self.gcode.run_script_from_command(command + ' TOOL={TOOL} TEMP={TEMP}'.format(**args))
+             context = self.board.load_test_context
+--- a/klippy/extras/inventure_fluidd.py
++++ b/klippy/extras/inventure_fluidd.py
+@@ -203,7 +203,12 @@
+             select_native_control(board, native_control_state(board))
+         except ValueError as exc:
+             raise gcmd.error(str(exc)) from exc
+-    return handler(gcmd)
++    result = handler(gcmd)
++    if heater.mcu_pwm.name in ('HEATER_T0', 'HEATER_T1'):
++        sd = board.printer.lookup_object('virtual_sdcard', None)
++        if sd is None or not sd.is_cmd_from_sd():
++            heater.inventure_operator_target = target if target else None
++    return result
+
+
+ def platform_available(board):

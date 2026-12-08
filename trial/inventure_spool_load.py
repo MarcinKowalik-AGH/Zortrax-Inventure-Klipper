@@ -34,6 +34,17 @@ REMOVE_PROMPT = ('Pull the filament out of the guide tube.',
                  ('Pull filament from the tube',), 'Filament removed')
 
 
+def main_temperature(board, tool):
+    """Return a target entered through the main temperature control."""
+    from .inventure_tools_core import LOGICAL_EXTRUDERS
+    nozzle = board.printer.lookup_object(LOGICAL_EXTRUDERS[tool], None)
+    if nozzle is None:
+        return None
+    heater = nozzle.get_heater()
+    target = getattr(heater, 'inventure_operator_target', None)
+    return target if target and target == heater.target_temp else None
+
+
 def temperature_options(maximum, page, back, select, navigate):
     values = range(180, int(maximum) + 1, 5)
     start = page * TEMPERATURES_PER_PAGE
@@ -354,33 +365,50 @@ class SpoolLoad:
 
     def menu_material(self, menu, tool, material):
         name = 'T%d' % tool
+        main_target = main_temperature(self.board, tool)
         preset = self.load_temperature(tool, material)
+        target = main_target if main_target is not None else preset
         parent = 'spool_catalog_support' if tool else 'spool_catalog_model'
         options = [('Back', ('request', dict(action=parent)))]
-        if 180. <= preset <= self.board.nozzle_service_target_max:
-            options.append(('Load at %g C' % preset, ('spool_start', dict(TOOL=name, TEMP=preset))))
-        options.append(('Set temperature', ('spool_temperature', dict(TOOL=name, tool=tool, material=material))))
+        if 180. <= target <= self.board.nozzle_service_target_max:
+            options.append(('Load at %g C' % target, ('spool_start', dict(
+                TOOL=name, TEMP=target, material=material, main_target=main_target))))
+        if main_target is None:
+            options.append(('Set temperature', ('spool_temperature', dict(TOOL=name, tool=tool, material=material))))
+        elif len(options) == 1:
+            options.append(('Use 180-%g C in Fluidd' % self.board.nozzle_service_target_max, None))
         return menu._set_view('choice', name+' Load from spool', options, data=dict(action='spool_load'))
 
     def menu_unload(self, menu, tool):
         name = 'T%d' % tool
-        preset = self.board.material_service.profiles[name].get('unload_temp')
+        main_target = main_temperature(self.board, tool)
+        preset = main_target
+        if preset is None:
+            params = self.board.material_service.parameters(dict(TOOL=name), 'UNLOAD')
+            preset = None if params['target_requires_override'] else params['target']
         page = 'support_material' if tool else 'model_material'
         options = [('Back', ('operator_page', dict(page=page)))]
         if preset is not None and 180. <= preset <= self.board.nozzle_service_target_max:
-            options.append(('Unload at %g C' % preset, ('spool_start', dict(TOOL=name, TEMP=preset, unload=True))))
-        options.append(('Set temperature', ('spool_temperature', dict(TOOL=name, tool=tool, unload=True))))
+            options.append(('Unload at %g C' % preset, ('spool_start', dict(
+                TOOL=name, TEMP=preset, unload=True, main_target=main_target))))
+        if main_target is None:
+            options.append(('Set temperature', ('spool_temperature', dict(TOOL=name, tool=tool, unload=True))))
+        elif len(options) == 1:
+            options.append(('Use 180-%g C in Fluidd' % self.board.nozzle_service_target_max, None))
         return menu._set_view('choice', name+' Unload from spool', options, data=dict(action='spool_unload'))
 
     def menu_temperature(self, menu, tool, unload=False, material=None, page=0):
         name = 'T%d' % tool
         if unload and self.unload_source(tool, 'EXTERNAL') == 'CASSETTE':
             return menu.open('unload_' + name.lower())
+        if main_temperature(self.board, tool) is not None:
+            return self.menu_unload(menu, tool) if unload else self.menu_material(menu, tool, material)
         parent = (dict(action='spool_unload_'+name.lower()) if unload
                   else dict(action='spool_load', tool=tool, material_id=material))
         options = temperature_options(
             self.board.nozzle_service_target_max, page, ('request', parent),
-            lambda temp: ('spool_start', dict(TOOL=name, TEMP=temp, unload=unload)),
+            lambda temp: ('spool_start', dict(TOOL=name, TEMP=temp, unload=unload,
+                                              material=material, main_target=None)),
             lambda next_page: ('spool_temperature',
                                dict(tool=tool, unload=unload, material=material, page=next_page)))
         title = name+(' Unload temperature' if unload else ' Spool temperature')
