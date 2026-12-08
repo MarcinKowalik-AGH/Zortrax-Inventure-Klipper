@@ -10,8 +10,8 @@ sys.path.insert(0, str(runtime/'klippy'))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tests'))
 from extras.inventure_oem_menu import MENU, OEMMenu
 from extras.inventure_oled import InventureOLED
-from extras.inventure_oled_graphics import (KlipperStatus, _symbol, _unpack, activity_index,
-                                            menu_wire, project_symbols, sleep_wire)
+from extras.inventure_oled_graphics import (FOOTER_START, KlipperStatus, _symbol, _unpack, activity_index,
+                                            menu_wire, project_symbols, sleep_wire, status_footer)
 from extras.inventure_oled_preview import encode_frame
 from extras.inventure_oled_render import sleep_wire as m300_sleep_wire
 from extras.inventure_oled_uifast_transport import FastOledStream, OledStream
@@ -200,7 +200,7 @@ def verify_startup_contrast():
             assert stream.display_contrast == expected
 
 
-def verify_temperature_hysteresis():
+def verify_status_screen():
     printer = Printer()
     config = Config(printer)
     oled = InventureOLED(config)
@@ -241,6 +241,25 @@ def verify_temperature_hysteresis():
     oled.native_status.temperature_hysteresis = 0.
     assert present(2.5, (152.1, 151.3, 46.49, 45.4), ('152', '151', ' 46', ' 45'))
     assert present(2.75, (152.1, 151.3, 46.51, 45.4), ('152', '151', ' 47', ' 45'))
+
+    # The stock Klipper status renders Ready once idle_timeout has fired.
+    group.show = lambda renderer, templates, now: renderer.draw_text(3, 0, 'Ready', now)
+    stats = printer.objects['print_stats'] = SimpleNamespace(state='standby')
+    stats.get_status = lambda _: {'state': stats.state}
+    cooled = (36.6, 36.3, 31., 41.)
+    expected = (' 37', ' 36', ' 31', ' 41')
+    assert present(3., cooled, expected)
+    idle_frame = bytes(panel.ram)
+    assert idle_frame[FOOTER_START:] == status_footer('Ready')
+    stats.state = 'paused'
+    assert present(3.25, cooled, expected)
+    assert bytes(panel.ram) == idle_frame[:FOOTER_START] + status_footer('Paused')
+    oled.oem_menu.language = 'pl'
+    assert present(3.5, cooled, expected)
+    assert bytes(panel.ram) == idle_frame[:FOOTER_START] + status_footer('Wstrzymano')
+    stats.state = 'complete'
+    assert present(3.75, cooled, expected)
+    assert bytes(panel.ram) == idle_frame[:FOOTER_START] + status_footer('Gotowy')
 
 
 def verify_sleep_preview(policy):
@@ -370,8 +389,8 @@ def main():
     verify_controls_and_ack_clock()
     verify_startup_contrast()
     print('PASS starting contrast before display-on at all 16 levels on both transports')
-    verify_temperature_hysteresis()
-    print('PASS OLED temperature hysteresis, invalid readings, Fluidd mirror and unchanged-frame traffic')
+    verify_status_screen()
+    print('PASS OLED temperatures, translation, paused status after idle and matching Fluidd preview')
     for policy in ('inventure', 'minutes'):
         verify_sleep_preview(policy)
     print('PASS OLED sleep under both timer policies, live Fluidd preview, wake and link loss')
