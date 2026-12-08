@@ -14,6 +14,7 @@ from .inventure_materials_core import lookup
 
 LOAD_MM = 250.
 UNLOAD_MM = 100.
+TEMPERATURES_PER_PAGE = 8
 PHASE_TITLES = {
     'HOME': 'Homing for spool', 'PARK': 'Moving to waste bin',
     'SWITCH': 'Selecting nozzle', 'HEAT': 'Heating nozzle',
@@ -33,12 +34,27 @@ REMOVE_PROMPT = ('Pull the filament out of the guide tube.',
                  ('Pull filament from the tube',), 'Filament removed')
 
 
+def temperature_options(maximum, page, back, select, navigate):
+    values = range(180, int(maximum) + 1, 5)
+    start = page * TEMPERATURES_PER_PAGE
+    end = start + TEMPERATURES_PER_PAGE
+    options = [('Back', back)]
+    if page > 0:
+        options.append(('Lower temperatures', navigate(page - 1)))
+    options.extend(('%d C' % value, select(value)) for value in values[start:end])
+    if end < len(values):
+        options.append(('Higher temperatures', navigate(page + 1)))
+    return options
+
+
 def material_result_view(menu, tool, action, phase, detail, *, pause=None, dialog=True):
     title = {'done': 'Done', 'stopped': 'Cancelled', 'failed': 'Failed'}[phase]
     role = 'Support' if tool else 'Model'
     verb = 'loaded' if action == 'LOAD' else 'unloaded'
     message = ('T%d %s material %s' % (tool, role, verb) if phase == 'done'
                else 'T%d %s %s' % (tool, action.lower(), detail or title))
+    if phase == 'failed' and detail == 'unload_sensor_still_present':
+        message = 'T%d filament still detected at the inlet' % tool
     back = (('request', dict(action='job_info')) if pause is not None else
             ('operator_page', dict(page=role.lower()+'_material')))
     icon = {'done': 'oem:0x0802DC10', 'failed': 'activity:error', 'stopped': 'information'}[phase]
@@ -356,16 +372,17 @@ class SpoolLoad:
         options.append(('Set temperature', ('spool_temperature', dict(TOOL=name, tool=tool, unload=True))))
         return menu._set_view('choice', name+' Unload from spool', options, data=dict(action='spool_unload'))
 
-    def menu_temperature(self, menu, tool, unload=False, material=None):
+    def menu_temperature(self, menu, tool, unload=False, material=None, page=0):
         name = 'T%d' % tool
         if unload and self.unload_source(tool, 'EXTERNAL') == 'CASSETTE':
             return menu.open('unload_' + name.lower())
         parent = (dict(action='spool_unload_'+name.lower()) if unload
                   else dict(action='spool_load', tool=tool, material_id=material))
-        options = [('Back', ('request', parent))]
-        maximum = int(self.board.nozzle_service_target_max)
-        options.extend(('%d C' % temp, ('spool_start', dict(TOOL=name, TEMP=temp, unload=unload)))
-                       for temp in range(180, maximum + 1, 5))
+        options = temperature_options(
+            self.board.nozzle_service_target_max, page, ('request', parent),
+            lambda temp: ('spool_start', dict(TOOL=name, TEMP=temp, unload=unload)),
+            lambda next_page: ('spool_temperature',
+                               dict(tool=tool, unload=unload, material=material, page=next_page)))
         title = name+(' Unload temperature' if unload else ' Spool temperature')
         return menu._set_view('choice', title, options, data=dict(action='spool_unload' if unload else 'spool_load'))
 

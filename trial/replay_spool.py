@@ -401,7 +401,30 @@ class SpoolReplay:
             self.run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=EXTERNAL ACTION=UNLOAD' % name)
             assert self.menu.view.title == name+' Unload from spool'
             self.idle()
-            if tool == 0:
+            if tool == 0 and enabled:
+                before = len(self.messages)
+                self.run(self.button('Set temperature'))
+                temperatures = []
+                while True:
+                    emitted = self.messages[before:]
+                    assert sum(row.startswith('// action:prompt_button ') for row in emitted) <= 11
+                    assert not any(row.startswith('// V9_ZORTRAX') for row in emitted)
+                    labels = dict(self.menu.view.options)
+                    temperatures.extend(int(label.split()[0]) for label in labels if label.endswith(' C'))
+                    self.idle()
+                    if 'Higher temperatures' not in labels:
+                        break
+                    before = len(self.messages)
+                    self.run(self.button('Higher temperatures'))
+                assert temperatures == list(range(180, 311, 5))
+                self.run(self.button('Lower temperatures'))
+                self.run(self.button('Lower temperatures'))
+                before = len(self.messages)
+                self.run('INVENTURE_ZORTRAX OP=STATUS')
+                assert any(row.startswith('// V9_ZORTRAX') for row in self.messages[before:])
+                self.run(self.button('250 C'))
+                assert self.board.load_test_context['target'] == 250.
+            elif tool == 0:
                 self.run(self.button('Unload at 210 C'))
             else:
                 self.run(self.button('Back'))
@@ -649,6 +672,27 @@ class SpoolReplay:
             self.run('INVENTURE_STOP')
             assert tools.manual_extrusion.selection is None
             self.reject(jog(1), 'Finish loading filament')
+            if source == 'CASSETTE':
+                self.device.scenario = 'unload_hold_a'
+                self.run('INVENTURE_UNLOAD TOOL=%s TEMP=230' % name)
+                self.until(None)
+                report = self.board.load_test_last
+                assert report['phase'] == 'failed' and report['reason'] == 'unload_sensor_still_present'
+                assert not self.device.active() and tools.manual_extrusion.selection == (tool, source)
+                measure(heater.min_extrude_temp - 5.)
+                assert not tools.tools[tool].get_status(self.now)['can_extrude']
+                self.run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=250' % LOGICAL_EXTRUDERS[tool])
+                measure(250.)
+                assert tools.tools[tool].get_status(self.now)['can_extrude']
+                for distance in (2., -2.):
+                    self.run(jog(distance))
+                assert moves == [(tool, 2.), (tool, -2.)], moves
+                assert tools.shared.motion_queue is None and monitor.owned_tool is None
+                self.run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=0' % LOGICAL_EXTRUDERS[tool])
+                self.run('INVENTURE_STOP')
+                measure(25.)
+                self.device.scenario = 'short'
+                moves.clear()
         self.run('INVENTURE_ZORTRAX OP=OPEN ACTION=select_t1 PROMPT=1')
         assert self.menu.view.title == 'Select nozzle T1?'
         self.idle()
@@ -659,6 +703,7 @@ class SpoolReplay:
         self.printer.send_event('inventure:before_home')
         assert head.get_extruder() is tools.tools[0] and tools.shared.motion_queue is None
         print('PASS Fluidd 100 mm on T0/T1 after real reheating commands, cold, delayed MCU data and live interlocks')
+        print('PASS T0/T1 250 C Fluidd extrusion and retraction after an occupied inlet ends cassette unload')
 
     def verify_menu_telemetry(self):
         self.board.temperatures[0] = 25.

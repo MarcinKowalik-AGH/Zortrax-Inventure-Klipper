@@ -89,6 +89,52 @@ def check_cooling(printer):
         expect_cooling(False)
     print('PASS: F0, F2 and F3 follow either chamber zone and cool until all five thermal channels are safe')
 
+    board = chamber.board
+    with ExitStack() as stack:
+        stack.enter_context(patch.object(board, 'connected', True))
+        stack.enter_context(patch.object(board, 'status', dict(armed=0, fault=0)))
+        stack.enter_context(patch.object(board, 'status_received', now))
+        duties = {0: 255, 2: 0, 3: 255}
+        stack.enter_context(patch.object(board, 'panel_fan_duty', side_effect=lambda i, _: duties[i]))
+        stack.enter_context(patch.object(board, 'panel_temperature',
+                                         side_effect=lambda i, _: (readings[i], 'valid')))
+        writes = {}
+        for name, owner in fans.items():
+            fan = owner.fan
+            clock = SimpleNamespace(min_schedule_time=lambda: .01, estimated_print_time=lambda t: t)
+            stack.enter_context(patch.object(fan.gcrq, 'mcu', clock))
+            writes[name] = stack.enter_context(patch.object(fan.mcu_fan, 'set_pwm'))
+        readings[0] = 229.
+        expect_cooling(True)
+        assert all(fan.fan.last_fan_value == 1. for fan in fans.values())
+        for writer in writes.values():
+            writer.reset_mock()
+        chamber.monitor(now)
+        assert all(not writer.called for writer in writes.values())
+        # F2 was suppressed by local cooling before arming, although Klipper
+        # cached all three 100% commands. The heater_fan callbacks see no change.
+        board.status['armed'] = 1
+        expect_cooling(True)
+        chamber.monitor(now + 1.)
+        assert all(not writer.called for writer in writes.values())  # stale status
+        board.status_received = now + 2.
+        chamber.monitor(now + 2.)
+        writes['F2'].assert_called_once()
+        assert writes['F2'].call_args.args[1] == 1.
+        assert not writes['F0'].called and not writes['F3'].called
+        duties[2] = 255
+        board.status_received = now + 3.
+        chamber.monitor(now + 3.)
+        writes['F2'].assert_called_once()  # zero tach cannot overwrite applied PWM
+        readings[0] = 40.
+        expect_cooling(False)
+        writes['F2'].reset_mock()
+        duties[2] = 0
+        board.status_received = now + 4.
+        chamber.monitor(now + 4.)
+        writes['F2'].assert_not_called()
+    print('PASS: F2 at zero duty after NATIVE handoff is restored through the native PWM queue')
+
 
 def model_print_fan(printer):
     """Record software PWM commands from the real Klipper fan queue."""

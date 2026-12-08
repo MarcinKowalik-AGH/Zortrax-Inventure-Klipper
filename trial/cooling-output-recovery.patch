@@ -1,0 +1,61 @@
+--- a/klippy/extras/inventure_chamber.py
++++ b/klippy/extras/inventure_chamber.py
+@@ -14,4 +14,6 @@
+         self.max_temp = config.getfloat('max_temp', 90., above=0., maxval=90.)
+         self.zones = ()
++        self.cooling_fans = {}
++        self.next_cooling_check = 0.
+         self.cooling_source = SimpleNamespace(get_temp=self.cooling_demand)
+         self.heaters.register_sensor(config, self)
+@@ -43,7 +45,22 @@
+         for _, owner in self.printer.lookup_objects('heater_fan'):
+             pin = owner.fan.mcu_fan
+-            if (getattr(pin, 'board', None) is self.board and pin.name in ('F0', 'F2', 'F3')
+-                    and self.cooling_source not in owner.heaters):
+-                owner.heaters.append(self.cooling_source)
++            if getattr(pin, 'board', None) is self.board and pin.name in ('F0', 'F2', 'F3'):
++                if self.cooling_source not in owner.heaters:
++                    owner.heaters.append(self.cooling_source)
++                self.cooling_fans[int(pin.name[1:])] = owner.fan
++
++    def reconcile_cooling(self, now):
++        board = self.board
++        received = board.status_received
++        if (not board.connected or self.printer.is_shutdown() or received is None
++                or not 0. <= now - received < .75
++                or not board.status.get('armed') or board.status.get('fault')):
++            return
++        # The MCU may have replaced a queued fan request with its own cooling
++        # output while unarmed. Resend the unchanged demand through its owner
++        # once native control and a fresh zero-duty report confirm the mismatch.
++        for channel, fan in self.cooling_fans.items():
++            if fan.last_fan_value > 0. and board.panel_fan_duty(channel, now) == 0:
++                fan.refresh_output()
+
+     def cooling_demand(self, now):
+@@ -68,4 +85,7 @@
+                 self.off()
+                 self.printer.invoke_shutdown('Inventure chamber sensor missing, stale, or out of range')
++        if now >= self.next_cooling_check:
++            self.next_cooling_check = now + 1.
++            self.reconcile_cooling(now)
+         return now + .25
+
+--- a/klippy/extras/fan.py
++++ b/klippy/extras/fan.py
+@@ -48,4 +48,7 @@
+         return self.mcu_fan.get_mcu()
+     def _apply_speed(self, print_time, value):
++        if value is None:
++            self.mcu_fan.set_pwm(print_time, self.last_fan_value)
++            return
+         if value < self.off_below:
+             value = 0.
+@@ -69,4 +72,7 @@
+     def set_speed(self, value, print_time=None):
+         self.gcrq.send_async_request(value, print_time)
++    def refresh_output(self):
++        # Keep replayed PWM changes on the same scheduling clock as set_speed.
++        self.gcrq.send_async_request(None)
+     def set_speed_from_command(self, value):
+         self.gcrq.queue_gcode_request(value)

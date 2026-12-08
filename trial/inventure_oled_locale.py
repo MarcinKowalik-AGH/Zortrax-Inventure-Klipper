@@ -186,6 +186,8 @@ POLISH = {
     'External spool': 'Szpula zewnętrzna',
     'Insert filament': 'Wsuń filament',
     'Set temperature': 'Ustaw temperaturę',
+    'Lower temperatures': 'Niższe temperatury',
+    'Higher temperatures': 'Wyższe temperatury',
     'Filament temperature': 'Temperatura filamentu',
     'Change material': 'Zmień materiał',
     'Replace filament': 'Wymień filament',

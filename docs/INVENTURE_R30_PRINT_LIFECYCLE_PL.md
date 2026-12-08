@@ -86,6 +86,14 @@ W zgłoszonej próbie T0 `PRINT_START` zakończył przygotowanie i rozpoczęła 
 
 Po zaparkowaniu **Hotend maintenance** prowadzi do czyszczenia lub wymiany dyszy z przodu. **Clean nozzle** pozwala wznowić po potwierdzeniu wypływu. Odkręcenie dyszy wymaga ponownego sprawdzenia jej ustawienia po anulowaniu zadania. [Serwis hotendu T0/T1](INVENTURE_HOTEND_MAINTENANCE_R30.md)
 
+## Wyładunek i ręczne ruchy na postoju
+
+**Unload** w karcie T0 lub T1 otwiera procedurę przypisaną do zapisanego źródła filamentu. **Set temperature** pokazuje po osiem wartości co 5°C na stronie. Pełny stan menu jest dostępny przez `INVENTURE_ZORTRAX OP=STATUS`.
+
+Gdy wyładunek kasety kończy się z filamentem wykrywanym na wejściu A, Klipper zgłasza **Filament still detected at the inlet**. Po potwierdzonym przełączeniu dyszy i zatrzymaniu serwisu przyciski **Extrude** i **Retract** w Fluidd są dostępne po ponownym rozgrzaniu tej dyszy do progu ekstruzji. Ruch nadal wymaga aktualnego odczytu wejścia i spełnienia blokady osłon.
+
+W logu z 8 grudnia 2026 r. przy nagrzewaniu lewy wentylator komory F2 raportował 0% pomimo żądania chłodzenia. Host ponawia żądanie przez kolejkę PWM po potwierdzeniu trybu NATIVE i odczycie 0% dla wentylatora z aktywnym żądaniem. Symulacja na konfiguracji z tego logu sprawdziła F2 oraz ręczne podanie i cofnięcie T0/T1 przy 250°C po nieudanym wyładunku. Na drukarce z MCU R30 DIR `bea330f4a73c` pozostaje do potwierdzenia odczyt obrotów F2 i fizyczne wyjęcie filamentu.
+
 ## Koniec, Cancel i Stop
 
 | Polecenie lub przycisk | Przebieg |

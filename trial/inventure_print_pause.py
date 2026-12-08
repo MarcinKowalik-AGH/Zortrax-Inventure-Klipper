@@ -17,7 +17,7 @@ from .inventure_jam_motion import JamMotion
 from .inventure_travel import xy_travel_speed, z_lift_speed
 from .inventure_print_start import TOOLS, gcode_line
 from .inventure_print_thermal import ReheatInterrupted
-from .inventure_spool_load import LOAD_MM, UNLOAD_MM, material_result_view
+from .inventure_spool_load import LOAD_MM, UNLOAD_MM, material_result_view, temperature_options
 
 
 MATERIAL_TIMEOUT = 600.
@@ -947,10 +947,13 @@ class PrintPause(JamMotion):
             raise FactoryError('Wait for the current filament movement')
         if operation == 'TEMP':
             limit = min(self.heaters[args['tool']].max_temp, self.board.nozzle_service_target_max)
-            rows = [self._option('Back', ctx, 'MENU', **args)]
-            args.pop('temperature', None)
-            rows.extend(self._option('%d C' % temp, ctx, 'START', temp=temp, **args)
-                        for temp in range(180, int(limit)+1, 5))
+            page = args.pop('temperature_page', 0)
+            back = self._option('Back', ctx, 'MENU', **args)[1]
+            start = {key: value for key, value in args.items() if key != 'temperature'}
+            rows = temperature_options(
+                limit, page, back,
+                lambda temp: self._option('', ctx, 'START', temp=temp, **start)[1],
+                lambda next_page: self._option('', ctx, 'TEMP', temperature_page=next_page, **args)[1])
             return self._view(menu, ctx, 'Filament temperature', rows)
         if operation == 'START' and ctx.material is None:
             self._start_material(ctx, **args)

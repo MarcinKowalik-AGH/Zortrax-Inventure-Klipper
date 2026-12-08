@@ -295,6 +295,8 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
                 io.blocked_tool = blocked_before
             choose('Cassette unload', oled=oled)
             choose('Set temperature', oled=oled)
+            if target >= 220:
+                choose('Higher temperatures', oled=oled)
             choose('%g C' % target, oled=oled)
             work()
             material = ctx.material
@@ -340,6 +342,8 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
             blocked_unload = action == 'UNLOAD' and service_tool in ctx.failed_cassette_loads
             if blocked_unload:
                 choose('Set temperature', oled=oled)
+                if target >= 220:
+                    choose('Higher temperatures', oled=oled)
                 choose('%g C' % target, oled=oled)
             else:
                 choose('Start at %g C' % target, oled=oled)

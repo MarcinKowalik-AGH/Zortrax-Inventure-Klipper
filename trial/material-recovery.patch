@@ -1,0 +1,84 @@
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -273,5 +273,5 @@
+                 emit('// action:prompt_text '+label)
+             else:
+-                emit('// action:prompt_button %s|INVENTURE_ZORTRAX OP=CHOOSE TOKEN=%s INDEX=%d'
++                emit('// action:prompt_button %s|INVENTURE_ZORTRAX OP=CHOOSE TOKEN=%s INDEX=%d QUIET=1'
+                      % (label, view.token, index))
+         emit('// action:prompt_show')
+@@ -1456,5 +1456,6 @@
+         if verb == 'spool_temperature':
+             return self.board.spool_load.menu_temperature(
+-                self, args['tool'], unload=args.get('unload', False), material=args.get('material'))
++                self, args['tool'], unload=args.get('unload', False),
++                material=args.get('material'), page=args.get('page', 0))
+         if verb == 'spool_start':
+             command = 'INVENTURE_UNLOAD_SPOOL' if args.get('unload') else 'INVENTURE_LOAD_SPOOL'
+@@ -1535,7 +1536,10 @@
+             return self._set_view('choice', 'Recovery test', options)
+         if verb == 'jam_test_temperature':
+-            options = [('Back', ('jam_test', {k:v for k,v in args.items() if k == 'STEP'}))]
+-            options.extend(('%d C' % target, ('jam_test_confirm', dict(args, TARGET=target)))
+-                           for target in range(180, 311, 5))
++            from .inventure_spool_load import temperature_options
++            options = temperature_options(
++                self.board.nozzle_service_target_max, args.get('page', 0),
++                ('jam_test', {k:v for k,v in args.items() if k == 'STEP'}),
++                lambda target: ('jam_test_confirm', dict(args, TARGET=target)),
++                lambda page: ('jam_test_temperature', dict(args, page=page)))
+             return self._set_view('choice', 'Service temperature', options)
+         if verb == 'jam_test_confirm':
+@@ -1712,5 +1716,5 @@
+         if not acknowledged or not view.released:raise MenuError('Wait for the displayed view and a new OK press')
+         view.released=False
+-        return 'INVENTURE_ZORTRAX OP=CHOOSE TOKEN=%s INDEX=%d'%(view.token,view.selected)
++        return 'INVENTURE_ZORTRAX OP=CHOOSE TOKEN=%s INDEX=%d QUIET=1'%(view.token,view.selected)
+     def _platform_keys(self, status):
+         self.menu_dialog_requested = True
+@@ -1927,4 +1931,5 @@
+         op=str(gcmd.get('OP','STATUS')).upper()
+         try:
++            quiet = op == 'CHOOSE' and gcmd.get_int('QUIET', 0, minval=0, maxval=1)
+             if op=='OPEN':
+                 from .inventure_factory_core import defaults
+@@ -2011,4 +2016,6 @@
+         except (ValueError,TypeError,OSError) as exc:raise gcmd.error(str(exc))
+         self._sync_menu_dialog()
++        if quiet:
++            return
+         status=self.get_status(self.reactor.monotonic())
+         if op!='CATALOG':status.pop('capabilities',None)
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -2040,5 +2040,5 @@
+         self._load_test_cancel('control_abort',phase='failed')
+         self._feeder_run_cancel('control_abort')
+-        self._control_stop_outputs()
++        return self._control_stop_outputs()
+
+     def _control_stop_outputs(self):
+@@ -2049,4 +2049,5 @@
+                 # The cached busy indication must not survive an acknowledged STOP.
+                 self.motion_last={}
++            return state
+         except Exception: logging.exception('R5 STOP response unavailable; MCU heartbeat remains authoritative')
+
+@@ -3108,5 +3109,16 @@
+                 finished_hold=factory is None and reason=='hold_duration_finished'
+                 self._load_test_cancel(reason,phase='done' if finished_hold else 'failed')
+-                if not stopped:self._control_abort()
++                stop = self._control_abort() if not stopped else None
++                # A completed selector stroke remains valid when unload
++                # ends with the inlet occupied. Allow the existing hot,
++                # inlet-checked E-only jog after the MCU acknowledges STOP.
++                if (operation == 'UNLOAD' and reason == 'unload_sensor_still_present'
++                        and details.get('sensor_empty_proven') is False
++                        and factory['selection_commanded']
++                        and factory['motion_legs'].get('selector_press', {}).get('reason') == 'completed'
++                        and self.load_test_context is None
++                        and stop and stop['mode'] in ('OFF', 'SERVICE')
++                        and not any(stop[key] for key in ('active', 'fault', 'latched', 'reject'))):
++                    self.printer.send_event('inventure:factory_selected', context['tool'])
+         finally:context['busy']=False
+         if self.load_test_context is not context:return self.reactor.NEVER
