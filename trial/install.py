@@ -263,7 +263,7 @@ def stage_model_runtime(base_host, target):
                   'oled-menu-refresh.patch', 'models-start.patch', 'cartridge-stock.patch', 'print-fan.patch',
                   'hotend-maintenance.patch', 'print-thermal.patch', 'operator-settings.patch',
                   'power-led.patch', 'lighting-scenes.patch', 'cassette-inlet.patch', 'motion.patch',
-                  'xy-transit.patch', 'cassette-motion.patch'):
+                  'xy-transit.patch', 'cassette-motion.patch', 'cassette-load-result.patch'):
         subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                        cwd=target, check=True)
 

@@ -80,7 +80,7 @@ Podczas właściwego druku `EXTRUDER_JAM` i `CASSETTE_JAM` dla T0 i T1 uruchamia
 
 Po upływie bezczynności ustawionej w `[idle_timeout]` Klipper wyłącza grzałki. Silniki trzymają pozycję zaparkowanego wydruku. OLED i jego podgląd pokazują **Paused** również przy zimnych dyszach. **Resume** przywraca nastawy dysz zapisane podczas pauzy.
 
-Jeśli ręczne **Cassette load** podczas pauzy nie potwierdzi transportu, host zatrzymuje podajnik, wyłącza grzanie obsługiwanej dyszy i blokuje kolejną próbę **Load** tylko dla tego toru i tej pauzy. Najpierw wykonaj **Cassette unload**, sprawdź tor filamentu i potwierdź wyjęcie przy pustym wejściu A. Można też anulować wydruk. Nie wyłącza to wykrywania zacięcia ani wymogu potwierdzenia wypływu przed **Resume**.
+Jeśli **Cassette load** podczas pauzy nie potwierdzi transportu, host zatrzymuje podajnik i wyłącza grzanie obsługiwanej dyszy. Ekran pokazuje przyczynę i otwiera ponowną próbę na dwa sposoby. **Cassette unload** prowadzi przez wyładunek i potwierdzenie pustego wejścia. Po ręcznym wyjęciu, przygotowaniu i włożeniu filamentu wybierz **Filament reinserted**, potem nastawę ładowania. Każda próba sprawdza transport i wymaga potwierdzenia wypływu przed **Resume**. Jeśli upłynie limit czasu serwisu przy oczekiwaniu na potwierdzenie, host zamyka sam serwis, wyłącza jego grzanie i zachowuje pauzę wydruku.
 
 W zgłoszonej próbie T0 `PRINT_START` zakończył przygotowanie i rozpoczęła się pierwsza warstwa. Host zaklasyfikował ujemny bilans `-82` kroków jako `EXTRUDER_JAM` przy obecnym filamencie i kodzie `fault=0` w raporcie transportu. Poprzedni host kierował to zdarzenie do `shutdown`. Ten zapis opisuje decyzję monitora i jej skutek.
 

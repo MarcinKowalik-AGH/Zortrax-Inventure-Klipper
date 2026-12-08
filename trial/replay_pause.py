@@ -265,34 +265,57 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
         raw_key = name.lower()+'_a'
         oled = not explicit_change and scenario not in ('external', 'runout_inlet', 'extruder_jam')
         role = 'Support' if service_tool else 'Model'
-        if scenario == 'cassette_jam' and rfid_material:
-            real_reload = pause.reload
-            pause.reload = lambda *args, **kwargs: False
+        retry = scenario == 'cassette_jam' and rfid_material
+        if retry:
+            oled = bool(service_tool)
+            target = (245, 240)[service_tool]
+            blocked_before = io.blocked_tool
+            forward_before = io.rows[service_tool]['forward']
+            io.blocked_tool = service_tool
             try:
-                pause.open_material(menu, tool=service_tool, source='CASSETTE', action='LOAD')
-                target = (245, 240)[service_tool]
-                choose('Start at %g C' % target, oled=True)
+                choose('Cassette load', oled=oled)
+                choose('Start at %g C' % target, oled=oled)
                 work()
+                assert io.rows[service_tool]['forward'] - forward_before >= 250 * 960
                 assert ctx.material is None and not pause.monitor.owned_tool
                 assert pause.heaters[service_tool].target_temp == 0.
                 assert pause.status()['cassette_reload_blocked'] == [name]
                 assert not sd.is_active() and sd.file_position == cursor
                 reject('RESUME', 'confirm flow')
-                pause.open_material(menu, tool=service_tool, source='CASSETTE', action='LOAD')
-                assert 'Unload and inspect filament path first' in dict(menu.view.options)
+                assert 'No filament movement detected during load' in dict(menu.view.options)
                 assert not any(label.startswith('Start at ') for label, _ in menu.view.options)
                 try:
                     pause._start_material(ctx, service_tool, 'CASSETTE', 'LOAD', target)
                 except ValueError as exc:
-                    assert 'Unload and check' in str(exc)
+                    assert 'Clear the filament path' in str(exc)
                 else:
                     raise AssertionError('Repeated unverified cassette load accepted')
                 assert not callbacks and not pause.monitor.owned_tool
             finally:
-                pause.reload = real_reload
-            pause.open_material(menu, tool=service_tool)
-        for action in ('UNLOAD', 'LOAD'):
-            if quick_change and action == 'UNLOAD':
+                io.blocked_tool = blocked_before
+            choose('Cassette unload', oled=oled)
+            choose('Set temperature', oled=oled)
+            choose('%g C' % target, oled=oled)
+            work()
+            material = ctx.material
+            assert material.prompt == 'confirm' and pause.material_timer.waketime == material.deadline
+            # The operator leaves the prompt, removes and prepares the filament,
+            # then reinserts it before opening Load again.
+            io.now = material.deadline + .01
+            assert pause.material_timer.callback(io.now) == pause.reactor.NEVER
+            assert ctx.material is None and ctx.expected == tuple(tools.head.get_position())
+            assert pause.heaters[service_tool].target_temp == 0.
+            assert menu.view.title == 'Failed' and ctx.needs_flow == {service_tool}
+            assert not sd.is_active() and sd.current_file is job and sd.file_position == cursor
+            reject('RESUME', 'confirm flow')
+            raw[raw_key] = 1
+            print('PASS %s expired unload releases the service and keeps the print paused' % name)
+        for action in (('LOAD',) if retry else ('UNLOAD', 'LOAD')):
+            if retry:
+                run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=CASSETTE ACTION=LOAD' % name)
+                assert 'Filament reinserted' in dict(menu.view.options)
+                choose('Filament reinserted', oled=oled)
+            elif quick_change and action == 'UNLOAD':
                 choose('Cassette unload' if source == 'CASSETTE' else 'Spool unload', oled=oled)
             elif oled:
                 choose('Change material', oled=True)
@@ -350,6 +373,8 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
             assert bool(raw[raw_key]) == (action == 'LOAD')
             assert not ctx.failed_cassette_loads
         assert not ctx.needs_flow
+        if retry:
+            print('PASS %s reloads after manually clearing and reinserting filament' % name)
 
     raw['front_door'] = raw['lid'] = 0
     old_policy = tools.board._door_policy_query

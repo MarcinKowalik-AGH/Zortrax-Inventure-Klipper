@@ -1,0 +1,12 @@
+--- a/klippy/extras/inventure_jam_motion.py
++++ b/klippy/extras/inventure_jam_motion.py
+@@ -287,3 +287,3 @@
+     def reload(self, ctx, transport, guard, progress, *,
+-               unload=False, account_purge=None, inlet_retry_s=None):
++               unload=False, account_purge=None, inlet_retry_s=None, raise_load_error=False):
+         """Run the verified cassette load modules on the existing native lease."""
+@@ -365,2 +365,4 @@
+                 self._move(ctx, xy=bin_xy)
++            if raise_load_error:
++                raise
+             return False
