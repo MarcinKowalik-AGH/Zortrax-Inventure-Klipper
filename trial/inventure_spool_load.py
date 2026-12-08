@@ -117,6 +117,12 @@ class SpoolLoad:
     def cmd_unload(self, gcmd):
         self.command(CommandOptions(gcmd, ACTION='UNLOAD'))
 
+    def unload_source(self, tool, requested):
+        if requested not in ('CASSETTE', 'EXTERNAL', 'UNKNOWN'):
+            raise FactoryError('Unknown filament source')
+        current = self.board.filament_jam.monitor.source('T%d' % tool)
+        return requested if current == 'UNKNOWN' else current
+
     def tool_material(self, gcmd):
         tool = gcmd.get('TOOL', '').upper()
         source = gcmd.get('SOURCE', '').upper()
@@ -129,20 +135,24 @@ class SpoolLoad:
         try:
             tools = self.printer.lookup_object('inventure_tools', None)
             pause = getattr(tools, 'print_pause', None)
-            if pause is not None and pause.context is not None:
+            parked = pause is not None and pause.context is not None
+            if parked and action == 'LOAD':
                 pause.open_material(menu, tool=int(tool[1]), source=source, action=action)
                 return
-            require_idle(self.board)
-            if menu.stopped or menu.active is not None or menu.executing or menu.fan_session is not None:
-                raise FactoryError('Finish the current procedure before changing filament')
-            if source == 'CASSETTE':
-                entry = ('load_cartridge_' if action == 'LOAD' else 'unload_') + tool.lower()
-            elif action == 'LOAD':
-                entry = 'spool_catalog_support' if tool == 'T1' else 'spool_catalog_model'
+            if not parked:
+                require_idle(self.board)
+                if menu.stopped or menu.active is not None or menu.executing or menu.fan_session is not None:
+                    raise FactoryError('Finish the current procedure before changing filament')
+            options = {}
+            if action == 'UNLOAD':
+                entry = 'unload_' + tool.lower()
+                options['SOURCE'] = source
+            elif source == 'CASSETTE':
+                entry = 'load_cartridge_' + tool.lower()
             else:
-                entry = 'spool_unload_' + tool.lower()
+                entry = 'spool_catalog_support' if tool == 'T1' else 'spool_catalog_model'
             menu.operator_page_open = False
-            menu.open(entry, **({'SOURCE': source} if source == 'CASSETTE' and action == 'UNLOAD' else {}))
+            menu.open(entry, **options)
             menu.menu_dialog_requested = True
             menu._sync_menu_dialog()
         except (ValueError, OSError) as exc:
@@ -348,6 +358,8 @@ class SpoolLoad:
 
     def menu_temperature(self, menu, tool, unload=False, material=None):
         name = 'T%d' % tool
+        if unload and self.unload_source(tool, 'EXTERNAL') == 'CASSETTE':
+            return menu.open('unload_' + name.lower())
         parent = (dict(action='spool_unload_'+name.lower()) if unload
                   else dict(action='spool_load', tool=tool, material_id=material))
         options = [('Back', ('request', parent))]

@@ -869,6 +869,8 @@ class PrintPause(JamMotion):
             page = 'material' if tool is None else ('support_material' if tool else 'model_material')
             menu._obj('inventure_oled').oem_menu.open_page(page)
             return menu.open_operator_page()
+        if action == 'UNLOAD':
+            source = self.board.spool_load.unload_source(tool, source)
         name = 'T%d' % tool
         if source == 'CASSETTE' and action == 'LOAD' and tool in ctx.failed_cassette_loads and not path_checked:
             return self._cassette_retry_view(menu, ctx, tool, 'Cassette transport not confirmed')

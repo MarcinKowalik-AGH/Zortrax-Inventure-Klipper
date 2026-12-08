@@ -1,0 +1,20 @@
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -624,5 +624,5 @@
+             return mesh.menu_view(self, progress=mesh.measuring)
+         pause = self._print_pause()
+-        if action in ('unload_t0', 'unload_t1'):
++        if action in ('unload_t0', 'unload_t1', 'spool_unload_t0', 'spool_unload_t1'):
+             if self.active is not None:
+                 self._running_view()
+@@ -630,7 +630,7 @@
+                     raise MenuError('Finish the current material procedure first')
+             tool = int(action[-1])
+-            source = params.pop('SOURCE', None)
+-            if source is None:
+-                source = self.board.filament_jam.monitor.source('T%d' % tool)
++            fallback = 'EXTERNAL' if action.startswith('spool_') else 'UNKNOWN'
++            source = self.board.spool_load.unload_source(tool, params.pop('SOURCE', fallback))
++            action = 'unload_t%d' % tool
+             if source == 'EXTERNAL':
+                 action = 'spool_unload_t%d' % tool

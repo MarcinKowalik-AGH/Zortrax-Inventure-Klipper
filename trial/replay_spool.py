@@ -440,10 +440,29 @@ class SpoolReplay:
         print('PASS all eight Tool entries, cassettes with open doors and spool unload under both door settings')
 
     def verify_cassette_refusal(self):
-        self.sources.set('T0', 'EXTERNAL')
-        self.run('INVENTURE_TOOL_MATERIAL TOOL=T0 SOURCE=CASSETTE ACTION=UNLOAD')
-        self.reject(self.button('Yes / Start'), 'selected source is an external spool')
-        self.idle()
+        for tool in (0, 1):
+            name = 'T%d' % tool
+            self.sources.set(name, 'CASSETTE')
+            self.run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=EXTERNAL ACTION=UNLOAD' % name)
+            assert self.menu.view.kind == 'confirm'
+            cassette_start = self.button('Yes / Start')
+            assert self.board.load_test_context is None
+            self.sources.set(name, 'EXTERNAL')
+            self.reject(cassette_start, 'selected source is an external spool')
+            self.idle()
+            self.run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=CASSETTE ACTION=UNLOAD' % name)
+            assert self.menu.view.title == name+' Unload from spool'
+            spool_start = self.button('Unload at 210 C')
+            self.sources.set(name, 'CASSETTE')
+            self.reject(spool_start, 'selected source is a cassette')
+            self.idle()
+            self.sources.set(name, 'EXTERNAL')
+            self.run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=EXTERNAL ACTION=UNLOAD' % name)
+            self.sources.set(name, 'CASSETTE')
+            self.run(self.button('Set temperature'))
+            assert self.menu.view.kind == 'confirm' and self.board.load_test_context is None
+            self.idle()
+        print('PASS both Tool cards review unload by the recorded source and recheck when it changes')
         self.sources.set('T0', 'CASSETTE')
         self.device.scenario = 'unload_hold_a'
         self.device.a = 1

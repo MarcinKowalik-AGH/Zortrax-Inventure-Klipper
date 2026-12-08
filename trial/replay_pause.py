@@ -326,7 +326,10 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
                     if source == 'EXTERNAL':
                         choose('External Support' if service_tool else 'External', oled=True)
             else:
-                run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=%s ACTION=%s' % (name, source, action))
+                requested = 'EXTERNAL' if scenario == 'extruder_jam' and action == 'UNLOAD' else source
+                run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=%s ACTION=%s' % (name, requested, action))
+                if requested != source:
+                    assert menu.view.title == name+' Cassette unload'
             if action == 'LOAD':
                 raw[raw_key] = 1
             target = 210

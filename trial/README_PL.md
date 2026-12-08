@@ -162,6 +162,8 @@ Na panelu wybierz **Zortrax Inventure → Material**. W Fluidd wpisz `INVENTURE_
 | Pozycja dla wybranej dyszy | Działanie |
 | --- | --- |
 | **Unload the model material** / **Unload the support material** | Otwiera wyładunek ze źródła zapamiętanego dla tej dyszy. Przy źródle `UNKNOWN` wybierz **Unload from cartridge** lub **Unload from spool**. |
+
+**Unload** na karcie Tool również otwiera potwierdzenie dla zapamiętanego źródła dyszy. Nazwa na ekranie pozwala sprawdzić, czy będzie to wyładunek kasety, czy szpuli. Przyciski obu źródeł są dostępne, gdy źródło jest jeszcze nieznane.
 | **Load the model material** / **Load the support material** | **Load from cartridge** otwiera obsługę kasety. **Load from spool** od razu pokazuje materiały dla wybranej dyszy (17 dla T0, 5 dla T1). |
 
 Po potwierdzonym zakończeniu OLED i Fluidd pokazują **Done** z dyszą i wykonaną czynnością. **OK** wraca do menu danej dyszy, a podczas pauzy do ekranu wydruku. Wznowienie wymaga osobnego **Resume**. **Cancelled** oznacza zatrzymanie przez operatora. **Failed** pokazuje przyczynę, np. filament nadal obecny na czujniku po wyładunku kasety. Diagnostyka odzyskiwania filamentu jest pod **Klipper → Diagnostics → Filament recovery**.
