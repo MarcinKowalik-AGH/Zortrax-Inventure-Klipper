@@ -10,14 +10,14 @@ the installed Klipper loader. [Incident-by-incident findings, tests and installa
 GitHub Actions supplies an `inventure-r30-install-<commit>` artifact containing
 the complete local source bundle, matching Fluidd and `UPDATE.py`.
 
-The verified update is on `fix/inventure-full-validation-20261210`, based on
+The current field update is on `fix/inventure-full-validation-20261210-field`, based on
 the active R30 RFID branch at `4ebaace64f34d2d6891a0866083d19acedd28136`.
 It fixes failed-print cleanup, durable cassette accounting and configuration
 preservation during upgrades. The installed host, both fresh and restored
 configurations, the compiled Fluidd interface and the linked R30 ARM image
 have passed software validation. The retained MCU image is unchanged.
 
-**Existing R30 printer:** follow the [tested update and complete Polish report](docs/INVENTURE_R30_VALIDATION_2026-12-10.md).
+**Existing R30 printer:** follow the [complete update package and field report](docs/INVENTURE_FIELD_REPAIR_2026-12-10.md).
 The update command is `python3 trial/install.py --apply --rfid --fluidd-github`
 from that version's detached worktree. The report includes test counts,
 failure reproductions, source/runtime hashes and the physical validation limits.
