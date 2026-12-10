@@ -1,0 +1,82 @@
+{
+  "browser": {
+    "reason": "No --fluidd-dist supplied",
+    "status": "NOT_RUN"
+  },
+  "configurations": [
+    {
+      "config_manifest_sha256": "0915661bff9c1c6997cd8e4050da6094bddb574dddcbbfaf426f440f24ace1ed",
+      "input_files_unchanged": true,
+      "name": "fresh",
+      "offline_groups": [
+        "R30 configuration and tool bindings",
+        "Print start, cassette transport and fault handling (simulation)",
+        "MCU nozzle calibration, recovery and shared save controls (simulation)",
+        "Five-pad mesh, Tune, tool changes and print transform (simulation)",
+        "Tool card, cassette/spool service and interlocks (simulation)",
+        "Shared XY/Z transit and PE12 material-service stops (simulation)",
+        "OLED menu, UART budget, sleep and Fluidd preview (simulation)",
+        "Manual platform lowering and PE12 stop (simulation)",
+        "M300 panel controls, procedure colors and LED errors (simulation)"
+      ],
+      "replay_pad_fixture_removed": true,
+      "restored_field_calibration": false,
+      "status": "PASS"
+    },
+    {
+      "config_manifest_sha256": "7832941c93d4ee689d92b065d82b1322889c59f7ff5052ead9438acbb2411a1c",
+      "input_files_unchanged": true,
+      "name": "restored",
+      "offline_groups": [
+        "R30 configuration and tool bindings",
+        "Print start, cassette transport and fault handling (simulation)",
+        "MCU nozzle calibration, recovery and shared save controls (simulation)",
+        "Five-pad mesh, Tune, tool changes and print transform (simulation)",
+        "Tool card, cassette/spool service and interlocks (simulation)",
+        "Shared XY/Z transit and PE12 material-service stops (simulation)",
+        "OLED menu, UART budget, sleep and Fluidd preview (simulation)",
+        "Manual platform lowering and PE12 stop (simulation)",
+        "M300 panel controls, procedure colors and LED errors (simulation)"
+      ],
+      "replay_pad_fixture_removed": false,
+      "restored_field_calibration": true,
+      "status": "PASS"
+    }
+  ],
+  "deployed": false,
+  "finished_at": "2026-12-10T17:22:03.849357+00:00",
+  "physical_hardware": false,
+  "python": "3.13.5 (main, Aug 10 2026, 12:06:59) [GCC 14.2.0]",
+  "runtime_manifest_sha256": "8fd02a9009cfc2ec946858136aba656843de6b11ebe8cf0c7baa41dbc0b5817c",
+  "source_manifest_sha256": "040ed2efdba38a461a953c76638f19f42d52a474e74314a52885b3e38f520189",
+  "source_sha": "f8f16729db23f02e299683441539c56f1c92a319",
+  "stages": [
+    {
+      "log": "bootstrap.log",
+      "name": "bootstrap",
+      "seconds": 1.749,
+      "status": "PASS"
+    },
+    {
+      "log": "runtime-overlay.log",
+      "name": "runtime-overlay",
+      "seconds": 0.124,
+      "status": "PASS"
+    },
+    {
+      "log": "fresh.log",
+      "name": "fresh",
+      "seconds": 32.896,
+      "status": "PASS"
+    },
+    {
+      "log": "restored.log",
+      "name": "restored",
+      "seconds": 29.963,
+      "status": "PASS"
+    }
+  ],
+  "started_at": "2026-12-10T17:20:58.876954+00:00",
+  "status": "PASS",
+  "working_tree_status": []
+}

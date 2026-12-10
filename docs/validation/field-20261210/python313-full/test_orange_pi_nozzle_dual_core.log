@@ -1,0 +1,9 @@
+test_early_contact_while_heating_never_reaches_fine_probe (test_orange_pi_nozzle_dual_core.NozzleDualCoreTests.test_early_contact_while_heating_never_reaches_fine_probe) ... ok
+test_existing_pe12_clearance_does_not_move_z_before_xy (test_orange_pi_nozzle_dual_core.NozzleDualCoreTests.test_existing_pe12_clearance_does_not_move_z_before_xy) ... ok
+test_shared_reference_both_heaters_and_bounded_switch (test_orange_pi_nozzle_dual_core.NozzleDualCoreTests.test_shared_reference_both_heaters_and_bounded_switch) ... ok
+test_stuck_contact_at_start_prevents_xy (test_orange_pi_nozzle_dual_core.NozzleDualCoreTests.test_stuck_contact_at_start_prevents_xy) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.059s
+
+OK

@@ -1,0 +1,19 @@
+test_cassette_faults_signed_actual_budget_and_uint32_wrap (test_jam_monitor.JamMonitorTest.test_cassette_faults_signed_actual_budget_and_uint32_wrap) ... ok
+test_confirmed_material_selection_has_priority (test_jam_monitor.JamMonitorTest.test_confirmed_material_selection_has_priority) ... ok
+test_empty_threshold_accepts_only_current_identity_and_bound_ledger (test_jam_monitor.JamMonitorTest.test_empty_threshold_accepts_only_current_identity_and_bound_ledger) ... ok
+test_fresh_edges_and_aged_pulse_over_wrapping_mcu_clock (test_jam_monitor.JamMonitorTest.test_fresh_edges_and_aged_pulse_over_wrapping_mcu_clock) ... ok
+test_legacy_fault_delegation_is_scoped_to_its_exact_live_print (test_jam_monitor.JamMonitorTest.test_legacy_fault_delegation_is_scoped_to_its_exact_live_print) ... ok
+test_legacy_recovery_samples_pending_current_report_and_releases_only_its_tool (test_jam_monitor.JamMonitorTest.test_legacy_recovery_samples_pending_current_report_and_releases_only_its_tool) ... ok
+test_lost_print_lease_stops_and_never_renews_from_old_state (test_jam_monitor.JamMonitorTest.test_lost_print_lease_stops_and_never_renews_from_old_state) ... ok
+test_manual_repair_before_first_print_poll_keeps_the_replenished_budget (test_jam_monitor.JamMonitorTest.test_manual_repair_before_first_print_poll_keeps_the_replenished_budget) ... ok
+test_native_sample_timeout_refuses_old_snapshot (test_jam_monitor.JamMonitorTest.test_native_sample_timeout_refuses_old_snapshot) ... ok
+test_p13_print_baseline_counts_first_move_on_initially_inactive_tool (test_jam_monitor.JamMonitorTest.test_p13_print_baseline_counts_first_move_on_initially_inactive_tool) ... ok
+test_real_p13_and_p14_keep_counting_during_owned_cassette_fault (test_jam_monitor.JamMonitorTest.test_real_p13_and_p14_keep_counting_during_owned_cassette_fault) ... ok
+test_source_never_deduced_from_present_or_stale_inputs (test_jam_monitor.JamMonitorTest.test_source_never_deduced_from_present_or_stale_inputs) ... ok
+test_sources_and_unknown_balance (test_jam_monitor.JamMonitorTest.test_sources_and_unknown_balance) ... ok
+test_stock_allowance_on_tool_change_initial_feed_first_portion_and_retraction (test_jam_monitor.JamMonitorTest.test_stock_allowance_on_tool_change_initial_feed_first_portion_and_retraction) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.652s
+
+OK

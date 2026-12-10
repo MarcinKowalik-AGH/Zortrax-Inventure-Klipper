@@ -1,0 +1,7 @@
+test_compiled_R7_dictionary_preserves_stream_and_exposes_factory_session (test_orange_pi_factory_protocol.FactoryProtocolTests.test_compiled_R7_dictionary_preserves_stream_and_exposes_factory_session) ... ok
+test_current_r10_dictionary_accepts_the_complete_host_configuration (test_orange_pi_factory_protocol.FactoryProtocolTests.test_current_r10_dictionary_accepts_the_complete_host_configuration) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.010s
+
+OK

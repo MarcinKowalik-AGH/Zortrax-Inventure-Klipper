@@ -1,0 +1,21 @@
+test_paused_print_leaves_disk_and_moonraker_intact (test_trial_install_validation.CleanupTests.test_paused_print_leaves_disk_and_moonraker_intact) ... ok
+test_purge_only_removes_archived_unreferenced_runtime (test_trial_install_validation.CleanupTests.test_purge_only_removes_archived_unreferenced_runtime) ... ok
+test_repairs_root_and_archives_only_obsolete_runtime (test_trial_install_validation.CleanupTests.test_repairs_root_and_archives_only_obsolete_runtime) ... ok
+test_verified_cubes_have_separate_paths_and_install_idempotently (test_trial_install_validation.InstalledCubeTests.test_verified_cubes_have_separate_paths_and_install_idempotently) ... ok
+test_active_inline_or_included_settings_have_one_owner_on_upgrade (test_trial_install_validation.MotionConfigTests.test_active_inline_or_included_settings_have_one_owner_on_upgrade) ... ok
+test_installs_before_autosave_and_preserves_a_disconnected_custom_file (test_trial_install_validation.MotionConfigTests.test_installs_before_autosave_and_preserves_a_disconnected_custom_file) ... ok
+test_requires_flash_timer_resume_before_installing (test_trial_install_validation.NozzleFirmwareTests.test_requires_flash_timer_resume_before_installing) ... ok
+test_failed_replay_reports_trace_and_stops_validation (test_trial_install_validation.OfflineValidationTests.test_failed_replay_reports_trace_and_stops_validation) ... ok
+test_simulated_rejection_is_recorded_with_a_pass_summary (test_trial_install_validation.OfflineValidationTests.test_simulated_rejection_is_recorded_with_a_pass_summary) ... ok
+test_existing_stock_high_migration_and_persistent_opt_out (test_trial_install_validation.PowerLedActivationTests.test_existing_stock_high_migration_and_persistent_opt_out) ... ok
+test_mcu_migrates_only_named_power_led_gpio_on_pg13 (test_trial_install_validation.PowerLedActivationTests.test_mcu_migrates_only_named_power_led_gpio_on_pg13) ... ok
+test_preserves_an_operator_bound_output_and_edited_macro (test_trial_install_validation.PowerLedActivationTests.test_preserves_an_operator_bound_output_and_edited_macro) ... ok
+test_recognizes_only_the_pg13_startup_configuration_error (test_trial_install_validation.PowerLedRecoveryTests.test_recognizes_only_the_pg13_startup_configuration_error) ... ok
+test_requires_mcu_identity_while_halted (test_trial_install_validation.PowerLedRecoveryTests.test_requires_mcu_identity_while_halted) ... ok
+test_includes_preserve_existing_settings_and_autosave (test_trial_install_validation.TemperatureInstallTests.test_includes_preserve_existing_settings_and_autosave) ... ok
+test_requires_matching_die_telemetry_abi (test_trial_install_validation.TemperatureInstallTests.test_requires_matching_die_telemetry_abi) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 0.166s
+
+OK

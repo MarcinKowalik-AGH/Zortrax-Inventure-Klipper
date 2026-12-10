@@ -1,0 +1,13 @@
+test_every_original_record_and_child_is_mapped_in_original_relative_order (test_inventure_operator_menu_r23.OriginalMenuCoverage.test_every_original_record_and_child_is_mapped_in_original_relative_order) ... ok
+test_launcher_has_only_klipper_and_zortrax_inventure_and_all_actions_have_owners (test_inventure_operator_menu_r23.OriginalMenuCoverage.test_launcher_has_only_klipper_and_zortrax_inventure_and_all_actions_have_owners) ... ok
+test_shared_page_entries_preserve_the_same_back_stack_as_physical_navigation (test_inventure_operator_menu_r23.OriginalMenuCoverage.test_shared_page_entries_preserve_the_same_back_stack_as_physical_navigation) ... ok
+test_material_and_maintenance_paths_open_existing_procedure_owners (test_inventure_operator_menu_r23.SharedOperatorNavigation.test_material_and_maintenance_paths_open_existing_procedure_owners) ... ok
+test_middle_button_on_an_oem_warning_caption_does_not_send_a_command (test_inventure_operator_menu_r23.SharedOperatorNavigation.test_middle_button_on_an_oem_warning_caption_does_not_send_a_command) ... ok
+test_power_back_moves_one_parent_and_restores_the_status_screen (test_inventure_operator_menu_r23.SharedOperatorNavigation.test_power_back_moves_one_parent_and_restores_the_status_screen) ... ok
+test_shared_menu_rejects_an_old_button_when_the_navigation_page_changed (test_inventure_operator_menu_r23.SharedOperatorNavigation.test_shared_menu_rejects_an_old_button_when_the_navigation_page_changed) ... ok
+test_status_ok_opens_exactly_two_roots_and_zortrax_enters_all_five_sections (test_inventure_operator_menu_r23.SharedOperatorNavigation.test_status_ok_opens_exactly_two_roots_and_zortrax_enters_all_five_sections) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.020s
+
+OK

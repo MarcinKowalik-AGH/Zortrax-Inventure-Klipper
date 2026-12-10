@@ -1,0 +1,1041 @@
+CASSETTE PASS 6 layers, 72 depositing moves, T0/T1/T0, direction, heights, heaters off
+PASS real JamMonitor with a lost query during T0 wipe and modeled AUTO top-up on both cassettes
+ERROR:root:Inventure model stopped at T0 purge and wipe: Filament monitor T0 MONITOR_ERROR No fresh live MCU filament transport report for T0 after 3 queries in 400 ms; filament data {'phase': 'T0 purge and wipe', 'tools': {'T0': {'a': 1, 'b': 0, 'mode': 1, 'running': 0, 'fault': 0, 'seen_auto': True, 'demand_seen': False, 'starts': 0, 'pulses': 0, 'forward': 19693, 'reverse': 0, 'age_s': 0.66, 'source': 'CASSETTE'}, 'T1': {'source': 'CASSETTE'}}}
+WARNING:root:Model interrupted
+PASS injected lost_reports
+ERROR:root:Inventure model stopped at T0 purge and wipe: Filament monitor T0 CASSETTE_JAM {'a': 1, 'b': 1, 'pulses': 0, 'starts': 0, 'fault': 3, 'forward': 19693, 'reverse': 0, 'budget': 76307, 'pulse_age_ms': 4294987915.0}; filament data {'phase': 'T0 purge and wipe', 'tools': {'T0': {'a': 1, 'b': 1, 'mode': 1, 'running': 0, 'fault': 3, 'seen_auto': True, 'demand_seen': True, 'starts': 0, 'pulses': 0, 'forward': 19693, 'reverse': 0, 'age_s': 0.01, 'source': 'CASSETTE'}, 'T1': {'source': 'CASSETTE'}}}
+WARNING:root:Model interrupted
+PASS injected cassette_fault
+EXTERNAL PASS 6 layers, 72 depositing moves, T0/T1/T0, direction, heights, heaters off
+ERROR:root:Inventure model stopped at T1 select: Injected failure during T1 press; filament data {'phase': 'T1 select', 'tools': {'T0': {'source': 'EXTERNAL'}, 'T1': {'source': 'EXTERNAL'}}}
+WARNING:root:Injected failure during T1 press
+PASS injected press
+WARNING:root:Run INVENTURE_MODEL_PREPARE before starting the coupon
+PASS injected missing_home
+ERROR:root:Inventure model stopped at T1 purge and wipe: Filament monitor T1 RUNOUT {'a': 0, 'b': 0}; filament data {'phase': 'T1 purge and wipe', 'tools': {'T0': {'source': 'EXTERNAL'}, 'T1': {'source': 'EXTERNAL'}}}
+WARNING:root:Model interrupted
+PASS injected supply
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+ERROR:root:virtual_sdcard dispatch
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/virtual_sdcard.py", line 311, in work_handler
+    hold = before_line(line) if before_line is not None else False
+           ^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/trial/replay.py", line 1054, in broken_dispatch
+    raise RuntimeError('Injected unexpected SD dispatch failure')
+RuntimeError: Injected unexpected SD dispatch failure
+WARNING:root:Select the file again to repeat PRINT_START
+PASS SD failure switches heaters and fan off, reports error, cancels and prints again: sd_dispatch_error
+ERROR:root:virtual_sdcard dispatch
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/virtual_sdcard.py", line 311, in work_handler
+    hold = before_line(line) if before_line is not None else False
+           ^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/trial/replay.py", line 1054, in broken_dispatch
+    raise RuntimeError('Injected unexpected SD dispatch failure')
+RuntimeError: Injected unexpected SD dispatch failure
+WARNING:root:Select the file again to repeat PRINT_START
+PASS SD failure switches heaters and fan off, reports error, cancels and prints again: sd_dispatch_error
+ERROR:root:virtual_sdcard read
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/virtual_sdcard.py", line 277, in work_handler
+    data = self.current_file.read(8192)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/trial/replay.py", line 1048, in broken_read
+    raise OSError('Injected SD read failure')
+OSError: Injected SD read failure
+WARNING:root:Select the file again to repeat PRINT_START
+PASS SD failure switches heaters and fan off, reports error, cancels and prints again: sd_read_error
+ERROR:root:virtual_sdcard read
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/virtual_sdcard.py", line 277, in work_handler
+    data = self.current_file.read(8192)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/trial/replay.py", line 1048, in broken_read
+    raise OSError('Injected SD read failure')
+OSError: Injected SD read failure
+WARNING:root:Select the file again to repeat PRINT_START
+PASS SD failure switches heaters and fan off, reports error, cancels and prints again: sd_read_error
+ERROR:root:virtual_sdcard seek
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/virtual_sdcard.py", line 260, in work_handler
+    self.current_file.seek(self.file_position)
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/trial/replay.py", line 1043, in broken_seek
+    raise OSError('Injected SD seek failure')
+OSError: Injected SD seek failure
+WARNING:root:Select the file again to repeat PRINT_START
+PASS SD failure switches heaters and fan off, reports error, cancels and prints again: sd_initial_seek_error
+ERROR:root:virtual_sdcard seek
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/virtual_sdcard.py", line 260, in work_handler
+    self.current_file.seek(self.file_position)
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/trial/replay.py", line 1043, in broken_seek
+    raise OSError('Injected SD seek failure')
+OSError: Injected SD seek failure
+WARNING:root:Select the file again to repeat PRINT_START
+PASS SD failure switches heaters and fan off, reports error, cancels and prints again: sd_initial_seek_error
+ERROR:root:virtual_sdcard seek
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/virtual_sdcard.py", line 338, in work_handler
+    self.current_file.seek(self.file_position)
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/trial/replay.py", line 1043, in broken_seek
+    raise OSError('Injected SD seek failure')
+OSError: Injected SD seek failure
+WARNING:root:Select the file again to repeat PRINT_START
+PASS SD failure switches heaters and fan off, reports error, cancels and prints again: sd_cursor_seek_error
+ERROR:root:virtual_sdcard seek
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/virtual_sdcard.py", line 338, in work_handler
+    self.current_file.seek(self.file_position)
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/trial/replay.py", line 1043, in broken_seek
+    raise OSError('Injected SD seek failure')
+OSError: Injected SD seek failure
+WARNING:root:Select the file again to repeat PRINT_START
+PASS SD failure switches heaters and fan off, reports error, cancels and prints again: sd_cursor_seek_error
+WARNING:root:Inventure PRINT_START failed: Insert filament into T0
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 850, in prepare
+    sources = self.check_inputs(plan, before_load=True)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 705, in check_inputs
+    self.tools.check(self.tools.print_inlet_allowed(raw, tool, confirm_cassette=True),
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: Insert filament into T0
+PASS fluidd PRINT_START refuses missing_filament
+WARNING:root:Inventure PRINT_START failed: PRINT_START was interrupted
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 839, in prepare
+    self.check_job(job)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 693, in check_job
+    self.tools.check(self.file is job and self.sd.current_file is job and not self.printer.is_shutdown(),
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: PRINT_START was interrupted
+PASS fluidd PRINT_START cancelled before movement
+WARNING:root:Hotend maintenance is active
+WARNING:root:Hotend maintenance is active
+WARNING:root:Hotend maintenance is active
+PASS guided hotend idle_bore T0 front XY, bounded native E, prompts and safe exit
+WARNING:root:Hotend maintenance is active
+WARNING:root:Hotend maintenance is active
+WARNING:root:Hotend maintenance is active
+PASS guided hotend idle_replace T1 front XY, bounded native E, prompts and safe exit
+WARNING:root:Hotend maintenance is active
+WARNING:root:Hotend maintenance is active
+WARNING:root:Hotend maintenance is active
+WARNING:root:Refit the nozzle and confirm before moving the printer
+WARNING:root:Close the front door and lid after hotend maintenance
+PASS hotend cancellation stops heat and fences motion until refit is confirmed
+WARNING:root:Hotend access requires Door lock disabled and both locks released
+PASS hotend admission refuses enabled Door lock before heating or moving
+WARNING:root:Hotend maintenance is active
+WARNING:root:Hotend maintenance is active
+WARNING:root:Hotend maintenance is active
+PASS hotend lid interlock ends the front access without movement
+WARNING:root:Hotend maintenance is active
+WARNING:root:Hotend maintenance is active
+WARNING:root:Hotend maintenance is active
+PASS guided hotend paused_clean T0 front XY, bounded native E, prompts and safe exit
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Hotend maintenance is active
+WARNING:root:Hotend maintenance is active
+WARNING:root:Hotend maintenance is active
+WARNING:root:Nozzle removal invalidated this print reference. Cancel the print and check nozzle alignment.
+PASS guided hotend paused_replace T0 front XY, bounded native E, prompts and safe exit
+PASS PRINT_START fluidd file, selected tools (0, 1), full cassette load ()  
+PASS F1 native PWM over the SD job and final stop: oled
+PASS PRINT_START oled file, selected tools (0,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+PASS idle heater cutoff retains the parked XYZ reference
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume plain same file, nozzle, logical E and XYZ 
+PASS F1 native PWM over the SD job and final stop: plain
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+PASS F1 native PWM over the SD job and final stop: cancel_running
+PASS cancel/stop retires the file, both heaters, E, offsets and cassette AUTO: cancel_running
+PASS a new file homes and prints in the same session after Cancel
+WARNING:root:Invalid speed in 'G1 F0'
+PASS F1 native PWM over the SD job and final stop: print_fan_error
+PASS PRINT_START fluidd file, selected tools (1,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+PASS idle heater cutoff retains the parked XYZ reference
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume plain same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (0, 1), full cassette load ()  with both external inlet checks bypassed
+WARNING:root:Inventure PRINT_START failed: Insert filament into T0
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 850, in prepare
+    sources = self.check_inputs(plan, before_load=True)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 705, in check_inputs
+    self.tools.check(self.tools.print_inlet_allowed(raw, tool, confirm_cassette=True),
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: Insert filament into T0
+PASS fluidd PRINT_START refuses missing_filament
+PASS ignoring presence preserves cassette admission, hardware jam, exhausted feed and transport faults
+PASS both cassette tools use P for continued extrusion with no top-up and pause on loss of motion
+PASS Dual changes issue standby and preheat on both tools and wait at the same SD line
+PASS PRINT_START oled file, selected tools (0, 1), full cassette load ()  
+PASS Stop at the Dual preheat boundary leaves the next tool unselected and switches heaters off
+PASS Dual changes issue standby and preheat on both tools and wait at the same SD line
+PASS PRINT_START fluidd file, selected tools (0, 1), full cassette load ()  
+PASS F1 native PWM over the SD job and final stop: fluidd
+PASS Orca T0/T1 P1/P2, duplicate selection, mixed cycles, E, offsets and cassette stock
+PASS PRINT_START fluidd file, selected tools (0, 1), full cassette load () with RFID 
+WARNING:root:model.gcode (726 bytes): Line 13: use T0 or T1 with optional P1 or P2 for cleaning
+PASS fluidd SD file rejected before movement: use T0 or T1 with optional P1 or P2
+ERROR:root:Inventure model stopped at T1 select: Close the front door and top cover while Door lock is enabled; filament data {'phase': 'T1 select', 'tools': {'T0': {'source': 'EXTERNAL'}, 'T1': {'source': 'EXTERNAL'}}}
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS a P1 change refuses an open door before Z, E or selector moves
+PASS Dual thermal schedule respects material temperature changes, short intervals and slicer thermal commands
+PASS chamber target 40, both zone gates and shutdown, tools (0,) via fluidd
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Inventure PRINT_START failed: Head PCB sensor PC4 is stale (#194)
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 841, in prepare
+    self.tools.print_thermal.require_sensor()
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_thermal.py", line 135, in require_sensor
+    self.tools.check(level is not None, 'Head PCB sensor PC4 is %s (#194)' % state)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: Head PCB sensor PC4 is stale (#194)
+PASS stale PCB prevents PRINT_START before heat or movement
+WARNING:root:Head PCB cooling owns the heaters. Wait for cooling or cancel the print.
+PASS head PCB pause, preserved SD cursor and guarded native return: layer
+PASS chamber target 40, both zone gates and shutdown, tools (0,) via fluidd
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Head PCB cooling owns the heaters. Wait for cooling or cancel the print.
+PASS head PCB pause, preserved SD cursor and guarded native return: sensor_lost
+PASS chamber target 40, both zone gates and shutdown, tools (0,) via fluidd
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Head PCB cooling owns the heaters. Wait for cooling or cancel the print.
+WARNING:root:Close the front door and lid to continue
+PASS head PCB pause, preserved SD cursor and guarded native return: door
+PASS chamber target 40, both zone gates and shutdown, tools (0,) via fluidd
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Head PCB cooling owns the heaters. Wait for cooling or cancel the print.
+PASS PCB cooldown cancel switches off the rear fan and does not resume
+WARNING:root:Head PCB cooling owns the heaters. Wait for cooling or cancel the print.
+PASS head PCB pause, preserved SD cursor and guarded native return: reheat_trip
+PASS chamber target 40, both zone gates and shutdown, tools (0,) via fluidd
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Head PCB cooling owns the heaters. Wait for cooling or cancel the print.
+PASS head PCB pause, preserved SD cursor and guarded native return: critical
+PASS PRINT_START fluidd file, selected tools (0, 1), full cassette load () with RFID 
+PASS no heat or F4 restart after ending the chamber ramp: cooldown_oled_stop
+PASS no heat or F4 restart after ending the chamber ramp: cooldown_heaters_off
+PASS no heat or F4 restart after ending the chamber ramp: cooldown_bad_chamber_sensor
+PASS chamber target 38, both zone gates and shutdown, tools (1,) via fluidd
+PASS PRINT_START fluidd file, selected tools (1,), full cassette load ()  
+PASS chamber target 42, both zone gates and shutdown, tools (0, 1) via oled
+PASS PRINT_START oled file, selected tools (0, 1), full cassette load (0, 1)  
+PASS chamber target 0, both zone gates and shutdown, tools (0,) via fluidd
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Inventure PRINT_START failed: Both chamber zones did not reach 39 C within 1800 s
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 902, in prepare
+    self.wait_chamber(job, plan.chamber_target)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 829, in wait_chamber
+    self.tools.check(now < deadline, 'Both chamber zones did not reach %g C within %g s'
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: Both chamber zones did not reach 39 C within 1800 s
+PASS chamber preheat leaves both zones off before first motion in the file: chamber_timeout
+WARNING:root:Inventure PRINT_START failed: Chamber sensor missing, stale, or out of range
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 902, in prepare
+    self.wait_chamber(job, plan.chamber_target)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 827, in wait_chamber
+    if self.chamber_ready(target, now):
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 814, in chamber_ready
+    self.tools.check(None not in chamber.readings(now),
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: Chamber sensor missing, stale, or out of range
+PASS chamber preheat leaves both zones off before first motion in the file: chamber_stale
+WARNING:root:Inventure PRINT_START failed: Chamber target changed during PRINT_START
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 902, in prepare
+    self.wait_chamber(job, plan.chamber_target)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 827, in wait_chamber
+    if self.chamber_ready(target, now):
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 812, in chamber_ready
+    self.tools.check(all(zone.target_temp == target for zone in chamber.zones),
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: Chamber target changed during PRINT_START
+PASS chamber preheat leaves both zones off before first motion in the file: chamber_changed
+WARNING:root:Chamber preheat in progress. Cancel the file first.
+WARNING:root:Chamber preheat in progress. Cancel the file first.
+WARNING:root:Wait for PRINT_START or cancel the file
+WARNING:root:Inventure PRINT_START failed: PRINT_START was interrupted
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 902, in prepare
+    self.wait_chamber(job, plan.chamber_target)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 823, in wait_chamber
+    self.check_job(job)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 693, in check_job
+    self.tools.check(self.file is job and self.sd.current_file is job and not self.printer.is_shutdown(),
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: PRINT_START was interrupted
+PASS chamber preheat leaves both zones off before first motion in the file: chamber_cancel
+WARNING:root:Inventure PRINT_START failed: PRINT_START was interrupted
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 902, in prepare
+    self.wait_chamber(job, plan.chamber_target)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 823, in wait_chamber
+    self.check_job(job)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 693, in check_job
+    self.tools.check(self.file is job and self.sd.current_file is job and not self.printer.is_shutdown(),
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: PRINT_START was interrupted
+PASS chamber preheat leaves both zones off before first motion in the file: chamber_stop
+WARNING:root:Invalid speed in 'G1 F0'
+PASS print-file error stops both chamber PWM outputs
+WARNING:root:model.gcode (161 bytes): Chamber target is outside the configured range
+PASS fluidd SD file rejected before movement: Chamber target is outside the configured range
+PASS PRINT_START fluidd file, selected tools (0, 1), full cassette load (0, 1)  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+PASS Fluidd extrude and retract while paused preserve the heater target and job
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume manual_e same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+PASS Fluidd extrude and retract while paused preserve the heater target and job
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume manual_e same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Inventure PRINT_START failed: PRINT_START was interrupted
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 856, in prepare
+    factory = self.load_cassette(job, tool, plan.targets[tool], tag)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 741, in load_cassette
+    self.check_job(job)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 693, in check_job
+    self.tools.check(self.file is job and self.sd.current_file is job and not self.printer.is_shutdown(),
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: PRINT_START was interrupted
+PASS INVENTURE_STOP cancels the owned cassette loader before Home
+WARNING:root:Inventure PRINT_START failed: PRINT_START was interrupted
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 912, in prepare
+    self.check_job(job)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 693, in check_job
+    self.tools.check(self.file is job and self.sd.current_file is job and not self.printer.is_shutdown(),
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: PRINT_START was interrupted
+PASS SD stays closed when shutdown occurs during the background prime scan
+WARNING:root:Inventure PRINT_START failed: T0 cassette load failed: load witness
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 856, in prepare
+    factory = self.load_cassette(job, tool, plan.targets[tool], tag)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 744, in load_cassette
+    self.tools.check(result.get('success') and result.get('terminal') in ('L1', 'L4')
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: T0 cassette load failed: load witness
+PASS fluidd PRINT_START refuses load_refused
+PASS PRINT_START fluidd file, selected tools (0, 1), full cassette load (0, 1) with RFID 
+PASS PRINT_START fluidd file, selected tools (0, 1), full cassette load () with RFID 
+PASS PRINT_START oled file, selected tools (0, 1), full cassette load (1,) with RFID 
+WARNING:root:Inventure PRINT_START failed: T0 cassette changed while filament is still loaded. Unload first.
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 873, in prepare
+    self.tools.check(current.identity() == tag.identity(),
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: T0 cassette changed while filament is still loaded. Unload first.
+PASS fluidd PRINT_START refuses cassette_changed_during_load
+PASS PRINT_START fluidd file, selected tools (0, 1), full cassette load ()  
+WARNING:root:Inventure PRINT_START failed: T0 cassette RFID: no tag
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 853, in prepare
+    tags, need, load_tools = self.check_stock(job, plan, sources, reader)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 758, in check_stock
+    options, tag = reader.material_options({'TOOL': name}, 'AUTO', preview=True)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_cartridge_rfid.py", line 536, in material_options
+    tag = self.read_current(channel)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/trial/replay.py", line 326, in read_current
+    raise FactoryError('T%d cassette RFID: no tag' % channel)
+extras.inventure_factory_core.FactoryError: T0 cassette RFID: no tag
+PASS fluidd PRINT_START refuses rfid_missing
+WARNING:root:Inventure PRINT_START failed: T0 cassette is not confirmed loaded. Use Load before printing.
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 853, in prepare
+    tags, need, load_tools = self.check_stock(job, plan, sources, reader)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 765, in check_stock
+    self.tools.check(plan.auto_load,
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: T0 cassette is not confirmed loaded. Use Load before printing.
+PASS fluidd PRINT_START refuses unconfirmed_stock
+WARNING:root:Inventure PRINT_START failed: T0 cassette needs 26.0 mm and has 1.0 mm
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 853, in prepare
+    tags, need, load_tools = self.check_stock(job, plan, sources, reader)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 793, in check_stock
+    available = reader.require_stock(tool, tag, required)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_cartridge_rfid.py", line 409, in require_stock
+    raise FactoryError('T%d cassette needs %.1f mm and has %.1f mm' % (channel, need_mm, remaining))
+extras.inventure_factory_core.FactoryError: T0 cassette needs 26.0 mm and has 1.0 mm
+PASS fluidd PRINT_START refuses short T0 stock
+WARNING:root:Inventure PRINT_START failed: T1 cassette needs 649.3 mm and has 1.0 mm
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 853, in prepare
+    tags, need, load_tools = self.check_stock(job, plan, sources, reader)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 793, in check_stock
+    available = reader.require_stock(tool, tag, required)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_cartridge_rfid.py", line 409, in require_stock
+    raise FactoryError('T%d cassette needs %.1f mm and has %.1f mm' % (channel, need_mm, remaining))
+extras.inventure_factory_core.FactoryError: T1 cassette needs 649.3 mm and has 1.0 mm
+PASS oled PRINT_START refuses short T1 stock
+WARNING:root:Inventure PRINT_START failed: T0 cassette stock unavailable (interrupted). Verify RFID 54414700 with INVENTURE_RFID_RECONCILE
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 853, in prepare
+    tags, need, load_tools = self.check_stock(job, plan, sources, reader)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 793, in check_stock
+    available = reader.require_stock(tool, tag, required)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_cartridge_rfid.py", line 404, in require_stock
+    raise FactoryError('T%d cassette stock unavailable (interrupted). '
+extras.inventure_factory_core.FactoryError: T0 cassette stock unavailable (interrupted). Verify RFID 54414700 with INVENTURE_RFID_RECONCILE
+PASS dual print blocked by interrupted T0 inventory can be selected again after reconciliation
+PASS PRINT_START fluidd file, selected tools (0, 1), full cassette load () with RFID 
+WARNING:root:Inventure PRINT_START failed: T1 cassette stock unavailable (interrupted). Verify RFID 54414701 with INVENTURE_RFID_RECONCILE
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 853, in prepare
+    tags, need, load_tools = self.check_stock(job, plan, sources, reader)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 793, in check_stock
+    available = reader.require_stock(tool, tag, required)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_cartridge_rfid.py", line 404, in require_stock
+    raise FactoryError('T%d cassette stock unavailable (interrupted). '
+extras.inventure_factory_core.FactoryError: T1 cassette stock unavailable (interrupted). Verify RFID 54414701 with INVENTURE_RFID_RECONCILE
+PASS dual print blocked by interrupted T1 inventory can be selected again after reconciliation
+PASS PRINT_START fluidd file, selected tools (0, 1), full cassette load () with RFID 
+PASS PRINT_START oled file, selected tools (0,), full cassette load ()  
+PASS PRINT_START models_macro file, selected tools (0, 1), full cassette load (0, 1) with RFID 
+WARNING:root:PRINT_START is already preparing a file
+WARNING:root:Inventure PRINT_START failed: PRINT_START was interrupted
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 839, in prepare
+    self.check_job(job)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 693, in check_job
+    self.tools.check(self.file is job and self.sd.current_file is job and not self.printer.is_shutdown(),
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: PRINT_START was interrupted
+PASS oled PRINT_START cancelled before movement
+WARNING:root:Inventure PRINT_START failed: Seat the platform tray and waste bin
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 850, in prepare
+    sources = self.check_inputs(plan, before_load=True)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_start.py", line 698, in check_inputs
+    self.tools.check(raw.get('tray') == raw.get('bin') == 0, 'Seat the platform tray and waste bin')
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: Seat the platform tray and waste bin
+PASS oled PRINT_START refuses missing_tray
+WARNING:root:model.gcode (321 bytes): Model changed after preview. Select the file again.
+WARNING:root:model.gcode (321 bytes): Model changed after preview. Select the file again.
+PASS oled SD file rejected before movement: Model changed after preview
+WARNING:root:model.gcode (17 bytes): Put PRINT_START before the first motion or custom command
+WARNING:root:model.gcode (17 bytes): Put PRINT_START before the first motion or custom command
+PASS oled SD file rejected before movement: Put PRINT_START before the first motion
+PASS PRINT_START rejects leading motion, undeclared tool, changed origin and missing end
+PASS stock estimate honors E modes, flow and tool purge; observed rollover and retrace charged once
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+PASS idle heater cutoff retains the parked XYZ reference
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume plain same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume external same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (1,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume cassette same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume cassette same file, nozzle, logical E and XYZ with RFID
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load () with RFID 
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+PASS paused T0/T1 macro review: explicit TEMP, Fluidd target, profile, tool chooser and saved unload source
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+PASS R30 pause/resume macro_cassette same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+PASS paused T0/T1 macro review: explicit TEMP, Fluidd target, profile, tool chooser and saved unload source
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+PASS R30 pause/resume macro_cassette same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (1,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+PASS paused T0/T1 macro review: explicit TEMP, Fluidd target, profile, tool chooser and saved unload source
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+PASS R30 pause/resume macro_external same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+PASS paused T0/T1 macro review: explicit TEMP, Fluidd target, profile, tool chooser and saved unload source
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+WARNING:root:Service transport requires an idle printer; finish the native print first
+PASS R30 pause/resume macro_external same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (1,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume other_tool same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Wait for the nozzle to park over the waste bin
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume low_clearance same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+PASS R30 parked cancel releases the job and turns off the heaters
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+PASS R30 parked cancel releases the job and turns off the heaters
+WARNING:root:Wait for parking or finish the filament operation first
+PASS PA15 uses the registered R30 PAUSE and retains purple when the job menu opens
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+PASS PA15 cancels the parked filament operation and retains the paused job
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume front_power same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (1,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume m600 same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume m600_t1 same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (0, 1), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume oled_change same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume fluidd_change same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume pause_then_change same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+PASS cancel/stop retires the file, both heaters, E, offsets and cassette AUTO: cancel_running
+PASS a new file homes and prints in the same session after Cancel
+PASS cancel/stop retires the file, both heaters, E, offsets and cassette AUTO: cancel_running
+PASS a new file homes and prints in the same session after Cancel
+PASS cancel/stop retires the file, both heaters, E, offsets and cassette AUTO: oled_stop
+PASS cancel/stop retires the file, both heaters, E, offsets and cassette AUTO: stop_running
+PASS cancel/stop retires the file, both heaters, E, offsets and cassette AUTO: no_cancel_park
+PASS cancel/stop retires the file, both heaters, E, offsets and cassette AUTO: cancel_open_door
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+PASS PRINT_END lowers to the native Z limit even when XY cannot park and honors the door interlock
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+PASS native print mesh inventure_pads through T1/T0
+PASS PRINT_START fluidd file, selected tools (1, 0), full cassette load ()  
+PASS one native prime line per declared nozzle, mesh and tool offsets, both orders, alternate or blocked lanes
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume m600 same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:model.gcode (228 bytes): Remove homing and coordinate offsets from the sliced file
+PASS fluidd SD file rejected before movement: Remove homing and coordinate offsets
+PASS numbered absolute and relative moves protect the prime lane and keep preflight and M600 active
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume runout_inlet same file, nozzle, logical E and XYZ 
+PASS Inventure_R30_Kostka20_PLA_T0.gcode runout_inlet 100 layers and all 3586 depositing moves match the uninterrupted file
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume runout_monitor same file, nozzle, logical E and XYZ 
+PASS Inventure_R30_Kostka20_PLA_T1.gcode runout_monitor 100 layers and all 3586 depositing moves match the uninterrupted file
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume runout_cassette same file, nozzle, logical E and XYZ 
+PASS Inventure_R30_Kostka20_PLA_T0.gcode runout_cassette 100 layers and all 3586 depositing moves match the uninterrupted file
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume extruder_jam same file, nozzle, logical E and XYZ with RFID
+PASS Inventure_R30_Kostka20_PLA_T0.gcode extruder_jam same paused cursor and all 3586 depositing moves after recovery
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+ERROR:root:Inventure R30 pause
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 1069, in _prepare_material
+    result = self.reload(ctx, self.monitor, lambda: self._guard(ctx),
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_jam_motion.py", line 314, in reload
+    action = steps.send(response)
+             ^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_factory_core.py", line 688, in load
+    yield from self._module('load_l3', self._load_l3())
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_factory_core.py", line 422, in _module
+    result = yield from body
+             ^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_factory_core.py", line 666, in _load_l3
+    raise FactoryError('l3_no_transport')
+extras.inventure_factory_core.FactoryError: l3_no_transport
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 361, in run
+    action(ctx)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 1081, in _prepare_material
+    raise FactoryError(message, **exc.details) from exc
+extras.inventure_factory_core.FactoryError: No filament movement detected during load
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Load filament and confirm flow before resuming
+PASS T0 expired unload releases the service and keeps the print paused
+WARNING:root:Wait for parking or finish the filament operation first
+PASS T0 reloads after manually clearing and reinserting filament
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume cassette_jam same file, nozzle, logical E and XYZ with RFID
+PASS Inventure_R30_Kostka20_PLA_T0.gcode cassette_jam same paused cursor and all 3586 depositing moves after recovery
+PASS parked cassette inlet recovery T0 ok
+PASS Inventure_R30_Kostka20_PLA_T0.gcode runout_reload_ok same paused cursor and all 3586 depositing moves after recovery
+PASS parked cassette inlet recovery T0 timeout
+PASS parked cassette inlet recovery T0 changed
+ERROR:root:Inventure R30 pause
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 361, in run
+    action(ctx)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 594, in _park
+    if ctx.reload_identity is not None and self._recover_cassette_inlet(ctx):
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 648, in _recover_cassette_inlet
+    self.tools.check(fresh_tag.identity() == identity, '%s cassette changed during automatic loading' % name)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: T0 cassette changed during automatic loading
+PASS parked cassette inlet recovery T0 changed_after_feed
+PASS parked cassette inlet recovery T0 low_stock
+PASS parked cassette inlet recovery T0 lid_open
+ERROR:root:Inventure R30 pause
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 361, in run
+    action(ctx)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 594, in _park
+    if ctx.reload_identity is not None and self._recover_cassette_inlet(ctx):
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 634, in _recover_cassette_inlet
+    loaded = self._prepare_material(ctx)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 1069, in _prepare_material
+    result = self.reload(ctx, self.monitor, lambda: self._guard(ctx),
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_jam_motion.py", line 345, in reload
+    check()
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_jam_motion.py", line 306, in check
+    self.validate(ctx)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 290, in validate
+    self._check_automatic_reload(ctx, raw)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 294, in _check_automatic_reload
+    self.tools.check(raw.get('front_door') == raw.get('lid') == 1,
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: Close the front door and lid for automatic cassette loading
+PASS parked cassette inlet recovery T0 lid_during_feed
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume extruder_jam same file, nozzle, logical E and XYZ with RFID
+PASS Inventure_R30_Kostka20_PLA_T1.gcode extruder_jam same paused cursor and all 3586 depositing moves after recovery
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+ERROR:root:Inventure R30 pause
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 1069, in _prepare_material
+    result = self.reload(ctx, self.monitor, lambda: self._guard(ctx),
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_jam_motion.py", line 314, in reload
+    action = steps.send(response)
+             ^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_factory_core.py", line 688, in load
+    yield from self._module('load_l3', self._load_l3())
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_factory_core.py", line 422, in _module
+    result = yield from body
+             ^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_factory_core.py", line 666, in _load_l3
+    raise FactoryError('l3_no_transport')
+extras.inventure_factory_core.FactoryError: l3_no_transport
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 361, in run
+    action(ctx)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 1081, in _prepare_material
+    raise FactoryError(message, **exc.details) from exc
+extras.inventure_factory_core.FactoryError: No filament movement detected during load
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Load filament and confirm flow before resuming
+PASS T1 expired unload releases the service and keeps the print paused
+WARNING:root:Wait for parking or finish the filament operation first
+PASS T1 reloads after manually clearing and reinserting filament
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume cassette_jam same file, nozzle, logical E and XYZ with RFID
+PASS Inventure_R30_Kostka20_PLA_T1.gcode cassette_jam same paused cursor and all 3586 depositing moves after recovery
+PASS parked cassette inlet recovery T1 ok
+PASS Inventure_R30_Kostka20_PLA_T1.gcode runout_reload_ok same paused cursor and all 3586 depositing moves after recovery
+PASS parked cassette inlet recovery T1 timeout
+PASS parked cassette inlet recovery T1 changed
+ERROR:root:Inventure R30 pause
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 361, in run
+    action(ctx)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 594, in _park
+    if ctx.reload_identity is not None and self._recover_cassette_inlet(ctx):
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 648, in _recover_cassette_inlet
+    self.tools.check(fresh_tag.identity() == identity, '%s cassette changed during automatic loading' % name)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: T1 cassette changed during automatic loading
+PASS parked cassette inlet recovery T1 changed_after_feed
+PASS parked cassette inlet recovery T1 low_stock
+PASS parked cassette inlet recovery T1 lid_open
+ERROR:root:Inventure R30 pause
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 361, in run
+    action(ctx)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 594, in _park
+    if ctx.reload_identity is not None and self._recover_cassette_inlet(ctx):
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 634, in _recover_cassette_inlet
+    loaded = self._prepare_material(ctx)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 1069, in _prepare_material
+    result = self.reload(ctx, self.monitor, lambda: self._guard(ctx),
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_jam_motion.py", line 345, in reload
+    check()
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_jam_motion.py", line 306, in check
+    self.validate(ctx)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 290, in validate
+    self._check_automatic_reload(ctx, raw)
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_print_pause.py", line 294, in _check_automatic_reload
+    self.tools.check(raw.get('front_door') == raw.get('lid') == 1,
+  File "/workspace/scratch/ffc38b2d1c51/validation/field-filament-paused-runtime/klippy/extras/inventure_tools.py", line 165, in check
+    raise self.printer.command_error(reason)
+gcode.CommandError: Close the front door and lid for automatic cassette loading
+PASS parked cassette inlet recovery T1 lid_during_feed
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+PASS R30 parked cancel releases the job and turns off the heaters
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume runout_end same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (0,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Load filament and confirm flow before resuming
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume runout_handoff same file, nozzle, logical E and XYZ 
+PASS PRINT_START fluidd file, selected tools (0, 1), full cassette load ()  
+ERROR:root:Inventure model stopped at T1 printing: Filament monitor T1 MONITOR_ERROR Filament input data is stale or the MCU is faulted; filament data {'phase': 'T1 printing', 'tools': {'T0': {'source': 'UNKNOWN'}, 'T1': {'source': 'EXTERNAL'}}}
+WARNING:root:Home or tool binding lost
+PASS stale MCU input during deposition stops the job without recovery motion
+WARNING:root:Inventure_R30_Kostka20_PLA_T0.gcode (0 bytes): No complete G-code command in the selected file
+PASS fluidd SD file rejected before movement: No complete G-code
+WARNING:root:Inventure_R30_Kostka20_PLA_T0.gcode (17 bytes): No complete G-code command in the selected file
+PASS fluidd SD file rejected before movement: No complete G-code
+WARNING:root:Inventure_R30_Kostka20_PLA_T0.gcode (6 bytes): No complete G-code command in the selected file
+PASS fluidd SD file rejected before movement: No complete G-code
+WARNING:root:Inventure_R30_Kostka20_PLA_T0.gcode (14 bytes): The selected file contains a web response. Select the G-code in R30 instead.
+PASS fluidd SD file rejected before movement: web response
+WARNING:root:Inventure_R30_Kostka20_PLA_T0.gcode (20 bytes): The selected file contains a web response. Select the G-code in R30 instead.
+PASS fluidd SD file rejected before movement: web response
+WARNING:root:Inventure_R30_Kostka20_PLA_T0.gcode (7 bytes): Cube is missing PRINT_START. Select the installed copy in R30.
+PASS fluidd SD file rejected before movement: missing PRINT_START
+WARNING:root:Inventure_R30_Kostka20_PLA_T0.gcode (321 bytes): PRINT_START selects a different nozzle than the cube filename
+PASS fluidd SD file rejected before movement: different nozzle
+PASS native print mesh inventure_pads through T0/T1
+PASS PRINT_START fluidd file, selected tools (0, 1), full cassette load ()  
+WARNING:root:Hotend maintenance is active
+WARNING:root:Hotend maintenance is active
+WARNING:root:Hotend maintenance is active
+PASS guided hotend paused_other T1 front XY, bounded native E, prompts and safe exit
+PASS native print mesh inventure_pads through T0/T1
+PASS PRINT_START fluidd file, selected tools (0, 1), full cassette load ()  
+PASS native print mesh inventure_pads through T0/T1
+PASS PRINT_START fluidd file, selected tools (0, 1), full cassette load ()  
+PASS native print mesh NONE through T0/T1
+PASS PRINT_START fluidd file, selected tools (0, 1), full cassette load ()  
+WARNING:root:model.gcode (384 bytes): Mesh profile missing is unavailable. Measure it or use MESH=NONE.
+PASS fluidd SD file rejected before movement: Mesh profile missing is unavailable
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+PASS idle heater cutoff retains the parked XYZ reference
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume plain same file, nozzle, logical E and XYZ 
+PASS native print mesh inventure_pads through T1
+PASS PRINT_START fluidd file, selected tools (1,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+PASS idle heater cutoff retains the parked XYZ reference
+WARNING:root:Close the front door and top cover while Door lock is enabled
+PASS R30 pause/resume plain same file, nozzle, logical E and XYZ 
+PASS native print mesh inventure_pads through T1
+PASS PRINT_START fluidd file, selected tools (1,), full cassette load ()  
+WARNING:root:Wait for parking or finish the filament operation first
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+WARNING:root:Print parked. Use filament service, RESUME or CANCEL_PRINT
+PASS R30 parked cancel releases the job and turns off the heaters

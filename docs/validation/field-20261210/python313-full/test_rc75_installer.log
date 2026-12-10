@@ -1,0 +1,14 @@
+test_apply_rollback_with_sha_staged_fixture (test_rc75_installer.InstallerTests.test_apply_rollback_with_sha_staged_fixture) ... RC7.6 NATIVE GRAPHICS HOST INSTALLED / READBACK PASS
+BACKUP: /tmp/tmpzlwlstp0/klipper/.inventure-rc75-backups/20261210T172228_697414Z
+NO MCU/BOOT/FLUIDD/MOTION/INTERLOCK WRITES
+Service remains STOPPED; start with sudo systemctl start klipper
+ROLLBACK PASS; service remains stopped
+ok
+test_menu_profile_insert_does_not_change_serial_or_motion (test_rc75_installer.InstallerTests.test_menu_profile_insert_does_not_change_serial_or_motion) ... ok
+test_payload_shas_match_source (test_rc75_installer.InstallerTests.test_payload_shas_match_source) ... ok
+test_unknown_option_and_duplicate_rejected (test_rc75_installer.InstallerTests.test_unknown_option_and_duplicate_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK

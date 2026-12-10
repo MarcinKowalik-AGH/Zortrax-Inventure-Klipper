@@ -1,0 +1,14 @@
+test_310_c_setpoint_uses_the_existing_cutoff_for_both_nozzles (test_orange_pi_load_temperature.TemperatureTests.test_310_c_setpoint_uses_the_existing_cutoff_for_both_nozzles) ... ok
+test_PID_output_is_bounded_and_reduces_power_for_a_rising_measurement (test_orange_pi_load_temperature.TemperatureTests.test_PID_output_is_bounded_and_reduces_power_for_a_rising_measurement) ... ok
+test_PID_reduces_ripple_relative_to_previous_thermostat_in_same_plant (test_orange_pi_load_temperature.TemperatureTests.test_PID_reduces_ripple_relative_to_previous_thermostat_in_same_plant) ... ok
+test_PID_settles_in_delayed_plant_variants_and_uses_intermediate_PWM (test_orange_pi_load_temperature.TemperatureTests.test_PID_settles_in_delayed_plant_variants_and_uses_intermediate_PWM) ... ok
+test_hot_jogs_keep_heating_between_windows_in_the_thermal_plant (test_orange_pi_load_temperature.TemperatureTests.test_hot_jogs_keep_heating_between_windows_in_the_thermal_plant) ... ok
+test_ready_acquires_near_target_then_releases_outside_hot_jog_band (test_orange_pi_load_temperature.TemperatureTests.test_ready_acquires_near_target_then_releases_outside_hot_jog_band) ... ok
+test_reported_temperature_ripple_rejects_old_jog_but_new_ready_remains_latched (test_orange_pi_load_temperature.TemperatureTests.test_reported_temperature_ripple_rejects_old_jog_but_new_ready_remains_latched) ... ok
+test_sampling_wait_does_not_require_the_user_to_retry_a_ready_jog (test_orange_pi_load_temperature.TemperatureTests.test_sampling_wait_does_not_require_the_user_to_retry_a_ready_jog) ... ok
+test_stop_while_waiting_for_sampling_never_starts_the_queued_jog (test_orange_pi_load_temperature.TemperatureTests.test_stop_while_waiting_for_sampling_never_starts_the_queued_jog) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.316s
+
+OK

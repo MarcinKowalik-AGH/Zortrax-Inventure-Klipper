@@ -1,0 +1,18 @@
+test_cycle_cap_stops_after_last_completed_release (test_orange_pi_z_home_core.ZHomeCoreTests.test_cycle_cap_stops_after_last_completed_release) ... ok
+test_early_contact_opens_within_retraction_bound_then_fails (test_orange_pi_z_home_core.ZHomeCoreTests.test_early_contact_opens_within_retraction_bound_then_fails) ... ok
+test_new_minimum_resets_counter_and_returns_to_best_release (test_orange_pi_z_home_core.ZHomeCoreTests.test_new_minimum_resets_counter_and_returns_to_best_release) ... ok
+test_oem_accepts_a_zero_step_release_once_a_close_has_moved (test_orange_pi_z_home_core.ZHomeCoreTests.test_oem_accepts_a_zero_step_release_once_a_close_has_moved) ... ok
+test_oem_mode_validates_symmetric_span_and_cadence (test_orange_pi_z_home_core.ZHomeCoreTests.test_oem_mode_validates_symmetric_span_and_cadence) ... ok
+test_oem_new_minimum_resets_repetitions_and_settles_to_best (test_orange_pi_z_home_core.ZHomeCoreTests.test_oem_new_minimum_resets_repetitions_and_settles_to_best) ... ok
+test_oem_speed_defaults_and_bottom_bound_only_affect_z_modules (test_orange_pi_z_home_core.ZHomeCoreTests.test_oem_speed_defaults_and_bottom_bound_only_affect_z_modules) ... ok
+test_oem_upper_limit_requires_a_prior_release_and_down_limit_fails (test_orange_pi_z_home_core.ZHomeCoreTests.test_oem_upper_limit_requires_a_prior_release_and_down_limit_fails) ... ok
+test_parameters_require_measured_approach_and_pad_ack (test_orange_pi_z_home_core.ZHomeCoreTests.test_parameters_require_measured_approach_and_pad_ack) ... ok
+test_prepare_stops_at_pad_without_probe_and_clears_all_modules (test_orange_pi_z_home_core.ZHomeCoreTests.test_prepare_stops_at_pad_without_probe_and_clears_all_modules) ... ok
+test_stale_opening_and_missing_contact_cannot_establish_reference (test_orange_pi_z_home_core.ZHomeCoreTests.test_stale_opening_and_missing_contact_cannot_establish_reference) ... ok
+test_transient_caps_are_independent_and_exclude_qualification (test_orange_pi_z_home_core.ZHomeCoreTests.test_transient_caps_are_independent_and_exclude_qualification) ... ok
+test_transient_closure_retries_from_lower_position_and_resets_stability (test_orange_pi_z_home_core.ZHomeCoreTests.test_transient_closure_retries_from_lower_position_and_resets_stability) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.019s
+
+OK

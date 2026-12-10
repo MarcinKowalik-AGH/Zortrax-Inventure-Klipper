@@ -1,0 +1,14 @@
+test_STOP_during_START_response_cannot_be_followed_by_PID_or_renewal (test_orange_pi_load_stream.LoadStreamTests.test_STOP_during_START_response_cannot_be_followed_by_PID_or_renewal) ... ok
+test_actual_compiled_dictionary_matches_the_host_stream_protocol (test_orange_pi_load_stream.LoadStreamTests.test_actual_compiled_dictionary_matches_the_host_stream_protocol) ... ok
+test_bad_token_counter_or_renewal_acknowledgement_stops_the_existing_run (test_orange_pi_load_stream.LoadStreamTests.test_bad_token_counter_or_renewal_acknowledgement_stops_the_existing_run) ... ok
+test_current_guard_stale_samples_and_owner_loss_abort_without_a_restart (test_orange_pi_load_stream.LoadStreamTests.test_current_guard_stale_samples_and_owner_loss_abort_without_a_restart) ... ok
+test_full_observed_distance_is_one_E_run_with_PID_and_continuous_feeder (test_orange_pi_load_stream.LoadStreamTests.test_full_observed_distance_is_one_E_run_with_PID_and_continuous_feeder) ... ok
+test_independent_lease_stops_motion_when_load_timer_cannot_renew (test_orange_pi_load_stream.LoadStreamTests.test_independent_lease_stops_motion_when_load_timer_cannot_renew) ... ok
+test_missing_stream_MCU_is_refused_before_heating_and_legacy_remains_available (test_orange_pi_load_stream.LoadStreamTests.test_missing_stream_MCU_is_refused_before_heating_and_legacy_remains_available) ... ok
+test_no_renewals_after_any_common_stop_or_selected_feeder_stop (test_orange_pi_load_stream.LoadStreamTests.test_no_renewals_after_any_common_stop_or_selected_feeder_stop) ... ok
+test_smooth_loading_requires_the_matched_cassette_speed (test_orange_pi_load_stream.LoadStreamTests.test_smooth_loading_requires_the_matched_cassette_speed) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.043s
+
+OK

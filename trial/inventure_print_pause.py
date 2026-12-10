@@ -49,6 +49,7 @@ class MaterialOperation:
     purge_steps: int = 0
     automatic: bool = False
     operator_target: float | None = None
+    explicit_temperature: bool = False
 
 
 @dataclass
@@ -854,17 +855,37 @@ class PrintPause(JamMotion):
     def _option(label, ctx, operation, **args):
         return label, ('paused_material', dict(operation=operation, pause=ctx.token, **args))
 
-    def _cassette_retry_view(self, menu, ctx, tool, message):
+    def _cassette_retry_view(self, menu, ctx, tool, message, temperature=None, explicit_temperature=False):
         spec = dict(tool=tool, source='CASSETTE')
         return self._view(menu, ctx, 'T%d Cassette load' % tool, [
             ('Back to print', ('request', dict(action='job_info'))),
             (message, None),
             (CASSETTE_RELOAD_BLOCKED, None),
-            self._option('Filament reinserted', ctx, 'MENU', **spec, action='LOAD', path_checked=True),
+            self._option('Filament reinserted', ctx, 'MENU', **spec, action='LOAD', path_checked=True,
+                         temperature=temperature, explicit_temperature=explicit_temperature),
             self._option('Cassette unload', ctx, 'MENU', **spec, action='UNLOAD')])
 
+    def open_cassette_command(self, gcmd, action):
+        from .inventure_material_service import number
+
+        ctx = self._material_context()
+        tool = gcmd.get('TOOL', '').upper()
+        if tool not in ('', 'T0', 'T1'):
+            raise FactoryError('Choose TOOL=T0 or T1')
+        temperature = gcmd.get('TEMP', None)
+        if temperature is not None:
+            temperature = number(temperature, 'TEMP', 180., self.board.nozzle_service_target_max)
+        options = dict(source='CASSETTE', action=action, temperature=temperature,
+                       explicit_temperature=temperature is not None)
+        menu = self.board.zortrax
+        if tool:
+            return self.open_material(menu, tool=int(tool[-1]), **options)
+        rows = [('Back to print', ('request', dict(action='job_info')))]
+        rows.extend(self._option('T%d' % index, ctx, 'MENU', tool=index, **options) for index in (0, 1))
+        return self._view(menu, ctx, action.title()+' cassette', rows)
+
     def open_material(self, menu, tool=None, source=None, action=None, temperature=None,
-                      rfid_identity=None, path_checked=False):
+                      rfid_identity=None, path_checked=False, explicit_temperature=False):
         ctx = self._material_context()
         if ctx.material is not None:
             return self._material_view(ctx)
@@ -884,11 +905,14 @@ class PrintPause(JamMotion):
             source = self.board.spool_load.unload_source(tool, source)
         name = 'T%d' % tool
         if source == 'CASSETTE' and action == 'LOAD' and tool in ctx.failed_cassette_loads and not path_checked:
-            return self._cassette_retry_view(menu, ctx, tool, 'Cassette transport not confirmed')
+            return self._cassette_retry_view(menu, ctx, tool, 'Cassette transport not confirmed',
+                                            temperature, explicit_temperature)
         main_target = main_temperature(self.board, tool)
         limit = min(self.heaters[tool].max_temp, self.board.nozzle_service_target_max)
-        temp = main_target if main_target is not None else temperature
+        temp = temperature if explicit_temperature else (main_target if main_target is not None else temperature)
         spec = dict(tool=tool, source=source, action=action)
+        if explicit_temperature:
+            spec['explicit_temperature'] = True
         if path_checked:
             spec['path_checked'] = True
         tag = None
@@ -978,16 +1002,18 @@ class PrintPause(JamMotion):
         if operation == 'START' and ctx.material is None:
             reviewed_main = args.pop('reviewed_main', None)
             fallback_temp = args.pop('fallback_temp', None)
+            explicit_temperature = args.pop('explicit_temperature', False)
             if main_temperature(self.board, args['tool']) != reviewed_main:
-                return self.open_material(menu, temperature=fallback_temp,
+                return self.open_material(menu, temperature=fallback_temp, explicit_temperature=explicit_temperature,
                                           **{key: value for key, value in args.items() if key != 'temp'})
-            self._start_material(ctx, **args)
+            self._start_material(ctx, explicit_temperature=explicit_temperature, **args)
         elif operation in ('MORE', 'FINISH') and ctx.material is not None:
             self._continue_material(ctx, operation)
         else:
             raise FactoryError('The paused filament prompt has expired')
 
-    def _start_material(self, ctx, tool, source, action, temp, rfid_identity=None, path_checked=False):
+    def _start_material(self, ctx, tool, source, action, temp, rfid_identity=None, path_checked=False,
+                        explicit_temperature=False):
         retry = source == 'CASSETTE' and action == 'LOAD' and tool in ctx.failed_cassette_loads
         if retry and not path_checked:
             raise FactoryError(CASSETTE_RELOAD_BLOCKED)
@@ -1011,7 +1037,8 @@ class PrintPause(JamMotion):
             reader.forget_load(tool)
         ctx.material = MaterialOperation(tool, source, action, temp,
                                          deadline=self.reactor.monotonic()+MATERIAL_TIMEOUT, cassette_params=params,
-                                         rfid_tag=tag, operator_target=main_temperature(self.board, tool))
+                                         rfid_tag=tag, operator_target=main_temperature(self.board, tool),
+                                         explicit_temperature=explicit_temperature)
         ctx.needs_flow.add(tool)
         self._material_view(ctx)
         self._enqueue(ctx, self._prepare_material)
@@ -1153,6 +1180,7 @@ class PrintPause(JamMotion):
         self._show_state(ctx, 'paused', message)
         menu = self.board.zortrax
         if phase == 'failed' and m.action == 'LOAD' and m.tool in ctx.failed_cassette_loads:
-            self._cassette_retry_view(menu, ctx, m.tool, message)
+            self._cassette_retry_view(menu, ctx, m.tool, message,
+                                     m.temperature if m.explicit_temperature else None, m.explicit_temperature)
         else:
             material_result_view(menu, m.tool, m.action, phase, message, pause=ctx.token)

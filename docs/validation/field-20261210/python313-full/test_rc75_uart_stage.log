@@ -1,0 +1,20 @@
+test_cli_uses_the_measured_uart_clock (test_rc75_uart_stage.UARTTests.test_cli_uses_the_measured_uart_clock) ... ok
+test_reject_direct_250_to_2m (test_rc75_uart_stage.UARTTests.test_reject_direct_250_to_2m) ... ok
+test_reject_duplicate_baud (test_rc75_uart_stage.UARTTests.test_reject_duplicate_baud) ... ok
+test_reject_nonqual_rate (test_rc75_uart_stage.UARTTests.test_reject_nonqual_rate) ... ok
+test_reject_wrong_port (test_rc75_uart_stage.UARTTests.test_reject_wrong_port) ... ok
+test_restore_host_cfg_does_not_touch_mcu (test_rc75_uart_stage.UARTTests.test_restore_host_cfg_does_not_touch_mcu) ... HOST_BAUD_STAGED_NOT_CONNECTED 250000 -> 1000000
+BACKUP: /tmp/tmpmwzd7749/.inventure-p4-backups/20261210T172229_336345Z
+NEXT: set bootloader Diagnostics -> UART -> P4 baud rate to 1000000
+NEXT: leave UART on bootwait OFF, cold power cycle MCU; only then start Klipper.
+HOST_BAUD_ROLLBACK_OK -> 250000
+BOOTLOADER IS UNCHANGED by this command; manually restore its matching baud.
+ok
+test_step_250_to_1m (test_rc75_uart_stage.UARTTests.test_step_250_to_1m) ... ok
+test_transition_from_500k_to_1500k_and_recovery (test_rc75_uart_stage.UARTTests.test_transition_from_500k_to_1500k_and_recovery) ... ok
+test_zero3_24mhz_exact_and_incompatible_speeds (test_rc75_uart_stage.UARTTests.test_zero3_24mhz_exact_and_incompatible_speeds) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.092s
+
+OK

@@ -1,0 +1,12 @@
+test_disabled_global_door_policy_allows_open_doors_and_lid_throughout (test_orange_pi_leveling_sequence.SequenceTests.test_disabled_global_door_policy_allows_open_doors_and_lid_throughout) ... ok
+test_from_t0 (test_orange_pi_leveling_sequence.SequenceTests.test_from_t0) ... ok
+test_from_t1 (test_orange_pi_leveling_sequence.SequenceTests.test_from_t1) ... ok
+test_global_lock_manual_access_then_closed_doors_and_measured_datum (test_orange_pi_leveling_sequence.SequenceTests.test_global_lock_manual_access_then_closed_doors_and_measured_datum) ... ok
+test_lock_waits_for_both_rear_knobs_before_reheating_or_moving (test_orange_pi_leveling_sequence.SequenceTests.test_lock_waits_for_both_rear_knobs_before_reheating_or_moving) ... ok
+test_terminal_stop_must_succeed_before_save (test_orange_pi_leveling_sequence.SequenceTests.test_terminal_stop_must_succeed_before_save) ... ok
+test_unknown_native_binding_with_either_nozzle_physically_lowered (test_orange_pi_leveling_sequence.SequenceTests.test_unknown_native_binding_with_either_nozzle_physically_lowered) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.921s
+
+OK

@@ -35,7 +35,7 @@ permissions:
 
 concurrency:
   group: inventure-r30-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   installed-host:

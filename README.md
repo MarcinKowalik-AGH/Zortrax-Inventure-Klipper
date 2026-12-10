@@ -4,7 +4,8 @@
 
 **Field repair and complete update package:** the follow-up uses the operator's
 7–8 December logs and four configuration archives. It fixes the temperature
-disagreement between Load/Unload macros and the Tool card and preserves services
+disagreement between Load/Unload macros and the Tool card, routes ordinary
+Load/Unload macros through the existing paused-print service, and preserves services
 in renamed or nested includes. The latest logged configuration has also passed
 the installed Klipper loader. [Incident-by-incident findings, tests and installation](docs/INVENTURE_FIELD_REPAIR_2026-12-10.md).
 GitHub Actions supplies an `inventure-r30-install-<commit>` artifact containing
@@ -18,8 +19,9 @@ configurations, the compiled Fluidd interface and the linked R30 ARM image
 have passed software validation. The retained MCU image is unchanged.
 
 **Existing R30 printer:** follow the [complete update package and field report](docs/INVENTURE_FIELD_REPAIR_2026-12-10.md).
-The update command is `python3 trial/install.py --apply --rfid --fluidd-github`
-from that version's detached worktree. The report includes test counts,
+Unpack the complete update ZIP on the Orange Pi and run `python3 UPDATE.py`
+from its directory. It contains the exact source revision and matching Fluidd.
+The report includes test counts,
 failure reproductions, source/runtime hashes and the physical validation limits.
 
 **R30 Dual on a fresh KIAUH host.** Install standard Klipper, Moonraker and Fluidd through KIAUH, then run `python3 install-r30.py --apply` from this branch. The installer prepares the pinned host, checks the R30 MCU over P4 and verifies Ready, OLED, RFID and the Inventure Fluidd build. [Requirements and installation](docs/INVENTURE_R30_KIAUH_PL.md)

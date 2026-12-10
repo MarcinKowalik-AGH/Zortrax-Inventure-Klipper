@@ -1,0 +1,15 @@
+test_STOP_during_right_START_reply_cannot_be_followed_by_renewal_or_PID (test_orange_pi_t1_load.T1LoadTests.test_STOP_during_right_START_reply_cannot_be_followed_by_renewal_or_PID) ... ok
+test_T1_80_percent_retract_reverses_both_drives_and_turns_heating_off (test_orange_pi_t1_load.T1LoadTests.test_T1_80_percent_retract_reverses_both_drives_and_turns_heating_off) ... ok
+test_T1_guards_cut_both_drives_and_heating_without_restart (test_orange_pi_t1_load.T1LoadTests.test_T1_guards_cut_both_drives_and_heating_without_restart) ... ok
+test_all_stop_entrypoints_cancel_right_transport_without_late_restart (test_orange_pi_t1_load.T1LoadTests.test_all_stop_entrypoints_cancel_right_transport_without_late_restart) ... ok
+test_explicit_smooth_with_old_MCU_refuses_T1_before_heating (test_orange_pi_t1_load.T1LoadTests.test_explicit_smooth_with_old_MCU_refuses_T1_before_heating) ... ok
+test_full_right_load_heats_T1_then_runs_E_DIR1_and_cassette1_DIR1_continuously (test_orange_pi_t1_load.T1LoadTests.test_full_right_load_heats_T1_then_runs_E_DIR1_and_cassette1_DIR1_continuously) ... ok
+test_left_feeder_STOP_does_not_masquerade_as_right_owner_STOP (test_orange_pi_t1_load.T1LoadTests.test_left_feeder_STOP_does_not_masquerade_as_right_owner_STOP) ... ok
+test_legacy_windowed_right_transport_uses_the_same_polarities (test_orange_pi_t1_load.T1LoadTests.test_legacy_windowed_right_transport_uses_the_same_polarities) ... ok
+test_ready_gate_uses_T1_and_the_selected_ADC_instead_of_T0 (test_orange_pi_t1_load.T1LoadTests.test_ready_gate_uses_T1_and_the_selected_ADC_instead_of_T0) ... ok
+test_right_stream_lease_is_independent_of_background_heartbeat (test_orange_pi_t1_load.T1LoadTests.test_right_stream_lease_is_independent_of_background_heartbeat) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.063s
+
+OK

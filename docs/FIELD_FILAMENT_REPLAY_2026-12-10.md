@@ -22,6 +22,37 @@ Wyzerowanie celu Fluidd przywraca wybór profilu. Polecenia
 nadal respektują jawny parametr `TEMP`. Zmiana dotyczy wyboru temperatury;
 sekwencje ruchu, warunki czujników i budżety cofania pozostają dotychczasowe.
 
+## Makra podczas pauzy
+
+Końcowy przegląd integracji potwierdził drugi brak: zwykłe
+`INVENTURE_LOAD`/`INVENTURE_UNLOAD` kierowały się także podczas pauzy do
+serwisu drukarki bezczynnej. Przyciski Tool/OLED używały już właściciela
+zaparkowanego wydruku, `PrintPause`. Odtworzenie literalnego makra przy
+rzeczywiście zaparkowanym zadaniu w Klippy, przed zmianą, kończy się:
+
+```text
+Service transport requires an idle printer; finish the native print first
+```
+
+Zwykłe makra przekazują teraz tę czynność do tego samego `PrintPause`,
+z jego dotychczasowym potwierdzeniem, kontrolą przepływu i osobnym Resume.
+`TOOL=T0` i `TOOL=T1` otwierają przegląd wybranego narzędzia. Pominięcie
+`TOOL` otwiera wybór T0/T1. Unload sprawdza zapamiętane źródło filamentu,
+więc tor oznaczony jako szpula korzysta z istniejącego wyładunku szpuli.
+Load nadal oznacza ładowanie kasety; ładowanie szpuli pozostaje pod
+odpowiednim przyciskiem Tool/OLED.
+
+Jawne `TEMP` zachowuje pierwszeństwo przed celem Fluidd również w pauzie,
+po ponownym przeglądzie zmienionej nastawy i po wyborze **Filament reinserted**
+przy nieudanym ładowaniu. Poprawka przenosi dane wyboru do istniejącej
+procedury. Nie odtwarza Home ani nie przekazuje zaparkowanych osi do SERVICE.
+
+Zakres wspólnego wejścia to `TOOL`, `TEMP` oraz standardowe `INTERACTIVE=1`.
+Jawne zaawansowane opcje `SPEED`, `MATERIAL` lub `INTERACTIVE=0` zachowują
+dotychczasową ścieżkę serwisową dla bezczynnej drukarki. Podczas pauzy nie
+są po cichu pomijane. Zwykłe makra są nadal odrzucane podczas aktywnego
+drukowania, przed jakimkolwiek ruchem lub zmianą grzania.
+
 ## Materiał źródłowy
 
 Podstawą są rzeczywiste wpisy wykonania w przesłanym `klippy-7.log`.
@@ -105,12 +136,19 @@ te przypadki zakończyły się powodzeniem.
 |---|---|
 | Nowa regresja makr, runtime bez nowego fragmentu patcha | RED: exit 1, wybór 213°C zamiast 250°C |
 | Pełny `trial/replay_spool.py`, runtime z poprawką | PASS: exit 0; 22 komunikaty grup PASS, w tym 28 przypadków temperatur i 4 odtworzenia z fixture |
-| Pełny `trial/replay.py`, runtime z poprawką | PASS: exit 0; 235 komunikatów PASS |
+| Pełny `trial/replay.py`, po pierwszej poprawce temperatury | PASS: exit 0; 235 komunikatów PASS |
+| Literalne makro w zaparkowanej pauzie, runtime bez wspólnego przekazania | RED: exit 1, odmowa wymagająca bezczynnej drukarki |
+| Pełny `trial/replay.py`, po poprawce przekazania makr w pauzie | PASS: exit 0; 247 komunikatów PASS |
 
 Komunikaty PASS są grupami scenariuszy, nie liczbą pojedynczych asercji.
 `replay.py` obejmował także ręczne E T0/T1 podczas pauzy, obsługę szpuli
 i kasety podczas pauzy oraz wznowienie z zachowaniem pliku, logicznego E
-i pozycji XYZ. Wykonano jeden pełny przebieg tego skryptu po poprawce.
+i pozycji XYZ. Końcowy przebieg zawiera cztery dodatkowe scenariusze:
+makra T0/T1 z kasetą oraz wyładunek zapamiętanej szpuli przez makro T0/T1.
+Każdy sprawdza przegląd celu jawnego/dodatniego/zerowego, wybór dyszy,
+anulowanie, ponowienie, wznowienie i odmowę makr po wznowieniu aktywnego
+druku. Zachowano wszystkie dotychczasowe asercje runout/jam i porównania
+3586 ruchów drukujących kostki po odzyskaniu z pauzy.
 
 Powtórzenie używa istniejących punktów wejścia:
 

@@ -1,0 +1,8 @@
+test_legacy_extra_xy_home_is_rejected_without_running_it (test_validate_bootstrap_config.ProductionBootstrapValidatorTests.test_legacy_extra_xy_home_is_rejected_without_running_it) ... ok
+test_parser_error_is_json_and_releases_the_io_worker (test_validate_bootstrap_config.ProductionBootstrapValidatorTests.test_parser_error_is_json_and_releases_the_io_worker) ... ok
+test_real_field_profile_loads_without_hardware_gcode_or_config_writes (test_validate_bootstrap_config.ProductionBootstrapValidatorTests.test_real_field_profile_loads_without_hardware_gcode_or_config_writes) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 3.971s
+
+OK

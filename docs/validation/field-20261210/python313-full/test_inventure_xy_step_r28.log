@@ -1,0 +1,10 @@
+test_corexy_both_diagonals_and_mixed_axis_limits (test_inventure_xy_step_r28.CoreXYStepTests.test_corexy_both_diagonals_and_mixed_axis_limits) ... ok
+test_mcu_identity_requires_rate_bound_and_all_prior_abis (test_inventure_xy_step_r28.CoreXYStepTests.test_mcu_identity_requires_rate_bound_and_all_prior_abis) ... ok
+test_no_automatic_speed_increase_with_missing_timer_or_changed_pulse (test_inventure_xy_step_r28.CoreXYStepTests.test_no_automatic_speed_increase_with_missing_timer_or_changed_pulse) ... ok
+test_paired_host_upgrades_and_reverts_a_single_runtime_source (test_inventure_xy_step_r28.CoreXYStepTests.test_paired_host_upgrades_and_reverts_a_single_runtime_source) ... ok
+test_status_surfaces_steps_for_both_driver_channels (test_inventure_xy_step_r28.CoreXYStepTests.test_status_surfaces_steps_for_both_driver_channels) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 9.045s
+
+OK

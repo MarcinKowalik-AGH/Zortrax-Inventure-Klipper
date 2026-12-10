@@ -1,0 +1,18 @@
+test_flow_confirmation_and_retry_are_guarded (test_orange_pi_jam_ui.JamMacroTests.test_flow_confirmation_and_retry_are_guarded) ... ok
+test_missing_and_broken_macros_bind_to_the_current_prompt (test_orange_pi_jam_ui.JamMacroTests.test_missing_and_broken_macros_bind_to_the_current_prompt) ... ok
+test_service_step_routes_each_tool_and_source_to_the_factory_module (test_orange_pi_jam_ui.JamMacroTests.test_service_step_routes_each_tool_and_source_to_the_factory_module) ... ok
+test_service_uses_an_explicit_material_source_tool_and_temperature (test_orange_pi_jam_ui.JamMacroTests.test_service_uses_an_explicit_material_source_tool_and_temperature) ... ok
+test_back_and_cancel_leave_job_paused (test_orange_pi_jam_ui.JamUI.test_back_and_cancel_leave_job_paused) ... ok
+test_external_run_presents_same_one_time_source_choice_on_both_interfaces (test_orange_pi_jam_ui.JamUI.test_external_run_presents_same_one_time_source_choice_on_both_interfaces) ... ok
+test_idle_exchange_menu_uses_the_same_fluidd_step (test_orange_pi_jam_ui.JamUI.test_idle_exchange_menu_uses_the_same_fluidd_step) ... ok
+test_idle_service_test_explicitly_selects_nozzle_source_and_temperature (test_orange_pi_jam_ui.JamUI.test_idle_service_test_explicitly_selects_nozzle_source_and_temperature) ... ok
+test_missing_and_confirmed_break_use_the_same_commands_in_both_interfaces (test_orange_pi_jam_ui.JamUI.test_missing_and_confirmed_break_use_the_same_commands_in_both_interfaces) ... ok
+test_oled_shows_model_and_support_cartridge_warnings_in_first_visible_row (test_orange_pi_jam_ui.JamUI.test_oled_shows_model_and_support_cartridge_warnings_in_first_visible_row) ... ok
+test_original_warning_numbers_require_the_corresponding_evidence (test_orange_pi_jam_ui.JamUI.test_original_warning_numbers_require_the_corresponding_evidence) ... ok
+test_source_setup_and_report_are_separate_explicit_choices (test_orange_pi_jam_ui.JamUI.test_source_setup_and_report_are_separate_explicit_choices) ... ok
+test_stale_confirmation_does_not_transfer_to_new_prompt (test_orange_pi_jam_ui.JamUI.test_stale_confirmation_does_not_transfer_to_new_prompt) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.090s
+
+OK

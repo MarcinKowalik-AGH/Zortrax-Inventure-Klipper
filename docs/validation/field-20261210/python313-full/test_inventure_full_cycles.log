@@ -1,0 +1,6 @@
+test_repeated_operator_cycles_and_faults_keep_one_owner (test_inventure_full_cycles.InstalledCycleTests.test_repeated_operator_cycles_and_faults_keep_one_owner) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 4.663s
+
+OK

@@ -1,0 +1,16 @@
+test_STOP_during_feeder_write_prevents_every_subsequent_window (test_orange_pi_cassette_load.CassetteLoadTests.test_STOP_during_feeder_write_prevents_every_subsequent_window) ... ok
+test_STOP_while_E_START_is_being_acknowledged_never_starts_the_cassette (test_orange_pi_cassette_load.CassetteLoadTests.test_STOP_while_E_START_is_being_acknowledged_never_starts_the_cassette) ... ok
+test_all_stop_paths_cancel_both_motors_and_all_future_heater_renewals (test_orange_pi_cassette_load.CassetteLoadTests.test_all_stop_paths_cancel_both_motors_and_all_future_heater_renewals) ... ok
+test_cooling_pauses_both_motors_then_resumes_only_the_unfinished_budget (test_orange_pi_cassette_load.CassetteLoadTests.test_cooling_pauses_both_motors_then_resumes_only_the_unfinished_budget) ... ok
+test_explicit_head_and_purge_budgets_split_at_exact_boundaries (test_orange_pi_cassette_load.CassetteLoadTests.test_explicit_head_and_purge_budgets_split_at_exact_boundaries) ... ok
+test_feeder_write_failure_stops_the_already_acknowledged_E_window (test_orange_pi_cassette_load.CassetteLoadTests.test_feeder_write_failure_stops_the_already_acknowledged_E_window) ... ok
+test_guard_cable_and_owner_failures_do_not_renew_a_cassette_window (test_orange_pi_cassette_load.CassetteLoadTests.test_guard_cable_and_owner_failures_do_not_renew_a_cassette_window) ... ok
+test_invalid_or_unqualified_plans_never_energize_any_actuator (test_orange_pi_cassette_load.CassetteLoadTests.test_invalid_or_unqualified_plans_never_energize_any_actuator) ... ok
+test_one_command_heats_then_feeds_tube_and_five_recorded_head_lengths (test_orange_pi_cassette_load.CassetteLoadTests.test_one_command_heats_then_feeds_tube_and_five_recorded_head_lengths) ... ok
+test_pending_automatic_load_owns_manual_actions_before_temperature_is_ready (test_orange_pi_cassette_load.CassetteLoadTests.test_pending_automatic_load_owns_manual_actions_before_temperature_is_ready) ... ok
+test_slow_E_uses_shorter_cassette_pulses_and_preserves_the_same_distance_budget (test_orange_pi_cassette_load.CassetteLoadTests.test_slow_E_uses_shorter_cassette_pulses_and_preserves_the_same_distance_budget) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.095s
+
+OK

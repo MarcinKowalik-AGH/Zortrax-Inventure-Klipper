@@ -1,0 +1,10 @@
+test_migration_preserves_saved_tail_and_calibration_bytes (test_inventure_config_audit.FieldConfigAudit.test_migration_preserves_saved_tail_and_calibration_bytes) ... ok
+test_normalization_keeps_all_settings_and_is_idempotent (test_inventure_config_audit.FieldConfigAudit.test_normalization_keeps_all_settings_and_is_idempotent) ... ok
+test_interrupted_temporary_write_never_truncates_the_active_override (test_inventure_config_audit.StartupRepairContract.test_interrupted_temporary_write_never_truncates_the_active_override) ... ok
+test_only_configuration_registration_errors_allow_recovery (test_inventure_config_audit.StartupRepairContract.test_only_configuration_registration_errors_allow_recovery) ... ok
+test_override_is_published_only_after_complete_temporary_write (test_inventure_config_audit.StartupRepairContract.test_override_is_published_only_after_complete_temporary_write) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.947s
+
+OK

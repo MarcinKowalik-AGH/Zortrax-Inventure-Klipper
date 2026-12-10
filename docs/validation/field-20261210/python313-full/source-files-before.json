@@ -1,0 +1,4892 @@
+{
+  ".github/actions/check-oled-rpc/action.yml": {
+    "bytes": 985,
+    "mode": "0o644",
+    "sha256": "3ef77c46a0949e081d06af1bfe663c63733b1129c76d480dda3f7188db7c49cb"
+  },
+  ".github/workflows/build-arm-inventure.yml": {
+    "bytes": 10327,
+    "mode": "0o644",
+    "sha256": "5682cbf10e6021c8b658432c2f165082ff6c141ea295aea638d0c2d03250b4d6"
+  },
+  ".github/workflows/inventure-home-r24.yml": {
+    "bytes": 6660,
+    "mode": "0o644",
+    "sha256": "41bb1bca75b49007f5716c17c7ebfcf2068a4294910939fa70b4792379cdabc5"
+  },
+  ".github/workflows/inventure-information-r25.yml": {
+    "bytes": 7789,
+    "mode": "0o644",
+    "sha256": "86f57202d3a07a73c310b831ff4b0ede15640b78e8091570564a89eef59d18e8"
+  },
+  ".github/workflows/inventure-r17-candidate.yml": {
+    "bytes": 3863,
+    "mode": "0o644",
+    "sha256": "680fcbe072afbd77c7f895049060ccb9f7641f4d2728ed7e027cded20f4034dc"
+  },
+  ".github/workflows/inventure-r21-scheduler.yml": {
+    "bytes": 4073,
+    "mode": "0o644",
+    "sha256": "74911d2f3df0fa0ea9839c0a3cd5bfe3dcb7b2ed1d5eaf1a50325da5f38fb731"
+  },
+  ".github/workflows/inventure-r22-policy.yml": {
+    "bytes": 4180,
+    "mode": "0o644",
+    "sha256": "3446d66a6d07d7ba7afb1650f021aeb7b2c722d740c80865e6ac3b258c84c5bb"
+  },
+  ".github/workflows/inventure-r23-display.yml": {
+    "bytes": 11546,
+    "mode": "0o644",
+    "sha256": "d9547fb9010046058067ef35cd576a01a3c9c0247737ff5e3f39dc935ddcb299"
+  },
+  ".github/workflows/inventure-r30-validation.yml": {
+    "bytes": 9917,
+    "mode": "0o644",
+    "sha256": "beea8df413a0c0c8769a086fca5122b5a4e269e5ce0b2673b2c99e317b692d14"
+  },
+  ".github/workflows/inventure-rc-1.0.yml": {
+    "bytes": 1116,
+    "mode": "0o644",
+    "sha256": "264ad204dde5dbb5b34b309feca5ca03d9fa215bcaf5dd37133c6f12d89ea196"
+  },
+  ".github/workflows/inventure-transport-r26.yml": {
+    "bytes": 8586,
+    "mode": "0o644",
+    "sha256": "daff5949e5c0b62f5a4eb09f4481f83d4106ea54059e47f44dd4ac91f2b1b2b9"
+  },
+  ".github/workflows/inventure-uart-r27.yml": {
+    "bytes": 10053,
+    "mode": "0o644",
+    "sha256": "6fc459f7088182ec27e59e97a314b4ccae068e512de548fc9db62fc7c549277c"
+  },
+  ".github/workflows/orange-pi-host.yml": {
+    "bytes": 6784,
+    "mode": "0o644",
+    "sha256": "6edd7147870ddf414dbf7db276f282dec03bd9fc1003de3a5445c377c4e2b69d"
+  },
+  ".github/workflows/orange-pi-mcu.yml": {
+    "bytes": 4874,
+    "mode": "0o644",
+    "sha256": "934052a8d054895af497c40a806ed58ade4ebe03d29f368276ec30f89d64a33b"
+  },
+  ".gitignore": {
+    "bytes": 154,
+    "mode": "0o644",
+    "sha256": "fb78ddf2714a0b34e7ff176c2caf1122afdb13807284d9f61993ffc20b7c0c46"
+  },
+  "AGENTS.md": {
+    "bytes": 5883,
+    "mode": "0o644",
+    "sha256": "584dc0934ed04aa271cf1a690f0dc9f3a4b95955109685e8c548b1cd47e9d96f"
+  },
+  "README.md": {
+    "bytes": 15203,
+    "mode": "0o644",
+    "sha256": "2bdc8480bf1162acf548c9dd1ed314313ee5be6bef24f16f34c7ac22edb89c82"
+  },
+  "README_PL.md": {
+    "bytes": 29033,
+    "mode": "0o644",
+    "sha256": "e096fcb8fcca040614ae6afd6d56cd9699e3519f0e24f0d156d1bb3a1ef62e94"
+  },
+  "ci/apply_gnu_ctr_fix.py": {
+    "bytes": 1737,
+    "mode": "0o644",
+    "sha256": "d2fb97e115f892b0ea7ba7f8f271d21d4b1acba06b8f60290a1b43de5678b100"
+  },
+  "ci/apply_inventure_home_r24.py": {
+    "bytes": 5047,
+    "mode": "0o644",
+    "sha256": "485fff19e1a9bc3c3da3b6e205d514d7ba79d4f706a863a4cf1f9cb728711b2b"
+  },
+  "ci/apply_inventure_information_r25.py": {
+    "bytes": 3343,
+    "mode": "0o644",
+    "sha256": "7f6e2b4159bede3274f7de56d431a976faa3da0712c11d91110c9e128ca02ae5"
+  },
+  "ci/apply_inventure_transport_r26.py": {
+    "bytes": 4875,
+    "mode": "0o644",
+    "sha256": "9f50a32514da8c7ad2a338af335ae4ec6205bb1f7993b77b215895f23df7261b"
+  },
+  "ci/apply_inventure_uart_r27.py": {
+    "bytes": 1724,
+    "mode": "0o644",
+    "sha256": "b7892f778803bbbe6f39d8da04d561a8d69705bdd1e35af50eafbe8c735c7d39"
+  },
+  "ci/apply_inventure_xy_step_r28.py": {
+    "bytes": 5724,
+    "mode": "0o644",
+    "sha256": "da9fad1ed9450636bb436abf60501a9abbd746d3342703c55c66051c046bb56d"
+  },
+  "ci/apply_inventure_xy_step_r29.py": {
+    "bytes": 3217,
+    "mode": "0o644",
+    "sha256": "e504f3255cac7934798395aa54a465af17d0cdc426b9e1a72dcf622a3cdad8fe"
+  },
+  "ci/apply_inventure_xy_step_r30.py": {
+    "bytes": 13568,
+    "mode": "0o644",
+    "sha256": "0c26f146c0619f14595003407e4d125f2b9766d36f46ef032f386dfc547c3194"
+  },
+  "ci/apply_rc75_oled.py": {
+    "bytes": 7304,
+    "mode": "0o644",
+    "sha256": "12dc604cda2a54b6aa14997206c406fd90dc46e08c45cfa237f9c8431b3cc6e0"
+  },
+  "ci/apply_rc7_dict_fix.py": {
+    "bytes": 1576,
+    "mode": "0o644",
+    "sha256": "fa4cc90ad00783cb1329eff5dd2e832d5f1014d96863b6ff0494cf5672f62150"
+  },
+  "ci/apply_rc8_mcu.py": {
+    "bytes": 7697,
+    "mode": "0o644",
+    "sha256": "a95e4cd9800e27e9ca1810586a39d4d58b9eabea209de9912ffddc31d1ceb909"
+  },
+  "ci/benchmark_inventure_oled.py": {
+    "bytes": 7495,
+    "mode": "0o644",
+    "sha256": "432a4ea8f1aacec83c84da0747cab54f0b8dcd4c4cc474ca8e0ea077f7cfdcba"
+  },
+  "ci/benchmark_inventure_oled_rle.py": {
+    "bytes": 4391,
+    "mode": "0o644",
+    "sha256": "e274e65d449e000c65855250e13162c21a9908ad2d5f097014ef6cb238b37f1b"
+  },
+  "ci/build_fluidd.py": {
+    "bytes": 3874,
+    "mode": "0o644",
+    "sha256": "1ba437c78f1f0c220d519e9248d3c30bd279391c2c3d71dfaee97d21319a10c0"
+  },
+  "ci/build_inventure_home_r24.py": {
+    "bytes": 2570,
+    "mode": "0o644",
+    "sha256": "5d367910bd60b58df4b948006603193092f6c9dfd9e8866bf91461ca5bebbfcb"
+  },
+  "ci/build_inventure_information_r25.py": {
+    "bytes": 1774,
+    "mode": "0o644",
+    "sha256": "1a9ddeb37bf767bdc30a517bd0410f573becf8f5a98b394163a65963c4285519"
+  },
+  "ci/build_inventure_transport_r26.py": {
+    "bytes": 1248,
+    "mode": "0o644",
+    "sha256": "0d7ad1d7847f49308694541a75ccff2f138f177403a5d47a830c783461f6f9b2"
+  },
+  "ci/build_inventure_uart_r27.py": {
+    "bytes": 1410,
+    "mode": "0o644",
+    "sha256": "0ab907010f78d1e79f5ec9f34bf7876a12a8f4ac1ed368838e5411ecde2b2271"
+  },
+  "ci/build_inventure_xy_step_r28.py": {
+    "bytes": 1744,
+    "mode": "0o644",
+    "sha256": "95905aea1a2cb3817222dd50957503df2ede3fa119c68bbf0b5e26cbad549328"
+  },
+  "ci/build_inventure_xy_step_r29.py": {
+    "bytes": 1590,
+    "mode": "0o644",
+    "sha256": "ba40e94dd2756f6b7741a51ca7e14d3e164db31dfc3d065286a4f3e67d917a31"
+  },
+  "ci/build_inventure_xy_step_r30.py": {
+    "bytes": 5791,
+    "mode": "0o644",
+    "sha256": "ebe8bf092124d3d28cb862d3c9b6eb6665bffacc73a200b493eac37685241756"
+  },
+  "ci/check_fluidd_browser.py": {
+    "bytes": 35107,
+    "mode": "0o644",
+    "sha256": "8734f5e9b27098442df6cd292530916e72f5da8be6e7fe37dd66449eb964c574"
+  },
+  "ci/check_inventure_config_audit.py": {
+    "bytes": 7586,
+    "mode": "0o644",
+    "sha256": "8b0841d56a1bb6a4fb7e98d76d49f85c05d9b556a6dede290428a4d4aafbdf45"
+  },
+  "ci/check_inventure_dual_config_r30.py": {
+    "bytes": 3826,
+    "mode": "0o644",
+    "sha256": "d35955678bfa5411cc48b719a5902770f71bfd774fa5326c8ec594130880b80e"
+  },
+  "ci/check_inventure_dual_offsets_r30.py": {
+    "bytes": 4836,
+    "mode": "0o644",
+    "sha256": "f7958af6d339464fff8d3900e1e3a8477292a9cc8c76484cc2d3ce6009bb165b"
+  },
+  "ci/check_inventure_flash_resume_arm.py": {
+    "bytes": 5873,
+    "mode": "0o644",
+    "sha256": "5bf0e9e17d60ab68980194067ab00f0d75f3bbfcbcbde93b278ae141cec2558e"
+  },
+  "ci/check_inventure_full_cycles.py": {
+    "bytes": 28026,
+    "mode": "0o644",
+    "sha256": "9a9adfcb6fabd1e4e778f51e87271987a09e1c7bde3b1bfd3eb71f17895207e3"
+  },
+  "ci/check_inventure_home_r24.py": {
+    "bytes": 41598,
+    "mode": "0o644",
+    "sha256": "501210eacbdbb3a98065eba98bf98ed46000e482c2e7ca86345864bf29dcd832"
+  },
+  "ci/check_inventure_home_r24_mcu.py": {
+    "bytes": 1467,
+    "mode": "0o644",
+    "sha256": "bfbfb11d48bb1c910a9c7413a155e81feddbfea083070d92ba459f291f89b480"
+  },
+  "ci/check_inventure_home_xy.py": {
+    "bytes": 12384,
+    "mode": "0o644",
+    "sha256": "6dd8bd49f6abed52075985211b705173eb122128edf4fa8f6e51bcb0e52e8e2c"
+  },
+  "ci/check_inventure_information_r25.py": {
+    "bytes": 12522,
+    "mode": "0o644",
+    "sha256": "78e478591df030fe7b7cb87cec3e369c23c94abeaee0a63b1217f047085aca91"
+  },
+  "ci/check_inventure_menu_audit.py": {
+    "bytes": 9216,
+    "mode": "0o644",
+    "sha256": "930ae66d83a9c22305c8e22afc8c61a69e2c2346f7cb2b58874518a7ec88d8a5"
+  },
+  "ci/check_inventure_nozzle_storage_arm.py": {
+    "bytes": 2655,
+    "mode": "0o644",
+    "sha256": "a2e35a2b3e78841704ad913fbf18485675d7346eb1c465f15de3e5257ed512dd"
+  },
+  "ci/check_inventure_oem_home.py": {
+    "bytes": 2833,
+    "mode": "0o644",
+    "sha256": "e9ca2f62d9d1eaa0bc4a05c192af53675f094b6ecc5c76c9b1256bd2cc2dd002"
+  },
+  "ci/check_inventure_operator_menu.py": {
+    "bytes": 10740,
+    "mode": "0o644",
+    "sha256": "80df36d9c8dddc73c7357c6fe05cd110f2fafb967a95a633b37f74e37d8c5483"
+  },
+  "ci/check_inventure_r30.py": {
+    "bytes": 9810,
+    "mode": "0o644",
+    "sha256": "b6851fa35736a07b9b26a68017882672be04fc1887dd1e4e12259e723f8892f3"
+  },
+  "ci/check_inventure_r30_arm.py": {
+    "bytes": 4465,
+    "mode": "0o644",
+    "sha256": "88b63da0d2c30bf1c24cbbf0d33574d76d8f0238bdf21602d6ad0551bb1b4444"
+  },
+  "ci/check_inventure_shared_menu_r24.py": {
+    "bytes": 6464,
+    "mode": "0o644",
+    "sha256": "d632f98612836cee238653f7d68a851b140533cbba21ef94d347154e2879d0b1"
+  },
+  "ci/check_inventure_temperature_r30.py": {
+    "bytes": 2794,
+    "mode": "0o644",
+    "sha256": "05545e1d0fe3a0751fbdb710f81b895186c74d7ba31c113cab6f24a3de7081a2"
+  },
+  "ci/check_inventure_uart_window_r27.py": {
+    "bytes": 11372,
+    "mode": "0o644",
+    "sha256": "62a7b8e36c2d6e6b56cc0884879b101347efccf64a507da0dc4e25f91748b09c"
+  },
+  "ci/check_inventure_xy_step_arm_r28.py": {
+    "bytes": 13475,
+    "mode": "0o644",
+    "sha256": "19a8b73e41ef61f83aea6c3cd7be7ec8334c1bb6e4a321e1b8a2dd98b1382854"
+  },
+  "ci/check_inventure_xy_step_arm_r29.py": {
+    "bytes": 9625,
+    "mode": "0o644",
+    "sha256": "50eac1aea159038549278fa550cbc54120fa9ed287bd95464c2a78df965743d9"
+  },
+  "ci/check_inventure_xy_step_arm_r30.py": {
+    "bytes": 6250,
+    "mode": "0o644",
+    "sha256": "ea3c2d19919bb2571094768a39985ee5f2c106a9d953d3bf5a3e30cfdba7e2b0"
+  },
+  "ci/check_inventure_z_uart_r30.py": {
+    "bytes": 3635,
+    "mode": "0o644",
+    "sha256": "de8c8ea1702d1230f53ed9df87171655d2fe29527576b683dd3552475c83fab6"
+  },
+  "ci/check_moonraker_config.py": {
+    "bytes": 3589,
+    "mode": "0o644",
+    "sha256": "799b221b4fce60225f3f2d6730cb39f4876cb772993398cf47e07ee48441c21b"
+  },
+  "ci/check_native_nozzle_startup.py": {
+    "bytes": 18355,
+    "mode": "0o644",
+    "sha256": "a0dc0887f5aeec4ec9c4a808e656e685d8fe34790203bd77582243823af180c8"
+  },
+  "ci/check_oled_moonraker.py": {
+    "bytes": 7445,
+    "mode": "0o644",
+    "sha256": "8f508ef8d3120adab41d6aa3cf570f0a65104fc19cc4be6e29d4a795b0c5a731"
+  },
+  "ci/check_oled_navigation.py": {
+    "bytes": 4411,
+    "mode": "0o644",
+    "sha256": "043c5f91e82c29d0eee1963fe6b85febef1b7cf3e750a75e497ccc9b10960b19"
+  },
+  "ci/check_procedure_routes.py": {
+    "bytes": 10169,
+    "mode": "0o644",
+    "sha256": "65f6166606a55695226f7dbae1c9fde60c62b4cbb3de62ad9589138e93af7372"
+  },
+  "ci/extract_inventure_leveling_ui.py": {
+    "bytes": 2979,
+    "mode": "0o644",
+    "sha256": "ba7188b116569ebfc89b62690796d8a36fb0ac099d811a4e29493da0e6f5917f"
+  },
+  "ci/extract_inventure_oled_assets.py": {
+    "bytes": 4026,
+    "mode": "0o644",
+    "sha256": "ce7d4f3dc96fd980d91c4c69b7b7b0f0646962640b2331ae9907d2f56209ce74"
+  },
+  "ci/package_inventure_r23.py": {
+    "bytes": 11409,
+    "mode": "0o644",
+    "sha256": "a73766e31122dc837227fe6788c452179489a8d5dc4bbf15214f4de120caac4b"
+  },
+  "ci/package_inventure_r30.py": {
+    "bytes": 9714,
+    "mode": "0o644",
+    "sha256": "2c34e80702f74712e9d9df3749709a1e734c3b36f00c80cc46d5e427b793bc9b"
+  },
+  "ci/package_inventure_release.py": {
+    "bytes": 4989,
+    "mode": "0o644",
+    "sha256": "3691411ccad7de2f20eb8278c59e85e5119c4f1c42f80e9bae7d7a473fb70a5e"
+  },
+  "ci/prepare_kit.py": {
+    "bytes": 2081,
+    "mode": "0o644",
+    "sha256": "8454ef456fca37ce8f3dd4f09774b095f910e40759c8eb48ca5852b217404dd6"
+  },
+  "ci/rc75_manifest.json": {
+    "bytes": 2032,
+    "mode": "0o644",
+    "sha256": "dc01afb7635aaeb32009612b5037037b78e9d342e671eb86f61c7fa0b1f5e686"
+  },
+  "ci/rc8_manifest.json": {
+    "bytes": 5764,
+    "mode": "0o644",
+    "sha256": "06e02f209ac70ee870033de20cb32c7f2567afa3038c3e4a34b8fe66af969150"
+  },
+  "ci/render_inventure_leveling_preview.py": {
+    "bytes": 5209,
+    "mode": "0o644",
+    "sha256": "c2c0e3860375d631b51d436964cd8cd37c7857a3b1a9e4851899e6e405ea7aeb"
+  },
+  "ci/render_inventure_operator_menu.py": {
+    "bytes": 4513,
+    "mode": "0o644",
+    "sha256": "7a47cdbed83264492ecdb9c952b2f18e650edb1d9077bd3325e3098757a2c1dc"
+  },
+  "ci/render_inventure_r23_preview.py": {
+    "bytes": 1991,
+    "mode": "0o644",
+    "sha256": "3a7f614dbf927d8b00b016a82677f4d1c051a7fa2d58ad0f87c7c5755e8b40bf"
+  },
+  "ci/validate_bootstrap_config.py": {
+    "bytes": 6392,
+    "mode": "0o644",
+    "sha256": "75cfaf0c870603b22d7f9bc4a2e1b828955c9925670c415b1de72fc7afa106e7"
+  },
+  "config/INVENTURE_CHAMBER.cfg": {
+    "bytes": 713,
+    "mode": "0o644",
+    "sha256": "305edab0bc68e7b7d4a78e816862fa53eff663cd6f15f26a700aa42a54605d7d"
+  },
+  "config/INVENTURE_DASHBOARD.cfg": {
+    "bytes": 8412,
+    "mode": "0o644",
+    "sha256": "3bb9e504b9ab2c87224c1e7c7f47bf422a8a9e599286f48525e8d813e01e8dd3"
+  },
+  "config/INVENTURE_FILAMENT_JAM.cfg": {
+    "bytes": 7238,
+    "mode": "0o644",
+    "sha256": "7fc4a8c797ac5fa6b1516f7a32fc98cb6442cb563e68ede2c1b1bf93fcc5ab07"
+  },
+  "config/INVENTURE_HOME.cfg": {
+    "bytes": 1461,
+    "mode": "0o644",
+    "sha256": "8ebc56742d7d540a1735adb635ec7553e6583886696116f2ad9c0eb543a2d509"
+  },
+  "config/INVENTURE_INFORMATION.cfg": {
+    "bytes": 103,
+    "mode": "0o644",
+    "sha256": "17a9673c2ea8ca3729fa485aa5097072ef31039dcb0cd89c7271a93d900f38f3"
+  },
+  "config/INVENTURE_KLIPPER.cfg": {
+    "bytes": 3842,
+    "mode": "0o644",
+    "sha256": "5814ed6cddfbe9d48539bdb5ea2145ea7c0b5e1f574130fe1f35271e436d4596"
+  },
+  "config/INVENTURE_MATERIAL.cfg": {
+    "bytes": 3493,
+    "mode": "0o644",
+    "sha256": "357184d409dd1f1306af041bfbb9dba1711e8fbe88cb68d171652090f31e6267"
+  },
+  "config/INVENTURE_NATIVE_T1_HEATER.cfg": {
+    "bytes": 369,
+    "mode": "0o644",
+    "sha256": "d42a2a3b580c7fbe5c4349d3f51fa6e672d1666644a6396562969d6845823025"
+  },
+  "config/INVENTURE_NATIVE_Z_TEST.cfg": {
+    "bytes": 2327,
+    "mode": "0o644",
+    "sha256": "70db494edfd06b6004285cbc4a93e5b6ae731d763aa32854b2f8df900f082576"
+  },
+  "config/INVENTURE_NOZZLE_PAD.cfg": {
+    "bytes": 365,
+    "mode": "0o644",
+    "sha256": "1fd17e078130138d360286d35574103bef71f664c2330842ceec17fcd2910a27"
+  },
+  "config/INVENTURE_NOZZLE_XY.cfg": {
+    "bytes": 231,
+    "mode": "0o644",
+    "sha256": "67fafd37afc94496b0a8183ab8518ea52ba415bcaf971e34fedb5adb7a6fffeb"
+  },
+  "config/INVENTURE_PLATFORM_LEVEL.cfg": {
+    "bytes": 1298,
+    "mode": "0o644",
+    "sha256": "1b7563b8f8add93b279234f30bb783c2bb69a69c28458004f781e7b31ed50678"
+  },
+  "config/INVENTURE_R38_FIELD_RECOVERY.cfg": {
+    "bytes": 6583,
+    "mode": "0o644",
+    "sha256": "6fd99b1ce18f451493a869ca03cd662b3f2bf5ff529b16d43d59514ece33fafb"
+  },
+  "config/OLED_FAST_RC7_5.cfg": {
+    "bytes": 289,
+    "mode": "0o644",
+    "sha256": "e304e9aeb15004b97b83407a712d79472bb45acd6c4f7b8eea994613623857fa"
+  },
+  "config/fluidd_macro_history.sha256": {
+    "bytes": 23975,
+    "mode": "0o644",
+    "sha256": "669f7200b49d759a121a78130f91c0f47a695abf59c814bc7791320592e1ed51"
+  },
+  "config/inventure_display.cfg": {
+    "bytes": 437,
+    "mode": "0o644",
+    "sha256": "4a76d8e98c010fca5224cc5e158426c6fbaccbcd3c73305dd2d3e70ebb4d7b69"
+  },
+  "config/inventure_temperature_sensors.cfg": {
+    "bytes": 3268,
+    "mode": "0o644",
+    "sha256": "806c0969ba6e6fa7673a3f03683ff9f7dedcd34e529a9efc8ee29a41516fbd73"
+  },
+  "diagnostics/xy/Inventure_XY_1_80.gcode": {
+    "bytes": 720,
+    "mode": "0o644",
+    "sha256": "088bb33bcc7952b1e9ce3a3cce7fe2b1652429c04a4ad7e6508f070aadaad812"
+  },
+  "diagnostics/xy/Inventure_XY_2_180.gcode": {
+    "bytes": 723,
+    "mode": "0o644",
+    "sha256": "e08b4e2f9b09b794000be428c6496130e187142d663d35bbbf67f96a2d1a4236"
+  },
+  "diagnostics/xy/Inventure_XY_3_296.gcode": {
+    "bytes": 725,
+    "mode": "0o644",
+    "sha256": "a472ac1719fea03a8e3c1d05ca2edebd542e9b7726066a8b910ac60e7e7951a9"
+  },
+  "diagnostics/xy/README.md": {
+    "bytes": 1569,
+    "mode": "0o644",
+    "sha256": "0b8877dae68d9afa0a5a583c3d2199c8e90f2b6a27b98ceef367764946ac9e66"
+  },
+  "docs/AUDYT_MCU_R10_HOST_R14_2026-11-17.md": {
+    "bytes": 11539,
+    "mode": "0o644",
+    "sha256": "997067603513bc0464f88d93e00adeb202937293b8f7f86544953c188a6632d4"
+  },
+  "docs/BUILD_AND_INSTALL_PL.md": {
+    "bytes": 251,
+    "mode": "0o644",
+    "sha256": "d14d9dc74c43c9adb190e2b9aac8f8f512c476a0dde38a73aa590a09d0f342d0"
+  },
+  "docs/CASSETTE_LOAD_2026-11-10.md": {
+    "bytes": 6818,
+    "mode": "0o644",
+    "sha256": "6ee88c5b384d33fd25704ee2a29075b96776bc2a4404e9b9dcbb80cdece2916f"
+  },
+  "docs/CASSETTE_START_AND_INPUTS_2026-11-09.md": {
+    "bytes": 11818,
+    "mode": "0o644",
+    "sha256": "8fc38e684057d42974d665e45927f0ad69a22140a3849dc620ff8ab2056d74f0"
+  },
+  "docs/CONTROL_R5_REFERENCE.md": {
+    "bytes": 11433,
+    "mode": "0o644",
+    "sha256": "c066b00a333d0fcba6672778a475d469d174667d17edfd6e56170014e66b16b1"
+  },
+  "docs/FACTORY_LOAD_2026-11-10.md": {
+    "bytes": 20042,
+    "mode": "0o644",
+    "sha256": "5d36e5d7213a2acc8cd11a7f2d1b332294428337424183bb59edf6c797445e60"
+  },
+  "docs/FACTORY_PROCEDURE_AUDIT_2026-11-12.md": {
+    "bytes": 4620,
+    "mode": "0o644",
+    "sha256": "71c803242c7f992ff113c6a14eb9d47039f9be0aab9f78d6e378ba2d2071f64e"
+  },
+  "docs/FEEDER_RUN_2026-11-09.md": {
+    "bytes": 5941,
+    "mode": "0o644",
+    "sha256": "c8a786ec62005923c4d540133d00ae5cd56a8d5568d8f87ab761197ccdacca7d"
+  },
+  "docs/FIELD_FILAMENT_REPLAY_2026-12-10.md": {
+    "bytes": 9703,
+    "mode": "0o644",
+    "sha256": "b30ea338fb2c57bffed1315cd7acac021171de1654f2c8de86c0cb71f948d2b3"
+  },
+  "docs/HOST_R4_HISTORY.md": {
+    "bytes": 7244,
+    "mode": "0o644",
+    "sha256": "cd9cd8d01bb1306977acf921b6b8ba43c2a14e2c56531886e359a625142390b6"
+  },
+  "docs/INVENTURE_ACCEPTED_HOME_2026-11-25.md": {
+    "bytes": 5699,
+    "mode": "0o644",
+    "sha256": "5cf6a8b241023a7ef4ad5713806879de7ef3416bfd3050f0420f2f475bb11110"
+  },
+  "docs/INVENTURE_ACCEPTED_HOME_R24_RC4_2026-11-26.md": {
+    "bytes": 2565,
+    "mode": "0o644",
+    "sha256": "3d62ac1b05bc9ae1b0a9574d4675980e59fc58ffef7271fc2a5734ab594c775f"
+  },
+  "docs/INVENTURE_CONFIG_R34.md": {
+    "bytes": 7559,
+    "mode": "0o644",
+    "sha256": "bb332911cd2f7251071447c234f67e6f3803036b85c85cafa5b11e2e41577dd2"
+  },
+  "docs/INVENTURE_DISPLAY_R36.md": {
+    "bytes": 4903,
+    "mode": "0o644",
+    "sha256": "aa8a415012a54476d57e5f3bb10ea7b055c4e6dc8d41546718733672a7edff5e"
+  },
+  "docs/INVENTURE_FIELD_REPAIR_2026-12-10.md": {
+    "bytes": 15582,
+    "mode": "0o644",
+    "sha256": "706c188c274a1a98ecf372af5c6100d9ede377a594261931e71aa68806cc9349"
+  },
+  "docs/INVENTURE_FILAMENT_JAM_R27.md": {
+    "bytes": 6921,
+    "mode": "0o644",
+    "sha256": "ab4745dabb6940082804c31ec7c2720afd6442dbef2e82bfe2635282f6af9519"
+  },
+  "docs/INVENTURE_FILAMENT_JAM_R27_1.md": {
+    "bytes": 2647,
+    "mode": "0o644",
+    "sha256": "a885959ace44a9fc0a62639457a85355f546083d220ab216015cd457ec60a325"
+  },
+  "docs/INVENTURE_FILAMENT_JAM_R28.md": {
+    "bytes": 6252,
+    "mode": "0o644",
+    "sha256": "f048521b02b7290e7ed33677e7146cbaf497877f263964571eb244b095335d06"
+  },
+  "docs/INVENTURE_FILAMENT_PROFILES_R29.md": {
+    "bytes": 5895,
+    "mode": "0o644",
+    "sha256": "c1ae01d0899f62d0da51ea9d89c0c2efb01c1305e05af48a9186a170abbbfe6c"
+  },
+  "docs/INVENTURE_FLUIDD_R30.md": {
+    "bytes": 19520,
+    "mode": "0o644",
+    "sha256": "47b33936f274d2a1925f148764f2bc1b9fabd53f2cb264d562a671258b063231"
+  },
+  "docs/INVENTURE_FRESH_W2_R38_6.md": {
+    "bytes": 18069,
+    "mode": "0o644",
+    "sha256": "896fee482dc25e1de649b5fc18ed18e033e6a4192162794cf8646fec14779f21"
+  },
+  "docs/INVENTURE_HEATER_HANDOFF_R15.md": {
+    "bytes": 2640,
+    "mode": "0o644",
+    "sha256": "83db1f97b65caf958e60de147c852c36648db93cadbd3459881fdf5be50d238c"
+  },
+  "docs/INVENTURE_HOME_R24.md": {
+    "bytes": 13731,
+    "mode": "0o644",
+    "sha256": "1a4773f0db0a456a4b6477320ca3ad7875f0c65f0feab4baaa4fd28c4a0aff85"
+  },
+  "docs/INVENTURE_HOME_SEQUENCE_R38_6.md": {
+    "bytes": 6743,
+    "mode": "0o644",
+    "sha256": "bbdf05573476b1b152775c0c61893dfa4d6c27925de4f94404e1feb16054c5b7"
+  },
+  "docs/INVENTURE_HOME_T0_R38_5.md": {
+    "bytes": 4421,
+    "mode": "0o644",
+    "sha256": "19a1ae26da6452caf1fd2dd65ae4eebb2a08381ccfdb2ad2bb857f14de2be34c"
+  },
+  "docs/INVENTURE_HOME_XY_REFERENCE_2026-11-25.md": {
+    "bytes": 6175,
+    "mode": "0o644",
+    "sha256": "2a6593f4b654b9b4aed6346ccf58c414e905f860ff332d75f100e6abf12fe932"
+  },
+  "docs/INVENTURE_HOME_Z_R38_3.md": {
+    "bytes": 2615,
+    "mode": "0o644",
+    "sha256": "b1f987cbf68f3fc77263cf71518414d4e5b6463df1a611c39aea861f92340943"
+  },
+  "docs/INVENTURE_HOME_Z_R38_4.md": {
+    "bytes": 3490,
+    "mode": "0o644",
+    "sha256": "a767dbc5302f06d46443699f6eecd55e6039808dc23de0ee520e9bbacb2dae69"
+  },
+  "docs/INVENTURE_HOME_Z_SAFETY_AUDIT_2026-11-22.md": {
+    "bytes": 12102,
+    "mode": "0o644",
+    "sha256": "a01a8cf5b81f77445c3509e7b28f6b4ba5faabeaf2e4de550bcefb7ba4809793"
+  },
+  "docs/INVENTURE_HOMING_R38.md": {
+    "bytes": 11292,
+    "mode": "0o644",
+    "sha256": "52352e350221d06b37ce47efd18a7b9a05c1fd77818ccb32b8cbe4939c8362c3"
+  },
+  "docs/INVENTURE_HOTEND_MAINTENANCE_R30.md": {
+    "bytes": 4016,
+    "mode": "0o644",
+    "sha256": "71562d76510205de8d99bc7429a10a749deb62a74ca43702374760920113ece1"
+  },
+  "docs/INVENTURE_INFORMATION_R25.md": {
+    "bytes": 10817,
+    "mode": "0o644",
+    "sha256": "d9e75ab6c6404ee0044e61343dce60daafacaa722bfffbb8cc35f45801c33b67"
+  },
+  "docs/INVENTURE_INFORMATION_R25_RC2.md": {
+    "bytes": 5110,
+    "mode": "0o644",
+    "sha256": "dcf458101818c5d20910fffef8fb1b897499bbacbe361388a8af0360e5dc15d8"
+  },
+  "docs/INVENTURE_INFORMATION_R25_RC3.md": {
+    "bytes": 5155,
+    "mode": "0o644",
+    "sha256": "dc22aa6096311240fa2ad04f6348fb9162e3b2a17c548b32105450302a104a47"
+  },
+  "docs/INVENTURE_INFORMATION_R25_RC4.md": {
+    "bytes": 7488,
+    "mode": "0o644",
+    "sha256": "8737c28f7caadebd1e0721de5c14fd0985dd9a40e1cd92fbcbd0365abbb3144c"
+  },
+  "docs/INVENTURE_INSTALLER_R38_2.md": {
+    "bytes": 5233,
+    "mode": "0o644",
+    "sha256": "2b239bc04f76666c2eb31bbc2ef94b48d3dd225950f9e3c6d53c29eef993b90a"
+  },
+  "docs/INVENTURE_LAYOUT_R37.md": {
+    "bytes": 5581,
+    "mode": "0o644",
+    "sha256": "216c41679a640f415ad0d209aba85394ddc1b2c263c2084d9f1745c3b882b23f"
+  },
+  "docs/INVENTURE_MENU_AUDIT_R24_RC7_2026-11-26.md": {
+    "bytes": 15268,
+    "mode": "0o644",
+    "sha256": "3244668713e1034f28e29906b37d2cf91f4f4d174a070577a632437327ebfa84"
+  },
+  "docs/INVENTURE_NATIVE_SERVICE_HANDOFF_R17.md": {
+    "bytes": 2295,
+    "mode": "0o644",
+    "sha256": "b66e914331bad867fd194d6be17ee9a6ff6347ceafa839be563e79760a8f48cd"
+  },
+  "docs/INVENTURE_NATIVE_SERVICE_POLICY_R18.md": {
+    "bytes": 1938,
+    "mode": "0o644",
+    "sha256": "f7aef4964a7d2191abea16bff4f1e958aa9cbea40c75fb5e64d018a630dafb56"
+  },
+  "docs/INVENTURE_NATIVE_UI_R35.md": {
+    "bytes": 8687,
+    "mode": "0o644",
+    "sha256": "319c6f448efe5b868e8586c56c5bc8ee6662cb70ba3841db37d8b4a3f0ac508e"
+  },
+  "docs/INVENTURE_OEM_COVERAGE_R27_1_2026-11-19.md": {
+    "bytes": 43885,
+    "mode": "0o644",
+    "sha256": "827f3ae25df962155b67bdba7c732e68bf7169f0fc2a89dad237233b4fe2ec70"
+  },
+  "docs/INVENTURE_OEM_XY_RELEASE_EVIDENCE_2026-11-26.md": {
+    "bytes": 4118,
+    "mode": "0o644",
+    "sha256": "f65d857e92b59dc5b3055c3aa10d53dfd24b4e1a9b8121f33f720513fdec47be"
+  },
+  "docs/INVENTURE_OLED_MENU_R30.md": {
+    "bytes": 5129,
+    "mode": "0o644",
+    "sha256": "f6aa0ae51fc6f75ea5dfd19c8968cb319f02f93acf7506fa9cad25528aecdc74"
+  },
+  "docs/INVENTURE_OLED_R32.md": {
+    "bytes": 8577,
+    "mode": "0o644",
+    "sha256": "647453206c4a627057fc1185a383e15114beb9125734468a38c324f8284e93dd"
+  },
+  "docs/INVENTURE_OLED_R33.md": {
+    "bytes": 7187,
+    "mode": "0o644",
+    "sha256": "6cf96b5baec3b17ff871fb4e9b0472c20064d4eda9bb0d332f9f00cabb7b9cae"
+  },
+  "docs/INVENTURE_PAD_XYZ_R14.md": {
+    "bytes": 2681,
+    "mode": "0o644",
+    "sha256": "e3341ff25bddb11592573dcd49805c60ba2a470811f8ff79677fddc2e60c3314"
+  },
+  "docs/INVENTURE_PAD_XYZ_R15.md": {
+    "bytes": 1609,
+    "mode": "0o644",
+    "sha256": "09a4c7107fd213f49b6997403a1a11984ceb2e7acea96fe490a4cd7e0e5dfcd2"
+  },
+  "docs/INVENTURE_PAD_XYZ_R16.md": {
+    "bytes": 4334,
+    "mode": "0o644",
+    "sha256": "7c91d16b58d8b2b01e627f6e798424cbaf9e9bb0af57044767855bc887020fc9"
+  },
+  "docs/INVENTURE_PAD_XYZ_R17.md": {
+    "bytes": 4199,
+    "mode": "0o644",
+    "sha256": "e9b1d21fff1eeb52da1d004eca1e2e1bbfa9c68e43ea405acbd50e3ab9abf090"
+  },
+  "docs/INVENTURE_PAD_XYZ_R18.md": {
+    "bytes": 4256,
+    "mode": "0o644",
+    "sha256": "0f8edd8398db155de5a54ff90d7566634562f37088a556c904c338f3182086cd"
+  },
+  "docs/INVENTURE_PAD_XYZ_R19.md": {
+    "bytes": 4557,
+    "mode": "0o644",
+    "sha256": "73ae515e51e80c3949f5ce6933e1773b29ed7160bbb9c659d99df88f24d44f67"
+  },
+  "docs/INVENTURE_PAD_XYZ_R20.md": {
+    "bytes": 5277,
+    "mode": "0o644",
+    "sha256": "824c0f7eabd29fc14f255020902ae966397bc01247709da6a8d2a390f50b37ad"
+  },
+  "docs/INVENTURE_PAD_XYZ_R21.md": {
+    "bytes": 4814,
+    "mode": "0o644",
+    "sha256": "3b4d4239507a66a9bcf659997e56e6c19f342ed543645c02ceb0a1aa0e6b781d"
+  },
+  "docs/INVENTURE_PAD_XYZ_R22.md": {
+    "bytes": 5584,
+    "mode": "0o644",
+    "sha256": "03319d5a8208b10997f5636c5fa1b99aee04dc2a1524b85fe16baa8a571d1c45"
+  },
+  "docs/INVENTURE_PAD_XYZ_R23.md": {
+    "bytes": 5237,
+    "mode": "0o644",
+    "sha256": "ac3a6a747c73d4698a2375a9650155a45c70c3abaa2fad1da5d2f2f751f3dc01"
+  },
+  "docs/INVENTURE_PAD_XYZ_R24.md": {
+    "bytes": 5818,
+    "mode": "0o644",
+    "sha256": "a49e1f244c914e22863cc798c3646334907138c83ca1794a28180b13cfe14bb2"
+  },
+  "docs/INVENTURE_PAD_XYZ_R25.md": {
+    "bytes": 2348,
+    "mode": "0o644",
+    "sha256": "fb59a297b33e417fae39c8ca05c2fbb466fc2198306e0c68ed6ef4f1e7c956e7"
+  },
+  "docs/INVENTURE_PANEL_R30.md": {
+    "bytes": 14039,
+    "mode": "0o644",
+    "sha256": "6eaf11847dab3466278bb64611e5b4a1a21dc60b90bfb27c64a9109a4b283eab"
+  },
+  "docs/INVENTURE_PLATFORM_LEVEL_R26.md": {
+    "bytes": 15814,
+    "mode": "0o644",
+    "sha256": "6b0612841efd7e948daa20749ed543a625bd7b9673503fb09d68e12d0f9e0b79"
+  },
+  "docs/INVENTURE_PLATFORM_LEVEL_R26_2.md": {
+    "bytes": 10131,
+    "mode": "0o644",
+    "sha256": "a2220475c0d32d7d6a999d74088d8fb68f492c76ee1f1cdb8a1b1dd7a52a4a53"
+  },
+  "docs/INVENTURE_PLATFORM_LEVEL_R26_3.md": {
+    "bytes": 3790,
+    "mode": "0o644",
+    "sha256": "69e46c8c4e42ec3e9f319e871f7cb9b8cd3ba730af570cd26d7572bf6b0515bc"
+  },
+  "docs/INVENTURE_POINT5_FULL_CYCLE_ACCEPTANCE.md": {
+    "bytes": 6956,
+    "mode": "0o644",
+    "sha256": "2bbbbb3a8b47152038992f855adf23ca8a107e4e47a81b903626312b012c22e1"
+  },
+  "docs/INVENTURE_R19_SINGLE_KLIPPER_MOTION_OWNER.md": {
+    "bytes": 3187,
+    "mode": "0o644",
+    "sha256": "86079ef461ca78de89042163f8abcd80d9203dae0476d7889d79ae114c1b6488"
+  },
+  "docs/INVENTURE_R20_EXCLUSIVE_SERVICE_HANDOFF.md": {
+    "bytes": 1945,
+    "mode": "0o644",
+    "sha256": "baa5e87163a7b26b0d9ac056eccc25d5db32bf4d0993bec3d0cbadaed2fb56d3"
+  },
+  "docs/INVENTURE_R21_SCHEDULER_SPEED_AND_HANDOFF_VALIDATION.md": {
+    "bytes": 5851,
+    "mode": "0o644",
+    "sha256": "da7f668435d4aa3dace88d7b6708855accf984defada9b42207618a941931f64"
+  },
+  "docs/INVENTURE_R22_SERVICE_NATIVE_POLICY.md": {
+    "bytes": 4878,
+    "mode": "0o644",
+    "sha256": "333444959933a19c3df53c00310da0fde469d2bde39e4870de7f121a235e392a"
+  },
+  "docs/INVENTURE_R23_ACCEPTED_HOME_RC8.md": {
+    "bytes": 4710,
+    "mode": "0o644",
+    "sha256": "4bbc3d1edd8b564c8c9853b3c497915c02a9f396afe680c913e898131c9a8c5a"
+  },
+  "docs/INVENTURE_R23_CONFIG_AUDIT.md": {
+    "bytes": 6133,
+    "mode": "0o644",
+    "sha256": "632fd6d417193e3e5b34e03c05c0eb5fccc73b721d05207ae137d7f0644bf191"
+  },
+  "docs/INVENTURE_R23_LEVELING_OLED.md": {
+    "bytes": 5388,
+    "mode": "0o644",
+    "sha256": "d1982e6cd412735985da506eea03bec08f588615bf4e33f99fd5bf1698977d5f"
+  },
+  "docs/INVENTURE_R23_LEVELING_SERVICE_ENTRY.md": {
+    "bytes": 3500,
+    "mode": "0o644",
+    "sha256": "816764cda3be007413aa1f2896ce9096ac0a349f1cd54608724269a8c1e8ab2e"
+  },
+  "docs/INVENTURE_R23_LEVELING_STAGES.md": {
+    "bytes": 4132,
+    "mode": "0o644",
+    "sha256": "5dadcd2338b966d492d17b10eceeb432468f2be7dfe5e689ff9cda1b5fc1c593"
+  },
+  "docs/INVENTURE_R23_M300_DISPLAY_PARITY.md": {
+    "bytes": 6907,
+    "mode": "0o644",
+    "sha256": "adf552d9f0d1b63b264b22f5da6c51448b0a8de0647386b881d6324ea6850a2c"
+  },
+  "docs/INVENTURE_R23_OEM_HOME_RC9.md": {
+    "bytes": 5559,
+    "mode": "0o644",
+    "sha256": "b25ac4fe6af91c2d42bb038d01710522cb6d06f7b3b3c25d75b42c6f330e80f5"
+  },
+  "docs/INVENTURE_R23_OPERATOR_MENU.md": {
+    "bytes": 6451,
+    "mode": "0o644",
+    "sha256": "202eed8b8b833f83fbfe7891f50d9d75da9d4206300806526265b35e15f161ad"
+  },
+  "docs/INVENTURE_R23_RELEASE.md": {
+    "bytes": 4351,
+    "mode": "0o644",
+    "sha256": "d2cc280bfbcfcc8b7fc47f6f1d57225d917218f761c25c47b0634b47908b94d2"
+  },
+  "docs/INVENTURE_R23_STARTUP_RC7.md": {
+    "bytes": 3589,
+    "mode": "0o644",
+    "sha256": "64980bbb2587acc84a6cc3030343d83e458681b23b59b78d3193c8c6ff8f6a2e"
+  },
+  "docs/INVENTURE_R30_CONFIG_AUDIT_PL.md": {
+    "bytes": 3811,
+    "mode": "0o644",
+    "sha256": "f83bf3eb9288845a7d78abd9a2c8a9d297a8a3e1f39a5508a1f02ca5bd83fa94"
+  },
+  "docs/INVENTURE_R30_DUAL_BRINGUP.md": {
+    "bytes": 3928,
+    "mode": "0o644",
+    "sha256": "8551396ef2e5d6058ba7afdfd573fca3bf576ab3540657fadd678a40adacd402"
+  },
+  "docs/INVENTURE_R30_KIAUH_PL.md": {
+    "bytes": 4536,
+    "mode": "0o644",
+    "sha256": "a01b3d05656b34bb9b0f9aadcb49b367c119c617ee62f08ff0c8a97c1f2ae47f"
+  },
+  "docs/INVENTURE_R30_PRINT_LIFECYCLE_PL.md": {
+    "bytes": 17665,
+    "mode": "0o644",
+    "sha256": "af90ee0429b17514557eca029baa5e842d1a9867bed0fba0c9b043c08c611d82"
+  },
+  "docs/INVENTURE_R30_VALIDATION_2026-12-10.md": {
+    "bytes": 20498,
+    "mode": "0o644",
+    "sha256": "50822711bf4a463c9964a3236cf58e1a81dcf4836e05ebd168bcc2ef87785000"
+  },
+  "docs/INVENTURE_THERMAL_OLED_R31.md": {
+    "bytes": 6664,
+    "mode": "0o644",
+    "sha256": "75f680603590f64b71aae3fd0d08c99c4338f03f80efbfd2dde78cc769f3e34e"
+  },
+  "docs/INVENTURE_TRANSPORT_R26.md": {
+    "bytes": 6975,
+    "mode": "0o644",
+    "sha256": "5b32026854558ac84af831a61e0adc0224a74149b7d4560c585d9fba73d6dd21"
+  },
+  "docs/INVENTURE_UART_R27.md": {
+    "bytes": 6107,
+    "mode": "0o644",
+    "sha256": "71cac9516a68d09913ad00583c290619cd4d89f04f0ae6bd63bfcb0c6292164e"
+  },
+  "docs/INVENTURE_XY_STEP_R28.md": {
+    "bytes": 5256,
+    "mode": "0o644",
+    "sha256": "2a8007dd6dd01bfc95c12112be86789122d0f77ca3295af7eb3cc738cdae163f"
+  },
+  "docs/INVENTURE_XY_STEP_R29.md": {
+    "bytes": 5197,
+    "mode": "0o644",
+    "sha256": "7bcf9ee5791156242dd0d1c25a505b64ef14f4565df728c4797f98868a9af8f5"
+  },
+  "docs/INVENTURE_XY_STEP_R30.md": {
+    "bytes": 4053,
+    "mode": "0o644",
+    "sha256": "fcf27eb9305b6c0f21a686391d71926248a7d1dd34616f0421add8c013435009"
+  },
+  "docs/INVENTURE_Z_TRAVEL_2026-12-05.md": {
+    "bytes": 8254,
+    "mode": "0o644",
+    "sha256": "81605710507902fc87290538b420b25cf4ad786ba695f0b44d519e4383e38457"
+  },
+  "docs/Inventure_Display.md": {
+    "bytes": 2897,
+    "mode": "0o644",
+    "sha256": "b7aac4ade87fe397e9eb8c6eb70cf8620ad938c9ced28435a9b7e376746d1c60"
+  },
+  "docs/LOAD15_MEASUREMENT_2026-11-10.md": {
+    "bytes": 5537,
+    "mode": "0o644",
+    "sha256": "e46ca64d76b7b72794dadefc75f615d943f5185eedb09655926bcddba690b1ba"
+  },
+  "docs/LOAD_STAGE_230_2026-11-10.md": {
+    "bytes": 13287,
+    "mode": "0o644",
+    "sha256": "4bf9307f0e8eab78768855f3b6956381c2cba572b7e906ad526b19b5137ae5b8"
+  },
+  "docs/M300_TRANSFER_COMM_OLED_2026-11-10.md": {
+    "bytes": 8900,
+    "mode": "0o644",
+    "sha256": "be10418b6881020929f88b36064b6e4ffce98718190e9be9ae74a5b0b629599d"
+  },
+  "docs/MCU_RC8_LOCAL_SERVICES_PL.md": {
+    "bytes": 9149,
+    "mode": "0o644",
+    "sha256": "3078963aa3be14e22134b18d1df4474ec1a1b827c8c112dafe3bbdaadb10524a"
+  },
+  "docs/MODULAR_PROCEDURES_2026-11-10.md": {
+    "bytes": 10610,
+    "mode": "0o644",
+    "sha256": "903524ee63d39a1b28701f87964862f7d8ce914fcef5e7e4c5b4c6da78ce3be6"
+  },
+  "docs/NATIVE_Z_COREXY.md": {
+    "bytes": 11428,
+    "mode": "0o644",
+    "sha256": "3fed2aa8f33915e85e1428db53b7ae4edf144b31a2e50545a1ba610d4cf78ca9"
+  },
+  "docs/NOZZLE_PAD_CALIBRATION.md": {
+    "bytes": 24497,
+    "mode": "0o644",
+    "sha256": "97da43d1a3f49a7339e5ba108249b0b4590cfe1977035b60bb6063580ef40e21"
+  },
+  "docs/NOZZLE_XY_ALIGNMENT_R0323.md": {
+    "bytes": 8697,
+    "mode": "0o644",
+    "sha256": "93d527e8f9dd2cbcceaecb198d3d82599ddc5526c6c2964ef96591de701e8e0d"
+  },
+  "docs/NOZZLE_Z_TEST_R0323.md": {
+    "bytes": 7549,
+    "mode": "0o644",
+    "sha256": "0db3498c3c73d7e971513e519fbbe002c7a9759beeca67f5c93d1b53e90fe429"
+  },
+  "docs/OEM_DOOR_POLICY.md": {
+    "bytes": 2964,
+    "mode": "0o644",
+    "sha256": "3a570406abf671d27545983e90c9dd9c824f8fb5cdc4deea355330b8e943f0b2"
+  },
+  "docs/OLED_RC7_4_AUDIT_PL.md": {
+    "bytes": 7630,
+    "mode": "0o644",
+    "sha256": "17a5c785feb6320cd4c4e9e1879dc3dd2c5a5fee42f8e1988e20943e8c5459a9"
+  },
+  "docs/P4_ZERO3_CLOCK_AND_1500K_PL.md": {
+    "bytes": 3255,
+    "mode": "0o644",
+    "sha256": "633e02edd5c1816cdde3f6b4e90f4ed81532bfce12489f237a7cbe4749c40f05"
+  },
+  "docs/RC7_4_OLED_ACK_FAST_PL.md": {
+    "bytes": 1574,
+    "mode": "0o644",
+    "sha256": "caca7a7a12c94f24eafd01ed089d19af89a9373d1f2c6380c1ecc400a68c8656"
+  },
+  "docs/RC7_5_UI_M300_AND_P4_PL.md": {
+    "bytes": 8106,
+    "mode": "0o644",
+    "sha256": "46b603222044e8b8cab6a7da484363e95627bc58d08b0cd9d0542b58d4bca7e6"
+  },
+  "docs/RC8_ZERO3_TEST_PL.md": {
+    "bytes": 3248,
+    "mode": "0o644",
+    "sha256": "8447ed25469ff333493801e36d54e44e230dce37f2e6324c7b9879848fc01f0b"
+  },
+  "docs/RETRACT_2026-11-10.md": {
+    "bytes": 2463,
+    "mode": "0o644",
+    "sha256": "603f6673327296177e7f6939f2f90c19bfb289707ac818994faa5e5ec73457b8"
+  },
+  "docs/SMOOTH_LOAD_2026-11-10.md": {
+    "bytes": 6280,
+    "mode": "0o644",
+    "sha256": "cff2adf00477f219889ca27028af1dcfeb9a20e76249755e343acca623cc9d2b"
+  },
+  "docs/SOURCE_AND_LIMITATIONS.md": {
+    "bytes": 1962,
+    "mode": "0o644",
+    "sha256": "e01b857af93c228f1af24fc63b89928ecf73c40ddc8a03dcb9803a3652abdd87"
+  },
+  "docs/T1_LOAD_2026-11-10.md": {
+    "bytes": 4869,
+    "mode": "0o644",
+    "sha256": "5b730b00711814efc0487680c39e79f6e63c69e64a10137dd9377869cbf00521"
+  },
+  "docs/XY_SEEK_OEM_EVIDENCE.md": {
+    "bytes": 2196,
+    "mode": "0o644",
+    "sha256": "18b4cb25dc15c8763a2032491e4e89d6addeb220a83e86027ea574b35806a070"
+  },
+  "docs/ZORTRAX_MENU_PROCEDURES_2026-11-10.md": {
+    "bytes": 11792,
+    "mode": "0o644",
+    "sha256": "ebbde91bfd3d710054313ebf0b603bfb2c996050e57afe3af3a5e54b46437064"
+  },
+  "docs/Z_CONTACT_AND_HOMING_R0323.md": {
+    "bytes": 13685,
+    "mode": "0o644",
+    "sha256": "6c09f93b6214183a5e5ed25c1682e810f176304f79290457e06c82bc2b4e1c59"
+  },
+  "docs/Z_LOWER_LIMIT_TEST_2026-11-09.md": {
+    "bytes": 1307,
+    "mode": "0o644",
+    "sha256": "12d705b8c397fa2ff95ffcfb0d90bec75e3631cbf6a1d67bbd13e11ed8d651df"
+  },
+  "docs/acceptance/INVENTURE_PAD_COLD_XY_2026-11-19.md": {
+    "bytes": 3993,
+    "mode": "0o644",
+    "sha256": "c2d6e594128d1c05e3c19dadf2bc84776d32ac57729e854bbe80f5412066f6cd"
+  },
+  "docs/acceptance/INVENTURE_PAD_R23_2026-11-19.md": {
+    "bytes": 7819,
+    "mode": "0o644",
+    "sha256": "56ee6a7e43737f9371a47565da5828178ee356e10dd591f73e14271f804d7166"
+  },
+  "docs/acceptance/INVENTURE_PAD_R23_2026-11-19_PROBA_2.json": {
+    "bytes": 7113,
+    "mode": "0o644",
+    "sha256": "75669f6ea0156dd500abe91de78007433889a852a8c4bc9b747ae17942c1afcf"
+  },
+  "docs/acceptance/INVENTURE_PAD_R23_2026-11-19_RESULT.json": {
+    "bytes": 7105,
+    "mode": "0o644",
+    "sha256": "9bbb29b55d8d7dbd71e2975c46a81465a668040e49e1210e0923a47fbdb1eadf"
+  },
+  "docs/acceptance/INVENTURE_PAD_R23_PROBKOWANIE.png": {
+    "bytes": 89225,
+    "mode": "0o644",
+    "sha256": "5de9e12bb94a68aa13ca8ad966f1885cfe1d8be4fa23c0e178fdaa551ba700ab"
+  },
+  "docs/acceptance/INVENTURE_T0_CASSETTE_OPTICS_2026-11-20.md": {
+    "bytes": 6038,
+    "mode": "0o644",
+    "sha256": "307f3361aaa34dba3e1e906ff8e65f763b26a3f67b089d544ab07f39eaa0deab"
+  },
+  "docs/assets/oled/menu/homing-all_0.svg": {
+    "bytes": 584,
+    "mode": "0o644",
+    "sha256": "5435213f5069265b20cee757380c633015ab62e2295e05af4ac8fc85a48b71b8"
+  },
+  "docs/assets/oled/menu/homing-all_1.svg": {
+    "bytes": 584,
+    "mode": "0o644",
+    "sha256": "b4bf9e9792c0ccf2493be6226fb410296e55d5a630f3407a9746a70970b2d49b"
+  },
+  "docs/assets/oled/menu/homing-all_2.svg": {
+    "bytes": 584,
+    "mode": "0o644",
+    "sha256": "31af595c2fb0a153e36606a449ee50df14b86d679501abe29e1521d54d269e6e"
+  },
+  "docs/assets/oled/menu/homing-all_3.svg": {
+    "bytes": 584,
+    "mode": "0o644",
+    "sha256": "9252dee91aaf5e350825cb9ca99aeae606d89327005e1495c3dc093439bc1669"
+  },
+  "docs/assets/oled/menu/homing-xy_0.svg": {
+    "bytes": 527,
+    "mode": "0o644",
+    "sha256": "ebefdb8d74e1d8cb8738bb5522747b157d4561cfac1d5709e534b6dd90fcc442"
+  },
+  "docs/assets/oled/menu/homing-xy_1.svg": {
+    "bytes": 527,
+    "mode": "0o644",
+    "sha256": "2365f703ea5ed2a7f90a82df6cf775bbd04b177d2f7c9a8b474fa1121ef68b26"
+  },
+  "docs/assets/oled/menu/homing-xy_2.svg": {
+    "bytes": 527,
+    "mode": "0o644",
+    "sha256": "574c934f06c26d08beac3de0d0b60208bbd523cf0aa749bda7d889effe91b4d2"
+  },
+  "docs/assets/oled/menu/homing-xy_3.svg": {
+    "bytes": 527,
+    "mode": "0o644",
+    "sha256": "fe8bf1e3d3473a5b1d2aea4619bd7b36d772667958600e81ea8cfc74f07dd058"
+  },
+  "docs/assets/oled/menu/homing-z_0.svg": {
+    "bytes": 503,
+    "mode": "0o644",
+    "sha256": "89e5774adc98aa07ccb0402d61e44efdf754901a06d66ac01c6c48ad0ed024a9"
+  },
+  "docs/assets/oled/menu/homing-z_1.svg": {
+    "bytes": 503,
+    "mode": "0o644",
+    "sha256": "c220196b022d59265afb4a18e18bc096ac0f2051c247f78a4b99231f28439a54"
+  },
+  "docs/assets/oled/menu/homing-z_2.svg": {
+    "bytes": 503,
+    "mode": "0o644",
+    "sha256": "3120b7de92380f27863c2ea2ab47728b03b4b7ce049e935dfa58ebf2944aaf84"
+  },
+  "docs/assets/oled/menu/homing-z_3.svg": {
+    "bytes": 503,
+    "mode": "0o644",
+    "sha256": "ec0f476de78d30a3f9dcf16b96defa05f4ea61e2f3c45bb8bd5f7f2ac7b605d7"
+  },
+  "docs/assets/oled/menu/project-klipper_0.svg": {
+    "bytes": 483,
+    "mode": "0o644",
+    "sha256": "f89367bfc12a808da31c8f631d51bdd1ce78a28f07568c2427989829a47ec2f0"
+  },
+  "docs/assets/oled/menu/project-klipper_1.svg": {
+    "bytes": 483,
+    "mode": "0o644",
+    "sha256": "d9987f2a22cd33fd3e483a6c362bf51e53b74de8d08dc1eaff3100746d9326a7"
+  },
+  "docs/assets/oled/menu/project-klipper_2.svg": {
+    "bytes": 483,
+    "mode": "0o644",
+    "sha256": "15d54fdb902d6ddad80c793791269167f9c5244e6d8e544eea931e92fc31fb49"
+  },
+  "docs/assets/oled/menu/project-klipper_3.svg": {
+    "bytes": 483,
+    "mode": "0o644",
+    "sha256": "348cb99d44ce42f5881838ac6d4d46984f211b084794418af7c270ce7dc9724e"
+  },
+  "docs/assets/oled/menu/project-zortrax_0.svg": {
+    "bytes": 486,
+    "mode": "0o644",
+    "sha256": "2bbd1d66f302a4cd36b95525976bca41170ff7314d112d9afd6eb7a3979a90ce"
+  },
+  "docs/assets/oled/menu/project-zortrax_1.svg": {
+    "bytes": 486,
+    "mode": "0o644",
+    "sha256": "3e5dd839eba0b46a2a58f9c778568f3d44b4831611fd4aa8d8c644079b126806"
+  },
+  "docs/assets/oled/menu/project-zortrax_2.svg": {
+    "bytes": 486,
+    "mode": "0o644",
+    "sha256": "6b4701245436a9b5e4b8cec1f37ea5d5ce024866ddd961b36562025fa03177b1"
+  },
+  "docs/assets/oled/menu/project-zortrax_3.svg": {
+    "bytes": 486,
+    "mode": "0o644",
+    "sha256": "1c7bdc654e30e8052dd15af28bc6b33571178fde7593767647bf18b5a3dccae0"
+  },
+  "docs/assets/oled/project-icons.gif": {
+    "bytes": 86670,
+    "mode": "0o644",
+    "sha256": "9e8c92f9a61c54e6f2bf5ec8dd33bc90332b4bbd88610c2d9f2caa6e225cc891"
+  },
+  "docs/assets/oled/project_activity_frames.json": {
+    "bytes": 250865,
+    "mode": "0o644",
+    "sha256": "836bb3c0d39ec66327023be1fb030b5d4ba35a8549b82fbbf110475f8af7f696"
+  },
+  "docs/evidence/CASSETTE1_PHYSICAL_LOAD_2026-11-10.json": {
+    "bytes": 1423,
+    "mode": "0o644",
+    "sha256": "b192fdd38b20b4ec6077236dbc8ccca5ec34d1f7fc0fd8d0803e1777c895a616"
+  },
+  "docs/evidence/CASSETTE1_R5_JOINT_VALIDATION.json": {
+    "bytes": 4012,
+    "mode": "0o644",
+    "sha256": "d21d490f8ec74203abdccd869e319d61c00525a0fefb2adb2229e11366068958"
+  },
+  "docs/evidence/CASSETTE_LOAD_MEASUREMENT_2026-11-10.json": {
+    "bytes": 11340,
+    "mode": "0o644",
+    "sha256": "084bfa70c14ffb9aa3f6fd95cdd94c22da2473b7722d91cf3f57ee38057e8362"
+  },
+  "docs/evidence/CASSETTE_R0323_START.json": {
+    "bytes": 4188,
+    "mode": "0o644",
+    "sha256": "9e3a3e19d483c20aa14d3412fbbf486d580072d149d1d7c4932fbc62cd90bfec"
+  },
+  "docs/evidence/INVENTURE_OLED_UART_MODEL_2026-11-10.json": {
+    "bytes": 15436,
+    "mode": "0o644",
+    "sha256": "52cea99d6046eb2b6159efea61e341355de032d4fb95f0fcd29768d8c02e012f"
+  },
+  "docs/evidence/INVENTURE_R10_R14_FIELD_RESULTS_2026-11-17.json": {
+    "bytes": 8305,
+    "mode": "0o644",
+    "sha256": "16a902500c58b5d903fd57f835c42817e54601c1fc35e820485e9a05ece9dd1f"
+  },
+  "docs/evidence/LOAD15_R5_HEATED_WINDOWS_VALIDATION.json": {
+    "bytes": 2049,
+    "mode": "0o644",
+    "sha256": "e4adaeb303ec31c8a56b8914c518e620e35bffe412e2c9f8a5085a52d6332176"
+  },
+  "docs/evidence/LOAD230_R3_PHYSICAL_2026-11-10.json": {
+    "bytes": 2666,
+    "mode": "0o644",
+    "sha256": "a094669e87139c3f70077fb7b5234b1c228104e7fc53d6ab05375847c20409bc"
+  },
+  "docs/evidence/M300_INVENTURE_UI_TRANSFER_SOURCE_2026-11-10.json": {
+    "bytes": 2118,
+    "mode": "0o644",
+    "sha256": "89c4d336ca9c705e63d564e49b73f8153c68e92a304bca624c58b3f128772776"
+  },
+  "docs/evidence/R6_SMOOTH_REGISTER_TESTS_2026-11-10.json": {
+    "bytes": 7246,
+    "mode": "0o644",
+    "sha256": "d12373080cb46ef40e1d02482850588ae50e98129a89cff3333ce845b1992c3a"
+  },
+  "docs/evidence/T1_E_DIRECTION_R0323_2026-11-10.json": {
+    "bytes": 1492,
+    "mode": "0o644",
+    "sha256": "a62676578cd7eb1d1d0e5c40cb3a75265cbe254858a3769970b3ea4463cbcd2f"
+  },
+  "docs/evidence/ZORTRAX_MENU_SOURCE_MAP_2026-11-10.json": {
+    "bytes": 1989,
+    "mode": "0o644",
+    "sha256": "f413c1e6765f2adde1f5f701a2b42b8540f8fe7620e5546c07fdd6144eb6ce6c"
+  },
+  "docs/validation/INVENTURE_OEM_MENU_R0323.json": {
+    "bytes": 30582,
+    "mode": "0o644",
+    "sha256": "aa0958393dc2bd2ec845b9400395a0aa1efb24c925fdd40b284d982089deae75"
+  },
+  "docs/validation/INVENTURE_R22_POINT5_SOFTWARE_2026-11-24.json": {
+    "bytes": 11956,
+    "mode": "0o644",
+    "sha256": "2ac4906e845da544d72446974adc248634b9afb0406d426b3184bf85849927c5"
+  },
+  "docs/validation/INVENTURE_R23_ACCEPTED_HOME_RESTORE.json": {
+    "bytes": 1339,
+    "mode": "0o644",
+    "sha256": "57095f55280aa63cf7e8766e66b5d5a4f8c04a99ee13c6211e3a4530c84c1a93"
+  },
+  "docs/validation/INVENTURE_R23_CONFIG_AUDIT.json": {
+    "bytes": 77561,
+    "mode": "0o644",
+    "sha256": "e2b96ebdf1d271fd9accd942fe87925d38c2c472961c6d2ce4d0cae134405278"
+  },
+  "docs/validation/INVENTURE_R23_LEVELING_PHYSICAL_2026-11-25.json": {
+    "bytes": 825,
+    "mode": "0o644",
+    "sha256": "5cd10f405240e7df8361e1e4c648a4e21f504377dca45737e84aea6296d57c79"
+  },
+  "docs/validation/INVENTURE_R23_LEVELING_STAGES.json": {
+    "bytes": 2308,
+    "mode": "0o644",
+    "sha256": "76c35b544d688b2b3b06b4f3099d79ed067abb6870b01840d0db6623a5432884"
+  },
+  "docs/validation/INVENTURE_R23_LEVELING_UI.json": {
+    "bytes": 2097,
+    "mode": "0o644",
+    "sha256": "cfbd46b403fd421bce116272344d7ee815381174e9ffd2064d13ce09ccede3b7"
+  },
+  "docs/validation/INVENTURE_R23_M300_DISPLAY_PROVENANCE.json": {
+    "bytes": 952,
+    "mode": "0o644",
+    "sha256": "384c23e25ef40780d017082e191e97306f812f2e56ce6d1bfbec1cc390c98edc"
+  },
+  "docs/validation/INVENTURE_R23_OPERATOR_MENU.json": {
+    "bytes": 4906,
+    "mode": "0o644",
+    "sha256": "04da30f752e96eed32188655a29e2df67c3e641b76b885a9f41af4d05ab29492"
+  },
+  "docs/validation/INVENTURE_R23_RLE_BENCHMARK.json": {
+    "bytes": 3631,
+    "mode": "0o644",
+    "sha256": "850741bd44ee64c6ce88285ce5702b182c063dc2ca67382a468759008072b7fd"
+  },
+  "docs/validation/INVENTURE_R23_SOFTWARE_2026-11-24.json": {
+    "bytes": 2105,
+    "mode": "0o644",
+    "sha256": "bdc53f4fa783f6c29a3c07221450c2716a5640036a01867c6a429a71c677f351"
+  },
+  "docs/validation/field-20261210/SHA256SUMS": {
+    "bytes": 1246,
+    "mode": "0o644",
+    "sha256": "e670c15ba983aa9a94eb5af77feb092b05a623c8714a4f3aab9f169d4d1d9811"
+  },
+  "docs/validation/field-20261210/field-filament-native-replay.log": {
+    "bytes": 71704,
+    "mode": "0o644",
+    "sha256": "9d168f2e661ac40ed5e53549388aaae27524b658aed8c143daa99467ff0fe756"
+  },
+  "docs/validation/field-20261210/field-filament-paused-green.log": {
+    "bytes": 80645,
+    "mode": "0o644",
+    "sha256": "c2fdbfa64b83fc14904642cc8acd0e8e53e68488dd7adc6df937a99172757766"
+  },
+  "docs/validation/field-20261210/field-filament-paused-red.log": {
+    "bytes": 44918,
+    "mode": "0o644",
+    "sha256": "cbb86648cf13aeff9e7f9347b2b0185b703b1fca0090df5c5b00038af5c1934b"
+  },
+  "docs/validation/field-20261210/field-filament-spool-green.log": {
+    "bytes": 8725,
+    "mode": "0o644",
+    "sha256": "c6da74328d2bd339abf2429d315d23ba396b2ae551a197e67926936f6c994383"
+  },
+  "docs/validation/field-20261210/field-filament-temperature-red.log": {
+    "bytes": 506,
+    "mode": "0o644",
+    "sha256": "b4155ef4591fd486cd74a629a890243d3bc6588da87091890e996a27003ae4df"
+  },
+  "docs/validation/field-20261210/latest-logged-config-validation.json": {
+    "bytes": 1326,
+    "mode": "0o644",
+    "sha256": "28ad2d0e1bfdb87fd936ead9763d3dafdab7d33506caa4ed3fc59f0216632574"
+  },
+  "docs/validation/field-20261210/latest-logged-runtime.log": {
+    "bytes": 665,
+    "mode": "0o644",
+    "sha256": "0f55f4f859ca271a1b86eba56c8a06ef022b9b2e12296cabfde7459e170e737d"
+  },
+  "docs/validation/field-20261210/operator-config-validation.json": {
+    "bytes": 3312,
+    "mode": "0o644",
+    "sha256": "d29225766335dae7ad64b744d42228ddbb871190677d6d2a21c0e0600a8ad8e3"
+  },
+  "docs/validation/field-20261210/python313-config-validation.log": {
+    "bytes": 665,
+    "mode": "0o644",
+    "sha256": "0f55f4f859ca271a1b86eba56c8a06ef022b9b2e12296cabfde7459e170e737d"
+  },
+  "docs/validation/field-20261210/python313-environment.json": {
+    "bytes": 1265,
+    "mode": "0o644",
+    "sha256": "84fcb570f8a3f507cd1f2b9291dd8fbf1e3a0f1b005e63cdf8c40f7dc74a6e64"
+  },
+  "docs/validation/field-20261210/python313-material-replay.log": {
+    "bytes": 8725,
+    "mode": "0o644",
+    "sha256": "6ae01b103d0615dd0b53d7810b0059ae22565ab00ee6e801f4ac4f612bb49499"
+  },
+  "docs/validation/field-20261210/python313-result.json": {
+    "bytes": 4206,
+    "mode": "0o644",
+    "sha256": "9ec20de43d28bc96efed02e2dba243d03d068c462e36d4f4462b0678e6b0297c"
+  },
+  "docs/validation/field-20261210/source-evidence.json": {
+    "bytes": 2714,
+    "mode": "0o644",
+    "sha256": "796711545a6ccfeeb04ac61292528991767b669c3928df4844c75d49aa2367cd"
+  },
+  "docs/validation/r30-20261210/EVIDENCE.json": {
+    "bytes": 22479,
+    "mode": "0o644",
+    "sha256": "c88a8d8d90748010cecdddfbdfb942df5fc331c215f00ef3a35ca9e52f282648"
+  },
+  "docs/validation/r30-20261210/R30_ARM_VALIDATION.json": {
+    "bytes": 3324,
+    "mode": "0o644",
+    "sha256": "6b2875185fc2fd9d5283f64efbef9fabe7cf65f716c3f334571c74378ef51a60"
+  },
+  "docs/validation/r30-20261210/baseline/mcu-arm-peripherals.json": {
+    "bytes": 348,
+    "mode": "0o644",
+    "sha256": "91a01f75d581f7e11ecf5387a7175df79b2e673eeee82efc0e00958448843b83"
+  },
+  "docs/validation/r30-20261210/baseline/mcu-arm-step.json": {
+    "bytes": 2496,
+    "mode": "0o644",
+    "sha256": "20573e5d8dbc9a0e4e38c0e1952c850d7e4d151d68cc4aeae3f1532e663cdceb"
+  },
+  "docs/validation/r30-20261210/baseline/mcu-build.log": {
+    "bytes": 10304,
+    "mode": "0o644",
+    "sha256": "1bd7ad9252492dc9d0290ec2cf71833d0f05e802057705fabe83c4699a729339"
+  },
+  "docs/validation/r30-20261210/baseline/mcu-extra-registers.log": {
+    "bytes": 71,
+    "mode": "0o644",
+    "sha256": "094be475e6c8877766c59efeee377ace9811296690b605673adfbd2831a89f50"
+  },
+  "docs/validation/r30-20261210/baseline/mcu-registers.log": {
+    "bytes": 17901,
+    "mode": "0o644",
+    "sha256": "0ee0f75fd7f1791dfb0f0932a2e058cc1f777ed4dd0000299396ace9b7d159b5"
+  },
+  "docs/validation/r30-20261210/baseline/nozzle-bank-registers.log": {
+    "bytes": 165,
+    "mode": "0o644",
+    "sha256": "60343a1b43a3291e873a0f27472b6a34dce527832e1387a935b5c33fa29a0565"
+  },
+  "docs/validation/r30-20261210/baseline/r30-home.log": {
+    "bytes": 790515,
+    "mode": "0o644",
+    "sha256": "5a0cf88c6a3084e64c454df8e45fc6d9d1eefed59d4031034d5e2506f1015f1a"
+  },
+  "docs/validation/r30-20261210/baseline/regression-sd_cursor_seek_error.log": {
+    "bytes": 566,
+    "mode": "0o644",
+    "sha256": "e447387d602a693585d1fb7c2d27a6ffab21285ededb178d4b652c9de6ef40df"
+  },
+  "docs/validation/r30-20261210/baseline/regression-sd_dispatch_error.log": {
+    "bytes": 638,
+    "mode": "0o644",
+    "sha256": "75486a1adbeb22cc6142b896d01baa757ed0eb867409a29184a3de5b94203c0f"
+  },
+  "docs/validation/r30-20261210/baseline/regression-sd_initial_seek_error.log": {
+    "bytes": 564,
+    "mode": "0o644",
+    "sha256": "10371f785b63f7c342f3a3046c8306df91648536c14e9c8b743503f967ceb642"
+  },
+  "docs/validation/r30-20261210/baseline/regression-sd_read_error.log": {
+    "bytes": 590,
+    "mode": "0o644",
+    "sha256": "5d4fb6f3b9b3f3151e72d9c8bba5c55bf698136f4233286911f991a2d5db3df7"
+  },
+  "docs/validation/r30-20261210/baseline/upgrade-preservation-before.log": {
+    "bytes": 4958,
+    "mode": "0o644",
+    "sha256": "7cc3f8f4d43474842f4dfae7f1c8040fe2c789bc33222ae0af90a293cffe6fff"
+  },
+  "docs/validation/r30-20261210/filament/after.log": {
+    "bytes": 8193,
+    "mode": "0o644",
+    "sha256": "63ab9a88006cc0d36d4351abeb3ef425854175dbfa9dde0d44e5d0e8ec5dcc9d"
+  },
+  "docs/validation/r30-20261210/filament/before.log": {
+    "bytes": 7413,
+    "mode": "0o644",
+    "sha256": "1547f9abf8ebcf7cbccf1f13b1a661724bb7186093b56f3d71a33bff1abfe938"
+  },
+  "docs/validation/r30-20261210/final-r30/bootstrap.log": {
+    "bytes": 0,
+    "mode": "0o644",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "docs/validation/r30-20261210/final-r30/fluidd-browser.log": {
+    "bytes": 609,
+    "mode": "0o644",
+    "sha256": "3b8fefa4f09adc7610f23078c66e81bf54f5a39a4d47efc4450f2a9fafa1c3ad"
+  },
+  "docs/validation/r30-20261210/final-r30/fluidd-files.json": {
+    "bytes": 91988,
+    "mode": "0o644",
+    "sha256": "d8896be80e3dd5b5b31b7e8d0254cc69a9107e1a2be6dea389316f501ec04769"
+  },
+  "docs/validation/r30-20261210/final-r30/fresh.log": {
+    "bytes": 1409,
+    "mode": "0o644",
+    "sha256": "fe9138d582a2278363740659821f1764be557b2e6ecbc5f932feb348950e0074"
+  },
+  "docs/validation/r30-20261210/final-r30/fresh/config-files.json": {
+    "bytes": 3834,
+    "mode": "0o644",
+    "sha256": "8e383c5939b81e19d90ebb43d28ee7529977e9aaae0c1c643e4d5eda4d9e3a45"
+  },
+  "docs/validation/r30-20261210/final-r30/fresh/klipper-config-audit.json": {
+    "bytes": 2671,
+    "mode": "0o644",
+    "sha256": "023ae047b63f0d2e7139bf0ffec28b88f7afac9804f92b1dc1296d2e122d66d1"
+  },
+  "docs/validation/r30-20261210/final-r30/fresh/offline-validation.log": {
+    "bytes": 89873,
+    "mode": "0o644",
+    "sha256": "ac5a0ed1cd700f72bd2d28365f642a6b118cd3718c00e1cfcec242d19d8a1ac5"
+  },
+  "docs/validation/r30-20261210/final-r30/report.json": {
+    "bytes": 3736,
+    "mode": "0o644",
+    "sha256": "3eb6b8828df90c1637a316fcb49781fd8fef89e6cbecec717dc115157ea580a6"
+  },
+  "docs/validation/r30-20261210/final-r30/restored.log": {
+    "bytes": 747,
+    "mode": "0o644",
+    "sha256": "e29a5ff5625f495c54ecf1a2cfd16260e68f88ad628cb8f65a7203f941c65a4e"
+  },
+  "docs/validation/r30-20261210/final-r30/restored/config-files.json": {
+    "bytes": 4248,
+    "mode": "0o644",
+    "sha256": "3394dd3b840328f8deb8c8895d2746608d610cf68fc0807bbe92f83289480f13"
+  },
+  "docs/validation/r30-20261210/final-r30/restored/klipper-config-audit.json": {
+    "bytes": 2671,
+    "mode": "0o644",
+    "sha256": "023ae047b63f0d2e7139bf0ffec28b88f7afac9804f92b1dc1296d2e122d66d1"
+  },
+  "docs/validation/r30-20261210/final-r30/restored/offline-validation.log": {
+    "bytes": 89873,
+    "mode": "0o644",
+    "sha256": "ac5a0ed1cd700f72bd2d28365f642a6b118cd3718c00e1cfcec242d19d8a1ac5"
+  },
+  "docs/validation/r30-20261210/final-r30/runtime-files.json": {
+    "bytes": 130449,
+    "mode": "0o644",
+    "sha256": "a87accbf2145ca970b326674f5982316b94f9c2f308460cb7b21afbbdbcc2c74"
+  },
+  "docs/validation/r30-20261210/final-r30/runtime-overlay.log": {
+    "bytes": 0,
+    "mode": "0o644",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "docs/validation/r30-20261210/final-r30/source-files.json": {
+    "bytes": 123571,
+    "mode": "0o644",
+    "sha256": "95ae2c1bebad9f6e8401957df395bc6b5cc9672d09f9c369993ff7bfc740c2c5"
+  },
+  "docs/validation/r30-20261210/fluidd-source-build.log": {
+    "bytes": 22228,
+    "mode": "0o644",
+    "sha256": "ddc8320fe311c9b16fbad165979f91d89dc8f073992f076e3ca1748d6823b3a9"
+  },
+  "docs/validation/r30-20261210/full-unittest/finalize.log": {
+    "bytes": 452,
+    "mode": "0o644",
+    "sha256": "4089f8895b0f78815d3bf55ce99bbcaae26f0c029b01984be380a3ed73b1163e"
+  },
+  "docs/validation/r30-20261210/full-unittest/initial-summary.json": {
+    "bytes": 70898,
+    "mode": "0o644",
+    "sha256": "87d03e17245d9aef7b0ee71846520ff4be88536369fbf363aadef05214ccda78"
+  },
+  "docs/validation/r30-20261210/full-unittest/summary.json": {
+    "bytes": 84358,
+    "mode": "0o644",
+    "sha256": "09334d9a2acfdd26e1b0d051b021b3b070e69efedaad70b10cc0baf7e5b9157e"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_chamber_dashboard.log": {
+    "bytes": 2042,
+    "mode": "0o644",
+    "sha256": "bcd9ce219811c976ef84b5617e0aff810850dd1eeed79b6fe404b8030aa8daa2"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_filament_jam.log": {
+    "bytes": 2133,
+    "mode": "0o644",
+    "sha256": "ee363d31625e02ee7950e0aa75401f9c452312fc6d1fd13d96beabe4f4791f94"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_install_new_host.log": {
+    "bytes": 10418,
+    "mode": "0o644",
+    "sha256": "5c7755b765c77c3dc6d74f3078712aee23155ec7014f88c475741a5097188566"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_installer_rc74.log": {
+    "bytes": 1003,
+    "mode": "0o644",
+    "sha256": "1a051bc1b6db4d8a0a6940d3d99f9b081a7c66f8ad933e420f4bbb39aba2e44a"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_accepted_home_restore.log": {
+    "bytes": 997,
+    "mode": "0o644",
+    "sha256": "0934d18f317287357d1be1ec5ccfc8522e10e26a041e4695bd6b2252e79bbb84"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_bootstrap.log": {
+    "bytes": 6752,
+    "mode": "0o644",
+    "sha256": "343ab223395300f9a762460ae26d49d228886d3e29b5c38ab23b7c49d03a888e"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_bootstrap_config.log": {
+    "bytes": 2391,
+    "mode": "0o644",
+    "sha256": "42de6a1c04d61c125477e54513e58b7cfb9d93d9147bbb3396c034cf056c2c49"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_communication_guard.log": {
+    "bytes": 1737,
+    "mode": "0o644",
+    "sha256": "c67f636b538eba8a0f62119313beddb293714f9128281543bab2e60ea4f14fe9"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_config_audit.log": {
+    "bytes": 993,
+    "mode": "0o644",
+    "sha256": "ba6f42d02b49c1d1c9ab916ce9c796c260d328b640b65672122170523f0b06b8"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_config_layout.log": {
+    "bytes": 6568,
+    "mode": "0o644",
+    "sha256": "e627de3c9bdb205b167aed354fdb61ed4d214e70e6662b23078aa0eb73f27ee0"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_display_r23.log": {
+    "bytes": 1027,
+    "mode": "0o644",
+    "sha256": "538e63ad621a10411488d9d812bf6adce2c547164c23ac189ce7f428336d3652"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_fault_analyzer.log": {
+    "bytes": 1156,
+    "mode": "0o644",
+    "sha256": "118f97913402cefba0c325ee111e978f10869edc4ceea4a2ac4cda5cafac87e2"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_full_cycles.log": {
+    "bytes": 265,
+    "mode": "0o644",
+    "sha256": "adc192f987a04642c3883100177740e15b54c4b3671736dc8c876a0f13e9d10f"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_g28_audit.log": {
+    "bytes": 502,
+    "mode": "0o644",
+    "sha256": "3347c7216c8d510e5a224879bd033f34843856cb642afcd9d03a67969ad3dfb2"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_home_r24.log": {
+    "bytes": 2377,
+    "mode": "0o644",
+    "sha256": "3694427ce05d41053d44f5893cb9d00932ad3fb873df72e3af68e4dff66d024e"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_home_reference_audit.log": {
+    "bytes": 691,
+    "mode": "0o644",
+    "sha256": "d4b5dfc9ff9d14deeae72c1fb636c323fbfd55ade05e2e39376be4416b17373b"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_home_ui.log": {
+    "bytes": 854,
+    "mode": "0o644",
+    "sha256": "a1fd2129a04b260640070c8fa5f747081f0534993c4f8886f484b5208848ea93"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_home_xy.log": {
+    "bytes": 302,
+    "mode": "0o644",
+    "sha256": "ded399cd7e157fa12fba8e4ed7cbe77b17ae3611a1dc885791eefecdd72e2a2b"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_information_r25.log": {
+    "bytes": 3316,
+    "mode": "0o644",
+    "sha256": "3ecc586697b28e237a06b38c23c0191143461b2aeb7c0efce4f44f0cde4f2ca7"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_leveling_oled_r23.log": {
+    "bytes": 3824,
+    "mode": "0o644",
+    "sha256": "b079c0c2aaccaf9dc46ae3435df708a3a1bfe4dab88e4db10aa0a15dfbc0bb27"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_menu_audit.log": {
+    "bytes": 460,
+    "mode": "0o644",
+    "sha256": "a2c1e745ac675b25429f6690fd24bdca659133c0300a3a00ac50d1602e5814cb"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_oem_home_restore.log": {
+    "bytes": 1655,
+    "mode": "0o644",
+    "sha256": "e5cbb0f0292c8b9f33b464227263ac15d8d0df6baeb2a83695bd3e9f4bcf0492"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_oled_restoration.log": {
+    "bytes": 289,
+    "mode": "0o644",
+    "sha256": "f848af6b2c20ddba7b619a56b7e2ea0ee8d6242fa46be52efc3273c4a34d292c"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_operator_menu_r23.log": {
+    "bytes": 1782,
+    "mode": "0o644",
+    "sha256": "759a9a375e30581973cf42a4dab25986813d3e75e36cfdd811607319e901b8ab"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_operator_service_r23.log": {
+    "bytes": 1495,
+    "mode": "0o644",
+    "sha256": "398cd62a73b8f856db6d5ae2fedd6e1812cd514fd3e75a585b4d900f914c54e6"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_safety_policy_r22.log": {
+    "bytes": 1260,
+    "mode": "0o644",
+    "sha256": "4525c6b875e8348fc76a77a23ce79dd1ed1669bbeb4334e5483ef01f8dd1465b"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_service_excursion_r20.log": {
+    "bytes": 1486,
+    "mode": "0o644",
+    "sha256": "e7499a6143301ef86b273c88aa1c4d4f4b744588a72e455ade4b924e61fbd150"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_timing_host_r21.log": {
+    "bytes": 1364,
+    "mode": "0o644",
+    "sha256": "1de27907bdc598253a331c8b5d98d6aa5c5f3fe76e72ba31c700da9a17549e4d"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_transport_r26.log": {
+    "bytes": 1718,
+    "mode": "0o644",
+    "sha256": "0ce9f5e7aac29856dbf2cb140b401daae668a31e5256d38b98ef035def1bcbf1"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_uart_r27.log": {
+    "bytes": 933,
+    "mode": "0o644",
+    "sha256": "a21a229eb7f1640f7be10aa6de177eb25c89cdf99356b3ca2bce0b0c27c6e39c"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_xy_step_r28.log": {
+    "bytes": 937,
+    "mode": "0o644",
+    "sha256": "54cae3d23b7213852399f3d962b41f84e3832b4b83952bd54eb18fb4227f7404"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_xy_step_r29.log": {
+    "bytes": 767,
+    "mode": "0o644",
+    "sha256": "a49af640878750995766abf001b5903a77e554af8d944ff83a56c18eb46f3a49"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_inventure_xy_step_r30.log": {
+    "bytes": 598,
+    "mode": "0o644",
+    "sha256": "c2bf1b76e62132433388ac8fd23aee5fc27b619961f6ad10de30eb65998d8769"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_jam_integration.log": {
+    "bytes": 1816,
+    "mode": "0o644",
+    "sha256": "7a0f97b5bfee7f36ea874736bfd92a11a39516052b2086a4ecc7154e15f0eb45"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_jam_monitor.log": {
+    "bytes": 2373,
+    "mode": "0o644",
+    "sha256": "dea4f4283257489633e984de79f1e2139f266f08cd4a8b293a02bcef4aa6ff9c"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_jam_motion.log": {
+    "bytes": 1014,
+    "mode": "0o644",
+    "sha256": "cc7edb2faeffc92ad79b9f16496581171a2dadec2b0be51dfb5ec68a02c34657"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_jam_service.log": {
+    "bytes": 704,
+    "mode": "0o644",
+    "sha256": "1120e0c3734fc347cedb2b3d81bf984220a00351a28363382d1713770708a0dd"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_jam_sources.log": {
+    "bytes": 752,
+    "mode": "0o644",
+    "sha256": "54555445720df7533d61f4b53901f54a5069daab056fd3c230974c53ffe11eb2"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_cassette_inputs.log": {
+    "bytes": 2053,
+    "mode": "0o644",
+    "sha256": "90c03e410a0d1fd52714b20fe5f21d9978579d87d6ee7ba2f26bf5ad58ef0ea3"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_cassette_load.log": {
+    "bytes": 2237,
+    "mode": "0o644",
+    "sha256": "56632851345917219d1b46a53e22b18ae976727933c81cb21e6f1a5ef8f9cca5"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_control.log": {
+    "bytes": 5223,
+    "mode": "0o644",
+    "sha256": "488ebe4e6a306120d16b3249d113c1edd79d407e7e543b71a4fe59dafa211203"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_door_policy.log": {
+    "bytes": 2379,
+    "mode": "0o644",
+    "sha256": "dd2e58a8ad54d5757ce27e328afe112f83e563fa54d773a03a292f5611e2ccae"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_factory_core.log": {
+    "bytes": 7689,
+    "mode": "0o644",
+    "sha256": "7b2312240cdc3f454e78aa3c8297286da0189ffa1756a21828696c34b48bda02"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_factory_host.log": {
+    "bytes": 7807,
+    "mode": "0o644",
+    "sha256": "cbddd5b83a873d99d3260ef2bf945b48897fefb2e8443e33ff4f7d1f5a0253f0"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_factory_protocol.log": {
+    "bytes": 504,
+    "mode": "0o644",
+    "sha256": "ca367e0e9ccea7a8d5ca95a24864ee67cd182795986d128e205b97cd7a0677c7"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_feeder_run.log": {
+    "bytes": 2658,
+    "mode": "0o644",
+    "sha256": "a5d793f95c473337810d5e1b80d7163618aae1531a8d91823925b06663393251"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_feeder_service.log": {
+    "bytes": 2164,
+    "mode": "0o644",
+    "sha256": "1fbe9c9eda1992993a961920af831739693f7b68259f9d05762736b7a3dbddf8"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_fluidd_dashboard.log": {
+    "bytes": 3192,
+    "mode": "0o644",
+    "sha256": "1023d92a5e6235e1def099741c810d22f600758085e55a5ee36897958353203c"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_inventure_leveling.log": {
+    "bytes": 1734,
+    "mode": "0o644",
+    "sha256": "2ab15fd058b32922abf9c5d8563135b1941ad96b52410df36171ea485b46ce69"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_jam_ui.log": {
+    "bytes": 2212,
+    "mode": "0o644",
+    "sha256": "e5caadbfcef985d840ab01f9d1f47a0b53b9e58a4573b86374baed96ab09bedf"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_leveling_sequence.log": {
+    "bytes": 1164,
+    "mode": "0o644",
+    "sha256": "7b09bad32469c6a50c5821d3b703bc41f1504e62de7d6382ada7ce0db3b20375"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_leveling_transport.log": {
+    "bytes": 3821,
+    "mode": "0o644",
+    "sha256": "9d7e67dd47b4e5afcea42205fdfd7167aafbe9040dd91f71a1edc62168c27d89"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_load15.log": {
+    "bytes": 1945,
+    "mode": "0o644",
+    "sha256": "c2853aa7a7a8dd557f17672c8fa0b5eb7413b7d6dbb3e73c483437f1e21e12a5"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_load_stream.log": {
+    "bytes": 1794,
+    "mode": "0o644",
+    "sha256": "f56298b19d0882a624a44f6042f77b2af618eecdfa1c249a21f9ec895d0668ad"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_load_temperature.log": {
+    "bytes": 1844,
+    "mode": "0o644",
+    "sha256": "466dfbbf329f6a4d903d26af1af4c31e1862f7d51ac4154603e76b54e898949c"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_load_test.log": {
+    "bytes": 5700,
+    "mode": "0o644",
+    "sha256": "dbe5400ceb5a22e25e70cba395b9b5822b536ae0444672cc5ff9e8e6804cc951"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_material_service.log": {
+    "bytes": 2201,
+    "mode": "0o644",
+    "sha256": "40c23b2cc871c6109b4d2ce94caea0b99f94fd7efce39946ef7a5c5ca2e2d8ea"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_native_z.final.log": {
+    "bytes": 12762,
+    "mode": "0o644",
+    "sha256": "ce43b6758dbad6190fda6722702bb5c7a6279b7d90539cec2039e6a465c367f1"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_native_z.log": {
+    "bytes": 13948,
+    "mode": "0o644",
+    "sha256": "4bcc5747fed9a42ebddfd95105815ef84f35cbda75b5b0054d2e7d9abf91b6ae"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_native_z.rerun.log": {
+    "bytes": 12762,
+    "mode": "0o644",
+    "sha256": "7776d682c802d994c412b19a93bf729a30a99869b02c969614e387292ff47162"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_nozzle_dual_core.log": {
+    "bytes": 756,
+    "mode": "0o644",
+    "sha256": "e0d968bb0b24f59d18f2fdacc28f907a4ba3a5ff436e0b33d74b178699c3a735"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_nozzle_pad_host.log": {
+    "bytes": 8489,
+    "mode": "0o644",
+    "sha256": "a10a30aff89151cdd7d181773a300ff4a4345b892720952f5f076d589e5eeb3d"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_nozzle_xy_core.log": {
+    "bytes": 987,
+    "mode": "0o644",
+    "sha256": "63cfae56563b538beec3a883cead2001dca228ed66c8617e5cc086765f37f9ec"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_nozzle_xy_host.log": {
+    "bytes": 619,
+    "mode": "0o644",
+    "sha256": "47af06d818771d2689bbc1d6b24fa0db0acbd72aaa2efcef5099dfe9592b60cb"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_nozzle_xyz_core.log": {
+    "bytes": 4896,
+    "mode": "0o644",
+    "sha256": "4fce7e26a800efb9456c09414f5f9cd4f8c0c8476d1f91a9a60c74249dce6ca3"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_nozzle_z.log": {
+    "bytes": 1921,
+    "mode": "0o644",
+    "sha256": "64f621a79ec68fffe4fc831791ad92382c2e898ec7de13a8a8c09014aa235fb7"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_oled_fast.log": {
+    "bytes": 5840,
+    "mode": "0o644",
+    "sha256": "bc105bcf37300df21e49b0ddc9e75be6753ea95c1a1f08887da192ef61f2f829"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_oled_graphics.log": {
+    "bytes": 1261,
+    "mode": "0o644",
+    "sha256": "08cd4fa3d14244182acc16bdb298f1e6e2e8b7df9f82f427b62bba5b43690e43"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_platform_level_ui.log": {
+    "bytes": 1769,
+    "mode": "0o644",
+    "sha256": "1412ad523247734d0dae1bb0ff36e180bf7a14c8031c82c0b7813b3dc450afa6"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_procedures.log": {
+    "bytes": 4311,
+    "mode": "0o644",
+    "sha256": "ff179972f4bcd5a5e70f13361a8dada167fd701021e84004a8ef0d64535bdd64"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_retract.log": {
+    "bytes": 832,
+    "mode": "0o644",
+    "sha256": "d002169775f3e59bb1c8a9dd69b26f636200e6c547a17a0d456c67e22e11891b"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_t1_load.log": {
+    "bytes": 1851,
+    "mode": "0o644",
+    "sha256": "56d90aaf417c5d727a9bf34f2006b7a6b7b426ac96923b96340fdf915472c75a"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_update.log": {
+    "bytes": 10631,
+    "mode": "0o644",
+    "sha256": "7a8114ae4b6c3f7452fff8b92b6dd632ee1e963ddac48a7f0f1791fb44c64bae"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_xy_repeat.log": {
+    "bytes": 746,
+    "mode": "0o644",
+    "sha256": "8b5cdf7f1877a6629f38815c1ba5d0eca408686f64abd79d17b6bf7bd7526410"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_xy_seek.log": {
+    "bytes": 754,
+    "mode": "0o644",
+    "sha256": "db8e6669347917a96f8924d9de74cb832ec9836310adb800729795e6e7fbd04c"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_z_home_core.log": {
+    "bytes": 2338,
+    "mode": "0o644",
+    "sha256": "54b77635e4541fc450f30b967ecb3ae28ebe8d8746fe8b23e9f424f0d511c694"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_z_home_host.log": {
+    "bytes": 5295,
+    "mode": "0o644",
+    "sha256": "a6928bdb75394a963c6cb8529c5076e37250dbf5775521bbbed2de7049569782"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_orange_pi_zortrax_menu.log": {
+    "bytes": 9100,
+    "mode": "0o644",
+    "sha256": "0abfb5195676e8306f304b4b3398363cf4b02e7b12e83cd34531b749e87ebadf"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_r30_kiauh_install.final.log": {
+    "bytes": 975,
+    "mode": "0o644",
+    "sha256": "6878749e5ba4d08a54626c32aa3d07b48fd081278335fa37834ad8571c3dc8e6"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_r30_kiauh_install.log": {
+    "bytes": 975,
+    "mode": "0o644",
+    "sha256": "6878749e5ba4d08a54626c32aa3d07b48fd081278335fa37834ad8571c3dc8e6"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_r30_upgrade_preservation.final.log": {
+    "bytes": 1461,
+    "mode": "0o644",
+    "sha256": "d8aedd85190accc4639bb79f4029708a3226a5cb6eb916fcff2a93a6d8ae465c"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_r30_upgrade_preservation.log": {
+    "bytes": 1461,
+    "mode": "0o644",
+    "sha256": "2618ff1a7a216e1e6a8d79c500986475c0beb1f4edbc9694119a93b6e06988a2"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_r30_upgrade_preservation.rerun.log": {
+    "bytes": 1461,
+    "mode": "0o644",
+    "sha256": "5dd64138e375407ba9a3e32c6fb539cac7c3b76240a61869c878e6a02c24ede8"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_rc74_ack_pump.log": {
+    "bytes": 572,
+    "mode": "0o644",
+    "sha256": "2bead047024c31d1b860c7d157cf181538f012640500a59e1d2e3dab8924adae"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_rc75_installer.log": {
+    "bytes": 907,
+    "mode": "0o644",
+    "sha256": "97c7059536d71337041a4b4fa0172c3c302073d5762de6850884ede495756b1d"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_rc75_integration.log": {
+    "bytes": 2468,
+    "mode": "0o644",
+    "sha256": "abce57bbf318191f3d0f616c815c2cf41759a60cce16eca95439c3aa04a46126"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_rc75_launcher.log": {
+    "bytes": 1472,
+    "mode": "0o644",
+    "sha256": "aae09e52a85bfa0ae98a9ec5499fc5d9724f4249b9ae3071390852c6edcb0da2"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_rc75_uart_stage.log": {
+    "bytes": 1432,
+    "mode": "0o644",
+    "sha256": "1985f0e7dedb9c668d10eff5f9e289b5f9e5daa2de86d5c804ee58b84d3e7e72"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_rc8_mcu.log": {
+    "bytes": 2246,
+    "mode": "0o644",
+    "sha256": "4067a5439e7f1cc252ac76f9a3a4c0fb63b845f4568faecba54c935d899e6390"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_trial_install_validation.final.log": {
+    "bytes": 2811,
+    "mode": "0o644",
+    "sha256": "d8319cc0b8fdca4b2c1943b8f410a836bd2e7e39cf607378622294f82da76fa5"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_trial_install_validation.log": {
+    "bytes": 2811,
+    "mode": "0o644",
+    "sha256": "7cab1dd74496a5b67811ebf757ca38ee63978816580c18aa903362d46f0e4059"
+  },
+  "docs/validation/r30-20261210/full-unittest/test_validate_bootstrap_config.log": {
+    "bytes": 680,
+    "mode": "0o644",
+    "sha256": "d0544b8b2e0ccf0769ef281dff4f28a30956bf8ac82970bf8b87e62a12ced0c1"
+  },
+  "docs/validation/r30-20261210/legacy/LATEST_RC7_1_ACCEPTANCE.log": {
+    "bytes": 159,
+    "mode": "0o644",
+    "sha256": "75d65aec0803d7d5dd90c8736e1ef2b8a8a2eaca48d3a912e0603966dbddabfa"
+  },
+  "docs/validation/r30-20261210/legacy/LATEST_RC7_FULL_REGRESSION.log": {
+    "bytes": 4889,
+    "mode": "0o644",
+    "sha256": "256b4bd8f06059aab587cfbd86e3983f4047a7604124f42cf47eda381cc8cfe6"
+  },
+  "docs/validation/r30-20261210/legacy/SUMMARY.json": {
+    "bytes": 1146,
+    "mode": "0o644",
+    "sha256": "6acb9013cb3f3c96cf51f7af01863b7765ec90d6cb389b61d0b8ccdb56147d8c"
+  },
+  "docs/validation/r30-20261210/legacy/VALIDATION_REPRODUCIBLE_RC7.json": {
+    "bytes": 2276,
+    "mode": "0o644",
+    "sha256": "bcfe068684e29cd3baae5a70e4f196c1f1cbba821900c55649e2beb822cd24c2"
+  },
+  "docs/validation/r30-20261210/legacy/oem-materials-reference.json": {
+    "bytes": 403,
+    "mode": "0o644",
+    "sha256": "49f35e1efd6cf1d9c48e4bbfd860ef7a7f9b235dc9645c548800dad8dae8cc97"
+  },
+  "docs/validation/r30-20261210/legacy/oem-materials-reference.log": {
+    "bytes": 217,
+    "mode": "0o644",
+    "sha256": "c1ae6bf913f449476f9b59febfef7af886f96cb6e22d8be91f65967f8109e149"
+  },
+  "docs/validation/r30-20261210/legacy/public-release.log": {
+    "bytes": 2276,
+    "mode": "0o644",
+    "sha256": "bcfe068684e29cd3baae5a70e4f196c1f1cbba821900c55649e2beb822cd24c2"
+  },
+  "docs/validation/r30-20261210/legacy/root-regressions.log": {
+    "bytes": 5025,
+    "mode": "0o644",
+    "sha256": "bbd374cc1dd4088a755718cf362c2c7da95c119e8d075c7bb58c8072fc942061"
+  },
+  "docs/validation/r30-20261210/r30-arm-validation.log": {
+    "bytes": 3324,
+    "mode": "0o644",
+    "sha256": "6b2875185fc2fd9d5283f64efbef9fabe7cf65f716c3f334571c74378ef51a60"
+  },
+  "docs/validation/r30-20261210/r30-home/R24_HOME_CYCLES.json": {
+    "bytes": 790515,
+    "mode": "0o644",
+    "sha256": "5a0cf88c6a3084e64c454df8e45fc6d9d1eefed59d4031034d5e2506f1015f1a"
+  },
+  "docs/validation/r30-20261210/runtime-audit-print-replay.log": {
+    "bytes": 70669,
+    "mode": "0o644",
+    "sha256": "83a4bb593109b0d0730fc42dc893bb751fcc439c81c6a58c2c0a57518eb30ed9"
+  },
+  "docs/validation/r30-20261210/upgrade-preservation-after.log": {
+    "bytes": 1461,
+    "mode": "0o644",
+    "sha256": "99e9f0b5f2ed5abe37521772c900fba1f786812da3d10f42d6e13a4c20dace0f"
+  },
+  "fluidd/GRUPY_FLUIDD_PL.md": {
+    "bytes": 1945,
+    "mode": "0o644",
+    "sha256": "fc2d2c67b1c10b0060441c46d8ce1d1eb419b6ee0dc3f1bcccdab025328ae595"
+  },
+  "fluidd/inventure-ui/InventureFilamentControls.vue": {
+    "bytes": 8314,
+    "mode": "0o644",
+    "sha256": "385aaac5631ba60395bed3728216b1bdb6658b90ff125399270fe4f8e9fe7991"
+  },
+  "fluidd/inventure-ui/InventureNozzleOffsets.vue": {
+    "bytes": 9571,
+    "mode": "0o644",
+    "sha256": "35df915e2e46f425401247e21f0e7bebc4ae45587c9e3a6e7edaee1ec8257f79"
+  },
+  "fluidd/inventure-ui/InventureOledPreview.vue": {
+    "bytes": 13736,
+    "mode": "0o644",
+    "sha256": "ec3fad6bc849017948cacdd90afd5abbb3d4ecf1ba32d4f6b349d89fc96eb20f"
+  },
+  "fluidd/inventure-ui/InventurePlatformStatus.vue": {
+    "bytes": 1787,
+    "mode": "0o644",
+    "sha256": "4a83539097449b4a33839b5f02a543792b25aa8d197f9667d01c15d218aa72be"
+  },
+  "fluidd/inventure-ui/InventureSegmentedSlider.vue": {
+    "bytes": 1994,
+    "mode": "0o644",
+    "sha256": "5b7281949c5643b1eef3b09a6a33fe5573f7592efc355b3f571fd0815fa0acd0"
+  },
+  "fluidd/inventure-ui/InventureTuneMap.vue": {
+    "bytes": 7403,
+    "mode": "0o644",
+    "sha256": "6f816b900d5187e57c2f175f76d2d83856c38c2b21da818a476ff7c2f88b07db"
+  },
+  "fluidd/inventure-ui/InventureTuneTemperatures.vue": {
+    "bytes": 1826,
+    "mode": "0o644",
+    "sha256": "05a00330316d4105f526b95279dbd3bf06fdf927ce07ffc01d1ac038b4e70a7f"
+  },
+  "fluidd/inventure-ui/fluidd-1.37.7.patch": {
+    "bytes": 39685,
+    "mode": "0o644",
+    "sha256": "6010ac927e5a4e2ecc7aae4b1bdbd2898a479b8ba79342bd6df4d55a6bfdaf77"
+  },
+  "fluidd/inventure-ui/util/inventure-nozzle-offsets.ts": {
+    "bytes": 2568,
+    "mode": "0o644",
+    "sha256": "814423ea7767aca48dbed23d5558d25dc8ed7493c314dbcb2a00a97496fc3b86"
+  },
+  "fluidd/inventure-ui/util/inventure-oled-navigation.spec.ts": {
+    "bytes": 6368,
+    "mode": "0o644",
+    "sha256": "ca8d45b71a9902c2bc847ca4bec1cd429aed11b6f426a789f63977f28cd9ba8c"
+  },
+  "fluidd/inventure-ui/util/inventure-oled-navigation.ts": {
+    "bytes": 4221,
+    "mode": "0o644",
+    "sha256": "7041dfec78b6bcf86186fa2285e17ad7a7266c433bb6de9a086f48d96f8616da"
+  },
+  "fluidd/inventure-ui/util/inventure-oled-paint.spec.ts": {
+    "bytes": 3212,
+    "mode": "0o644",
+    "sha256": "98ce456702006abbae00051194e782b7405cf2f1049900bfe04a066bf5d58ca6"
+  },
+  "fluidd/inventure-ui/util/inventure-oled-paint.ts": {
+    "bytes": 1955,
+    "mode": "0o644",
+    "sha256": "eda7f4ed6119c1e7a38ebbfd55181b8d2cba2f3da2a9dddeb7f435dee8488b8d"
+  },
+  "fluidd/inventure-ui/util/inventure-oled-pixels.spec.ts": {
+    "bytes": 3465,
+    "mode": "0o644",
+    "sha256": "0ab619ded58f7926e381d4955fde4e8800e4a5609f303a5480055bb2a952fdfa"
+  },
+  "fluidd/inventure-ui/util/inventure-oled-pixels.ts": {
+    "bytes": 3100,
+    "mode": "0o644",
+    "sha256": "0f3dd2d51439999a7d81c1de7dac8bddc8f9ecd66f99b9a3aabbf565959150c5"
+  },
+  "fluidd/inventure-ui/util/inventure-oled-preview.ts": {
+    "bytes": 2400,
+    "mode": "0o644",
+    "sha256": "951f4247638857898f3ad4abf48f35badafa20f8548b2673974259a0f281fbdc"
+  },
+  "fluidd/inventure-ui/util/inventure-panel-recovery.spec.ts": {
+    "bytes": 4363,
+    "mode": "0o644",
+    "sha256": "f8b3fbef48243c4e540a8076744a35d4d3289d18f1dc5cb53618a16ecfe565da"
+  },
+  "fluidd/inventure-ui/util/inventure-panel-recovery.ts": {
+    "bytes": 1601,
+    "mode": "0o644",
+    "sha256": "6182b9a5b36109928a1b5d973f707999825f9fa25c2dcf55f86f9b1cdf68261c"
+  },
+  "fluidd/inventure-ui/util/inventure-platform.spec.ts": {
+    "bytes": 2068,
+    "mode": "0o644",
+    "sha256": "d8fd608250bf50276c5edf309fcebf213915ba781effb813af7527800b9aab8f"
+  },
+  "fluidd/inventure-ui/util/inventure-platform.ts": {
+    "bytes": 2467,
+    "mode": "0o644",
+    "sha256": "cf53a2171210300e7a6ad7b22c9e362b2ada20535804f346b5bfe575ab2673d9"
+  },
+  "fluidd/inventure-ui/util/inventure-sidebar.spec.ts": {
+    "bytes": 2091,
+    "mode": "0o644",
+    "sha256": "5d61220c845b03d28426b763334b951152d251e3a88d6fe10fc371ebf9ae034e"
+  },
+  "fluidd/inventure-ui/util/inventure-sidebar.ts": {
+    "bytes": 3234,
+    "mode": "0o644",
+    "sha256": "a39d2f131dca2404fbaaea7509f41ad724491802064649eb01e7ddd168919c50"
+  },
+  "fluidd/inventure-ui/util/inventure-tune.spec.ts": {
+    "bytes": 1046,
+    "mode": "0o644",
+    "sha256": "f07bdf532300bd1da8a93c23e2827a929b4defdd4fb0c48a706230a5571789c9"
+  },
+  "fluidd/inventure-ui/util/inventure-tune.ts": {
+    "bytes": 1582,
+    "mode": "0o644",
+    "sha256": "94f5c37f1bb6e2c15ac9c3465ef8d11acb159242ed968b6eb89b201bbf2be23b"
+  },
+  "fluidd/inventure_01_diagnostyka.cfg": {
+    "bytes": 8077,
+    "mode": "0o644",
+    "sha256": "669eb83452dcc6b870b4733d42dbed83ca511af90c5708c0f836a18d2e76d11e"
+  },
+  "fluidd/inventure_02_procedury_TEST_OPTIN.cfg": {
+    "bytes": 3379,
+    "mode": "0o644",
+    "sha256": "3f4dd741d877ad5c56890babc90a750a9e7a0820f664467619384d90f07dc7da"
+  },
+  "fluidd_web.py": {
+    "bytes": 10321,
+    "mode": "0o644",
+    "sha256": "f889165d25fba03986a5d1113e9b7d2910d3e757f37e2bc5d8b1d57b0499f7cc"
+  },
+  "host/inventure_consumption.py": {
+    "bytes": 12075,
+    "mode": "0o644",
+    "sha256": "b06c2086d2de278082139bac379a29e6e16dc4fa42cdc8c5847d78e9f5f3a68b"
+  },
+  "host/inventure_consumption_core.py": {
+    "bytes": 8762,
+    "mode": "0o644",
+    "sha256": "181f40ac9c14a31717e6b08dccc6263e0f28382fca1a334c730a4d9e95054df9"
+  },
+  "host/inventure_cycle.py": {
+    "bytes": 10351,
+    "mode": "0o644",
+    "sha256": "e99edcc510736c65a465675c660fad0c782d4d01637869e72d5f18eabbf3b8c9"
+  },
+  "host/inventure_cycle_core.py": {
+    "bytes": 4311,
+    "mode": "0o644",
+    "sha256": "96e3230a85498d7f24934368566672c6da5f4344e8c019e83954af3822dd3f27"
+  },
+  "host/inventure_filament.py": {
+    "bytes": 37089,
+    "mode": "0o644",
+    "sha256": "97b13f953be7ee5d02e01c648ce54e9b1cee91b47d86b2c832bbc9fc6ceb04af"
+  },
+  "host/inventure_interlocks.py": {
+    "bytes": 6127,
+    "mode": "0o644",
+    "sha256": "c03ba670a6ca00f8f8d35c986c156f53f9c2bb049091176ce4c28f4a91bcea22"
+  },
+  "host/inventure_interlocks_core.py": {
+    "bytes": 1552,
+    "mode": "0o644",
+    "sha256": "4f9e983faf292a685ebf5ab9d14109c55ea4383c990a09619030afe655e208ee"
+  },
+  "host/inventure_mcu.py": {
+    "bytes": 23785,
+    "mode": "0o644",
+    "sha256": "5b86b2935e9e8fea26184b25679766a0fe813be7ada6e1cd76f11474b8789c73"
+  },
+  "host/inventure_oem_assets.json": {
+    "bytes": 19536,
+    "mode": "0o644",
+    "sha256": "66136a0f2055be4c99bb2a59b0f257218316c88c2f2d54a81c4aa8d54503e870"
+  },
+  "host/inventure_oem_menu.py": {
+    "bytes": 13303,
+    "mode": "0o644",
+    "sha256": "643304a8c3ca8d7a39e8fb717dc5f891cc3f8fb300c8353735f76ad5b1e72aad"
+  },
+  "host/inventure_oled.py": {
+    "bytes": 30787,
+    "mode": "0o644",
+    "sha256": "42b410cf06a7755bc7f06f1139d8234542c9893ae9b43148b4bc275400973966"
+  },
+  "host/inventure_oled_render.py": {
+    "bytes": 15513,
+    "mode": "0o644",
+    "sha256": "ccd4f6f881f854242917aa662b887d70143ffbd29a25717290260fb71e72330f"
+  },
+  "host/inventure_oled_transport.py": {
+    "bytes": 12272,
+    "mode": "0o644",
+    "sha256": "c605681bb3406c76a5bb9540bb859118e844e3404f92dab18ee7e28513adba42"
+  },
+  "host/inventure_preflight.py": {
+    "bytes": 14427,
+    "mode": "0o644",
+    "sha256": "6fa8c0a72c0182665cc26265e54ab11c87a65279ea80876a295059f690089fb1"
+  },
+  "host/inventure_preflight_core.py": {
+    "bytes": 24998,
+    "mode": "0o644",
+    "sha256": "a56a43e16517453931a13fb0530447864e7bb2a1fbc5c6615e5b20be7dace8e3"
+  },
+  "host_core/serialhdl.py": {
+    "bytes": 19329,
+    "mode": "0o644",
+    "sha256": "59d23063e8e2865644c48fab93d60d8dcee1d70c4a6f678e454fe1bbf875d5cc"
+  },
+  "install-new-host.py": {
+    "bytes": 53352,
+    "mode": "0o644",
+    "sha256": "2855e95652c244d72510494abcd494508c6494061f7429e440e4a58decefd691"
+  },
+  "install-orange-pi.py": {
+    "bytes": 43559,
+    "mode": "0o644",
+    "sha256": "887431b40b769422a350669fddcf05e4f7bd323446a6a7ff3288d7cf64913da5"
+  },
+  "install-r30.py": {
+    "bytes": 19976,
+    "mode": "0o644",
+    "sha256": "bdaf396a96c784560ab7557c47e0fdb9de48316b98053260b5f319b45b96ad56"
+  },
+  "install_rc74_oled.py": {
+    "bytes": 10508,
+    "mode": "0o644",
+    "sha256": "2b9cbf6e6734be285db0e57391f2b1197744b5b068314afd1f0cb741c40d7ecc"
+  },
+  "install_rc75_oled.py": {
+    "bytes": 11655,
+    "mode": "0o644",
+    "sha256": "ed9a7704c642815292cba836c8335d76cbd6524a80fc42bbc087456041e093fb"
+  },
+  "inventure_accepted_home_restore.py": {
+    "bytes": 3632,
+    "mode": "0o644",
+    "sha256": "41fae8e4effe7973c9f896ca0b55c271ddd9404563df791e0217f86090e5b35b"
+  },
+  "inventure_bootstrap.py": {
+    "bytes": 47920,
+    "mode": "0o644",
+    "sha256": "7c4926725c941ef34229b02e09d97f86f95ccac5d1a3feba37182335c145e4ff"
+  },
+  "inventure_bootstrap_config.py": {
+    "bytes": 17852,
+    "mode": "0o644",
+    "sha256": "1cb855e45d99418c3338b960868370034a5acbaba195daf1ab3732c7168a8321"
+  },
+  "inventure_config_cleanup.py": {
+    "bytes": 4239,
+    "mode": "0o644",
+    "sha256": "c2638881abd698b60a4a2907913f8a5a69284a764e79690469abba352bdb1e04"
+  },
+  "inventure_config_layout.py": {
+    "bytes": 30687,
+    "mode": "0o644",
+    "sha256": "f14ae8aedd09ab4ff4a5b34b9e178d23dc01cf8854508999ba6c82e966c7c873"
+  },
+  "inventure_configuration_audit_restore.py": {
+    "bytes": 2348,
+    "mode": "0o644",
+    "sha256": "129305969dc1469101000c2a18fdfcc411f413aec1da185801f81dc1fe04b0a7"
+  },
+  "inventure_information_restore.py": {
+    "bytes": 3604,
+    "mode": "0o644",
+    "sha256": "3284d01ce8b7f5dfbf430feff258628acf14b8ea04f5addf1edf1c7935e26536"
+  },
+  "inventure_leveling_stages_restore.py": {
+    "bytes": 2292,
+    "mode": "0o644",
+    "sha256": "a57e2d8d401dc3ce84d789ea5e8083e8d230dacf44e94d597775a3d16ffc7dff"
+  },
+  "inventure_leveling_ui_restore.py": {
+    "bytes": 1595,
+    "mode": "0o644",
+    "sha256": "ee2ce3daf213676184c887ef7d62ec3e4648f968688991439babd91d0989fc48"
+  },
+  "inventure_menu_audit_restore.py": {
+    "bytes": 3325,
+    "mode": "0o644",
+    "sha256": "8854b4aca4f4c37ec7b7128ce017d093116ec008abb700f1bb01d443df366b5b"
+  },
+  "inventure_motion_owner_restore.py": {
+    "bytes": 2303,
+    "mode": "0o644",
+    "sha256": "b97327de0dda13096dd5b2a9127a64b58c9b1a5686d20198e3246205aedb5d54"
+  },
+  "inventure_native_z_restore.py": {
+    "bytes": 1637,
+    "mode": "0o644",
+    "sha256": "5b1cc823f270c5f50bd93f935b0731bdf514ffc9f98c496356e2b1b1302b358a"
+  },
+  "inventure_oem_home_restore.py": {
+    "bytes": 6570,
+    "mode": "0o644",
+    "sha256": "db49b86032fccf9d0bbac3b1d86747cc65865878c3670908487e30db033a3e92"
+  },
+  "inventure_oled_restore.py": {
+    "bytes": 2370,
+    "mode": "0o644",
+    "sha256": "74e96c4bf616dba1599784fc8dce4028f365c6a7bd9e6f283a067856af21b826"
+  },
+  "inventure_operator_home_restore.py": {
+    "bytes": 9692,
+    "mode": "0o644",
+    "sha256": "994664b165b917364144acf536d8e72a08d8fcf342c3e85f7450e90acf11adb7"
+  },
+  "inventure_operator_menu_restore.py": {
+    "bytes": 3142,
+    "mode": "0o644",
+    "sha256": "ee5c09d0c9b39b74a23e66d2c9413bd1b714f3e33c61cee52af0eb426f4585bb"
+  },
+  "inventure_operator_service_restore.py": {
+    "bytes": 2400,
+    "mode": "0o644",
+    "sha256": "991f5e67b7aeebcc7134a23553e6ca540084a7d6f8971dd50b19d94a1c4be7f7"
+  },
+  "inventure_safety_policy_restore.py": {
+    "bytes": 1426,
+    "mode": "0o644",
+    "sha256": "d83ab9ddc8986c143ddcaecf9dd8826dbda9095743c11e64d385d5f091d54616"
+  },
+  "inventure_scheduler_restore.py": {
+    "bytes": 1834,
+    "mode": "0o644",
+    "sha256": "fdd426d3e48aa32ea4135722d27abee001d8b1447e84c236738301f3294b0ed9"
+  },
+  "inventure_service_excursion_restore.py": {
+    "bytes": 2121,
+    "mode": "0o644",
+    "sha256": "98a38702903e67dd21843c31f4755a2c7c425ab89b6d63dea024113cbd6cec48"
+  },
+  "inventure_xy_step_restore.py": {
+    "bytes": 1605,
+    "mode": "0o644",
+    "sha256": "5e60b1973a55c80d40bab7df4d05260ee5ea264934ba4b868ab541af9080dff9"
+  },
+  "mcu/adc.c": {
+    "bytes": 5213,
+    "mode": "0o644",
+    "sha256": "c6087b6cc351209ec0bb6050eb9d42e8a4e986f25dfabc966fd86abff20e7656"
+  },
+  "mcu/inventure_board.c": {
+    "bytes": 17634,
+    "mode": "0o644",
+    "sha256": "0161c66302e0f979f08b75f527e36df5e66d0ccd8fc4b377aba0478549f37322"
+  },
+  "mcu/inventure_cooling.inc": {
+    "bytes": 7334,
+    "mode": "0o644",
+    "sha256": "8de17f20ee5e9a5ff129fa1dac0e9ba4d851fc798f52f95150c97cb706a9e17d"
+  },
+  "mcu/inventure_fans.inc": {
+    "bytes": 5378,
+    "mode": "0o644",
+    "sha256": "3618fab385c66c1705b900c4fa2b60168c70858cffc826d23114aa69ff9ffef3"
+  },
+  "mcu/inventure_oled_local.inc": {
+    "bytes": 11212,
+    "mode": "0o644",
+    "sha256": "c2d9d3b59d4c0978329e2b9a5686485b642c69522585749e1ffcc3d9a6f5c9c0"
+  },
+  "mcu/inventure_oled_stock_glyphs.inc": {
+    "bytes": 4837,
+    "mode": "0o644",
+    "sha256": "4e85ed3e57092cc37893fe2e6304ece9dd5484cb4e65ba6d2a6833b5c8a3ba5e"
+  },
+  "mcu/inventure_p4_baud.c": {
+    "bytes": 5520,
+    "mode": "0o644",
+    "sha256": "7f1ac6162536eac40e31afd6f876d4f05f10d73f455e1bcc661991b58ad3ea9b"
+  },
+  "mcu/inventure_p4_baud.h": {
+    "bytes": 1350,
+    "mode": "0o644",
+    "sha256": "79b4039755e54aafaff15321c79a836b545b23faef786aa5da71e4454dc046ae"
+  },
+  "mcu/inventure_panel.c": {
+    "bytes": 12183,
+    "mode": "0o644",
+    "sha256": "3503241db96b68512db64642aef31981d22a8822878fcb88ebb6a25f65202a79"
+  },
+  "mcu/inventure_v9.h": {
+    "bytes": 714,
+    "mode": "0o644",
+    "sha256": "f78c689255ccc75743e8251b0d995922f75fed4cfc16cad851c2b42f9f91a013"
+  },
+  "mcu/r30-panel2-temperature/INVENTUR.IVB": {
+    "bytes": 136876,
+    "mode": "0o644",
+    "sha256": "c09ed5f51e7712c58d5794cd69cd37892c77708ecc8d2a704f2b1884556c8b95"
+  },
+  "mcu/r30-panel2-temperature/SHA256SUMS": {
+    "bytes": 79,
+    "mode": "0o644",
+    "sha256": "736c9e5ecc12afb2f59222b08e5bf6647c11031ecc97812a87ded9dbd98ea6fc"
+  },
+  "mcu/r30-power-led/INVENTUR.IVB": {
+    "bytes": 141232,
+    "mode": "0o644",
+    "sha256": "6b2c355324702403198d217d428d6bba8ff83a0a96f3bb0f090aed7243036881"
+  },
+  "mcu/r30-power-led/SHA256SUMS": {
+    "bytes": 79,
+    "mode": "0o644",
+    "sha256": "fbae5260cdc11531893e4b1c7664cc92c005624154694c101eb78170b394d67a"
+  },
+  "mcu/r30-rgb-scenes/INVENTUR.IVB": {
+    "bytes": 141952,
+    "mode": "0o644",
+    "sha256": "d47b4b5ce5fbb46150d4b4df5c1ca2d41b34d838cea131dd9e10d99b9b6f9c88"
+  },
+  "mcu/r30-rgb-scenes/SHA256SUMS": {
+    "bytes": 79,
+    "mode": "0o644",
+    "sha256": "d9476c73ca3eb12c48caf405675cf0134f1500db345b10179e653d09c078f64b"
+  },
+  "mcu/serial.c": {
+    "bytes": 5193,
+    "mode": "0o644",
+    "sha256": "2b7bc5012813eee3c8e3dea8bc67460023fecfc495ccb96a4bb58266c1aefde4"
+  },
+  "mcu/serial_irq.c": {
+    "bytes": 4989,
+    "mode": "0o644",
+    "sha256": "c84cb20c68550e51ae9fd1bf0a69329d8e6423d752cf6e86906e727c69cbd740"
+  },
+  "mcu/stm32_Makefile": {
+    "bytes": 5538,
+    "mode": "0o644",
+    "sha256": "62dc9c1b575ba9092ab99a589b295792701001766720278a134b2986c09bca78"
+  },
+  "orange_pi/RELEASE.json": {
+    "bytes": 36118,
+    "mode": "0o644",
+    "sha256": "ea84f56c946cbc1b0324a9938520a4988970a147e3aa4cc1a55b845385ac7417"
+  },
+  "orange_pi/THERMAL_HOST_MANIFEST.json": {
+    "bytes": 45638,
+    "mode": "0o644",
+    "sha256": "a7245e9925bdea96f70ca09c2af1256c788035237d47876bccd735fc5418f8fa"
+  },
+  "orange_pi/install_thermal_test.py": {
+    "bytes": 13305,
+    "mode": "0o644",
+    "sha256": "c9bde47165f71914f94e039186126ad26041fe306f2d1baa19e1517a5972c01f"
+  },
+  "orange_pi/inventure_activity_sprites.json": {
+    "bytes": 11541,
+    "mode": "0o644",
+    "sha256": "c91b02251733921fef7c0217373180d899df76f7ff1f774fa3afa2c0e5e63f3e"
+  },
+  "orange_pi/inventure_chamber.py": {
+    "bytes": 6164,
+    "mode": "0o644",
+    "sha256": "7b3ea0f2c913a51816b5d7f504fc313cf0e39c0d9aa10cfdf530aa5fabb108c7"
+  },
+  "orange_pi/inventure_display.py": {
+    "bytes": 3345,
+    "mode": "0o644",
+    "sha256": "9010249631f97f9afba0b29c4d99b2d078ae3f196fbfa55f2fc80a9791c268cc"
+  },
+  "orange_pi/inventure_factory_core.py": {
+    "bytes": 34684,
+    "mode": "0o644",
+    "sha256": "f0da9f91ade14566997e2af4fccbb445d232e7c306bfd59e5d6c0ead5c54e828"
+  },
+  "orange_pi/inventure_filament_jam.py": {
+    "bytes": 29348,
+    "mode": "0o644",
+    "sha256": "ebfe04020d7663445d10135f503f9e2bd531d948462a4cf654467a144aa7f707"
+  },
+  "orange_pi/inventure_fluidd.py": {
+    "bytes": 13664,
+    "mode": "0o644",
+    "sha256": "eec200824de84fed4703166b780c5fd78c590b5dac31e792319943457ac6692f"
+  },
+  "orange_pi/inventure_jam_monitor.py": {
+    "bytes": 25062,
+    "mode": "0o644",
+    "sha256": "5e40dae4a8c0150ff1b96bde92d611af59e0a4ff3f9795d7048df9419bb01c60"
+  },
+  "orange_pi/inventure_jam_motion.py": {
+    "bytes": 22282,
+    "mode": "0o644",
+    "sha256": "dc9020a5c8fb1f36023459bfd05d82cab22f6c2b80e7be8d2b9d889ac8318642"
+  },
+  "orange_pi/inventure_jam_service.py": {
+    "bytes": 2595,
+    "mode": "0o644",
+    "sha256": "b24e5e2f99d5799269f5d4b542f752344c258af28e1a4d5cebe4e5fcfa3d8e1c"
+  },
+  "orange_pi/inventure_jam_sources.py": {
+    "bytes": 3462,
+    "mode": "0o644",
+    "sha256": "18461a6fc0dabd7692587b5f020a5905a67d6d211edc7e0c99e931e44ce7278a"
+  },
+  "orange_pi/inventure_leveling_transport.py": {
+    "bytes": 21873,
+    "mode": "0o644",
+    "sha256": "f97a57ef3dd8f01dab641b477eed3150e73d72b3d9a78b6dd766784022c75abf"
+  },
+  "orange_pi/inventure_material_service.py": {
+    "bytes": 12282,
+    "mode": "0o644",
+    "sha256": "e944e93de13920eb26ee000cd23b376e5ef2b9e837711c2897fa90c1caaf3f28"
+  },
+  "orange_pi/inventure_mcu.py": {
+    "bytes": 310456,
+    "mode": "0o644",
+    "sha256": "4867f584076a041b29e58c01bcb457518cb49216f92264fa5366f75c23d755fa"
+  },
+  "orange_pi/inventure_menu_core.py": {
+    "bytes": 9424,
+    "mode": "0o644",
+    "sha256": "2619883ff199eeaa9458ae39e441c2bc47aa3d1b7384f52e36d497130a4f6458"
+  },
+  "orange_pi/inventure_menu_service.py": {
+    "bytes": 89872,
+    "mode": "0o644",
+    "sha256": "2c4fc472ff007991dae72113be434f0e445f680028e99a1326bf4cce40571ad7"
+  },
+  "orange_pi/inventure_native_z.py": {
+    "bytes": 53522,
+    "mode": "0o644",
+    "sha256": "91ce84c6d4b95e1fe2450c8d6477c13a93c04aacf0c5682b95057a4f59a02ead"
+  },
+  "orange_pi/inventure_nozzle_xy.py": {
+    "bytes": 12441,
+    "mode": "0o644",
+    "sha256": "f6589eab9de005ca18eddb45f1ea589b0cccb737ba8966ce168d3d1525cdcbe1"
+  },
+  "orange_pi/inventure_nozzle_xyz.py": {
+    "bytes": 38022,
+    "mode": "0o644",
+    "sha256": "cf41b518d4ed2ed6dc45d09d9ee642859b63a6fa1c2342a96a38c10fc6dd688a"
+  },
+  "orange_pi/inventure_oem_menu.py": {
+    "bytes": 15242,
+    "mode": "0o644",
+    "sha256": "8deb007e11d244eca79d1e20cee17151e778c0ea4b39aa7b97be36a7e99ab0d3"
+  },
+  "orange_pi/inventure_oled.py": {
+    "bytes": 69251,
+    "mode": "0o644",
+    "sha256": "1a87078dadf1cddc31223cade69fa7fa5356b96793f79005e81c51d973d7b5a9"
+  },
+  "orange_pi/inventure_oled_graphics.py": {
+    "bytes": 7102,
+    "mode": "0o644",
+    "sha256": "48c9d915cb8c89e15bc2af646e3a4c02fadc6d73a456378e87aa92a1ca31a66b"
+  },
+  "orange_pi/inventure_oled_preview.py": {
+    "bytes": 5642,
+    "mode": "0o644",
+    "sha256": "6dd09ee10068a8313d6b41f8ea161ae2bcffa3fea6d34e9976ab4603a4c8db5d"
+  },
+  "orange_pi/inventure_oled_uifast_transport.py": {
+    "bytes": 30064,
+    "mode": "0o644",
+    "sha256": "503201efd2e8e33b7d3864e94210a0372f6629428149a7fbc731f25452b74346"
+  },
+  "orange_pi/inventure_platform_level.py": {
+    "bytes": 11895,
+    "mode": "0o644",
+    "sha256": "0f7da232d05d1fe214d8fd6c200323eeb5fd3344d8d6dccfd6c72197d6264ba5"
+  },
+  "orange_pi/inventure_project_activity_sprites.json": {
+    "bytes": 39174,
+    "mode": "0o644",
+    "sha256": "c64d5aa3dd4425b2c435c8bd97dd411a022dbd8cef93fe84490efdc0924703df"
+  },
+  "orange_pi/inventure_project_menu_sprites.json": {
+    "bytes": 7727,
+    "mode": "0o644",
+    "sha256": "baf8e39497f52a8d9f0957d4a2898bd27d103c545d14617cd1433b49b7cedf3a"
+  },
+  "orange_pi/inventure_z_home.py": {
+    "bytes": 36363,
+    "mode": "0o644",
+    "sha256": "a55e4e34ac6dd7945e6e090b4281ddfeb9f15714e6dedd2b483433c2ace25d17"
+  },
+  "orange_pi/patch_jam_operations.py": {
+    "bytes": 3361,
+    "mode": "0o644",
+    "sha256": "8b6ec6c57b6501a0a590ac5fc790a426d2ebb761dc2b98a3c83e82887a3781db"
+  },
+  "orange_pi/serialhdl.py": {
+    "bytes": 19329,
+    "mode": "0o644",
+    "sha256": "59d23063e8e2865644c48fab93d60d8dcee1d70c4a6f678e454fe1bbf875d5cc"
+  },
+  "releases/rc-1.0/README.md": {
+    "bytes": 3974,
+    "mode": "0o644",
+    "sha256": "98387f55cb4a4fb903c04c3ab1df5183ca889cca3457279701152eaa4f1a18f2"
+  },
+  "releases/rc-1.0/field-config/inventure_chamber.cfg": {
+    "bytes": 128,
+    "mode": "0o644",
+    "sha256": "5e2b38da6d847f33c191981fb4b765af34516b46e830681c1b7f55de01691763"
+  },
+  "releases/rc-1.0/field-config/inventure_chamber_rgb.cfg": {
+    "bytes": 82,
+    "mode": "0o644",
+    "sha256": "11a4e0332e58d0ff59e156fa043210c8e7f29d84b27004dbada77436a4da5774"
+  },
+  "releases/rc-1.0/field-config/inventure_display.cfg": {
+    "bytes": 231,
+    "mode": "0o644",
+    "sha256": "3663334fd3f3cedb7d66ee245bc7d0a8bd53040bdd4a297b1058a85023ed4727"
+  },
+  "releases/rc-1.0/field-config/inventure_heater_control.cfg": {
+    "bytes": 342,
+    "mode": "0o644",
+    "sha256": "0c3e16e61aec699b638dfef0c6be052dec7c7d5c4d1e580d5bd9f65e40f0141e"
+  },
+  "releases/rc-1.0/field-config/inventure_heater_monitors.cfg": {
+    "bytes": 132,
+    "mode": "0o644",
+    "sha256": "b877dc7645b90c7df2995f0d324085ba8fae978fceca9da62d47fea48c8e72ec"
+  },
+  "releases/rc-1.0/field-config/inventure_host_temperature.cfg": {
+    "bytes": 275,
+    "mode": "0o644",
+    "sha256": "e236ea3bfed8fa799020bff962e9badda211fec6902a3b1d60c1fc2dba4ad184"
+  },
+  "releases/rc-1.0/field-config/inventure_jam_sources.json": {
+    "bytes": 141,
+    "mode": "0o644",
+    "sha256": "269c83e80295ee6ffd6a72e7f39ad7a6a1eee290d95065bc463879f41d5361df"
+  },
+  "releases/rc-1.0/field-config/inventure_mcu_temperature.cfg": {
+    "bytes": 325,
+    "mode": "0o644",
+    "sha256": "f1682e089326480eaedeb53744a969c693ffb0fa517a54f400626e79b0c80323"
+  },
+  "releases/rc-1.0/field-config/inventure_model_base.cfg": {
+    "bytes": 1255,
+    "mode": "0o644",
+    "sha256": "cf932d9520693bb1dd2c99d95bfb81efa2d67f7b2e0f7ca761ca4958c1f4eb87"
+  },
+  "releases/rc-1.0/field-config/inventure_model_cooling.cfg": {
+    "bytes": 417,
+    "mode": "0o644",
+    "sha256": "f62d58b6878b74f8e27c9ddc3daaf9ae90da0889aa6eaeb0b6817dde5e3b52be"
+  },
+  "releases/rc-1.0/field-config/inventure_model_heaters.cfg": {
+    "bytes": 797,
+    "mode": "0o644",
+    "sha256": "2aed41c597aab52157b15e1011573289cda603b345391486bcbb450900b5162d"
+  },
+  "releases/rc-1.0/field-config/inventure_model_start.cfg": {
+    "bytes": 408,
+    "mode": "0o644",
+    "sha256": "52f6d2743bf61594c6cf40814a821492f18d1a9fe52abc912f47b576f8d250bf"
+  },
+  "releases/rc-1.0/field-config/inventure_model_trial.cfg": {
+    "bytes": 1726,
+    "mode": "0o644",
+    "sha256": "64ef9623607980ca45af77fe743cfdda9624e9bd7839ef20130dd404d7239c8e"
+  },
+  "releases/rc-1.0/field-config/inventure_nozzle_offsets.cfg": {
+    "bytes": 196,
+    "mode": "0o644",
+    "sha256": "713a4210495777049486f3172fed71937ebb8e53a9961a932f899f5f2702073e"
+  },
+  "releases/rc-1.0/field-config/inventure_nozzle_pad.json": {
+    "bytes": 8427,
+    "mode": "0o644",
+    "sha256": "976f1b9f23fbe3ebaf5a7ec88184d755d1c3deded264a9d7c93130841bf90daa"
+  },
+  "releases/rc-1.0/field-config/inventure_oled.cfg": {
+    "bytes": 217,
+    "mode": "0o644",
+    "sha256": "9fcca0b27367ae27eaac3e349f7893db3842db9bc5a49063c59bf8a802704798"
+  },
+  "releases/rc-1.0/field-config/inventure_operations.cfg": {
+    "bytes": 24776,
+    "mode": "0o644",
+    "sha256": "ec5ab5bf88b462d7c2c3765f8b21d5001d30e8a647b9a2ed3956af5fadc145c7"
+  },
+  "releases/rc-1.0/field-config/inventure_pad_mesh.cfg": {
+    "bytes": 455,
+    "mode": "0o644",
+    "sha256": "dc4fe4c1c53fcf9fdb45e03abf6e507796cfae07907658c9d016701f71e814ec"
+  },
+  "releases/rc-1.0/field-config/inventure_pad_mesh.json": {
+    "bytes": 462,
+    "mode": "0o644",
+    "sha256": "987237973783c9803ac884a31e97ed6445b72f33996739c73eeaf1da9f4e0020"
+  },
+  "releases/rc-1.0/field-config/inventure_panel.cfg": {
+    "bytes": 203,
+    "mode": "0o644",
+    "sha256": "c99ba632e9903271f6e7b80aa46d4676d7fbdbe0aa9dc31def7580ca9fcacf13"
+  },
+  "releases/rc-1.0/field-config/inventure_panel_buttons.cfg": {
+    "bytes": 151,
+    "mode": "0o644",
+    "sha256": "64eb87f15ee5c17301ec85a77c31d7e18ed0b9b38de2bc8f618e9c625124159f"
+  },
+  "releases/rc-1.0/field-config/inventure_platform_keys.cfg": {
+    "bytes": 171,
+    "mode": "0o644",
+    "sha256": "d88669d25606147ad56fa7bea48adfb69f4d0dfa4f360a9a6fd33fcb1829d232"
+  },
+  "releases/rc-1.0/field-config/inventure_platform_level.json": {
+    "bytes": 598,
+    "mode": "0o644",
+    "sha256": "f4b7efceac9c821018848e71f7c54f38368fddc8d65ae17450d3ed0948b4f256"
+  },
+  "releases/rc-1.0/field-config/inventure_power_led.cfg": {
+    "bytes": 1353,
+    "mode": "0o644",
+    "sha256": "92fdec6e9873bd04926b59d0c75558d35590736b7145f94a2f7cedb936ff14f7"
+  },
+  "releases/rc-1.0/field-config/inventure_services.cfg": {
+    "bytes": 295,
+    "mode": "0o644",
+    "sha256": "7f0e1ed9cdf7197af59a9669797844e313d12a61cbe1a2a7d364cd45d1a5c27b"
+  },
+  "releases/rc-1.0/field-config/inventure_spool_load.cfg": {
+    "bytes": 175,
+    "mode": "0o644",
+    "sha256": "5210adab3ece31e5dfd7d5fdb0666618ee894b41813ea638441905e48adef47f"
+  },
+  "releases/rc-1.0/field-config/inventure_temperature_sensors.cfg": {
+    "bytes": 2870,
+    "mode": "0o644",
+    "sha256": "040162b9b396ff246b8a70925c96c31e55927d5445169ce8ff2a1f2d6bf7c158"
+  },
+  "releases/rc-1.0/field-config/klipper_calibration.cfg": {
+    "bytes": 1503,
+    "mode": "0o644",
+    "sha256": "19c8def3a576da6c71c1d49fe87ef27416daee360d3bb2eb4a3b37ad23ac5496"
+  },
+  "releases/rc-1.0/package.py": {
+    "bytes": 2968,
+    "mode": "0o644",
+    "sha256": "8f454ce4021ae2e7d42e7e202762e670d4a1df17977fa0a6dbc39c09e49a590e"
+  },
+  "restored/accepted_home_r23/inventure_native_z.py": {
+    "bytes": 58969,
+    "mode": "0o644",
+    "sha256": "653324cf871bc923421ebb7c053abed05c3d5ef0e5b910cd620750df56ad8c8d"
+  },
+  "restored/configuration_audit_r23/inventure_menu_service.py": {
+    "bytes": 96766,
+    "mode": "0o644",
+    "sha256": "c8dbfc7043046251efb61446ddc72d85938a0f3e6addf3963562289f1416c01e"
+  },
+  "restored/configuration_audit_r23/inventure_native_z.py": {
+    "bytes": 59671,
+    "mode": "0o644",
+    "sha256": "bee99afaba08671a654c904772ec4bd4a682094e6fbcb1a5da49d66f32882ca5"
+  },
+  "restored/configuration_audit_r23/inventure_oled_graphics.py": {
+    "bytes": 33472,
+    "mode": "0o644",
+    "sha256": "0963f500585ef19b39e33459e2fc8de45596a422dba9cdd10daa0df65ef9f790"
+  },
+  "restored/exclusive_service_r20/inventure_mcu.py": {
+    "bytes": 317405,
+    "mode": "0o644",
+    "sha256": "7a06df20a5e2995869ebd884940c9973706bdf8c810bbf822f4c2468328662b3"
+  },
+  "restored/exclusive_service_r20/inventure_native_z.py": {
+    "bytes": 58062,
+    "mode": "0o644",
+    "sha256": "b1ca6602b1dbebaf9eda71e9eda9a1c48c8d65f5a714eff73911d47dad5063ed"
+  },
+  "restored/information_r25/inventure_communication_guard.py": {
+    "bytes": 11208,
+    "mode": "0o644",
+    "sha256": "a79194343bb4daf1d6aa1cd3964f30d176962dc3855ada42b45b4b6cfa97f4c7"
+  },
+  "restored/information_r25/inventure_counter_sync.py": {
+    "bytes": 15629,
+    "mode": "0o644",
+    "sha256": "15a9b01f49c2efc9bb9ec1eb465cd1f61f7b7b2d0aa2501ac34bdaf46a01b1d3"
+  },
+  "restored/information_r25/inventure_factory_info.h": {
+    "bytes": 5418,
+    "mode": "0o644",
+    "sha256": "4be5bb7cd73956e78ba5b5d794f094c27e25e3e99b84f202dd7b1c127018ce04"
+  },
+  "restored/information_r25/inventure_info_store.py": {
+    "bytes": 7095,
+    "mode": "0o644",
+    "sha256": "dc45fbcd6b6d6270b9bfb66f0c3f044b23fd6a6f18af4f754fce9aee4fd3fed3"
+  },
+  "restored/information_r25/inventure_information.inc": {
+    "bytes": 6561,
+    "mode": "0o644",
+    "sha256": "a1b96c975a37a076a326e28f50561750a99b988f474ccdb1d36b7adb071be894"
+  },
+  "restored/information_r25/inventure_information.py": {
+    "bytes": 19901,
+    "mode": "0o644",
+    "sha256": "4c5b8501d1a2d9aa0553eacd2310bacccdd093914f3c188eae971ac18b1f2d1f"
+  },
+  "restored/information_r25/inventure_information_errors.py": {
+    "bytes": 1704,
+    "mode": "0o644",
+    "sha256": "f5767a210bc8d8aa2512fa1bab989277c2ef1e8b37023173a1d34ce46b6d3d44"
+  },
+  "restored/information_r25/inventure_information_ui.py": {
+    "bytes": 6083,
+    "mode": "0o644",
+    "sha256": "0bb6d3f2256c60f51b474744c6ae0e035882b53b7fe44d2f3e574ff9cc7ce6e8"
+  },
+  "restored/information_r25/inventure_runtime.py": {
+    "bytes": 1858,
+    "mode": "0o644",
+    "sha256": "2ce1623ed1662235ea0a46736ffd09c062d1b51d1294dce64d8df38a6205eb64"
+  },
+  "restored/information_r25/m300_reference.json": {
+    "bytes": 745,
+    "mode": "0o644",
+    "sha256": "427ef0523f35ca10a0556aebfae86894f7e653b4b094fd55546159e3e409d8e3"
+  },
+  "restored/information_r25/oem_information_evidence.json": {
+    "bytes": 724,
+    "mode": "0o644",
+    "sha256": "880ff86bce1d6d57b104c5c949c2e48877b3ec2652b745ddb1a0985dabc235d7"
+  },
+  "restored/information_r25/r26/inventure_communication_guard.py": {
+    "bytes": 8617,
+    "mode": "0o644",
+    "sha256": "803238624681e21407ae32fa5c9bb6cd805a455efc27548036e29e14ec477323"
+  },
+  "restored/information_r25/rc1/inventure_information.py": {
+    "bytes": 19679,
+    "mode": "0o644",
+    "sha256": "9cd9a3961f5951f744541d130a172d53764ba14283a1c0995fa29509db66fb6b"
+  },
+  "restored/information_r25/rc1/inventure_information_ui.py": {
+    "bytes": 6083,
+    "mode": "0o644",
+    "sha256": "5fc8d1a5b2e78f9a0d231f33f340c91a993a7ba95ad12a48c34028769bc4a9d0"
+  },
+  "restored/information_r25/rc4/inventure_communication_guard.py": {
+    "bytes": 6091,
+    "mode": "0o644",
+    "sha256": "46d866c9e4d9fe75037617cebb69b471260bd41cd99a9df7b7be5ab658a15075"
+  },
+  "restored/leveling_stages_r23/inventure_menu_service.py": {
+    "bytes": 94422,
+    "mode": "0o644",
+    "sha256": "80035a7efc6b9cb388efadc62da76665652584d8b685684b851356aeb1344baa"
+  },
+  "restored/leveling_stages_r23/inventure_oled.py": {
+    "bytes": 69562,
+    "mode": "0o644",
+    "sha256": "7b45f5768081288ee08424c85de089ba9b8e0b39c8e818067633d90870072468"
+  },
+  "restored/leveling_stages_r23/inventure_oled_graphics.py": {
+    "bytes": 33471,
+    "mode": "0o644",
+    "sha256": "68eadc4896924d14442e14b553c7e90c17b702b89d62674feb18626031babb99"
+  },
+  "restored/leveling_ui_r23/inventure_menu_service.py": {
+    "bytes": 93390,
+    "mode": "0o644",
+    "sha256": "06781bfd70059ea8d0303ebad1e6edef8677d851ad352e17696d16ea66a7390b"
+  },
+  "restored/leveling_ui_r23/inventure_oled_graphics.py": {
+    "bytes": 31342,
+    "mode": "0o644",
+    "sha256": "bba681f06e8576d6d25054c9052926a7c704ee688137620a8f7e420d861eb193"
+  },
+  "restored/menu_audit_r24/inventure_menu_presentation.py": {
+    "bytes": 8390,
+    "mode": "0o644",
+    "sha256": "87ecb0b3e89ec7be23addeedb78e205e5ba1f0583a3fea25ad60e31da6a8db12"
+  },
+  "restored/menu_audit_r24/inventure_oem_menu_sprites.json": {
+    "bytes": 11518,
+    "mode": "0o644",
+    "sha256": "59b77f4a183cb8e5a28a3abc444d8e0ed3364e37394df9e0c030e9613eab52d5"
+  },
+  "restored/native_z_r18/inventure_native_z.py": {
+    "bytes": 53922,
+    "mode": "0o644",
+    "sha256": "58a3aca383d980beee4c2024158421fe5436810452258fca9f5fc5504620e8d7"
+  },
+  "restored/nozzle_offsets_r30/inventure_nozzle_offsets.h": {
+    "bytes": 4495,
+    "mode": "0o644",
+    "sha256": "25caaaa5d4017ab1de938f56fb40f6b2f2c05ce19eb5ff5b6156217c05ccb0fe"
+  },
+  "restored/nozzle_offsets_r30/inventure_nozzle_offsets.inc": {
+    "bytes": 7518,
+    "mode": "0o644",
+    "sha256": "6088d3c9e30e83bc8eda9a7fe24aec36a4e2041db54964c2c74b9a79970d8253"
+  },
+  "restored/nozzle_offsets_r30/inventure_nozzle_offsets_bank.h": {
+    "bytes": 7627,
+    "mode": "0o644",
+    "sha256": "82c1cd6b4925ad266c7fb4985aedc0c455622bdd0fbb4081b453fd68f527b1c7"
+  },
+  "restored/nozzle_offsets_r30/test_nozzle_offsets.c": {
+    "bytes": 8244,
+    "mode": "0o644",
+    "sha256": "8e029e041129da3d69876429163d53d4a8aab631398e48e0b392052e4e2cf388"
+  },
+  "restored/oled_dual_thermal_v2/inventure_oled_render.py": {
+    "bytes": 19618,
+    "mode": "0o644",
+    "sha256": "c37e1c9c9e085193818b9b9d472c0dc3f1ac1399465bb5db6d3f4b0c099ad437"
+  },
+  "restored/oled_dual_thermal_v2/provenance.json": {
+    "bytes": 1406,
+    "mode": "0o644",
+    "sha256": "a75c5928076a2590b77a65286498390d595deda7cf550a2f42afdf489d51bc4e"
+  },
+  "restored/operator_home_r24/inventure_held_service.inc": {
+    "bytes": 2326,
+    "mode": "0o644",
+    "sha256": "e4f2c651b17c64857004e999fdd5bd03191eefe126349b790aeca33a1a9cd759"
+  },
+  "restored/operator_home_r24/inventure_home_sprites.json": {
+    "bytes": 7777,
+    "mode": "0o644",
+    "sha256": "1adc28e016675670870cb779214e5c38e370d39ec78eb8c5e61a8fc42f2f41db"
+  },
+  "restored/operator_home_r24/inventure_home_ui.py": {
+    "bytes": 9019,
+    "mode": "0o644",
+    "sha256": "948e7633f93f5c2e9b9ca6d53238e0767580f931923bdf23d925bb4ea90a8fb2"
+  },
+  "restored/operator_home_r24/inventure_operator_home.py": {
+    "bytes": 19791,
+    "mode": "0o644",
+    "sha256": "79dc8b712cf54f0e86b67936d1569690071345e8662a29d4ae026236acc53352"
+  },
+  "restored/operator_home_r24/rc1/inventure_operator_home.py": {
+    "bytes": 15588,
+    "mode": "0o644",
+    "sha256": "d5c97c401e538f4b5012b967e51805c43bff1b153ed60bcfc12c82b08900c9e3"
+  },
+  "restored/operator_home_r24/rc2/inventure_operator_home.py": {
+    "bytes": 16259,
+    "mode": "0o644",
+    "sha256": "ab4a5a694825b7603d61c29e291728f590ef67fc0c08119abaa6c860d38e6054"
+  },
+  "restored/operator_home_r24/rc4/inventure_operator_home.py": {
+    "bytes": 19024,
+    "mode": "0o644",
+    "sha256": "a8db616130e7bf4f90e791af275e073b5369714295136d6485e9044720f47132"
+  },
+  "restored/operator_home_r24/test_held_service.c": {
+    "bytes": 3954,
+    "mode": "0o644",
+    "sha256": "1d1122ec2b720c83ab2e732e9b9a0359ec1e18c10dfbc5d78150a6ccd1c6de4d"
+  },
+  "restored/operator_menu_r23/inventure_menu_core.py": {
+    "bytes": 9452,
+    "mode": "0o644",
+    "sha256": "b383aff2947e7eb77d90d0a12b1f99b92769409142f3bcd97c695b3259829748"
+  },
+  "restored/operator_menu_r23/inventure_menu_service.py": {
+    "bytes": 96232,
+    "mode": "0o644",
+    "sha256": "51b4158a25fb143a73d31fabe25333c05b2d83d90a65790072ec2f81d92c50c3"
+  },
+  "restored/operator_menu_r23/inventure_oem_menu.py": {
+    "bytes": 24342,
+    "mode": "0o644",
+    "sha256": "d32af9743fce67fa026985c87467cbcc6cc3017814bf52e7f0a27df7cdf5d0b4"
+  },
+  "restored/operator_menu_r23/inventure_oled.py": {
+    "bytes": 69944,
+    "mode": "0o644",
+    "sha256": "79a8a83252b2baeb707d658f830d11a4abb8349044ecbcc915b4f1283bba6779"
+  },
+  "restored/operator_menu_r23/inventure_oled_graphics.py": {
+    "bytes": 33473,
+    "mode": "0o644",
+    "sha256": "f14f1e2048219eea6b4697e51122621cf66b220f677bb213f0131e1d3488b0d1"
+  },
+  "restored/panel_r30/inventure_led_breath.h": {
+    "bytes": 663,
+    "mode": "0o644",
+    "sha256": "5a07cc02d8c8ceca53c44560d8d130aedb1d8833d3910a9bbc5bb679061d9062"
+  },
+  "restored/panel_r30/inventure_power_led.inc": {
+    "bytes": 3117,
+    "mode": "0o644",
+    "sha256": "0a1e68f29baa13dc64116a70245be97fe4db06214943f178740ec4b6d1cd1e09"
+  },
+  "restored/panel_r30/inventure_rgb_pwm.inc": {
+    "bytes": 10191,
+    "mode": "0o644",
+    "sha256": "91c8341cdb09f04e3015bcf164e728246caf694bb9983ed7fa92ab945194903a"
+  },
+  "restored/safety_policy_r22/inventure_mcu.py": {
+    "bytes": 324405,
+    "mode": "0o644",
+    "sha256": "310811cb4d0ccdcc1b854505f8179e859ad4a9a411dc597dec2a7f9f2b6477d9"
+  },
+  "restored/scheduler_r21/inventure_mcu.py": {
+    "bytes": 321046,
+    "mode": "0o644",
+    "sha256": "44e666aa3d7f8778ead269ab386e09ffea1d80e5e42639708206fb462c1be89f"
+  },
+  "restored/scheduler_r21/inventure_native_z.py": {
+    "bytes": 58697,
+    "mode": "0o644",
+    "sha256": "3e82ecc981bcf2b6e009dd10d579c9b1c8de1084c3e63f7c5d15ab4af72425d2"
+  },
+  "restored/single_owner_r19/inventure_mcu.py": {
+    "bytes": 310780,
+    "mode": "0o644",
+    "sha256": "b5042457583f1a3211ae429b0665d49e1111f7378edf0aca7fdd5c01021d64f5"
+  },
+  "restored/single_owner_r19/inventure_native_z.py": {
+    "bytes": 57217,
+    "mode": "0o644",
+    "sha256": "c3c49a8da890a2109b5523e6e237c18dfbfa6068926d4957b554dd32203d8518"
+  },
+  "restored/single_owner_r19/inventure_z_home.py": {
+    "bytes": 36656,
+    "mode": "0o644",
+    "sha256": "af63cead04eaca0e87ffde442d1df4150008a62a4f5c01d635c4239c35c0602e"
+  },
+  "restored/transport_r26/inventure_oled_dma_task.inc": {
+    "bytes": 5370,
+    "mode": "0o644",
+    "sha256": "cb4b5c9f61dc491d6835cc5aaa8fc254b0011df12f4d100f982fb783f30fe7c0"
+  },
+  "restored/transport_r27/inventure_sampler_uart.inc": {
+    "bytes": 2690,
+    "mode": "0o644",
+    "sha256": "5faf3d10e0d0ca6628c8d4cd8f3477d4f6123893d2baf3f3477515c1e6819aff"
+  },
+  "restored/xy_step_r28/inventure_stepper_timer.inc": {
+    "bytes": 1993,
+    "mode": "0o644",
+    "sha256": "929481f3cd4eb3d2e056dc49134caf23abbf2a0850cd470166b74dfd25efa282"
+  },
+  "restored/xy_step_r28/inventure_xy_step.h": {
+    "bytes": 1640,
+    "mode": "0o644",
+    "sha256": "36a03fdf95a978b092ba2afc348b718d8077259d6dabf49ae727e909252e0ba7"
+  },
+  "restored/xy_step_r28/inventure_xy_step.inc": {
+    "bytes": 12704,
+    "mode": "0o644",
+    "sha256": "8708d7fd781fa7fc6a652e956bf2962517e2090b6125247c06314804ef7d63f2"
+  },
+  "restored/xy_step_r28/inventure_xy_step.py": {
+    "bytes": 3842,
+    "mode": "0o644",
+    "sha256": "2e7742df70d3d86f9d8d06776bb9e3242a8cc7bf7cb1f45c7246d786fbc39838"
+  },
+  "restored/xy_step_r29/inventure_stepper_timer.inc": {
+    "bytes": 3685,
+    "mode": "0o644",
+    "sha256": "2e06c63ea11047a6421013241ea96c0af07bfc7847055f77a2afd6d83bb3f8d1"
+  },
+  "restored/xy_step_r29/inventure_xy_profile.py": {
+    "bytes": 2350,
+    "mode": "0o644",
+    "sha256": "787931bc3796df43d557550141c5a0a7676500d1d763201451a947cb0c147baf"
+  },
+  "restored/xy_step_r29/inventure_xy_step.h": {
+    "bytes": 1715,
+    "mode": "0o644",
+    "sha256": "67d91a10ce67562e6e3159be5e5e91efd127bf81151fb5343922f1aa92cb6d71"
+  },
+  "restored/xy_step_r29/inventure_xy_step.inc": {
+    "bytes": 13008,
+    "mode": "0o644",
+    "sha256": "be714c4465d4ad272b7aea9a8328947c0fbace3c20c9abed1098412c3cd3b4cd"
+  },
+  "restored/xy_step_r30/inventure_xy_profile.py": {
+    "bytes": 1586,
+    "mode": "0o644",
+    "sha256": "71f3d6a130a1cea3f0beb102ddc0f8b325a55953102805a7c1aceb9414c7038a"
+  },
+  "restored/xy_step_r30/inventure_xy_step_fast.inc": {
+    "bytes": 3221,
+    "mode": "0o644",
+    "sha256": "c286fca7b6cc3a556ce02b23f7e86ebdb89a10b5d69f9ef39008ea40d241da35"
+  },
+  "scripts/build_firmware_on_mac.py": {
+    "bytes": 12579,
+    "mode": "0o644",
+    "sha256": "80c75b7956cfd6929578168a2ea575a4ff9cf591130bc104b225ec4cf6a56c3b"
+  },
+  "scripts/ibtool_reference.py": {
+    "bytes": 6594,
+    "mode": "0o644",
+    "sha256": "61cb3293608dbcbce7cd117d35355f5d378a0b8ce019067507f318939251c09d"
+  },
+  "scripts/install_host.py": {
+    "bytes": 8258,
+    "mode": "0o644",
+    "sha256": "b1e51bed59f60e613a64fd2d4bc90edb37d7302dbad0544887d1ff99e6777243"
+  },
+  "scripts/inventure_p4_baud_stage.py": {
+    "bytes": 7663,
+    "mode": "0o644",
+    "sha256": "114a248e6a0046d911d8ff6e6b49911c8a0e449c8a7c67318f146c18d586ad5c"
+  },
+  "scripts/validate_build.py": {
+    "bytes": 15821,
+    "mode": "0o644",
+    "sha256": "587687416df92b573a75f94dd1b926bea35b41a6a4c18055167dc6f5022a6b3e"
+  },
+  "scripts/verify_built_ivb.py": {
+    "bytes": 2732,
+    "mode": "0o644",
+    "sha256": "54f1204a1d37cffe2369b1b24a8dd60342e65375eefc78802deaf5859c5f7dea"
+  },
+  "scripts/verify_release.py": {
+    "bytes": 9841,
+    "mode": "0o644",
+    "sha256": "e17352611b0a664e061e9c2b764074b7571b6c9eabacc0cc890b8023c5a7c095"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/build_thermal_test.py": {
+    "bytes": 16548,
+    "mode": "0o644",
+    "sha256": "f7d886fefa9b9513e46d4cb007f6dff0aadf5ee1ac18f05897dac4757d69a451"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/gpioperiph.c": {
+    "bytes": 2807,
+    "mode": "0o644",
+    "sha256": "c738606d0485021059921824c649b70173c0d0b0ae4dde589b2ccd11fedea0ae"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_board.c": {
+    "bytes": 26877,
+    "mode": "0o644",
+    "sha256": "9b2aa3bb6f7110a8621fe9a3b71465c754cf5594b97135ed401af1882929b410"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_control.inc": {
+    "bytes": 79676,
+    "mode": "0o644",
+    "sha256": "cffc7472f59c9e340a5a882326c00232c2712c421295d8701ed48ddd2b19e8e0"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_cooling.inc": {
+    "bytes": 7553,
+    "mode": "0o644",
+    "sha256": "755590cbc02eb9dc1dca6b47481184c1a2184cadcd6865aed8a1cd3fd919c62b"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_display_errors.inc": {
+    "bytes": 4688,
+    "mode": "0o644",
+    "sha256": "ff7cff3657e16cc0c679b4990936baa21c8b1f2a4942e26c7440453e635076ef"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_fan_manual.inc": {
+    "bytes": 5568,
+    "mode": "0o644",
+    "sha256": "e68ed721ef8e6121f203dd89951d2202681cfc56fd28266286c06d303367972b"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_fans.inc": {
+    "bytes": 5467,
+    "mode": "0o644",
+    "sha256": "fda74f17aff3c85a775ed873cbcb3db21eaa99427ad26d10d6b5131930d00489"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_heat_test.inc": {
+    "bytes": 11459,
+    "mode": "0o644",
+    "sha256": "8c6908a761cbf03f960c62406350a3f529f450228b703e0e74c7980df4373563"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_motor_test.inc": {
+    "bytes": 9612,
+    "mode": "0o644",
+    "sha256": "bf0388e22c0b61ec1b6b8db4704ab6d508324e64c8bffe1f8ba0b8d1f6c56871"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_oled_activity.inc": {
+    "bytes": 4230,
+    "mode": "0o644",
+    "sha256": "c70a7270fe91c31f05d1b55ac5fdb30666dd97c5c77c5bf775cbf30cda922125"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_oled_error_icons.inc": {
+    "bytes": 36985,
+    "mode": "0o644",
+    "sha256": "a688e126c13bdfdc5ca2381eb87bee517da468c87d691134c060c42ab01ef958"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_oled_fault_glyphs.inc": {
+    "bytes": 4411,
+    "mode": "0o644",
+    "sha256": "33482baa6a7c3127246a2a5d42763423c0e9041d034a0ada23574f8a60af7de4"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_oled_local.inc": {
+    "bytes": 17292,
+    "mode": "0o644",
+    "sha256": "d29cd9a5fbe03320b0c32430c5478b8972f6dd63ae292de117e04328cbf41afe"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_oled_rle.h": {
+    "bytes": 1939,
+    "mode": "0o644",
+    "sha256": "ad483c89f727f7084767cf395f4ba307830e0bad58793acd35bd8fcd0cb832da"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_oled_startup_logo.inc": {
+    "bytes": 16670,
+    "mode": "0o644",
+    "sha256": "2f78ed41cc7b02ce314f61e131652ac6ac8515b42556875ad4fc6d812b7b7d11"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_p4_baud.c": {
+    "bytes": 6540,
+    "mode": "0o644",
+    "sha256": "42f41e5038196bd0511b61a3fd6c64da23db116029e34bb674be478097dc7ef3"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_p4_baud.h": {
+    "bytes": 1250,
+    "mode": "0o644",
+    "sha256": "642f9b62f92a16e847ad158d3cdbb80a71de804aafc636a2ca8a7a336592e7e6"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_panel.c": {
+    "bytes": 23653,
+    "mode": "0o644",
+    "sha256": "4583530d2ca427b8a5f93a7088827f9e98fcff4f310e7114c816612a6f04f300"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_transport.h": {
+    "bytes": 1754,
+    "mode": "0o644",
+    "sha256": "5bf88b08064bf68d32c95b0b8a95b9eff8f06fd37073e7af04f22dab4e9fefee"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_transport.inc": {
+    "bytes": 8784,
+    "mode": "0o644",
+    "sha256": "13881d50d278d529fee2937e6b31ba6572fa3cacc19f970a68bedb2854a5514e"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_xy_seek.inc": {
+    "bytes": 10394,
+    "mode": "0o644",
+    "sha256": "d1d2372fb2080eec88f7646ec095ad2bbbadd9e6872a6e80567ce61aa8c95d6a"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/inventure_z_home.inc": {
+    "bytes": 20202,
+    "mode": "0o644",
+    "sha256": "5db58b986060e55a03e94f4926dcae4012693abee919087d9be54c5009063861"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/serial.c": {
+    "bytes": 5181,
+    "mode": "0o644",
+    "sha256": "87eb6c7d6a293ce87dcb19e4d1f2dabe2d0717931a1485e211287663e86e9b7e"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/test_r7_board.c": {
+    "bytes": 9741,
+    "mode": "0o644",
+    "sha256": "ba48119008fd7b3588b041b884b0c515ea6339d690dd7afc80ba077843e96a16"
+  },
+  "service_mcu/control_r6/SOURCE_MCU/validate_control_build.py": {
+    "bytes": 26625,
+    "mode": "0o644",
+    "sha256": "8283b960750a9e27af2f993b49485d43a0be32ce4a38c056981037afd2dcb469"
+  },
+  "service_mcu/control_r6/TESTS/control_test_support.inc": {
+    "bytes": 13380,
+    "mode": "0o644",
+    "sha256": "9684059c8ab573d14ae9cbd9ee6a8403f2eec78c2c91a9173b8ae0e18e086bad"
+  },
+  "service_mcu/control_r6/TESTS/mock/board/misc.h": {
+    "bytes": 98,
+    "mode": "0o644",
+    "sha256": "d25f76ec6d9444c8b31d3a93d1e7e1b579385b7f21810615869b532e504e0063"
+  },
+  "service_mcu/control_r6/TESTS/mock/internal.h": {
+    "bytes": 1788,
+    "mode": "0o644",
+    "sha256": "4c3ac7ba4b67a1f75ff75afb8db8daf0e7131edfe756dcc77897b46bd52913f1"
+  },
+  "service_mcu/control_r6/TESTS/p4_mock/autoconf.h": {
+    "bytes": 162,
+    "mode": "0o644",
+    "sha256": "0c819c47fa44f298e3b121adfcc9d82555710d89d43725f4411bf7ce9f7010f5"
+  },
+  "service_mcu/control_r6/TESTS/p4_mock/board/armcm_boot.h": {
+    "bytes": 94,
+    "mode": "0o644",
+    "sha256": "3bfb8654037578c8c21a17719df921e56ff21af77cc0aa212f047f21e10747cb"
+  },
+  "service_mcu/control_r6/TESTS/p4_mock/board/serial_irq.h": {
+    "bytes": 103,
+    "mode": "0o644",
+    "sha256": "9f58adc14badcc727c9a6484587b69403225b4098620a8019bc2c2bb27092d91"
+  },
+  "service_mcu/control_r6/TESTS/p4_mock/command.h": {
+    "bytes": 373,
+    "mode": "0o644",
+    "sha256": "4d45066039f0bfc78153d563159e82e1978dd4de7da133316ffbf466cf55bec4"
+  },
+  "service_mcu/control_r6/TESTS/p4_mock/internal.h": {
+    "bytes": 2069,
+    "mode": "0o644",
+    "sha256": "ce8a3b20866a174c4a90ed598ad6bd5db90a99dbc38e253b32567a9475d5a873"
+  },
+  "service_mcu/control_r6/TESTS/p4_mock/sched.h": {
+    "bytes": 606,
+    "mode": "0o644",
+    "sha256": "1635554376efeb24bad11dc72483c49feb18b8e3611e20e223ae32fe134a1a2f"
+  },
+  "service_mcu/control_r6/TESTS/run_mcu_tests.py": {
+    "bytes": 1731,
+    "mode": "0o644",
+    "sha256": "dd81c2155b8299ebe1c4d391dabba933a028276facc76d6f3dab8b3d4d9bec7e"
+  },
+  "service_mcu/control_r6/TESTS/support/inventure_lut.h": {
+    "bytes": 3501,
+    "mode": "0o644",
+    "sha256": "0a56a8cc078d181ecf0539554ba78ace6794abf8aa615918f2f3cc20866e2144"
+  },
+  "service_mcu/control_r6/TESTS/support/inventure_oled_local.inc": {
+    "bytes": 11132,
+    "mode": "0o644",
+    "sha256": "a7f9eb687d11d35c9a01f1c8cd3331d3b862109c1575546c5d137b242658f797"
+  },
+  "service_mcu/control_r6/TESTS/support/inventure_policy.h": {
+    "bytes": 721,
+    "mode": "0o644",
+    "sha256": "2b79d50b02cc305c381fdb355bdff1b30c09ac4a0adac4eb70d50f08e3b7dfaa"
+  },
+  "service_mcu/control_r6/TESTS/support/inventure_pwm.inc": {
+    "bytes": 2763,
+    "mode": "0o644",
+    "sha256": "35791b6929dfdda13888dac09cac15c7e21cd07067ee187565c1c6c8b81fe751"
+  },
+  "service_mcu/control_r6/TESTS/support/inventure_spi.inc": {
+    "bytes": 2600,
+    "mode": "0o644",
+    "sha256": "b9c67cd86945efc46aac33b1788e53b2472d1750d31ab526b6e113d62dc23865"
+  },
+  "service_mcu/control_r6/TESTS/support/inventure_transport.inc": {
+    "bytes": 7384,
+    "mode": "0o644",
+    "sha256": "53c2cace3bb8c23790e0cddda7d2021d89e37eaffcae60d920db6d4066313563"
+  },
+  "service_mcu/control_r6/TESTS/test_cassette_load_joint.c": {
+    "bytes": 16474,
+    "mode": "0o644",
+    "sha256": "c43e5aaa3fdcef5ceaa3a168f3a250aee6ee64f312b0f6f5af034d036cc68cc1"
+  },
+  "service_mcu/control_r6/TESTS/test_control_board.c": {
+    "bytes": 34092,
+    "mode": "0o644",
+    "sha256": "8acf554ae5208da5dc5fc0f158e065b9d90bbecc4a79245ebe0f5f46ef81b528"
+  },
+  "service_mcu/control_r6/TESTS/test_factory_session.c": {
+    "bytes": 59097,
+    "mode": "0o644",
+    "sha256": "2bdf65e1093b1dad674c7c5ae7f84c9c9ea8625cbeeb0873458c0bf117ba44c6"
+  },
+  "service_mcu/control_r6/TESTS/test_legacy_boot_journal.c": {
+    "bytes": 2881,
+    "mode": "0o644",
+    "sha256": "31aeca43a42febeca3d071dd362e58b91196f96ded72e9ce6def1555b516b838"
+  },
+  "service_mcu/control_r6/TESTS/test_load15_joint.c": {
+    "bytes": 14059,
+    "mode": "0o644",
+    "sha256": "bd95f78553e8b7bf45d3ab8766f723cfcc7e8d20eb1c89c0751e787f3e251942"
+  },
+  "service_mcu/control_r6/TESTS/test_load_stream.c": {
+    "bytes": 6555,
+    "mode": "0o644",
+    "sha256": "b52649ebe373506e910dbdd9fceb7240c7e69f8758c832c1ec6feddb24d2030e"
+  },
+  "service_mcu/control_r6/TESTS/test_motor_board.c": {
+    "bytes": 17236,
+    "mode": "0o644",
+    "sha256": "a46b160a2974b788d3da61eaf2d934d636fa9d56e6cb6938c55245baebb4732b"
+  },
+  "service_mcu/control_r6/TESTS/test_panel_rgb_pwm.c": {
+    "bytes": 9267,
+    "mode": "0o644",
+    "sha256": "c846b8cf6f530170d307e1ed41ca594b92036a7b1751cd0a88dd767b0cd807e3"
+  },
+  "service_mcu/control_r6/TESTS/test_power_led.c": {
+    "bytes": 4445,
+    "mode": "0o644",
+    "sha256": "9820e6da8b6a0f31524a5b7521fdad82309d135248abe7ab4b5db413e8b3e77c"
+  },
+  "service_mcu/control_r6/TESTS/test_r22_full_cycles.c": {
+    "bytes": 6919,
+    "mode": "0o644",
+    "sha256": "d75e1d62e06f2fa8fed6d8345e945350c2fc3b50d2314cb0afd22d4a39a34de9"
+  },
+  "service_mcu/control_r6/TESTS/test_serial_boot_baud.c": {
+    "bytes": 2280,
+    "mode": "0o644",
+    "sha256": "b45e3d1ae09811a4427a8174a194ced0584f85addc8b3c9550a3161276e71006"
+  },
+  "service_mcu/control_r6/TESTS/test_t0_heat_board.c": {
+    "bytes": 29223,
+    "mode": "0o644",
+    "sha256": "4cdc0773050afec76ab984e05af9bdde47ae6e338cbffa63007cb3b57429766c"
+  },
+  "service_mcu/control_r6/TESTS/test_z_home.c": {
+    "bytes": 44621,
+    "mode": "0o644",
+    "sha256": "690a55c2a8c875edba0b08c2dff2a45bcc0a67e96f0a0f720f9964c9d186e827"
+  },
+  "setup-fluidd.py": {
+    "bytes": 12682,
+    "mode": "0o644",
+    "sha256": "4582bba4c4dc9960e5586b1479d6bfe787299249ea1a2f4d5e161465d053fd6f"
+  },
+  "source/SHA256SUMS": {
+    "bytes": 108,
+    "mode": "0o644",
+    "sha256": "71f1a2683950703aaff15334fa0c716490b5ecdddc32b5913fb3fcb733d1c4e8"
+  },
+  "source/parts/part0000.bin": {
+    "bytes": 270000,
+    "mode": "0o644",
+    "sha256": "ff1ea2d038bf5237477b710993b4df91b06469fa2d6726798311fa86568a0fbb"
+  },
+  "source/parts/part0001.bin": {
+    "bytes": 270000,
+    "mode": "0o644",
+    "sha256": "8c37823275d8e55e79b5689873a9d86edd48a487b3e15064768bd300794d3677"
+  },
+  "source/parts/part0002.bin": {
+    "bytes": 270000,
+    "mode": "0o644",
+    "sha256": "da39bacebc61434c330239a876ab80a1afd3d28bce514c9ca3a2fa9c3cf87fb8"
+  },
+  "source/parts/part0003.bin": {
+    "bytes": 270000,
+    "mode": "0o644",
+    "sha256": "0ac909ff744ecee7f8938bf7eba86136aa096b97af8243f6282d49d414f06cde"
+  },
+  "source/parts/part0004.bin": {
+    "bytes": 270000,
+    "mode": "0o644",
+    "sha256": "c8393d790d6db93cb90dd92863965760fbb2fd852d56919c53488e8b1c2f378c"
+  },
+  "source/parts/part0005.bin": {
+    "bytes": 270000,
+    "mode": "0o644",
+    "sha256": "f02caea15e74070dd6c5c921d3e6a06614c436eab1c67fe9cf72bfa7ef7a40f0"
+  },
+  "source/parts/part0006.bin": {
+    "bytes": 270000,
+    "mode": "0o644",
+    "sha256": "2a98d3dfc1dbfe3211cc923f5bf189cdb39a38cebfa15e418a1ed80642327630"
+  },
+  "source/parts/part0007.bin": {
+    "bytes": 270000,
+    "mode": "0o644",
+    "sha256": "bea90d73be9ea58f71483d0e699c21b92967c1900a854fc6e5b0335d801a18ed"
+  },
+  "source/parts/part0008.bin": {
+    "bytes": 270000,
+    "mode": "0o644",
+    "sha256": "ff0057be0fec9c2c0dec7e1f39dff381b84cae62f3d2bba810880117b3d390fa"
+  },
+  "source/parts/part0009.bin": {
+    "bytes": 270000,
+    "mode": "0o644",
+    "sha256": "37315b88d70fb29882250b48f01171be72c25cf28bc6c57f1d1ab5ec6e8f1eb0"
+  },
+  "source/parts/part0010.bin": {
+    "bytes": 270000,
+    "mode": "0o644",
+    "sha256": "6d179596c0203b09cb1fdd36e34e229d204a5889a1fc8eccacb92beaf1653f83"
+  },
+  "source/parts/part0011.bin": {
+    "bytes": 270000,
+    "mode": "0o644",
+    "sha256": "2d17ed34a3b31d68bc1d323478374d92c50e05e80d6a394358128ed26cc9230e"
+  },
+  "source/parts/part0012.bin": {
+    "bytes": 59599,
+    "mode": "0o644",
+    "sha256": "c5384c55b26144691e497902f778ce70fe2bd2de4515887bcfcb066039174f79"
+  },
+  "tests/fixtures/control_r10.dict": {
+    "bytes": 22781,
+    "mode": "0o644",
+    "sha256": "917596dcd30f196d93032d64d5d51a347821c254537611eb1d6a9f43352fa23f"
+  },
+  "tests/fixtures/control_r5.dict": {
+    "bytes": 19555,
+    "mode": "0o644",
+    "sha256": "0438fd1a230d87cddcf1fbd2295605309162e59850f30db1c78a532c0e8b4555"
+  },
+  "tests/fixtures/control_r6.dict": {
+    "bytes": 19916,
+    "mode": "0o644",
+    "sha256": "a6e3a3a8947ae317f878e96f7c8b2c2f7f7d29784b6230b45c2a44da123fcc90"
+  },
+  "tests/fixtures/control_r7.dict": {
+    "bytes": 20536,
+    "mode": "0o644",
+    "sha256": "f2ba02dc9ca3bc2e11f45230ba434cd0151f09aab3c3145557bd9afb5035af31"
+  },
+  "tests/fixtures/factory_r7_core.py": {
+    "bytes": 13957,
+    "mode": "0o644",
+    "sha256": "3354997b7071b009202bb680edd0c6d23d5baa97179e9b7651428fb0bdcd4af9"
+  },
+  "tests/fixtures/field_config_20261125/inventure_base.cfg": {
+    "bytes": 239,
+    "mode": "0o644",
+    "sha256": "4c8347d7bddd7fffa98d1d91b73306b2b0c80caf9beeccd937970d836381fe39"
+  },
+  "tests/fixtures/field_config_20261125/inventure_chamber.cfg": {
+    "bytes": 128,
+    "mode": "0o644",
+    "sha256": "5e2b38da6d847f33c191981fb4b765af34516b46e830681c1b7f55de01691763"
+  },
+  "tests/fixtures/field_config_20261125/inventure_cooling.cfg": {
+    "bytes": 426,
+    "mode": "0o644",
+    "sha256": "602d212b2500140bab7e357b2d32a0a09074c905e07ab8ee38f66b2764c02d63"
+  },
+  "tests/fixtures/field_config_20261125/inventure_display.cfg": {
+    "bytes": 233,
+    "mode": "0o644",
+    "sha256": "cb7878ba5bb586db40da71b14e19d32b31b9686c421cce03a1f211e23706df74"
+  },
+  "tests/fixtures/field_config_20261125/inventure_heater_control.cfg": {
+    "bytes": 342,
+    "mode": "0o644",
+    "sha256": "0c3e16e61aec699b638dfef0c6be052dec7c7d5c4d1e580d5bd9f65e40f0141e"
+  },
+  "tests/fixtures/field_config_20261125/inventure_heater_monitors.cfg": {
+    "bytes": 132,
+    "mode": "0o644",
+    "sha256": "b877dc7645b90c7df2995f0d324085ba8fae978fceca9da62d47fea48c8e72ec"
+  },
+  "tests/fixtures/field_config_20261125/inventure_heaters.cfg": {
+    "bytes": 815,
+    "mode": "0o644",
+    "sha256": "30dcd5104d391d9e4a74346268ca6e88639649396904bb9920bca07c966ddfeb"
+  },
+  "tests/fixtures/field_config_20261125/inventure_operations.cfg": {
+    "bytes": 24247,
+    "mode": "0o644",
+    "sha256": "ae55163d02c6100246cf1a1d0f24a5bfbbac88b0be575fc20274b1c1098987b9"
+  },
+  "tests/fixtures/field_config_20261125/inventure_services.cfg": {
+    "bytes": 196,
+    "mode": "0o644",
+    "sha256": "245d3ef71fd27d081c498baeaf2137888bd0182b7378d7394496e1be55a7423b"
+  },
+  "tests/fixtures/field_config_20261125/inventure_temperature_sensors.cfg": {
+    "bytes": 2870,
+    "mode": "0o644",
+    "sha256": "040162b9b396ff246b8a70925c96c31e55927d5445169ce8ff2a1f2d6bf7c158"
+  },
+  "tests/fixtures/field_config_20261125/klipper_calibration.cfg": {
+    "bytes": 1503,
+    "mode": "0o644",
+    "sha256": "19c8def3a576da6c71c1d49fe87ef27416daee360d3bb2eb4a3b37ad23ac5496"
+  },
+  "tests/fixtures/field_config_20261125/printer.cfg": {
+    "bytes": 2664,
+    "mode": "0o644",
+    "sha256": "81855822ae07280737507741f6c50cec50c9eb867e200736453d761b78c5a0cc"
+  },
+  "tests/fixtures/field_filament_20261208.json": {
+    "bytes": 4994,
+    "mode": "0o644",
+    "sha256": "09c97188f331b73abb2996212434971bd309577cdd4a8056e0fa0451d88e7d0e"
+  },
+  "tests/fixtures/host_dependencies/inventure_calibration_core.py": {
+    "bytes": 11914,
+    "mode": "0o644",
+    "sha256": "4e038e0b999f89b0a0c1242b273646537f795ab237faecac69415708bea6b9a8"
+  },
+  "tests/fixtures/host_dependencies/inventure_fans_core.py": {
+    "bytes": 3954,
+    "mode": "0o644",
+    "sha256": "e94005ef81411a4d7463d7b4c2880b767862628a61f6d57a0cfef1933d23a835"
+  },
+  "tests/fixtures/host_dependencies/inventure_thermal_core.py": {
+    "bytes": 5103,
+    "mode": "0o644",
+    "sha256": "de600dba313864a6f9465732d62bbd16d952d4a0af6174b0515b8fea7559b263"
+  },
+  "tests/fixtures/inventure_mcu_cassette1.py": {
+    "bytes": 157443,
+    "mode": "0o644",
+    "sha256": "05d8b4a28a9056d9db39cbc275c3ad02bbe58702c03975b31b56db0e9e2bf7e2"
+  },
+  "tests/fixtures/inventure_mcu_chamber75_r3.py": {
+    "bytes": 60885,
+    "mode": "0o644",
+    "sha256": "42169a9cda1190c73469756b8641127b81c6397bc81a08f1a54cee6cb5d802b6"
+  },
+  "tests/fixtures/inventure_mcu_control_r5.py": {
+    "bytes": 106083,
+    "mode": "0o644",
+    "sha256": "20dfcff83c027bb7323eb9b5178a4322d33ea88ea61bd7d693594941a842f5de"
+  },
+  "tests/fixtures/inventure_mcu_control_r5_feed50.py": {
+    "bytes": 127141,
+    "mode": "0o644",
+    "sha256": "fd16c4a00a236a35845c79cb69e9bb15d1a92a6d8d38562d7eec14ba70492327"
+  },
+  "tests/fixtures/inventure_mcu_control_r5_feedrun.py": {
+    "bytes": 127059,
+    "mode": "0o644",
+    "sha256": "14a1a178efb63b1b960219a979730b7ce6a7d501c983772ef723ebc4516a7069"
+  },
+  "tests/fixtures/inventure_mcu_control_r5_load15.py": {
+    "bytes": 151246,
+    "mode": "0o644",
+    "sha256": "b733ef5df40002a18f0e9845eebeca5aaca39b71bd97c17a8027fadae7b24bbe"
+  },
+  "tests/fixtures/inventure_mcu_control_r5_load230.py": {
+    "bytes": 143150,
+    "mode": "0o644",
+    "sha256": "236c18e30b476771de2b1e6d758aa138abadc1d4a2f7c8b1be1b696cd319dcb5"
+  },
+  "tests/fixtures/inventure_mcu_control_r5_load230_r2.py": {
+    "bytes": 143670,
+    "mode": "0o644",
+    "sha256": "e55495d26e9a14c43214c3daaf4788740187bc8993d10d37848aab723de1987f"
+  },
+  "tests/fixtures/inventure_mcu_control_r5_load230_r3.py": {
+    "bytes": 146326,
+    "mode": "0o644",
+    "sha256": "0e0aa574c47748647e4f4d713508fd1bd299a0b8200e46eca44ccd46a118e255"
+  },
+  "tests/fixtures/inventure_mcu_control_r5_sensors.py": {
+    "bytes": 118419,
+    "mode": "0o644",
+    "sha256": "57f706fc18b6e8535deee5b5fba146573437b2ffe95e908dceb0d27f3ae035d8"
+  },
+  "tests/fixtures/inventure_mcu_control_r5_service.py": {
+    "bytes": 110765,
+    "mode": "0o644",
+    "sha256": "d71961cb33abd7156f3382f1fe57a5bb398394f4e0af5f27124036bbc97cdb00"
+  },
+  "tests/fixtures/inventure_mcu_control_r5_zlimit.py": {
+    "bytes": 108137,
+    "mode": "0o644",
+    "sha256": "a9e95aec5fcd92725349379ba1ee018322185a792539a27300840ce1910fa84b"
+  },
+  "tests/fixtures/inventure_mcu_motor_r1.py": {
+    "bytes": 67142,
+    "mode": "0o644",
+    "sha256": "fd22cd15083dac79ada7e099c5e2d023602a0421d30263d6e9d1f837a161f383"
+  },
+  "tests/fixtures/inventure_mcu_motor_r2.py": {
+    "bytes": 71347,
+    "mode": "0o644",
+    "sha256": "8f5fd638239e0127f6b1a2a712d7fa7acec21c0f0586d10b68716d20713181e8"
+  },
+  "tests/fixtures/inventure_mcu_motor_r3.py": {
+    "bytes": 77259,
+    "mode": "0o644",
+    "sha256": "def66fc2faaa9aa07a4e5631c063e2da40fecb91e9a319edaeb906b504ac8997"
+  },
+  "tests/fixtures/inventure_mcu_motor_r4.py": {
+    "bytes": 83159,
+    "mode": "0o644",
+    "sha256": "1af396d367db372c4a5673b318995fe354e480ebd0db15dedd33c1a71201644a"
+  },
+  "tests/fixtures/inventure_mcu_retract.py": {
+    "bytes": 165071,
+    "mode": "0o644",
+    "sha256": "c61a284475286be14db1b6bb3adccea73c983dea2cae3727bd71fa6f308c7207"
+  },
+  "tests/fixtures/inventure_mcu_smooth.py": {
+    "bytes": 163478,
+    "mode": "0o644",
+    "sha256": "387eef6866228cf57ef1accfa6b9517c57b420abadd8fe07e4a2b112d1a6fc57"
+  },
+  "tests/fixtures/inventure_mcu_t1.py": {
+    "bytes": 165949,
+    "mode": "0o644",
+    "sha256": "da971f5c9196cef9f981095b2a19c6fd378f6e3c92048d8ce0e89ba1e8f93a1c"
+  },
+  "tests/fixtures/inventure_oem_menu_bench.py": {
+    "bytes": 15758,
+    "mode": "0o644",
+    "sha256": "5917dd4e9cf326501f8ab32e4b5bb60e47faf057743f7cb1dd2b05b34ce40795"
+  },
+  "tests/fixtures/inventure_oled_motor_r1.py": {
+    "bytes": 45502,
+    "mode": "0o644",
+    "sha256": "e539ced0f43aae32fd064ea59b48ab8d46e80cbb9f7237a5cd2bf1dd2a8a89c8"
+  },
+  "tests/fixtures/inventure_oled_protocol.json": {
+    "bytes": 811,
+    "mode": "0o644",
+    "sha256": "2eb4719cfdf86118d88995e50cb649a71aa6941c57b076fc519c7b18cce28407"
+  },
+  "tests/fixtures/inventure_operations_legacy.py": {
+    "bytes": 35340,
+    "mode": "0o644",
+    "sha256": "c2d2572baedc6460020664806557a3532efddd13fbafcf77c383428ece71beec"
+  },
+  "tests/fixtures/load230_r2_thermal_observation.json": {
+    "bytes": 6644,
+    "mode": "0o644",
+    "sha256": "396ccbc3e979db20b51df9b63b4a1000624ce351f0d2fad7b2ecc721d8b172b7"
+  },
+  "tests/fixtures/m300_cartesian_graphics.py": {
+    "bytes": 4346,
+    "mode": "0o644",
+    "sha256": "127d6daab9b5b21192930053b780a846701b0aa5a1dfce5280ecf294f57a92c4"
+  },
+  "tests/fixtures/native_nozzles_r15_startup.cfg": {
+    "bytes": 3760,
+    "mode": "0o644",
+    "sha256": "aed0a462cafa721ef371e178b3f6f32a799fd4078fb2d6dac09e0ac2c49cd4d7"
+  },
+  "tests/fixtures/pinned_gcode.py": {
+    "bytes": 21351,
+    "mode": "0o644",
+    "sha256": "a2bcd6949b4263f608eaa71ba1cdfb713553542b7b90de739241b624f06415ae"
+  },
+  "tests/fixtures/pinned_mcu_sensor_queries.py": {
+    "bytes": 2638,
+    "mode": "0o644",
+    "sha256": "cee157ebc25a5cfff1935ed00394572f7464e9f48d4c91108eee3740ad076837"
+  },
+  "tests/fixtures/pinned_msgproto.py": {
+    "bytes": 16520,
+    "mode": "0o644",
+    "sha256": "c205bb7d70d968b5fbe8bbb86247a125994eb5d7acde16660afb2471672d6278"
+  },
+  "tests/fixtures/pinned_toolhead_dwell.py": {
+    "bytes": 553,
+    "mode": "0o644",
+    "sha256": "bfcf1f2bdbaab49ea1cc27b1b02d793137ee834e9c438b56294a5358142980eb"
+  },
+  "tests/fixtures/platform_level_buttons_r26_1.cfg": {
+    "bytes": 2278,
+    "mode": "0o644",
+    "sha256": "ce28c9685811cd0c99793129d48ed3e4583314267b60892f9e2639cab549e7b4"
+  },
+  "tests/fixtures/rc74_oled.patch": {
+    "bytes": 13849,
+    "mode": "0o644",
+    "sha256": "b4d4b3099b25ff2d7087a0213798331b55a3567260ff9fe772da658e83c44afc"
+  },
+  "tests/mcu/mock/README.md": {
+    "bytes": 358,
+    "mode": "0o644",
+    "sha256": "e25a034c1e76d7df0a109aad5faf5540069150ed7b8c10b6b455adcb8d19f263"
+  },
+  "tests/mcu/mock/autoconf.h": {
+    "bytes": 80,
+    "mode": "0o644",
+    "sha256": "4add1526baaa288daad6cfbbcbe58bdf66b3ff26f3c1f831aaf32520d0763ae7"
+  },
+  "tests/mcu/mock/board/armcm_boot.h": {
+    "bytes": 94,
+    "mode": "0o644",
+    "sha256": "3bfb8654037578c8c21a17719df921e56ff21af77cc0aa212f047f21e10747cb"
+  },
+  "tests/mcu/mock/board/io.h": {
+    "bytes": 160,
+    "mode": "0o644",
+    "sha256": "4255c6eea9069dfdf4def6fb05d9608026a2f002b16b0f8e6c5637f9e1a95167"
+  },
+  "tests/mcu/mock/board/irq.h": {
+    "bytes": 121,
+    "mode": "0o644",
+    "sha256": "cd4f1311146c490b6046bb71b7e6d644845ade71fa887066efecdadb71b9c249"
+  },
+  "tests/mcu/mock/board/misc.h": {
+    "bytes": 181,
+    "mode": "0o644",
+    "sha256": "a31ce4434655d99b7f7e093e5fc1b5da5a9f217c3f8526a9d5e9c54b17982a1e"
+  },
+  "tests/mcu/mock/command.h": {
+    "bytes": 654,
+    "mode": "0o644",
+    "sha256": "9c17b39d76f3f9dc6551b7ee04e1cef681f5c1dfc8f301979d3011559de414ac"
+  },
+  "tests/mcu/mock/gpio.h": {
+    "bytes": 799,
+    "mode": "0o644",
+    "sha256": "46532b283eb811f865b0eb68e6b644dcd09d0f10c1fb4c27ff05fb95227b0453"
+  },
+  "tests/mcu/mock/internal.h": {
+    "bytes": 1654,
+    "mode": "0o644",
+    "sha256": "1fe18545ff3e1041963a8030cc6e194eec432a064b1df523b42b9972d5e2313b"
+  },
+  "tests/mcu/mock/sched.h": {
+    "bytes": 636,
+    "mode": "0o644",
+    "sha256": "24c693f42208b88f57492ca136e8af70b647035b6ce459bacf795cfdd93fab81"
+  },
+  "tests/mcu/test_r23_panel.c": {
+    "bytes": 11878,
+    "mode": "0o644",
+    "sha256": "5479e11f7a974debdc0fca22ee0f8ff185009e43418e6ad23ad57c7526f05920"
+  },
+  "tests/mcu/test_r26_oled_dma.c": {
+    "bytes": 4486,
+    "mode": "0o644",
+    "sha256": "a01a722ed43440e7a640114862b103487c3815aecd5d0105357a04219e7720b7"
+  },
+  "tests/mcu/test_rc8_board.c": {
+    "bytes": 19359,
+    "mode": "0o644",
+    "sha256": "78db2c62c855493bc1f3dba2d70283f0a7d413f43eb38f217edbb0885fec5424"
+  },
+  "tests/mcu/test_rc8_panel.c": {
+    "bytes": 10573,
+    "mode": "0o644",
+    "sha256": "f4f0e3ef618887ec849431a1b9f31faea2717adf18056fa87c9f15b191747bfb"
+  },
+  "tests/regression/test_rc73_m300_oled.py": {
+    "bytes": 6704,
+    "mode": "0o644",
+    "sha256": "35366ce41eac0b9402ad3c3624bd8f19812d6d32e127635744a7a9cb132a0b21"
+  },
+  "tests/regression/test_rc74_oled_scheduling.py": {
+    "bytes": 4361,
+    "mode": "0o644",
+    "sha256": "826c26dc7fa69c99847022d45d4ccbf447066ae7c565320a07021e62a73ce490"
+  },
+  "tests/regression/test_rc7_oem_menu.py": {
+    "bytes": 3856,
+    "mode": "0o644",
+    "sha256": "769a239946336bffcfbf4b83a8a9bdb631adc064bd4b3a6be7bd67b0004fbd39"
+  },
+  "tests/regression/test_rc8_local_status.py": {
+    "bytes": 2624,
+    "mode": "0o644",
+    "sha256": "eeac5305287df55b792d824f5109978801f0cff87341ae44931fd1ef86c640cd"
+  },
+  "tests/support/check_restored_oled.py": {
+    "bytes": 13939,
+    "mode": "0o644",
+    "sha256": "0c3952cc0031051e3f4956305b5e7fbfdf78665874c1deab53eaabcf47895916"
+  },
+  "tests/test_chamber_dashboard.py": {
+    "bytes": 11542,
+    "mode": "0o644",
+    "sha256": "77cef71fb802793ed45cbf1ecace7bc8439a45e73e5d945daf06fe43cdf4028a"
+  },
+  "tests/test_filament_jam.py": {
+    "bytes": 13151,
+    "mode": "0o644",
+    "sha256": "48e8ce9de0ef143197a2a015440c1e1664aa1eccb9ed5e82105040cdbf8791fa"
+  },
+  "tests/test_install_new_host.py": {
+    "bytes": 58806,
+    "mode": "0o644",
+    "sha256": "541234b44f22e2021c199b672861da6bdf0ac5b526de916f2c5320421d37d60e"
+  },
+  "tests/test_installer_rc74.py": {
+    "bytes": 4006,
+    "mode": "0o644",
+    "sha256": "dbec7d98094954e75af79a0bc4ffa9fbc49a8e795ffa2596f51cc2e3594332fb"
+  },
+  "tests/test_inventure_accepted_home_restore.py": {
+    "bytes": 5981,
+    "mode": "0o644",
+    "sha256": "57964c959eaab8dabc562ac92f214ff082f4b4690a0fcca4ad370aff03cf3b46"
+  },
+  "tests/test_inventure_bootstrap.py": {
+    "bytes": 48111,
+    "mode": "0o644",
+    "sha256": "5ec02b609845d156e7d64fed85b19a0a0f36c89c7b5ef0dbdeb38e4e0afa7543"
+  },
+  "tests/test_inventure_bootstrap_config.py": {
+    "bytes": 16374,
+    "mode": "0o644",
+    "sha256": "478698f1ab7c13ada8c72ae1b20743ef3020e26207748b4915d8ea17ecf9cb94"
+  },
+  "tests/test_inventure_communication_guard.py": {
+    "bytes": 10346,
+    "mode": "0o644",
+    "sha256": "022418b2844901b4270db2ba495fb0c1a726770edf42c3ef9458f8ba9cd5aaf1"
+  },
+  "tests/test_inventure_config_audit.py": {
+    "bytes": 5296,
+    "mode": "0o644",
+    "sha256": "602f1ba9eeb667a69c598e083abee2f75510aba642ae0a0bfccbea6d99f5b11e"
+  },
+  "tests/test_inventure_config_layout.py": {
+    "bytes": 26290,
+    "mode": "0o644",
+    "sha256": "8f036bec763a942deef27d696c74b7a7641b7c82c42f43dfeec0ff95d401568b"
+  },
+  "tests/test_inventure_display_r23.py": {
+    "bytes": 4724,
+    "mode": "0o644",
+    "sha256": "b7f28ca00406d8e5a58b8efc57c45796208b1ea765f545723544762a1510b534"
+  },
+  "tests/test_inventure_fault_analyzer.py": {
+    "bytes": 4358,
+    "mode": "0o644",
+    "sha256": "3439fe79668b6860b0647d0c5cb732346d144088378d01610f88df1e31f025ac"
+  },
+  "tests/test_inventure_full_cycles.py": {
+    "bytes": 2571,
+    "mode": "0o644",
+    "sha256": "2c6baa4573d8972331f48ca5c5f4744798c28a0779550f34b444c8d872b7f08f"
+  },
+  "tests/test_inventure_g28_audit.py": {
+    "bytes": 3346,
+    "mode": "0o644",
+    "sha256": "2e1e134ca40bc3aa18edfe459aba203aba6912668beb6de6c5892b64395ad6b1"
+  },
+  "tests/test_inventure_home_r24.py": {
+    "bytes": 15793,
+    "mode": "0o644",
+    "sha256": "1bb39bb73d939db3c9f97a1710c580354675249c39cc0b4f839d11f74608c7d8"
+  },
+  "tests/test_inventure_home_reference_audit.py": {
+    "bytes": 4008,
+    "mode": "0o644",
+    "sha256": "91ddb09e0dff4eab9e85fdeeb290a73d6f6a33c05cca74989ba4235f56603c46"
+  },
+  "tests/test_inventure_home_ui.py": {
+    "bytes": 5732,
+    "mode": "0o644",
+    "sha256": "5d697e29e4e6f241466e3f6176bc9ff92a93bc3758d2727f5c9a13de752b74cd"
+  },
+  "tests/test_inventure_home_xy.py": {
+    "bytes": 2147,
+    "mode": "0o644",
+    "sha256": "e5cb2ee8ec7accd18251f5a9bbf3441629c2e430a08f59b9728a110a9eff17ed"
+  },
+  "tests/test_inventure_information_r25.py": {
+    "bytes": 24731,
+    "mode": "0o644",
+    "sha256": "fbd441b8d86c1d29a43d4cf37be6d586a2f927e547d69bd4f3a2c9496b11faa0"
+  },
+  "tests/test_inventure_leveling_oled_r23.py": {
+    "bytes": 12336,
+    "mode": "0o644",
+    "sha256": "c034ae8c40434916cccd527bb915b441778be71b6a76a9eba70929a584841e3e"
+  },
+  "tests/test_inventure_menu_audit.py": {
+    "bytes": 2496,
+    "mode": "0o644",
+    "sha256": "f2bb75817330f3f68fadf974c59fdf2b825c45e753c94a262878a631f77f6b0c"
+  },
+  "tests/test_inventure_oem_home_restore.py": {
+    "bytes": 10810,
+    "mode": "0o644",
+    "sha256": "0f9cbc2efb93cd7b75bea3135fd591fed31e958d1a72d36d4bbe2d9ba066413a"
+  },
+  "tests/test_inventure_oled_restoration.py": {
+    "bytes": 2840,
+    "mode": "0o644",
+    "sha256": "00cbd9efaca5f3b8805074402d0bf45ed0aa084e0ba8c25dadf5505515963e8a"
+  },
+  "tests/test_inventure_operator_menu_r23.py": {
+    "bytes": 7013,
+    "mode": "0o644",
+    "sha256": "731c80f4606900e7a7582f9ae0398a8d0cab68c83fe12a1a00df4b615fa00b5b"
+  },
+  "tests/test_inventure_operator_service_r23.py": {
+    "bytes": 6071,
+    "mode": "0o644",
+    "sha256": "89ff80847cb66f51dde95fbb6378e576b3a7ae23de10deaac07e91ecd8615934"
+  },
+  "tests/test_inventure_safety_policy_r22.py": {
+    "bytes": 5324,
+    "mode": "0o644",
+    "sha256": "442f718e6597e809e4f1b1e1d2a8f4458cec83871eb5964fa969bd081aee0d78"
+  },
+  "tests/test_inventure_service_excursion_r20.py": {
+    "bytes": 8294,
+    "mode": "0o644",
+    "sha256": "e469e160c9ed3d7f093f2ddbc924727c277bdbf9fa9080749441f9f03c7a9670"
+  },
+  "tests/test_inventure_timing_host_r21.py": {
+    "bytes": 4204,
+    "mode": "0o644",
+    "sha256": "94ac65a4911e3cee58db7b37edf4ec017b419ae0cf9a1d170ddb85b38aff90ee"
+  },
+  "tests/test_inventure_transport_r26.py": {
+    "bytes": 10164,
+    "mode": "0o644",
+    "sha256": "614bad19785eb0656ba912c856d0991c18949e79351a99a54e07026e6fa99ada"
+  },
+  "tests/test_inventure_uart_r27.py": {
+    "bytes": 5649,
+    "mode": "0o644",
+    "sha256": "248094ab21c3e164f294b5cb3ad9e45a72582e35fee264d2871102274ef3c3ee"
+  },
+  "tests/test_inventure_xy_step_r28.py": {
+    "bytes": 6961,
+    "mode": "0o644",
+    "sha256": "18687ac014d268bdadde9f4b98e51b3accb8f507df0f610a70f6637dd947d45c"
+  },
+  "tests/test_inventure_xy_step_r29.py": {
+    "bytes": 4622,
+    "mode": "0o644",
+    "sha256": "01f1e086c27ed487921738a37a68a864f65a3c13ea90dc5fcbe128a7cd3a0108"
+  },
+  "tests/test_inventure_xy_step_r30.py": {
+    "bytes": 4156,
+    "mode": "0o644",
+    "sha256": "7883793d60790e3da6253a70a9a1ea339b4a7f777ec333d588f66626c0c657ef"
+  },
+  "tests/test_jam_integration.py": {
+    "bytes": 16539,
+    "mode": "0o644",
+    "sha256": "e2ebf19817e01945a5c3843bdf684e9164cdec2e600d8efc37216d8d5cbfb21a"
+  },
+  "tests/test_jam_monitor.py": {
+    "bytes": 15310,
+    "mode": "0o644",
+    "sha256": "abd9888d2188984253426cdc58560aaf06e497e49402f764feeaaaf20eb1f749"
+  },
+  "tests/test_jam_motion.py": {
+    "bytes": 13070,
+    "mode": "0o644",
+    "sha256": "2f3228d07ff4026f9eb5ae756a3afd8abec0f473e7935b61d4aa350c0801d7c6"
+  },
+  "tests/test_jam_service.py": {
+    "bytes": 3397,
+    "mode": "0o644",
+    "sha256": "b79fe6aa90e6878a3dad3f3fc39f0e119aa907ef2739269e0483bd9c744cb818"
+  },
+  "tests/test_jam_sources.py": {
+    "bytes": 3978,
+    "mode": "0o644",
+    "sha256": "a84d8165c9c827aaba85a2d2dd923f010265596b48f001e8ebd8084203e77250"
+  },
+  "tests/test_orange_pi_cassette_inputs.py": {
+    "bytes": 12357,
+    "mode": "0o644",
+    "sha256": "97136859206413f12e1aabcc9367ab5a8eb86d99d85eab71aca54d313eddbb6c"
+  },
+  "tests/test_orange_pi_cassette_load.py": {
+    "bytes": 11247,
+    "mode": "0o644",
+    "sha256": "c3530faa5b780db1d6b55768f37893c3ce82f6dfb40f9193da499aaa45d8fc28"
+  },
+  "tests/test_orange_pi_control.py": {
+    "bytes": 20582,
+    "mode": "0o644",
+    "sha256": "3c97d74566d4cbba838fde162834738284aaa1ff2c1fbd95f9a39adc0adae7ea"
+  },
+  "tests/test_orange_pi_door_policy.py": {
+    "bytes": 10485,
+    "mode": "0o644",
+    "sha256": "fc87ce7c509b0f0ee3498c88e11765edeb1e57ac26ab368d4b6322ab6dc96964"
+  },
+  "tests/test_orange_pi_factory_core.py": {
+    "bytes": 34653,
+    "mode": "0o644",
+    "sha256": "a563ca771deb39a84376cef4e744ab232edf12f854d1d6b9d7391f2bf863c0b5"
+  },
+  "tests/test_orange_pi_factory_host.py": {
+    "bytes": 50701,
+    "mode": "0o644",
+    "sha256": "778ce4adb1d8bf9d38a59422f1315350bcf36a2a03d0f5e698b7cc3c7878234b"
+  },
+  "tests/test_orange_pi_factory_protocol.py": {
+    "bytes": 3494,
+    "mode": "0o644",
+    "sha256": "d7fbccbfc29a0193f051d45e4976905ee4ee5a5b5f6a84c0820d17f94437650a"
+  },
+  "tests/test_orange_pi_feeder_run.py": {
+    "bytes": 12577,
+    "mode": "0o644",
+    "sha256": "8cfb78e98367c6dca9f6d4d548aac74f5ab8665a6d94ba8590dd90c3893ca150"
+  },
+  "tests/test_orange_pi_feeder_service.py": {
+    "bytes": 7440,
+    "mode": "0o644",
+    "sha256": "9554a651cf11a90dfb2092f73b2f8aa9368e2aa791ce5bdcf9536d785af83ecf"
+  },
+  "tests/test_orange_pi_fluidd_dashboard.py": {
+    "bytes": 20732,
+    "mode": "0o644",
+    "sha256": "5a2cced6d0d70250b331cb2f3feb650ac729d7a069aaa64777c8a3c22d028030"
+  },
+  "tests/test_orange_pi_inventure_leveling.py": {
+    "bytes": 10458,
+    "mode": "0o644",
+    "sha256": "ab05e1502b31200fccdd998533b6fb5218c6c9e77a0eb77d5a96058281506404"
+  },
+  "tests/test_orange_pi_jam_ui.py": {
+    "bytes": 12164,
+    "mode": "0o644",
+    "sha256": "3b329b0b40f37d312144cc9d4dde1642570dbe849bf5c2fdaa46b04d45c1e58e"
+  },
+  "tests/test_orange_pi_leveling_sequence.py": {
+    "bytes": 15558,
+    "mode": "0o644",
+    "sha256": "38c5164e33e28ebb892477868bfa949569572d2cb58e8df6762b86aec7dba50a"
+  },
+  "tests/test_orange_pi_leveling_transport.py": {
+    "bytes": 19552,
+    "mode": "0o644",
+    "sha256": "d4d1e922966bb6cc9959f675a5ff121b9f84f6d569af3dcfc7698d91aef3141c"
+  },
+  "tests/test_orange_pi_load15.py": {
+    "bytes": 11355,
+    "mode": "0o644",
+    "sha256": "9557c037566d3228de562b5398b21168a339652bb9d268ef56daca666656310b"
+  },
+  "tests/test_orange_pi_load_stream.py": {
+    "bytes": 10642,
+    "mode": "0o644",
+    "sha256": "9786087f90486d3e58196de3f22d9d18fb3fa67993f789b9563314cd1cda72c5"
+  },
+  "tests/test_orange_pi_load_temperature.py": {
+    "bytes": 9692,
+    "mode": "0o644",
+    "sha256": "9024bcfa3f91b2fbf4057ded5cee195fa703bcdddedd54660afddb0044c01a0e"
+  },
+  "tests/test_orange_pi_load_test.py": {
+    "bytes": 26842,
+    "mode": "0o644",
+    "sha256": "320f2d98c7f14acc63d62f8eee691d9affe85183a3d665cc28f3226a1eb9a851"
+  },
+  "tests/test_orange_pi_material_service.py": {
+    "bytes": 13531,
+    "mode": "0o644",
+    "sha256": "7922108c0a4baf2ea9dc6566b3df5f4fc46ac485c14f238f837e64ba9885f1fc"
+  },
+  "tests/test_orange_pi_native_z.py": {
+    "bytes": 77325,
+    "mode": "0o644",
+    "sha256": "ea8cf813f545b92e550d96707313c7efec3115c8c913805724da6e4c329001da"
+  },
+  "tests/test_orange_pi_nozzle_dual_core.py": {
+    "bytes": 6882,
+    "mode": "0o644",
+    "sha256": "a3a5e1789e9792d7134eba0b1ef7457378da21de75fd55d61a37cdbe6bb78585"
+  },
+  "tests/test_orange_pi_nozzle_pad_host.py": {
+    "bytes": 75327,
+    "mode": "0o644",
+    "sha256": "5b22e677cc56e9f1ce90a9be0e07483887320e0c48ee9d24f83856ad7d4fa797"
+  },
+  "tests/test_orange_pi_nozzle_xy_core.py": {
+    "bytes": 7751,
+    "mode": "0o644",
+    "sha256": "df98df82c795b13d63f86426b10dbea0cff17fed10137c8388ebf8973877ff30"
+  },
+  "tests/test_orange_pi_nozzle_xy_host.py": {
+    "bytes": 8972,
+    "mode": "0o644",
+    "sha256": "20025af14f2bf81d8ae410de2e0dff0ff7a01236114d42b3c94b6e94fc4a018e"
+  },
+  "tests/test_orange_pi_nozzle_xyz_core.py": {
+    "bytes": 33779,
+    "mode": "0o644",
+    "sha256": "3d28b38b2e7577e328b16076548cba37ff8739bf065bf733860afe3ea54b5f82"
+  },
+  "tests/test_orange_pi_nozzle_z.py": {
+    "bytes": 24687,
+    "mode": "0o644",
+    "sha256": "c124adda08303cd301bb15a1c6ccf5c8376795b1fac3ccebefbf9b7643600967"
+  },
+  "tests/test_orange_pi_oled_fast.py": {
+    "bytes": 23257,
+    "mode": "0o644",
+    "sha256": "5aaffbcb9376803d1d92bd6da787907dcd08bf5c354d26f1476888b5ce3ecf49"
+  },
+  "tests/test_orange_pi_oled_graphics.py": {
+    "bytes": 10381,
+    "mode": "0o644",
+    "sha256": "7f8927b29f3ba73dd9c7ead182b5607d08c162a45e83063d03b950e0f006e5ca"
+  },
+  "tests/test_orange_pi_platform_level_ui.py": {
+    "bytes": 8704,
+    "mode": "0o644",
+    "sha256": "1d425e3e6cc76d0cc80ada3a6e880c9f6f72b4d493eea7eeb34f94f311245442"
+  },
+  "tests/test_orange_pi_procedures.py": {
+    "bytes": 19083,
+    "mode": "0o644",
+    "sha256": "41882677cf840445b91cd4579e69912889ec06b7e532bd504087ead04ef59369"
+  },
+  "tests/test_orange_pi_retract.py": {
+    "bytes": 3953,
+    "mode": "0o644",
+    "sha256": "79612694b482c5deb34072feb3651e00b057b40a8c90c6e79f57c30507a73d2d"
+  },
+  "tests/test_orange_pi_t1_load.py": {
+    "bytes": 8695,
+    "mode": "0o644",
+    "sha256": "0a8286b47937c557082ac956565d7bccf2f26057b13895db1ccbcace66d543dd"
+  },
+  "tests/test_orange_pi_update.py": {
+    "bytes": 53334,
+    "mode": "0o644",
+    "sha256": "1d20596d9593245043ad227065203aa856f4edfbbd5392652e7048c4305652a9"
+  },
+  "tests/test_orange_pi_xy_repeat.py": {
+    "bytes": 2792,
+    "mode": "0o644",
+    "sha256": "5cc6640ae82c4f5b4cce89fcb8147be4d2c35ba0ae57b1ca2bdb4764e74f89c2"
+  },
+  "tests/test_orange_pi_xy_seek.py": {
+    "bytes": 2580,
+    "mode": "0o644",
+    "sha256": "68cde8102998ca2944ef56e5df10bd45db3447a50287b23c422e2c0922e63af6"
+  },
+  "tests/test_orange_pi_z_home_core.py": {
+    "bytes": 18108,
+    "mode": "0o644",
+    "sha256": "be03fbe079691261d02e8d5dd2fbbd29db09136c56fbec375580ed3370545970"
+  },
+  "tests/test_orange_pi_z_home_host.py": {
+    "bytes": 44912,
+    "mode": "0o644",
+    "sha256": "9d327c6107f9110e6246fe81acf15b7a2f1eb14df725125ba000bfc3aa3261e1"
+  },
+  "tests/test_orange_pi_zortrax_menu.py": {
+    "bytes": 41678,
+    "mode": "0o644",
+    "sha256": "f137f22a4e9ed7e8cf770acdde4419945d09e49481eb60c65d1d32dcc233394b"
+  },
+  "tests/test_r30_kiauh_install.py": {
+    "bytes": 6369,
+    "mode": "0o644",
+    "sha256": "ee920b2b8b3cd4a012d4b91480cd8520d159ba066ef5b75642fdc20d73d98620"
+  },
+  "tests/test_r30_upgrade_preservation.py": {
+    "bytes": 15261,
+    "mode": "0o644",
+    "sha256": "441e1fdfefad13a046663c31fdcc570b60d8401c1249f4dffb31fd8666eeb83b"
+  },
+  "tests/test_rc74_ack_pump.py": {
+    "bytes": 2835,
+    "mode": "0o644",
+    "sha256": "0f196bfdea38d7fc045ab672fc7b67299242de313583ea177af81c0ea9a765d3"
+  },
+  "tests/test_rc75_installer.py": {
+    "bytes": 3641,
+    "mode": "0o644",
+    "sha256": "8308b258364f046dd3130fdc5115f2646396b7b6e27d3648ec03f10d35ea8d4a"
+  },
+  "tests/test_rc75_integration.py": {
+    "bytes": 7666,
+    "mode": "0o644",
+    "sha256": "32e035f9b327f12c1cb669cc9dfd0caeab27b86e0016bbcf9395978f3bc0a217"
+  },
+  "tests/test_rc75_launcher.py": {
+    "bytes": 6003,
+    "mode": "0o644",
+    "sha256": "6f252ffe65ee2e56e4234f470cb2436799e6bed609844d6075dec176f24a8b66"
+  },
+  "tests/test_rc75_uart_stage.py": {
+    "bytes": 3360,
+    "mode": "0o644",
+    "sha256": "49f5e55b39c719d374e6f8a6b0c4dc307956f7fe4a09b62dfffbf2800c1b0478"
+  },
+  "tests/test_rc8_mcu.py": {
+    "bytes": 6737,
+    "mode": "0o644",
+    "sha256": "509217e8cbded1e53637b48bb87a973a1dbc7e8c95d719e6e11d76cfd302fda3"
+  },
+  "tests/test_trial_install_validation.py": {
+    "bytes": 19237,
+    "mode": "0o644",
+    "sha256": "07639ae476369e38bcc046b0230cc6bf4269d707f9e9393e53fd2624b687e722"
+  },
+  "tests/test_validate_bootstrap_config.py": {
+    "bytes": 5838,
+    "mode": "0o644",
+    "sha256": "9216e5b101cef3414da16ded0d099d92000bd9c931a629a2f765dd8ac46891fd"
+  },
+  "tools/inventure_fault_analyzer.py": {
+    "bytes": 7785,
+    "mode": "0o755",
+    "sha256": "c9e9a2ba1808db927702dc2dbfe43a8baf1e63cdb7565344a379aa8909668020"
+  },
+  "tools/inventure_g28_audit.py": {
+    "bytes": 4303,
+    "mode": "0o644",
+    "sha256": "743f04d5233ef233e8ab49ae80ef88f26a7334fe124a86b6d455b5b24708b1f8"
+  },
+  "tools/inventure_home_reference_audit.py": {
+    "bytes": 4546,
+    "mode": "0o644",
+    "sha256": "9a159858d13e10d9c67c1633d8c65e27f74f4a778114492495e462deebb50ac1"
+  },
+  "trial/Inventure_R30_Kostka20_PLA_T0.gcode": {
+    "bytes": 222670,
+    "mode": "0o644",
+    "sha256": "79ed7a05fade66212e87a0c6a52459120913564948647bc7a98f5a9f32503c7c"
+  },
+  "trial/Inventure_R30_Kostka20_PLA_T1.gcode": {
+    "bytes": 222670,
+    "mode": "0o644",
+    "sha256": "3474dea87eddc43f917ebf44598f08cc29ae3de52d7fa82fd190690e5005564b"
+  },
+  "trial/Inventure_R30_PLA_Dual.gcode": {
+    "bytes": 2960,
+    "mode": "0o644",
+    "sha256": "2a1abdfb72a5aaf5190f5e7565eaef7b80d0c5ef7346832c36f28284953852f1"
+  },
+  "trial/Inventure_R30_PLA_Dual_PrintStart.gcode": {
+    "bytes": 2931,
+    "mode": "0o644",
+    "sha256": "20602ff9c8dcdaec0356d263b1d9aa081b8a193563cbcf2c9a2a92e5b0402762"
+  },
+  "trial/Inventure_R30_Pierwsza_Warstwa_T0.gcode": {
+    "bytes": 321,
+    "mode": "0o644",
+    "sha256": "ea4f5253f5213796281bb10c6734147c872cb42198866948f79f500660f8f21f"
+  },
+  "trial/README_PL.md": {
+    "bytes": 51969,
+    "mode": "0o644",
+    "sha256": "fe2c57ff61afc842b3d81e57bfc8f5d31781532b85a6f17c9d506e6c583d0224"
+  },
+  "trial/calibration-recovery.patch": {
+    "bytes": 3905,
+    "mode": "0o644",
+    "sha256": "1d743e92efe0d8f50cedc2eb74de0e49a06fc6da8cba760a66d68e2a142a404b"
+  },
+  "trial/cartridge-rfid.patch": {
+    "bytes": 14608,
+    "mode": "0o644",
+    "sha256": "27dc1fec9b428b382bc23de7b41d383785d075254a28216479aa874c8ac4c8db"
+  },
+  "trial/cartridge-stock.patch": {
+    "bytes": 4920,
+    "mode": "0o644",
+    "sha256": "09b6911d36408e51012ea542daff793a50a6a7e44b8170a9fda200b83f4f7706"
+  },
+  "trial/cassette-inlet.patch": {
+    "bytes": 5261,
+    "mode": "0o644",
+    "sha256": "351f430ab7bd378735335ad49cf554eefca53d65051f5a5d0c193376f32e5ff8"
+  },
+  "trial/cassette-load-result.patch": {
+    "bytes": 563,
+    "mode": "0o644",
+    "sha256": "0535c536d997cd57fceb87a5b98b5fe2636d2615d05f674b493ef16390088248"
+  },
+  "trial/cassette-motion.patch": {
+    "bytes": 4965,
+    "mode": "0o644",
+    "sha256": "5d7eb8bf0365fd28a8e650d848d860582f7e9f567889b9646c75b6eb34c2bf5e"
+  },
+  "trial/chamber-cooling.patch": {
+    "bytes": 4008,
+    "mode": "0o644",
+    "sha256": "3aa4c593aa1fb606e693a800a08d95216e95fe62a43843360693525f81dbdcac"
+  },
+  "trial/cooling-output-recovery.patch": {
+    "bytes": 2853,
+    "mode": "0o644",
+    "sha256": "c3ca5f99a0470b31b5a5aa5bfa03449a31d2ce161014a357ff06e7dc8bcaf00b"
+  },
+  "trial/front-power.patch": {
+    "bytes": 13800,
+    "mode": "0o644",
+    "sha256": "ee4136b050047bc079188edcc9a382167807def3f708acaab4f8e35535ad0c6f"
+  },
+  "trial/hot-material-service.patch": {
+    "bytes": 13904,
+    "mode": "0o644",
+    "sha256": "437a14b8c8028725eb431b2983ad58f338fd3d341334ef55a68df860310769a7"
+  },
+  "trial/hotend-maintenance.patch": {
+    "bytes": 3559,
+    "mode": "0o644",
+    "sha256": "49f2c0424c48b456709b928c38d84b9bf4e661e25b1bbf54de01beb2a40bd9a5"
+  },
+  "trial/install.py": {
+    "bytes": 33246,
+    "mode": "0o644",
+    "sha256": "7b2e755d3771d52892978a466794eceeb10d28e1452a68642b8844d10f22906e"
+  },
+  "trial/inventure_cartridge_rfid.py": {
+    "bytes": 29090,
+    "mode": "0o644",
+    "sha256": "9b96b3ef9e3193589985d95a6799f0630e957ad8712ca233ce4cd7a3d45f608f"
+  },
+  "trial/inventure_cartridge_stock.py": {
+    "bytes": 7528,
+    "mode": "0o644",
+    "sha256": "7f54c3fea0e1b1b1f3aca714f5750ac4a11bbbca71a51cc2af007da2785ed687"
+  },
+  "trial/inventure_chamber_rgb.cfg": {
+    "bytes": 82,
+    "mode": "0o644",
+    "sha256": "11a4e0332e58d0ff59e156fa043210c8e7f29d84b27004dbada77436a4da5774"
+  },
+  "trial/inventure_host_temperature.cfg": {
+    "bytes": 275,
+    "mode": "0o644",
+    "sha256": "e236ea3bfed8fa799020bff962e9badda211fec6902a3b1d60c1fc2dba4ad184"
+  },
+  "trial/inventure_hotend_maintenance.py": {
+    "bytes": 25675,
+    "mode": "0o644",
+    "sha256": "25dbc9c0c2986278566b9bd0d121e4a48417534bec14e3a40a6f2c887a2356ce"
+  },
+  "trial/inventure_lighting.py": {
+    "bytes": 17175,
+    "mode": "0o644",
+    "sha256": "6227004f7c5f159ea619e8600c1bc0a2ebd57873c8e9a6c2c8990d7f8c05ac13"
+  },
+  "trial/inventure_manual_extrusion.py": {
+    "bytes": 14565,
+    "mode": "0o644",
+    "sha256": "141d684a71caea71709eb65d2d1a0fc88c132f9c0e0b001d9d33e2e396b5ba7e"
+  },
+  "trial/inventure_mcu_temperature.cfg": {
+    "bytes": 325,
+    "mode": "0o644",
+    "sha256": "f1682e089326480eaedeb53744a969c693ffb0fa517a54f400626e79b0c80323"
+  },
+  "trial/inventure_mcu_temperature.py": {
+    "bytes": 6431,
+    "mode": "0o644",
+    "sha256": "051e639969cb3adbbf94473dbf27eb35529b7bae06cc89bce3176f34dd06eac0"
+  },
+  "trial/inventure_model_start.cfg": {
+    "bytes": 408,
+    "mode": "0o644",
+    "sha256": "52f6d2743bf61594c6cf40814a821492f18d1a9fe52abc912f47b576f8d250bf"
+  },
+  "trial/inventure_motion.cfg": {
+    "bytes": 272,
+    "mode": "0o644",
+    "sha256": "14d6eefa72a5c04eae216bf549ec5b83bcb1d40e9aef586bddd65f990ff9cb1d"
+  },
+  "trial/inventure_nozzle_offsets.cfg": {
+    "bytes": 196,
+    "mode": "0o644",
+    "sha256": "713a4210495777049486f3172fed71937ebb8e53a9961a932f899f5f2702073e"
+  },
+  "trial/inventure_nozzle_offsets.py": {
+    "bytes": 24754,
+    "mode": "0o644",
+    "sha256": "198a55aab07a157c60066779c3641f8d14d80bd1a0decc4a568f6fe48a6fb9e1"
+  },
+  "trial/inventure_oled_locale.py": {
+    "bytes": 20871,
+    "mode": "0o644",
+    "sha256": "d254dbd4e1b01823c59c76bb67ec4580542ec3409b8c607899a880b09447902d"
+  },
+  "trial/inventure_operator_settings.py": {
+    "bytes": 6515,
+    "mode": "0o644",
+    "sha256": "407b23dd0de09353354089011000033110af4bfeec9d60cb3c57d73536a94bc0"
+  },
+  "trial/inventure_pad_mesh.cfg": {
+    "bytes": 455,
+    "mode": "0o644",
+    "sha256": "dc4fe4c1c53fcf9fdb45e03abf6e507796cfae07907658c9d016701f71e814ec"
+  },
+  "trial/inventure_pad_mesh.py": {
+    "bytes": 20992,
+    "mode": "0o644",
+    "sha256": "9e9f6b7581767543543a54cfb7d66e9250f5d5bf9f1d133b351c2b507d227309"
+  },
+  "trial/inventure_panel.cfg": {
+    "bytes": 203,
+    "mode": "0o644",
+    "sha256": "c99ba632e9903271f6e7b80aa46d4676d7fbdbe0aa9dc31def7580ca9fcacf13"
+  },
+  "trial/inventure_panel_buttons.cfg": {
+    "bytes": 151,
+    "mode": "0o644",
+    "sha256": "64eb87f15ee5c17301ec85a77c31d7e18ed0b9b38de2bc8f618e9c625124159f"
+  },
+  "trial/inventure_panel_buttons.py": {
+    "bytes": 1815,
+    "mode": "0o644",
+    "sha256": "67f6e15697c1b7ae48dd7679ddf1d835a9e82fbdfdade6e72f693ee7f74adfbc"
+  },
+  "trial/inventure_platform.py": {
+    "bytes": 5685,
+    "mode": "0o644",
+    "sha256": "c205b4527bd185e57d494566076fd1809e86afdc6c4b242f50596dae69a368c3"
+  },
+  "trial/inventure_platform_keys.cfg": {
+    "bytes": 171,
+    "mode": "0o644",
+    "sha256": "d88669d25606147ad56fa7bea48adfb69f4d0dfa4f360a9a6fd33fcb1829d232"
+  },
+  "trial/inventure_power.py": {
+    "bytes": 8448,
+    "mode": "0o644",
+    "sha256": "3720c3f79bdf8f50d7a80af4a655eef244dd993e3331846a5bb2b283b1ff0dfe"
+  },
+  "trial/inventure_power_led.cfg": {
+    "bytes": 1369,
+    "mode": "0o644",
+    "sha256": "fc0c523ff26fd3163850b50c99c52d637ff6c56e054935668779419c0a450749"
+  },
+  "trial/inventure_power_led.py": {
+    "bytes": 5132,
+    "mode": "0o644",
+    "sha256": "a5902b816f23b9e09b749c2000727d7022a8ae386c15213adae2cc70b55cd2de"
+  },
+  "trial/inventure_print_fan.cfg": {
+    "bytes": 198,
+    "mode": "0o644",
+    "sha256": "fdd05caa701bbb376527e924eba91232e84c98c8beeba149bf0e6322df50f993"
+  },
+  "trial/inventure_print_fan.py": {
+    "bytes": 3424,
+    "mode": "0o644",
+    "sha256": "db2915bb59bc5e7af229f9f6c811f300322b61f3409c8b750f6fc2ddb0679d7b"
+  },
+  "trial/inventure_print_pause.py": {
+    "bytes": 59661,
+    "mode": "0o644",
+    "sha256": "fa31a080a570e2bb9902a9e24011ac6c73a6b7e46c9caa6628b856fd0d9be31a"
+  },
+  "trial/inventure_print_start.py": {
+    "bytes": 49363,
+    "mode": "0o644",
+    "sha256": "93bf0d87c79d644775a29e3f7d50c383f13d9d0a4ee6ad18a30ac203d2a5e39f"
+  },
+  "trial/inventure_print_thermal.cfg": {
+    "bytes": 223,
+    "mode": "0o644",
+    "sha256": "d49e79ca691535380211d6e609206a639267b813c2876d3df10c1869dd5e1568"
+  },
+  "trial/inventure_print_thermal.py": {
+    "bytes": 17877,
+    "mode": "0o644",
+    "sha256": "2fa3ff882c0213ed458e79474c6781fee40243ef1ddd6d3cfe0d0471330a27a0"
+  },
+  "trial/inventure_r30_menu_sprites.json": {
+    "bytes": 63664,
+    "mode": "0o644",
+    "sha256": "613c694bf706f49ab780de12473482ac25d11ce4ce6c0cfe52a1d600869c9038"
+  },
+  "trial/inventure_rfid.cfg": {
+    "bytes": 347,
+    "mode": "0o644",
+    "sha256": "ddc4e53b8146b20ede0a2fa796fac6bca04fdc0455beefac7f7ac93df40645c4"
+  },
+  "trial/inventure_spool_load.cfg": {
+    "bytes": 175,
+    "mode": "0o644",
+    "sha256": "5210adab3ece31e5dfd7d5fdb0666618ee894b41813ea638441905e48adef47f"
+  },
+  "trial/inventure_spool_load.py": {
+    "bytes": 26508,
+    "mode": "0o644",
+    "sha256": "6075fc1f2e506be935b8aa867887649aa29987a3e53f44c77bd4d149e612a3d0"
+  },
+  "trial/inventure_tools.py": {
+    "bytes": 30155,
+    "mode": "0o644",
+    "sha256": "c04446fc20c7bad65ab047cd2d132ee1b060e4c213773eee4e86d55200d7d481"
+  },
+  "trial/inventure_travel.py": {
+    "bytes": 3623,
+    "mode": "0o644",
+    "sha256": "7efd69e90e7867bf2e3672595173c7580bcfb83ef56da0930bbc4dd6f4e6b8cc"
+  },
+  "trial/lighting-scenes.patch": {
+    "bytes": 3815,
+    "mode": "0o644",
+    "sha256": "bb2f59aa4a0972b8d9e0bb48905c0e9b578689fccebc4b0de09c6fb34eb6db9f"
+  },
+  "trial/maintenance.py": {
+    "bytes": 10531,
+    "mode": "0o644",
+    "sha256": "f4ac43d667a96e4f84645e536b5a8bd1661d8bfceaf18387dd12572f61401184"
+  },
+  "trial/manual-extrusion.patch": {
+    "bytes": 4951,
+    "mode": "0o644",
+    "sha256": "3baa6d61715a6a4daebfefedc0cf1a9e1f901666601f247101c23036489f4338"
+  },
+  "trial/manual-selector.patch": {
+    "bytes": 513,
+    "mode": "0o644",
+    "sha256": "d5cff0665473b5dbaf77e86f763fe741a504c064c77525a950da93c6637312fc"
+  },
+  "trial/material-menu.patch": {
+    "bytes": 16937,
+    "mode": "0o644",
+    "sha256": "39222203c571b3499cc01387a5025d7d4a66adb1168afdffb9e024782a18e97a"
+  },
+  "trial/material-recovery.patch": {
+    "bytes": 4835,
+    "mode": "0o644",
+    "sha256": "2f1c69d1780c52711088b85fe2455686bb355d7655416707e18c2c15d207ce90"
+  },
+  "trial/model.cfg": {
+    "bytes": 210,
+    "mode": "0o644",
+    "sha256": "04def2c873a487feee37ed7efe6ac82e94165292cfa678f769ade4ec3286e70e"
+  },
+  "trial/models-start.patch": {
+    "bytes": 5486,
+    "mode": "0o644",
+    "sha256": "56da64aa2968ed6ea9eef1b49189f6b8319ed3fa05d1bf2f936d5302d9daabcf"
+  },
+  "trial/motion.patch": {
+    "bytes": 1829,
+    "mode": "0o644",
+    "sha256": "2f1f11a90972347b94f627175c16954d5a9a27421ba5e67e33c4e4f4ac7c9a77"
+  },
+  "trial/nozzle-offsets.patch": {
+    "bytes": 4951,
+    "mode": "0o644",
+    "sha256": "1b022c2cdd3185aa9e72984eb306f91f6584215bc72df229b6ee2485e8c12e32"
+  },
+  "trial/oled-menu-refresh.patch": {
+    "bytes": 17536,
+    "mode": "0o644",
+    "sha256": "8dde4918e27853bdb0c94a7fc1f12483aa8fea47de58885083c63d1228e08f08"
+  },
+  "trial/oled-menu.patch": {
+    "bytes": 25436,
+    "mode": "0o644",
+    "sha256": "1b3dbdd0a39d4d187c70c2ce0f4281736b5a69cf650c919b1b63bf56c355bb09"
+  },
+  "trial/oled-sleep.patch": {
+    "bytes": 10400,
+    "mode": "0o644",
+    "sha256": "4659aee088a75d92155c4f3f202d2bc9aeadcbaaee810565ae76d5254740b7e7"
+  },
+  "trial/oled-temperature.patch": {
+    "bytes": 4136,
+    "mode": "0o644",
+    "sha256": "40c0e586ec7d89e17ac8b408944631080a6f94ebe51ae8316fa9f98306e1db78"
+  },
+  "trial/operator-settings.patch": {
+    "bytes": 32799,
+    "mode": "0o644",
+    "sha256": "81a41a5d743e867b64b97f643d4090c6288a6ed4f1710d6f021b8cf5d75d2043"
+  },
+  "trial/pad-mesh.patch": {
+    "bytes": 8650,
+    "mode": "0o644",
+    "sha256": "40c963fe4380b589d45e5848c7742c0fe2cc63cd26fe55c124c77d491d2f887f"
+  },
+  "trial/panel-config.patch": {
+    "bytes": 7610,
+    "mode": "0o644",
+    "sha256": "1c11fe8143a1b6f866af3f96386bb43c3c4f5416fd88d7000fad49d9762a0ef6"
+  },
+  "trial/panel-controls.patch": {
+    "bytes": 25293,
+    "mode": "0o644",
+    "sha256": "dfca4b334359eee9d8dd6baf26a94f3e3b0816faf8163d7d70d67a7c500c47db"
+  },
+  "trial/panel_config.py": {
+    "bytes": 9206,
+    "mode": "0o644",
+    "sha256": "9e8ffe3da08d90ff6b42bb6033a11dd10f5e0bd3f1b7f814eba8a1162cffaf6f"
+  },
+  "trial/platform-continuous.patch": {
+    "bytes": 5785,
+    "mode": "0o644",
+    "sha256": "d5d75e8a7413f7c4a7e3b730419d7a4a155c28d55ccf9bf1822dcfee745869dd"
+  },
+  "trial/platform-down.patch": {
+    "bytes": 2571,
+    "mode": "0o644",
+    "sha256": "5b41f95a675f4c36e33eb6e8f40d9a70e665facd3102c674edff22ef3fbfe50c"
+  },
+  "trial/platform-keys.patch": {
+    "bytes": 6065,
+    "mode": "0o644",
+    "sha256": "d0ab79755f569af6713e347b67cce3823844fbce95e98ed26d41075da0d8f2f3"
+  },
+  "trial/power-led.patch": {
+    "bytes": 1742,
+    "mode": "0o644",
+    "sha256": "7e3caf515a15a38f17364655ef1e7d102b2895412e9c298ae5b5d35d85641516"
+  },
+  "trial/print-fan.patch": {
+    "bytes": 6171,
+    "mode": "0o644",
+    "sha256": "9d7f9d95c33e6e695cf0faf7c9c69fd8a730c5ba4efb82744fb27dadf967200c"
+  },
+  "trial/print-pause.patch": {
+    "bytes": 6825,
+    "mode": "0o644",
+    "sha256": "86704b041b058c3179bcf235559f0a26b4d8bd79580b448fa7656537656fd555"
+  },
+  "trial/print-thermal.patch": {
+    "bytes": 9346,
+    "mode": "0o644",
+    "sha256": "3da64af93791e7e527f1f41631d8a0fc78904ee8049305513a207c12ee441f63"
+  },
+  "trial/r30_mcu_probe.py": {
+    "bytes": 3095,
+    "mode": "0o644",
+    "sha256": "f4f8486844942bfd31352a54b0c5fbc0e0620a4f772f801213afd277be0695a9"
+  },
+  "trial/replay.py": {
+    "bytes": 98750,
+    "mode": "0o644",
+    "sha256": "df965b4f55527653038e09139c56410c22ebf41577ee7cfe2aefbb80467d6a10"
+  },
+  "trial/replay_mesh.py": {
+    "bytes": 12898,
+    "mode": "0o644",
+    "sha256": "c9873d7d948e02382b438f4413d46ed0f01ac5766b1d50806e6e30b3d072916a"
+  },
+  "trial/replay_motion.py": {
+    "bytes": 4838,
+    "mode": "0o644",
+    "sha256": "6828c27e29aa3755a25a5a551a297984f4aee42439e33a1956d85f417e757439"
+  },
+  "trial/replay_nozzle_offsets.py": {
+    "bytes": 17092,
+    "mode": "0o644",
+    "sha256": "c6a796ffe7a578390718c2129302901fa2952c43a283ec4ca08a7724ecc2fc88"
+  },
+  "trial/replay_oled.py": {
+    "bytes": 18733,
+    "mode": "0o644",
+    "sha256": "93f80b96f1c4fdbc772db559fcd4a7ba353ba00f11b973dcfd8229821fcbfa3f"
+  },
+  "trial/replay_panel.py": {
+    "bytes": 39367,
+    "mode": "0o644",
+    "sha256": "ba62028c282207bf78936aa35b68eabb5e74bbffbc7d9f2d18e7ac0262a4941f"
+  },
+  "trial/replay_pause.py": {
+    "bytes": 30123,
+    "mode": "0o644",
+    "sha256": "a071d2fe7d9e78987f44071faa4fe435c91e9ef85bbff4ba80ae330c8d62428e"
+  },
+  "trial/replay_platform.py": {
+    "bytes": 8860,
+    "mode": "0o644",
+    "sha256": "c60178247dd6d7326f553bb67ca36dcccad56d6d38f5a5ab7b89cf2ffc1d82b6"
+  },
+  "trial/replay_spool.py": {
+    "bytes": 76416,
+    "mode": "0o644",
+    "sha256": "3ff14df7e9cbf69a293fb2cbdb07e0d3bdca585cd3e406d51c55a20d2681c794"
+  },
+  "trial/runout-sd.patch": {
+    "bytes": 1029,
+    "mode": "0o644",
+    "sha256": "f1eb4e65f41344d6f51b6d3ea3a46efc2c384d2daea5ee86c120ef1a7401fee0"
+  },
+  "trial/sd-error-cleanup.patch": {
+    "bytes": 4013,
+    "mode": "0o644",
+    "sha256": "9a089cb67da144302a73bc7c06d9d0e4deb834b628aae7ef857cc1242c26242e"
+  },
+  "trial/spool-load.patch": {
+    "bytes": 14451,
+    "mode": "0o644",
+    "sha256": "58965eb321467663c8aa3228747f72c506b8eedc3cb435a22daa30d1a82ae478"
+  },
+  "trial/transport.patch": {
+    "bytes": 7768,
+    "mode": "0o644",
+    "sha256": "9814e6c8ae8dc34a9881f0f28893eb209117c74384d3cb87704f5af50c34591f"
+  },
+  "trial/unload-source-review.patch": {
+    "bytes": 1041,
+    "mode": "0o644",
+    "sha256": "8cfdb3ec62452f1d866d9a62a6972b903a0f02baf13b486ac22fd3c517b6f886"
+  },
+  "trial/user-material-temperature.patch": {
+    "bytes": 5415,
+    "mode": "0o644",
+    "sha256": "07e5ac0b603d34f12050e8f0ded3ff490bc45407acf075e9409ec39fc910bd93"
+  },
+  "trial/validate.py": {
+    "bytes": 14312,
+    "mode": "0o644",
+    "sha256": "4dea3c356545acf398b1ea37fd22e3a28186d0615598398bc249d8f475c4a248"
+  },
+  "trial/xy-transit.patch": {
+    "bytes": 2821,
+    "mode": "0o644",
+    "sha256": "24cb57dc4154eaf895fd70f06205b60ce1c45610208a9fa2a87577053a23cca1"
+  },
+  "zero3/README_ZERO3_PL.md": {
+    "bytes": 4246,
+    "mode": "0o644",
+    "sha256": "67b72b1583cf293aa02fc1c2f173cf3e0ed08bbe90e8e00b8b5a8d5984ce3f84"
+  },
+  "zero3/check_zero3.py": {
+    "bytes": 3971,
+    "mode": "0o644",
+    "sha256": "2d412894071404b9ae185657849af4da85ba0bf9480b0dea1fa39f55e82b13ff"
+  },
+  "zero3/set_step_2us.py": {
+    "bytes": 6042,
+    "mode": "0o644",
+    "sha256": "eb52c2e9412a636a1764a4aded88489a79c5ed2c56d5844cb8d213288e06482f"
+  },
+  "zero3/stage_pinned_host.py": {
+    "bytes": 2327,
+    "mode": "0o644",
+    "sha256": "f1b975b7bbceaeec03eb3fc0e256bd814d2a97a50efa334dd0957aab185b4f80"
+  }
+}

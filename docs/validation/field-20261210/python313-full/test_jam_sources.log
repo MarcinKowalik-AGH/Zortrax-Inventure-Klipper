@@ -1,0 +1,9 @@
+test_atomic_commit_failure_preserves_last_good_file_and_memory (test_jam_sources.JamSourcesTests.test_atomic_commit_failure_preserves_last_good_file_and_memory) ... ok
+test_corrupt_file_is_reported_and_never_silently_directs_transport (test_jam_sources.JamSourcesTests.test_corrupt_file_is_reported_and_never_silently_directs_transport) ... ok
+test_each_source_survives_host_recreation_and_P11_takes_precedence (test_jam_sources.JamSourcesTests.test_each_source_survives_host_recreation_and_P11_takes_precedence) ... ok
+test_invalid_content_or_symlink_stays_unknown (test_jam_sources.JamSourcesTests.test_invalid_content_or_symlink_stays_unknown) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK

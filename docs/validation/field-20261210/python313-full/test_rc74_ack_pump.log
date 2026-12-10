@@ -1,0 +1,9 @@
+test_accepted_ack_immediately_pumps_next_packet (test_rc74_ack_pump.AckPumpTests.test_accepted_ack_immediately_pumps_next_packet) ... ok
+test_pending_transport_gate_preserved (test_rc74_ack_pump.AckPumpTests.test_pending_transport_gate_preserved) ... ok
+test_rejected_stale_ack_does_not_advance (test_rc74_ack_pump.AckPumpTests.test_rejected_stale_ack_does_not_advance) ... ok
+test_shutdown_does_not_pump (test_rc74_ack_pump.AckPumpTests.test_shutdown_does_not_pump) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.005s
+
+OK

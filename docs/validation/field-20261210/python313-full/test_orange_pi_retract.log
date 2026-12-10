@@ -1,0 +1,9 @@
+test_explicit_shorter_retraction_keeps_actual_reverse_step_accounting (test_orange_pi_retract.RetractTests.test_explicit_shorter_retraction_keeps_actual_reverse_step_accounting) ... ok
+test_full_75_percent_heats_then_reverses_both_motors_once_and_turns_heat_off (test_orange_pi_retract.RetractTests.test_full_75_percent_heats_then_reverses_both_motors_once_and_turns_heat_off) ... ok
+test_missing_MCU_and_invalid_reverse_parameters_never_start_heating (test_orange_pi_retract.RetractTests.test_missing_MCU_and_invalid_reverse_parameters_never_start_heating) ... ok
+test_operator_stop_during_reverse_never_restarts_either_drive (test_orange_pi_retract.RetractTests.test_operator_stop_during_reverse_never_restarts_either_drive) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.030s
+
+OK

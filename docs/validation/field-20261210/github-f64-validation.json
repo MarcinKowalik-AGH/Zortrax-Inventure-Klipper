@@ -1,0 +1,98 @@
+{
+  "artifact_sha256": "34ff791404b8ad1d0701ef0ce9b4f8e630f60d06ae629c24a1c246ed40a9e759",
+  "installed_report": {
+    "browser": {
+      "reason": "No --fluidd-dist supplied",
+      "status": "NOT_RUN"
+    },
+    "configurations": [
+      {
+        "config_manifest_sha256": "10b41c1d4820f79dce4a060987360392cf6c77bb9462e58b67147533b6442155",
+        "input_files_unchanged": true,
+        "name": "fresh",
+        "offline_groups": [
+          "R30 configuration and tool bindings",
+          "Print start, cassette transport and fault handling (simulation)",
+          "MCU nozzle calibration, recovery and shared save controls (simulation)",
+          "Five-pad mesh, Tune, tool changes and print transform (simulation)",
+          "Tool card, cassette/spool service and interlocks (simulation)",
+          "Shared XY/Z transit and PE12 material-service stops (simulation)",
+          "OLED menu, UART budget, sleep and Fluidd preview (simulation)",
+          "Manual platform lowering and PE12 stop (simulation)",
+          "M300 panel controls, procedure colors and LED errors (simulation)"
+        ],
+        "replay_pad_fixture_removed": true,
+        "restored_field_calibration": false,
+        "status": "PASS"
+      },
+      {
+        "config_manifest_sha256": "2ceb7ab30b37f56e6f75042e2b1c9bf090ddafb86a147a9267667c977e5b426b",
+        "input_files_unchanged": true,
+        "name": "restored",
+        "offline_groups": [
+          "R30 configuration and tool bindings",
+          "Print start, cassette transport and fault handling (simulation)",
+          "MCU nozzle calibration, recovery and shared save controls (simulation)",
+          "Five-pad mesh, Tune, tool changes and print transform (simulation)",
+          "Tool card, cassette/spool service and interlocks (simulation)",
+          "Shared XY/Z transit and PE12 material-service stops (simulation)",
+          "OLED menu, UART budget, sleep and Fluidd preview (simulation)",
+          "Manual platform lowering and PE12 stop (simulation)",
+          "M300 panel controls, procedure colors and LED errors (simulation)"
+        ],
+        "replay_pad_fixture_removed": false,
+        "restored_field_calibration": true,
+        "status": "PASS"
+      }
+    ],
+    "deployed": false,
+    "finished_at": "2026-12-10T17:20:32.005488+00:00",
+    "physical_hardware": false,
+    "python": "3.13.5 (main, Jun 12 2025, 03:51:07) [GCC 13.3.0]",
+    "runtime_manifest_sha256": "49ee777acfcbc0f5b91700689200c3f27c61c8b3754113648a1ca346d476d6f3",
+    "source_manifest_sha256": "95226ddf52d25954ddfa03aab03f5a07500784e1b2c6c9b204bd88067b687a4d",
+    "source_sha": "f64ffc711c34c7c5f488c5d7fbdc3864b95318f2",
+    "stages": [
+      {
+        "log": "bootstrap.log",
+        "name": "bootstrap",
+        "seconds": 1.583,
+        "status": "PASS"
+      },
+      {
+        "log": "runtime-overlay.log",
+        "name": "runtime-overlay",
+        "seconds": 0.101,
+        "status": "PASS"
+      },
+      {
+        "log": "fresh.log",
+        "name": "fresh",
+        "seconds": 35.656,
+        "status": "PASS"
+      },
+      {
+        "log": "restored.log",
+        "name": "restored",
+        "seconds": 32.929,
+        "status": "PASS"
+      }
+    ],
+    "started_at": "2026-12-10T17:19:21.511524+00:00",
+    "status": "PASS",
+    "working_tree_status": []
+  },
+  "jobs": {
+    "compiled_fluidd": "success",
+    "installed_host": "success",
+    "published_arm_image": "success"
+  },
+  "root_unit_conclusion": "OK",
+  "root_unit_seconds": 718.85,
+  "root_unit_tests": 1113,
+  "run_url": "https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/actions/runs/48600879427",
+  "scope": "Complete GitHub gate before the final paused macro routing change; final local gate is recorded separately.",
+  "source_sha": "f64ffc711c34c7c5f488c5d7fbdc3864b95318f2",
+  "status": "PASS",
+  "unit_log_sha256": "ab7e5886b66745b14a806c903161e37e8511262015368e82399425d830121c00"
+}

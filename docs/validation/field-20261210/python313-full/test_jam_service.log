@@ -1,0 +1,9 @@
+test_both_sources_both_tools_stop_heating_and_park_over_bin (test_jam_service.JamBenchTests.test_both_sources_both_tools_stop_heating_and_park_over_bin) ... ok
+test_material_temperature_and_oem_selection_required_before_actuation (test_jam_service.JamBenchTests.test_material_temperature_and_oem_selection_required_before_actuation) ... ok
+test_r1_failure_ends_without_reloading_or_wiping (test_jam_service.JamBenchTests.test_r1_failure_ends_without_reloading_or_wiping) ... ok
+test_r2_failure_reuses_cassette_loader_once (test_jam_service.JamBenchTests.test_r2_failure_reuses_cassette_loader_once) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.125s
+
+OK

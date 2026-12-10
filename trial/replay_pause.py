@@ -1,5 +1,6 @@
 """Pause/resume assertions used by the staged R30 Klipper replay."""
 from types import SimpleNamespace
+from unittest.mock import patch
 from extras.inventure_cartridge_rfid import cassette_reader
 
 
@@ -142,6 +143,17 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
     jam = scenario in ('extruder_jam', 'cassette_jam')
     quick_change = jam or scenario in ('runout_inlet', 'runout_cassette')
     explicit_change = scenario in ('m600', 'm600_t1', 'oled_change', 'fluidd_change', 'pause_then_change')
+    macro = scenario in ('macro_cassette', 'macro_external')
+
+    def public_macro(command):
+        # PRINT_START's long cassette load is modeled by replay.py. Public
+        # commands must instead reach the installed host dispatcher/idle guard.
+        board = tools.board
+        with patch.multiple(board, _factory_start=type(board)._factory_start.__get__(board),
+                            factory_motion_abi=1, factory_motion_max_hz=125000, factory_motion_tools=3,
+                            factory_feed_clock=1, create=True), \
+                patch.dict(board.commands, factory_session=SimpleNamespace()):
+            run(command)
 
     def work():
         assert len(callbacks) == 1
@@ -214,6 +226,73 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
         assert ctx.expected[:2] == (ctx.params['center_x'], ctx.params['center_y'])
         crossed = [(a, b) for a, b in moves[baseline:] if a[:2] != b[:2]]
         assert crossed and all(a[2] == b[2] == ctx.expected[2] for a, b in crossed)
+
+    if macro:
+        profiles = tools.board.material_service.profiles
+        source_before = [pause.monitor.source('T%d' % tool) for tool in (0, 1)]
+        position_before, move_count = tuple(tools.head.get_position()), len(moves)
+        tools.board.material_service.profiles = {
+            'T0': dict(load_temp=213., unload_temp=214.),
+            'T1': dict(load_temp=216., unload_temp=217.),
+        }
+        try:
+            for tool in (0, 1):
+                name = 'T%d' % tool
+                pause.monitor.set_source(name, 'CASSETTE')
+                for action in ('LOAD', 'UNLOAD'):
+                    fallback = tools.board.material_service.profiles[name][action.lower()+'_temp']
+                    for target, explicit, expected in (
+                            (250., None, 250.), (250., 240., 240.),
+                            (0., None, fallback), (0., 245., 245.)):
+                        run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=%g'
+                            % (('extruder', 'extruder1')[tool], target))
+                        command = 'INVENTURE_%s TOOL=%s' % (action, name)
+                        if explicit is not None:
+                            command += ' TEMP=%g' % explicit
+                        public_macro(command)
+                        assert menu.view.title == '%s Cassette %s' % (name, action.lower())
+                        assert 'Start at %g C' % expected in dict(menu.view.options)
+                        assert ctx.material is None and not callbacks
+                        assert sd.current_file is job and sd.file_position == cursor
+                        assert tuple(tools.head.get_position()) == position_before and len(moves) == move_count
+            public_macro('INVENTURE_LOAD TEMP=238')
+            assert menu.view.title == 'Load cassette'
+            choose('T1')
+            assert menu.view.title == 'T1 Cassette load' and 'Start at 238 C' in dict(menu.view.options)
+            pause.monitor.set_source('T0', 'EXTERNAL')
+            public_macro('INVENTURE_UNLOAD')
+            assert menu.view.title == 'Unload cassette'
+            choose('T0')
+            assert menu.view.title == 'T0 Spool unload'
+            # Changing the main setpoint repeats review, including explicit TEMP.
+            public_macro('INVENTURE_LOAD TOOL=T1 TEMP=238')
+            run('SET_HEATER_TEMPERATURE HEATER=extruder1 TARGET=248')
+            choose('Start at 238 C')
+            assert ctx.material is None and not callbacks
+            assert 'Start at 238 C' in dict(menu.view.options)
+            ctx.failed_cassette_loads.add(1)
+            try:
+                public_macro('INVENTURE_LOAD TOOL=T1 TEMP=238')
+                choose('Filament reinserted')
+                assert 'Start at 238 C' in dict(menu.view.options)
+                assert ctx.material is None and not callbacks
+            finally:
+                ctx.failed_cassette_loads.discard(1)
+            for command in ('INVENTURE_LOAD TOOL=T0 SPEED=1',
+                            'INVENTURE_UNLOAD TOOL=T0 MATERIAL=Z-ABS',
+                            'INVENTURE_LOAD TOOL=T0 INTERACTIVE=0'):
+                try:
+                    public_macro(command)
+                except tools.printer.command_error as exc:
+                    assert 'Service transport requires an idle printer' in str(exc), str(exc)
+                else:
+                    raise AssertionError('Advanced idle SERVICE options accepted during a print')
+        finally:
+            tools.board.material_service.profiles = profiles
+            for tool, previous in enumerate(source_before):
+                pause.monitor.set_source('T%d' % tool, previous)
+                run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=0' % ('extruder', 'extruder1')[tool])
+        print('PASS paused T0/T1 macro review: explicit TEMP, Fluidd target, profile, tool chooser and saved unload source')
     reject('G1 Z0.2', 'Print parked')
     reject('M26 S0', 'Print parked')
     reject('SDCARD_RESET_FILE', 'Print parked')
@@ -281,12 +360,12 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
         assert not pause.status()['can_resume']
         reject('RESUME', 'confirm flow')
 
-    if scenario in ('external', 'cassette', 'other_tool') or runout or jam or explicit_change:
+    if scenario in ('external', 'cassette', 'other_tool') or macro or runout or jam or explicit_change:
         service_tool = 1-print_tool if scenario in ('other_tool', 'm600_t1') else print_tool
         name = 'T%d' % service_tool
-        source = 'CASSETTE' if jam or scenario in ('cassette', 'runout_cassette') else 'EXTERNAL'
+        source = 'CASSETTE' if jam or scenario in ('cassette', 'macro_cassette', 'runout_cassette') else 'EXTERNAL'
         raw_key = name.lower()+'_a'
-        oled = not explicit_change and scenario not in ('external', 'runout_inlet', 'extruder_jam')
+        oled = not macro and not explicit_change and scenario not in ('external', 'runout_inlet', 'extruder_jam')
         role = 'Support' if service_tool else 'Model'
         retry = scenario == 'cassette_jam' and rfid_material
         if retry:
@@ -336,12 +415,14 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
             raw[raw_key] = 1
             print('PASS %s expired unload releases the service and keeps the print paused' % name)
         for action in (('LOAD',) if retry else ('UNLOAD', 'LOAD')):
-            if scenario in ('external', 'cassette'):
+            if scenario in ('external', 'cassette') or macro:
                 # Exercise a setpoint that differs from the print and material
                 # defaults on the two tools' real Fluidd temperature handlers.
                 run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=%g' % (
                     ('extruder', 'extruder1')[service_tool], 247. if action == 'LOAD' else 241.))
-            if retry:
+            if macro and (source == 'CASSETTE' or action == 'UNLOAD'):
+                public_macro('INVENTURE_%s TOOL=%s%s' % (action, name, ' TEMP=239' if action == 'UNLOAD' else ''))
+            elif retry:
                 run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=CASSETTE ACTION=LOAD' % name)
                 assert 'Filament reinserted' in dict(menu.view.options)
                 choose('Filament reinserted', oled=oled)
@@ -367,8 +448,10 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
                 target = (245, 240)[service_tool]
                 if action == 'LOAD':
                     assert ('RFID length: 12.0 m', None) in menu.view.options
-            if scenario in ('external', 'cassette'):
+            if scenario in ('external', 'cassette') or macro:
                 target = 247 if action == 'LOAD' else 241
+            if macro and action == 'UNLOAD':
+                target = 239
             blocked_unload = action == 'UNLOAD' and service_tool in ctx.failed_cassette_loads
             if blocked_unload:
                 choose('Set temperature', oled=oled)
@@ -377,6 +460,16 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
                 choose('%g C' % target, oled=oled)
             else:
                 choose('Start at %g C' % target, oled=oled)
+            if macro and action == 'UNLOAD':
+                choose('Cancel filament service')
+                work()
+                assert ctx.material is None and menu.view.title == 'Cancelled'
+                assert sd.current_file is job and sd.file_position == cursor and not sd.is_active()
+                assert tuple(tools.head.get_position()) == ctx.expected
+                choose('OK')
+                run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=241' % ('extruder', 'extruder1')[service_tool])
+                public_macro('INVENTURE_UNLOAD TOOL=%s TEMP=239' % name)
+                choose('Start at 239 C')
             reject('RESUME', 'finish the filament operation')
             work()
             assert ctx.material and ctx.material.prompt == 'confirm', pause.status()
@@ -402,7 +495,7 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
             choose('Filament removed' if action == 'UNLOAD' else 'Filament is flowing', oled=oled)
             work()
             assert ctx.material is None and not pause.monitor.owned_tool, pause.status()
-            if scenario in ('external', 'cassette'):
+            if scenario in ('external', 'cassette') or macro:
                 assert pause.heaters[service_tool].target_temp == target
             assert menu.view.title == 'Done' and menu.view.render()['icon'] == 'oem:0x0802DC10'
             assert menu.view.options[menu.view.selected][0] == 'OK'
@@ -442,5 +535,17 @@ def exercise(scenario, tools, raw, io, moves, messages, callbacks, rfid_material
     for a, b in moves[before_return:]:
         if a[:2] != b[:2]:
             assert a[2] == b[2] and a[2] >= ctx.position[2]+5.
+    if macro:
+        move_count = len(moves)
+        for tool in (0, 1):
+            for action in ('LOAD', 'UNLOAD'):
+                try:
+                    public_macro('INVENTURE_%s TOOL=T%d' % (action, tool))
+                except tools.printer.command_error as exc:
+                    assert 'Service transport requires an idle printer' in str(exc), str(exc)
+                else:
+                    raise AssertionError('Filament macro accepted while the print is running')
+        assert len(moves) == move_count and sd.current_file is job and sd.file_position == cursor
+        assert tuple(heater.target_temp for heater in pause.heaters) == ctx.targets
     print('PASS R30 pause/resume', scenario, 'same file, nozzle, logical E and XYZ',
           'with RFID' if rfid_material else '')

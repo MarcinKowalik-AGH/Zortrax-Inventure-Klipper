@@ -1,0 +1,10 @@
+test_exact_r26_upgrade_changes_only_adapter_and_manifest_and_reverses (test_inventure_uart_r27.UARTWindowHostTests.test_exact_r26_upgrade_changes_only_adapter_and_manifest_and_reverses) ... ok
+test_installer_requires_window_on_r27 (test_inventure_uart_r27.UARTWindowHostTests.test_installer_requires_window_on_r27) ... ok
+test_matched_window_is_queried_cached_and_logged_without_more_mcu_traffic (test_inventure_uart_r27.UARTWindowHostTests.test_matched_window_is_queried_cached_and_logged_without_more_mcu_traffic) ... ok
+test_r26_without_uart_window_retains_quiet_home (test_inventure_uart_r27.UARTWindowHostTests.test_r26_without_uart_window_retains_quiet_home) ... ok
+test_sampler_body_and_all_motion_sources_are_preserved (test_inventure_uart_r27.UARTWindowHostTests.test_sampler_body_and_all_motion_sources_are_preserved) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 10.230s
+
+OK

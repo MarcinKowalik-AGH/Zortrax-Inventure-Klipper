@@ -1605,6 +1605,8 @@ print('PASS stock estimate honors E modes, flow and tool purge; observed rollove
 
 for pause_case, selected, filament_source in (
         ('plain', 0, 'EXTERNAL'), ('external', 1, 'EXTERNAL'), ('cassette', 0, 'CASSETTE'),
+        ('macro_cassette', 0, 'CASSETTE'), ('macro_cassette', 1, 'CASSETTE'),
+        ('macro_external', 0, 'EXTERNAL'), ('macro_external', 1, 'EXTERNAL'),
         ('other_tool', 0, 'EXTERNAL'), ('low_clearance', 0, 'EXTERNAL'),
         ('cancel', 0, 'EXTERNAL'), ('stop_parked', 0, 'EXTERNAL'), ('front_power', 1, 'EXTERNAL'),
         ('m600', 0, 'EXTERNAL'), ('m600_t1', 0, 'EXTERNAL'), ('oled_change', 0, 'EXTERNAL'),

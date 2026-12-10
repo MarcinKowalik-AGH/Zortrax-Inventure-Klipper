@@ -1,0 +1,19 @@
+test_cancel_mid_feed_has_no_followup_or_resume (test_filament_jam.RecoveryTest.test_cancel_mid_feed_has_no_followup_or_resume) ... ok
+test_different_job_at_callback_prevents_motion (test_filament_jam.RecoveryTest.test_different_job_at_callback_prevents_motion) ... ok
+test_external_removed_before_confirmation_prompts_again (test_filament_jam.RecoveryTest.test_external_removed_before_confirmation_prompts_again) ... ok
+test_long_gap_cannot_credit_stale_batch_of_ten_pulses (test_filament_jam.RecoveryTest.test_long_gap_cannot_credit_stale_batch_of_ten_pulses) ... ok
+test_missing_cassette_material_prevents_a_retry_from_feeding (test_filament_jam.RecoveryTest.test_missing_cassette_material_prevents_a_retry_from_feeding) ... ok
+test_missing_pulses_never_loads_or_resumes (test_filament_jam.RecoveryTest.test_missing_pulses_never_loads_or_resumes) ... ok
+test_native_cassette_success_and_rollover (test_filament_jam.RecoveryTest.test_native_cassette_success_and_rollover) ... ok
+test_r2_reloads_only_after_first_phase_passes (test_filament_jam.RecoveryTest.test_r2_reloads_only_after_first_phase_passes) ... ok
+test_runout_requires_operator_and_external_visual_flow (test_filament_jam.RecoveryTest.test_runout_requires_operator_and_external_visual_flow) ... ok
+test_source_selection_does_not_require_a_print (test_filament_jam.RecoveryTest.test_source_selection_does_not_require_a_print) ... ok
+test_status_identifies_missing_native_equipment_and_previous_service_result (test_filament_jam.RecoveryTest.test_status_identifies_missing_native_equipment_and_previous_service_result) ... ok
+test_t1_overheating_warning_needs_current_valid_pcb_measurement (test_filament_jam.RecoveryTest.test_t1_overheating_warning_needs_current_valid_pcb_measurement) ... ok
+test_unknown_source_and_cartridge_fault_do_not_auto_feed (test_filament_jam.RecoveryTest.test_unknown_source_and_cartridge_fault_do_not_auto_feed) ... ok
+test_unqualified_motion_leaves_job_paused (test_filament_jam.RecoveryTest.test_unqualified_motion_leaves_job_paused) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.002s
+
+OK

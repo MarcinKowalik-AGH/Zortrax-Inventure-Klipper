@@ -1,0 +1,18 @@
+test_exact_rc4_upgrade_changes_only_communication_adapter_and_manifest (test_inventure_transport_r26.PairedHostR26Tests.test_exact_rc4_upgrade_changes_only_communication_adapter_and_manifest) ... ok
+test_installer_accepts_r26_only_with_the_paired_transport_capability (test_inventure_transport_r26.PairedHostR26Tests.test_installer_accepts_r26_only_with_the_paired_transport_capability) ... ok
+test_matched_mcu_keeps_home_animation_and_reports_uart_counters (test_inventure_transport_r26.PairedHostR26Tests.test_matched_mcu_keeps_home_animation_and_reports_uart_counters) ... ok
+test_actual_dma_worker_is_interruptible_and_cancellation_never_restarts_dma (test_inventure_transport_r26.TransportR26Tests.test_actual_dma_worker_is_interruptible_and_cancellation_never_restarts_dma) ... PASS_GNU_CTR_LINE_FIX ab84cc81e82410cb3cc43b1408e1beda83e349576a5b90c74c832a8543a9c5b9
+PASS_RC7_2_DICTIONARY_FIX 1b334834ee7b02b1b783ff06e151ad021296c57652273052f8c6e8662d3262f6
+PASS_RC7_6_OLED_HOST_ONLY 18 files; MCU and ABI unchanged
+PASS_RC8_LOCAL_SERVICES 33 reviewed files; APP only, no bootloader changes
+ok
+test_actual_uart_frame_copy_keeps_rx_irqs_open_and_publishes_complete_frames (test_inventure_transport_r26.TransportR26Tests.test_actual_uart_frame_copy_keeps_rx_irqs_open_and_publishes_complete_frames) ... PASS_GNU_CTR_LINE_FIX ab84cc81e82410cb3cc43b1408e1beda83e349576a5b90c74c832a8543a9c5b9
+PASS_RC7_2_DICTIONARY_FIX 1b334834ee7b02b1b783ff06e151ad021296c57652273052f8c6e8662d3262f6
+PASS_RC7_6_OLED_HOST_ONLY 18 files; MCU and ABI unchanged
+PASS_RC8_LOCAL_SERVICES 33 reviewed files; APP only, no bootloader changes
+ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 14.187s
+
+OK

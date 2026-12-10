@@ -1,0 +1,12 @@
+test_all_activity_frames_preserve_the_source_nibbles (test_orange_pi_oled_graphics.Graphics.test_all_activity_frames_preserve_the_source_nibbles) ... ok
+test_animation_updates_only_the_icon_region_in_panel_ram (test_orange_pi_oled_graphics.Graphics.test_animation_updates_only_the_icon_region_in_panel_ram) ... ok
+test_cursor_leaves_cached_icon_out_of_uart_windows (test_orange_pi_oled_graphics.Graphics.test_cursor_leaves_cached_icon_out_of_uart_windows) ... ok
+test_oem_pages_and_cursor_match_the_reference_pixel_for_pixel (test_orange_pi_oled_graphics.Graphics.test_oem_pages_and_cursor_match_the_reference_pixel_for_pixel) ... ok
+test_physical_key_metrics_require_a_changed_frame_and_its_ack (test_orange_pi_oled_graphics.Graphics.test_physical_key_metrics_require_a_changed_frame_and_its_ack) ... ok
+test_project_gallery_matches_the_shaded_m300_masters_on_every_frame (test_orange_pi_oled_graphics.Graphics.test_project_gallery_matches_the_shaded_m300_masters_on_every_frame) ... ok
+test_status_footer_preserves_top_rows_and_retains_long_messages (test_orange_pi_oled_graphics.Graphics.test_status_footer_preserves_top_rows_and_retains_long_messages) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.095s
+
+OK

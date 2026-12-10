@@ -74,7 +74,18 @@
  def platform_available(board):
 --- a/klippy/extras/inventure_material_service.py
 +++ b/klippy/extras/inventure_material_service.py
-@@ -180,4 +180,11 @@
+@@ -157,3 +157,10 @@
+                 return
++            tools = self.board.printer.lookup_object('inventure_tools', None)
++            pause = getattr(tools, 'print_pause', None)
++            if (pause is not None and pause.context is not None
++                    and action in ('LOAD', 'UNLOAD')
++                    and not keys - {'TEMP', 'INTERACTIVE'}
++                    and str(gcmd.get('INTERACTIVE', 1)) == '1'):
++                return pause.open_cassette_command(gcmd, action)
+             tool = str(gcmd.get('TOOL', '')).upper()
+             if not tool and action in ('LOAD', 'UNLOAD', 'JOG'):
+@@ -180,4 +187,11 @@
              if gcmd.get('TEMP', None) is not None:
                  options['TARGET'] = gcmd.get('TEMP')
 +            elif action in ('LOAD', 'UNLOAD'):

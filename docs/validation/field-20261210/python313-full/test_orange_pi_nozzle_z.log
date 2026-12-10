@@ -1,0 +1,16 @@
+test_active_sample_paces_reports_and_leases_but_keeps_heater_and_cable_checks (test_orange_pi_nozzle_z.NozzleZTests.test_active_sample_paces_reports_and_leases_but_keeps_heater_and_cable_checks) ... ok
+test_cold_prepare_selects_each_nozzle_without_moving_up_or_heating (test_orange_pi_nozzle_z.NozzleZTests.test_cold_prepare_selects_each_nozzle_without_moving_up_or_heating) ... ok
+test_comparison_preserves_negative_sign_and_rejects_spread_or_missing_samples (test_orange_pi_nozzle_z.NozzleZTests.test_comparison_preserves_negative_sign_and_rejects_spread_or_missing_samples) ... ok
+test_failing_stages_cannot_report_success (test_orange_pi_nozzle_z.NozzleZTests.test_failing_stages_cannot_report_success) ... ok
+test_host_reports_t1_probe_failure_after_factory_owner_disappears (test_orange_pi_nozzle_z.NozzleZTests.test_host_reports_t1_probe_failure_after_factory_owner_disappears) ... ok
+test_host_runs_owned_samples_and_cuts_both_heaters (test_orange_pi_nozzle_z.NozzleZTests.test_host_runs_owned_samples_and_cuts_both_heaters) ... ok
+test_samples_return_to_same_start_and_do_not_average (test_orange_pi_nozzle_z.NozzleZTests.test_samples_return_to_same_start_and_do_not_average) ... ok
+test_service_loss_during_second_t0_sample_preserves_diagnostics (test_orange_pi_nozzle_z.NozzleZTests.test_service_loss_during_second_t0_sample_preserves_diagnostics) ... ok
+test_stop_restores_the_prior_oled_hold (test_orange_pi_nozzle_z.NozzleZTests.test_stop_restores_the_prior_oled_hold) ... ok
+test_t1_inherits_t0_pad_correction_and_accepts_explicit_pair (test_orange_pi_nozzle_z.NozzleZTests.test_t1_inherits_t0_pad_correction_and_accepts_explicit_pair) ... ok
+test_turning_off_the_other_heater_cancels_dual_calibration (test_orange_pi_nozzle_z.NozzleZTests.test_turning_off_the_other_heater_cancels_dual_calibration) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.300s
+
+OK

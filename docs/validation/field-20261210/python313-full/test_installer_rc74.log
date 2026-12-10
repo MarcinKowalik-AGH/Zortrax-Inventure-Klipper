@@ -1,0 +1,15 @@
+test_duplicate_section_and_parameter_rejected (test_installer_rc74.InstallerTests.test_duplicate_section_and_parameter_rejected) ... ok
+test_opt_in_direct_menu_respected (test_installer_rc74.InstallerTests.test_opt_in_direct_menu_respected) ... ok
+test_precise_preflight_and_rollback (test_installer_rc74.InstallerTests.test_precise_preflight_and_rollback) ... RC7.4 HOST OLED ACK-FAST PATCH INSTALLED / READBACK PASS
+BACKUP: /tmp/tmpg_sju261/klipper/.inventure-rc74-backups/20261210T172043_110843Z
+NO MCU/BOOT/FLUIDD/MOTION/INTERLOCK WRITES
+Service remains STOPPED; start with sudo systemctl start klipper
+ROLLBACK PASS; service remains stopped
+ok
+test_unknown_interval_refused (test_installer_rc74.InstallerTests.test_unknown_interval_refused) ... ok
+test_unknown_modified_file_rejected_without_any_write (test_installer_rc74.InstallerTests.test_unknown_modified_file_rejected_without_any_write) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.043s
+
+OK

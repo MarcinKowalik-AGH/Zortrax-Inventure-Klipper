@@ -1,0 +1,15 @@
+test_atomic_host_save_matches_run_and_does_not_change_nozzle_offsets (test_orange_pi_inventure_leveling.CommandTests.test_atomic_host_save_matches_run_and_does_not_change_nozzle_offsets) ... ok
+test_refused_start_preserves_previous_report (test_orange_pi_inventure_leveling.CommandTests.test_refused_start_preserves_previous_report) ... ok
+test_stale_or_double_next_and_cancel (test_orange_pi_inventure_leveling.CommandTests.test_stale_or_double_next_and_cancel) ... ok
+test_asymmetric_inclusive_knob_bounds_and_signed_averaging (test_orange_pi_inventure_leveling.EngineTests.test_asymmetric_inclusive_knob_bounds_and_signed_averaging) ... ok
+test_center_deformation_uses_delta_frame_and_signed_truncation (test_orange_pi_inventure_leveling.EngineTests.test_center_deformation_uses_delta_frame_and_signed_truncation) ... ok
+test_flat_tray_full_schedule_and_height (test_orange_pi_inventure_leveling.EngineTests.test_flat_tray_full_schedule_and_height) ... ok
+test_instruction_budget_counts_individual_instructions (test_orange_pi_inventure_leveling.EngineTests.test_instruction_budget_counts_individual_instructions) ... ok
+test_invalid_contacts_never_create_candidate (test_orange_pi_inventure_leveling.EngineTests.test_invalid_contacts_never_create_candidate) ... ok
+test_operator_notice_identifies_each_knob_and_direction (test_orange_pi_inventure_leveling.EngineTests.test_operator_notice_identifies_each_knob_and_direction) ... ok
+test_two_rear_knobs_then_front_keep_initial_reference_and_reverse_pairs (test_orange_pi_inventure_leveling.EngineTests.test_two_rear_knobs_then_front_keep_initial_reference_and_reverse_pairs) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.002s
+
+OK

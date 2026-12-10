@@ -1,0 +1,11 @@
+test_detects_new_missed_deadline_and_overdue_samples (test_inventure_timing_host_r21.TimingStatusTests.test_detects_new_missed_deadline_and_overdue_samples) ... WARNING:root:INVENTURE_TIMING_WARNING {"calls": 2020, "clock": 2048, "fault": 0, "guards": 18, "last_clock": 1940, "last_late": 60, "last_late_us": 0.5, "last_work": 400, "last_work_us": 3.33, "mode": 1, "native": 1800, "peak_late": 24000, "peak_late_us": 200.0, "peak_work": 600, "peak_work_us": 5.0, "resync": 2, "service": 220, "skipped": 5, "timestamp": 7.5, "warnings": ["resync_increased_by_2", "skipped_increased_by_5"]}
+ok
+test_identity_audit_points_one_two_are_in_installed_runtime (test_inventure_timing_host_r21.TimingStatusTests.test_identity_audit_points_one_two_are_in_installed_runtime) ... ok
+test_invalid_counter_is_rejected_instead_of_accepted (test_inventure_timing_host_r21.TimingStatusTests.test_invalid_counter_is_rejected_instead_of_accepted) ... ok
+test_missing_r21_abi_is_reported_without_any_motion (test_inventure_timing_host_r21.TimingStatusTests.test_missing_r21_abi_is_reported_without_any_motion) ... ok
+test_status_does_not_modify_mcu_or_other_command_queues (test_inventure_timing_host_r21.TimingStatusTests.test_status_does_not_modify_mcu_or_other_command_queues) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.461s
+
+OK

@@ -1,0 +1,18 @@
+test_busy_change_reports_rejection_without_a_motion_packet (test_orange_pi_door_policy.DoorPolicyTests.test_busy_change_reports_rejection_without_a_motion_packet) ... ok
+test_fluidd_menu_propagates_busy_error_without_confirming_a_change (test_orange_pi_door_policy.DoorPolicyTests.test_fluidd_menu_propagates_busy_error_without_confirming_a_change) ... ok
+test_fluidd_menu_reads_current_mcu_setting_and_uses_existing_write_commands (test_orange_pi_door_policy.DoorPolicyTests.test_fluidd_menu_reads_current_mcu_setting_and_uses_existing_write_commands) ... ok
+test_global_disable_rejects_malformed_response_without_reenabling (test_orange_pi_door_policy.DoorPolicyTests.test_global_disable_rejects_malformed_response_without_reenabling) ... ok
+test_global_disable_without_ack_discards_cached_policy (test_orange_pi_door_policy.DoorPolicyTests.test_global_disable_without_ack_discards_cached_policy) ... ok
+test_global_off_readback_requires_both_lock_outputs_released (test_orange_pi_door_policy.DoorPolicyTests.test_global_off_readback_requires_both_lock_outputs_released) ... ok
+test_global_off_refuses_lock_engagement_and_allows_release (test_orange_pi_door_policy.DoorPolicyTests.test_global_off_refuses_lock_engagement_and_allows_release) ... ok
+test_global_status_reports_startup_policy_and_raw_open_inputs (test_orange_pi_door_policy.DoorPolicyTests.test_global_status_reports_startup_policy_and_raw_open_inputs) ... ok
+test_malformed_disable_response_requests_default_restoration (test_orange_pi_door_policy.DoorPolicyTests.test_malformed_disable_response_requests_default_restoration) ... ok
+test_motor_reports_support_both_old_and_new_mcu_protocols (test_orange_pi_door_policy.DoorPolicyTests.test_motor_reports_support_both_old_and_new_mcu_protocols) ... ok
+test_oem_menu_items_dispatch_policy_through_the_matching_host (test_orange_pi_door_policy.DoorPolicyTests.test_oem_menu_items_dispatch_policy_through_the_matching_host) ... ok
+test_old_mcu_does_not_silently_accept_the_setting (test_orange_pi_door_policy.DoorPolicyTests.test_old_mcu_does_not_silently_accept_the_setting) ... ok
+test_status_is_read_only_and_explicit_disable_keeps_actual_inputs (test_orange_pi_door_policy.DoorPolicyTests.test_status_is_read_only_and_explicit_disable_keeps_actual_inputs) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.024s
+
+OK
