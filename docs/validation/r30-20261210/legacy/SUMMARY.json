@@ -1,0 +1,30 @@
+{
+  "status": "PASS_WITH_DOCUMENTED_SCOPE",
+  "public_core": {
+    "executed": 592,
+    "passed": 591,
+    "skipped": 1
+  },
+  "acceptance": {
+    "executed": 28,
+    "passed": 28,
+    "skipped": 0
+  },
+  "root_legacy_regressions": {
+    "executed": 35,
+    "passed": 35,
+    "skipped": 0,
+    "note": "Exercises the retained root tests using the public-kit adapter harness; overlaps public core coverage."
+  },
+  "native_C_programs": {
+    "passed": 11
+  },
+  "skipped_reason": "The public source kit intentionally omits the private full OEM application_r0323.bin required by MaterialsTests.test_all_26_rows_match_original_Flash (Original vendor application omitted from public CI).",
+  "optional_clang_arm_objects": "NOT_RUN: clang is not installed; root is validating the current R30 with a separate full ARM toolchain build.",
+  "commands": [
+    "validation/venv/bin/python validation/pinned-kit/scripts/verify_release.py",
+    "PYTHONPATH=validation/pinned-kit/regression_tests/tests validation/venv/bin/python -m unittest discover -s tests/regression -p test_*.py -v"
+  ],
+  "production_changes": false,
+  "physical_printer_test": false
+}

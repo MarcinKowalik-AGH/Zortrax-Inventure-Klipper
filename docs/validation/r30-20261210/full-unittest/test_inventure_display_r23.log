@@ -1,0 +1,13 @@
+PASS_GNU_CTR_LINE_FIX ab84cc81e82410cb3cc43b1408e1beda83e349576a5b90c74c832a8543a9c5b9
+PASS_RC7_2_DICTIONARY_FIX 1b334834ee7b02b1b783ff06e151ad021296c57652273052f8c6e8662d3262f6
+PASS_RC7_6_OLED_HOST_ONLY 18 files; MCU and ABI unchanged
+PASS_RC8_LOCAL_SERVICES 33 reviewed files; APP only, no bootloader changes
+test_actual_spi_pixels_keep_native_m300_icons_and_grayscale (test_inventure_display_r23.DisplayR23Tests.test_actual_spi_pixels_keep_native_m300_icons_and_grayscale) ... ok
+test_assets_match_the_pinned_working_m300_sources (test_inventure_display_r23.DisplayR23Tests.test_assets_match_the_pinned_working_m300_sources) ... ok
+test_c_lifecycle_checks_and_exact_png_export (test_inventure_display_r23.DisplayR23Tests.test_c_lifecycle_checks_and_exact_png_export) ... ok
+test_error_text_is_not_clipped_by_the_icon_column (test_inventure_display_r23.DisplayR23Tests.test_error_text_is_not_clipped_by_the_icon_column) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.559s
+
+OK

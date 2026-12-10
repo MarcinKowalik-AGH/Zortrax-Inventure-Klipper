@@ -1,5 +1,10 @@
 # Zortrax Inventure — host R26.1 / MCU R13
 
+**Aktualizacja R30 po pełnej walidacji oprogramowania — 10 grudnia 2026.**
+Gałąź `fix/inventure-full-validation-20261210` zawiera poprawki błędów wydruku,
+zapisu stanu kaset i zachowania konfiguracji przy aktualizacji.
+[Sprawdzona wersja, wyniki testów i polecenie instalacji](docs/INVENTURE_R30_VALIDATION_2026-12-10.md).
+
 **Aktualny R30 Dual na świeżym hoście KIAUH.** Po instalacji Klippera, Moonrakera i Fluidd przez KIAUH uruchom `python3 install-r30.py --apply` z gałęzi R30 RFID. [Wymagania i pełna instrukcja po polsku](docs/INVENTURE_R30_KIAUH_PL.md)
 
 > Archiwum dokumentacji hosta R26.1. Aktualna instalacja, angielskie menu i automatyczny wybór T0 w R26.2 są opisane w [README](README.md) i [instrukcji poziomowania R26.2](docs/INVENTURE_PLATFORM_LEVEL_R26_2.md).

@@ -1,0 +1,9 @@
+test_bad_start_reply_stops_but_busy_reply_does_not_stop_an_existing_run (test_orange_pi_xy_seek.XYSeekTests.test_bad_start_reply_stops_but_busy_reply_does_not_stop_an_existing_run) ... ok
+test_each_axis_starts_once_and_polls_are_read_only (test_orange_pi_xy_seek.XYSeekTests.test_each_axis_starts_once_and_polls_are_read_only) ... ok
+test_target_hit_stops_polling_without_retract_or_homing_claim (test_orange_pi_xy_seek.XYSeekTests.test_target_hit_stops_polling_without_retract_or_homing_claim) ... ok
+test_unconditional_stop_and_old_mcu_error_are_explicit (test_orange_pi_xy_seek.XYSeekTests.test_unconditional_stop_and_old_mcu_error_are_explicit) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.000s
+
+OK

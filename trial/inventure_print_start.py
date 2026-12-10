@@ -670,9 +670,15 @@ class PrintStart:
         return True
 
     def sd_error(self):
+        job = self.file
         if self.plan is not None and self.plan.chamber_target:
             self.chamber.off()
         self.reset()
+        # An I/O error can happen before PRINT_START executes its marker and
+        # binds ModelTools.file. Keep ownership of that failed selection so
+        # Cancel closes it, and M24 cannot silently retry the partial job.
+        if job is not None and self.sd.current_file is job:
+            self.file = job
 
     def _drain_inventory(self, reader):
         drained = False

@@ -1,0 +1,9 @@
+test_cached_interpreter_phase_never_queries_the_mcu (test_inventure_home_ui.HomePresentationTests.test_cached_interpreter_phase_never_queries_the_mcu) ... ok
+test_every_axis_and_animation_frame_matches_the_active_m300_renderer (test_inventure_home_ui.HomePresentationTests.test_every_axis_and_animation_frame_matches_the_active_m300_renderer) ... ok
+test_frozen_rc6_wrapper_resumes_pixels_during_hold_as_regression_oracle (test_inventure_home_ui.HomePresentationTests.test_frozen_rc6_wrapper_resumes_pixels_during_hold_as_regression_oracle) ... ok
+test_presentation_failure_calls_the_same_owner_once_with_unchanged_arguments (test_inventure_home_ui.HomePresentationTests.test_presentation_failure_calls_the_same_owner_once_with_unchanged_arguments) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.012s
+
+OK

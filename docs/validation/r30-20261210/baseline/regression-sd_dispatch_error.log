@@ -1,0 +1,11 @@
+ERROR:root:virtual_sdcard dispatch
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/baseline/model-runtime/klippy/extras/virtual_sdcard.py", line 295, in work_handler
+    hold = before_line(line) if before_line is not None else False
+           ^^^^^^^^^^^^^^^^^
+  File "<stdin>", line 1057, in broken_dispatch
+RuntimeError: Injected unexpected SD dispatch failure
+Traceback (most recent call last):
+  File "<stdin>", line 1375, in <module>
+  File "<stdin>", line 1071, in replay
+AssertionError: {'failure': 'sd_dispatch_error', 'state': 'paused', 'shutdown': [], 'targets': [210.0, 0.0], 'fan': 0.0}

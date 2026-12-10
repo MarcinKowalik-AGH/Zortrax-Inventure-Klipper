@@ -1,0 +1,11 @@
+ERROR:root:virtual_sdcard read
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/baseline/model-runtime/klippy/extras/virtual_sdcard.py", line 262, in work_handler
+    data = self.current_file.read(8192)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<stdin>", line 1051, in broken_read
+OSError: Injected SD read failure
+Traceback (most recent call last):
+  File "<stdin>", line 1375, in <module>
+  File "<stdin>", line 1071, in replay
+AssertionError: {'failure': 'sd_read_error', 'state': 'paused', 'shutdown': [], 'targets': [210.0, 0.0], 'fan': 0.0}

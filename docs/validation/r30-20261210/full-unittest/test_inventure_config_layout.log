@@ -1,0 +1,93 @@
+test_conflicting_custom_map_and_external_symlink_do_not_write (test_inventure_config_layout.ConfigLayoutTests.test_conflicting_custom_map_and_external_symlink_do_not_write) ... ok
+test_display_config_and_explicit_fluidd_status_are_idempotent (test_inventure_config_layout.ConfigLayoutTests.test_display_config_and_explicit_fluidd_status_are_idempotent) ... ok
+test_display_object_uses_exact_seconds_contrast_and_existing_panel (test_inventure_config_layout.ConfigLayoutTests.test_display_object_uses_exact_seconds_contrast_and_existing_panel) ... ok
+test_docs_plan_accepts_site_docs_and_preserves_conflicting_paths (test_inventure_config_layout.ConfigLayoutTests.test_docs_plan_accepts_site_docs_and_preserves_conflicting_paths) ... ok
+test_docs_repair_restarts_moonraker_when_the_config_is_already_organized (test_inventure_config_layout.ConfigLayoutTests.test_docs_repair_restarts_moonraker_when_the_config_is_already_organized) ... {
+  "host_revision": "test",
+  "klipper_root": "/tmp/tmp7fk7fsyc/klipper-inventure",
+  "printer_config": "/tmp/tmplxlna6d8/printer.cfg",
+  "MCU_changed": false,
+  "config_changed": false,
+  "moonraker_docs_root": "/tmp/tmp7fk7fsyc/klipper-inventure/docs",
+  "moonraker_config": "/tmp/tmplxlna6d8/moonraker.conf",
+  "removed_stock_updaters": [],
+  "klipper_includes": [
+    "/tmp/tmplxlna6d8/printer.cfg",
+    "/tmp/tmplxlna6d8/inventure_base.cfg",
+    "/tmp/tmplxlna6d8/inventure_temperature_sensors.cfg",
+    "/tmp/tmplxlna6d8/inventure_display.cfg"
+  ],
+  "status": "CHECK_OK",
+  "planned_config_updates": [
+    "/tmp/tmp7fk7fsyc/klipper-inventure/docs/Inventure_Display.md"
+  ]
+}
+{
+  "host_revision": "test",
+  "klipper_root": "/tmp/tmp7fk7fsyc/klipper-inventure",
+  "printer_config": "/tmp/tmplxlna6d8/printer.cfg",
+  "MCU_changed": false,
+  "config_changed": true,
+  "moonraker_docs_root": "/tmp/tmp7fk7fsyc/klipper-inventure/docs",
+  "moonraker_config": "/tmp/tmplxlna6d8/moonraker.conf",
+  "removed_stock_updaters": [],
+  "klipper_includes": [
+    "/tmp/tmplxlna6d8/printer.cfg",
+    "/tmp/tmplxlna6d8/inventure_base.cfg",
+    "/tmp/tmplxlna6d8/inventure_temperature_sensors.cfg",
+    "/tmp/tmplxlna6d8/inventure_display.cfg"
+  ],
+  "moonraker_readback": "systemd_active",
+  "created_files": [
+    "/tmp/tmp7fk7fsyc/klipper-inventure/docs/Inventure_Display.md"
+  ],
+  "config_backups": {},
+  "status": "HOST_RESTARTED",
+  "backup": null
+}
+In Klipper console: INVENTURE_VERSION
+{
+  "host_revision": "test",
+  "klipper_root": "/tmp/tmp7fk7fsyc/klipper-inventure",
+  "printer_config": "/tmp/tmplxlna6d8/printer.cfg",
+  "MCU_changed": false,
+  "config_changed": false,
+  "moonraker_docs_root": "/tmp/tmp7fk7fsyc/klipper-inventure/docs",
+  "moonraker_config": "/tmp/tmplxlna6d8/moonraker.conf",
+  "removed_stock_updaters": [],
+  "klipper_includes": [
+    "/tmp/tmplxlna6d8/printer.cfg",
+    "/tmp/tmplxlna6d8/inventure_base.cfg",
+    "/tmp/tmplxlna6d8/inventure_temperature_sensors.cfg",
+    "/tmp/tmplxlna6d8/inventure_display.cfg"
+  ],
+  "created_files": [],
+  "config_backups": {},
+  "status": "HOST_RESTARTED",
+  "backup": null
+}
+In Klipper console: INVENTURE_VERSION
+ok
+test_existing_layout_glob_includes_each_new_file_only_once (test_inventure_config_layout.ConfigLayoutTests.test_existing_layout_glob_includes_each_new_file_only_once) ... ok
+test_failed_moonraker_restart_rolls_back_old_files_and_removes_new_includes (test_inventure_config_layout.ConfigLayoutTests.test_failed_moonraker_restart_rolls_back_old_files_and_removes_new_includes) ... ok
+test_inactive_site_display_file_is_adopted_and_operator_values_win (test_inventure_config_layout.ConfigLayoutTests.test_inactive_site_display_file_is_adopted_and_operator_values_win) ... ok
+test_moonraker_cleanup_respects_custom_updaters_and_effective_clients (test_inventure_config_layout.ConfigLayoutTests.test_moonraker_cleanup_respects_custom_updaters_and_effective_clients) ... ok
+test_oem_thresholds_and_linear_channels_match_controller_at_every_raw_code (test_inventure_config_layout.ConfigLayoutTests.test_oem_thresholds_and_linear_channels_match_controller_at_every_raw_code) ... ok
+test_r34_split_tree_migrates_once_with_custom_pid_and_native_sleep (test_inventure_config_layout.ConfigLayoutTests.test_r34_split_tree_migrates_once_with_custom_pid_and_native_sleep) ... ok
+test_r36_explicit_and_wildcard_paths_preserve_settings_and_have_one_owner (test_inventure_config_layout.ConfigLayoutTests.test_r36_explicit_and_wildcard_paths_preserve_settings_and_have_one_owner) ... ok
+test_raw_table_matches_the_r0323_flash_bytes_at_080296b6 (test_inventure_config_layout.ConfigLayoutTests.test_raw_table_matches_the_r0323_flash_bytes_at_080296b6) ... ok
+test_shipped_display_matches_shared_option_order (test_inventure_config_layout.ConfigLayoutTests.test_shipped_display_matches_shared_option_order) ... ok
+test_site_override_and_autosave_kept_byte_for_byte_on_reinstall (test_inventure_config_layout.ConfigLayoutTests.test_site_override_and_autosave_kept_byte_for_byte_on_reinstall) ... ok
+test_site_owned_external_display_override_remains_effective (test_inventure_config_layout.ConfigLayoutTests.test_site_owned_external_display_override_remains_effective) ... ok
+test_confirmed_dim_selection_and_proportional_low_level_contrast (test_inventure_config_layout.DisplayParityTests.test_confirmed_dim_selection_and_proportional_low_level_contrast) ... ok
+test_dark_ok_wakes_once_and_its_release_cannot_select (test_inventure_config_layout.DisplayParityTests.test_dark_ok_wakes_once_and_its_release_cannot_select) ... ok
+test_factory_defaults_or_saved_minutes_or_legacy_seconds (test_inventure_config_layout.DisplayParityTests.test_factory_defaults_or_saved_minutes_or_legacy_seconds) ... ok
+test_mcu_preference_is_retried_if_not_acknowledged_and_stops_after_readback (test_inventure_config_layout.DisplayParityTests.test_mcu_preference_is_retried_if_not_acknowledged_and_stops_after_readback) ... ok
+test_sleep_frame_matches_the_reference_moon_and_no_pixel_traffic_on_fade (test_inventure_config_layout.DisplayParityTests.test_sleep_frame_matches_the_reference_moon_and_no_pixel_traffic_on_fade) ... ok
+test_sleep_lighting_uses_the_inventure_controller_only_on_transition (test_inventure_config_layout.DisplayParityTests.test_sleep_lighting_uses_the_inventure_controller_only_on_transition) ... ok
+test_wake_presents_the_first_fresh_frame_before_display_on (test_inventure_config_layout.DisplayParityTests.test_wake_presents_the_first_fresh_frame_before_display_on) ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 0.953s
+
+OK

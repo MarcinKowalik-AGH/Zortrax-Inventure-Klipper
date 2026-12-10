@@ -1,0 +1,13 @@
+test_after_certified_frame_only_final_pad_move_is_allowed (test_inventure_service_excursion_r20.ExclusiveServiceTests.test_after_certified_frame_only_final_pad_move_is_allowed) ... ok
+test_allowed_t0_selector_wipe_and_bin (test_inventure_service_excursion_r20.ExclusiveServiceTests.test_allowed_t0_selector_wipe_and_bin) ... ok
+test_certification_requires_selected_t0_wipe_and_bin (test_inventure_service_excursion_r20.ExclusiveServiceTests.test_certification_requires_selected_t0_wipe_and_bin) ... ok
+test_factory_calibration_stays_strict_not_native (test_inventure_service_excursion_r20.ExclusiveServiceTests.test_factory_calibration_stays_strict_not_native) ... ok
+test_handoff_requires_completed_pad_and_empty_motion_queue (test_inventure_service_excursion_r20.ExclusiveServiceTests.test_handoff_requires_completed_pad_and_empty_motion_queue) ... ok
+test_reject_other_homing_z_e_feeder_unknown_modules (test_inventure_service_excursion_r20.ExclusiveServiceTests.test_reject_other_homing_z_e_feeder_unknown_modules) ... ok
+test_service_t1_is_distinct_and_never_claims_native_handoff (test_inventure_service_excursion_r20.ExclusiveServiceTests.test_service_t1_is_distinct_and_never_claims_native_handoff) ... ok
+test_wrong_offsets_and_any_action_after_handoff_fail (test_inventure_service_excursion_r20.ExclusiveServiceTests.test_wrong_offsets_and_any_action_after_handoff_fail) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.062s
+
+OK

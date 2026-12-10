@@ -1,0 +1,12 @@
+test_cold_unused_sensor_is_not_required_for_normal_motion (test_inventure_safety_policy_r22.PolicyTests.test_cold_unused_sensor_is_not_required_for_normal_motion) ... ok
+test_firmware_enforces_strict_only_in_service (test_inventure_safety_policy_r22.PolicyTests.test_firmware_enforces_strict_only_in_service) ... ok
+test_invalid_owner_or_required_mask_is_rejected (test_inventure_safety_policy_r22.PolicyTests.test_invalid_owner_or_required_mask_is_rejected) ... ok
+test_native_powered_heater_requires_sensor_and_psu_board (test_inventure_safety_policy_r22.PolicyTests.test_native_powered_heater_requires_sensor_and_psu_board) ... ok
+test_normal_home_does_not_inherit_service_mask_or_temperature_window (test_inventure_safety_policy_r22.PolicyTests.test_normal_home_does_not_inherit_service_mask_or_temperature_window) ... ok
+test_older_mcu_refuses_unsupported_query_without_writes (test_inventure_safety_policy_r22.PolicyTests.test_older_mcu_refuses_unsupported_query_without_writes) ... ok
+test_service_reports_strict_mask_without_changing_runtime (test_inventure_safety_policy_r22.PolicyTests.test_service_reports_strict_mask_without_changing_runtime) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.458s
+
+OK

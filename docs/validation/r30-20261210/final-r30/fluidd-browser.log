@@ -1,0 +1,4 @@
+PASS Tune live XY, SERVICE handoff, pad target, temperatures, and observation without commands
+PASS compiled Tune nozzle offsets: empty and hot FULL commands, input and confirmation, stop/save, OEM menu and print lockout
+PASS compiled Tool card: live T0/T1 RFID, T0 loaded during T1 load, inlet gaps, removal and reader error, eight literal service commands, pause and stock fallback
+PASS compiled Fluidd: Thermal card order, both nozzles and chamber, target, centered pixels, zoom toolbar, live navigation before subscription, cancel, sleep, offline, Inventure five-pad Tune view and configured home control

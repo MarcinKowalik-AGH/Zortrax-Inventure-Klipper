@@ -1,0 +1,19 @@
+test_orange_pi_native_z.py 53 PASS 0.269
+test_trial_install_validation.py 16 PASS 0.265
+test_r30_upgrade_preservation.py 7 PASS 1.367
+test_r30_kiauh_install.py 5 PASS 0.165
+{
+  "status": "PASS",
+  "modules_passed": 86,
+  "modules_expected": 86,
+  "totals": {
+    "tests": 1111,
+    "passed": 1111,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "expected_failures": 0,
+    "unexpected_successes": 0
+  },
+  "duration_s": 296.45300000000003
+}

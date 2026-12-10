@@ -1,0 +1,12 @@
+test_absolute_include_staging_never_changes_live_configuration (test_r30_upgrade_preservation.R30UpgradePreservationTests.test_absolute_include_staging_never_changes_live_configuration) ... ok
+test_existing_absolute_service_include_is_not_added_a_second_time (test_r30_upgrade_preservation.R30UpgradePreservationTests.test_existing_absolute_service_include_is_not_added_a_second_time) ... ok
+test_existing_service_files_keep_windows_newlines (test_r30_upgrade_preservation.R30UpgradePreservationTests.test_existing_service_files_keep_windows_newlines) ... ok
+test_failed_upgrade_restores_previous_unit_and_every_live_config_byte (test_r30_upgrade_preservation.R30UpgradePreservationTests.test_failed_upgrade_restores_previous_unit_and_every_live_config_byte) ... ok
+test_nested_motion_owner_is_migrated_without_losing_custom_options (test_r30_upgrade_preservation.R30UpgradePreservationTests.test_nested_motion_owner_is_migrated_without_losing_custom_options) ... ok
+test_upgrade_activates_nested_migration_and_retains_operator_settings (test_r30_upgrade_preservation.R30UpgradePreservationTests.test_upgrade_activates_nested_migration_and_retains_operator_settings) ... ok
+test_upgrade_preserves_tuned_mesh_and_existing_service_files (test_r30_upgrade_preservation.R30UpgradePreservationTests.test_upgrade_preserves_tuned_mesh_and_existing_service_files) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.237s
+
+OK

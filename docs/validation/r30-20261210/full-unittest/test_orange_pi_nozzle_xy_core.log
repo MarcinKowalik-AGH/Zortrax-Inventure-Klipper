@@ -1,0 +1,10 @@
+test_contact_guard_prevents_starting_first_printed_line (test_orange_pi_nozzle_xy_core.NozzleXYCoreTests.test_contact_guard_prevents_starting_first_printed_line) ... ok
+test_oem_comb_shapes_and_two_axis_differential_in_raw_frame (test_orange_pi_nozzle_xy_core.NozzleXYCoreTests.test_oem_comb_shapes_and_two_axis_differential_in_raw_frame) ... ok
+test_pattern_executes_after_each_probe_with_exact_budget_and_tool_clearance (test_orange_pi_nozzle_xy_core.NozzleXYCoreTests.test_pattern_executes_after_each_probe_with_exact_budget_and_tool_clearance) ... ok
+test_preflight_rejects_unprintable_shift_and_over_budget (test_orange_pi_nozzle_xy_core.NozzleXYCoreTests.test_preflight_rejects_unprintable_shift_and_over_budget) ... ok
+test_signed_selection_and_stock_x_neutral_constraint (test_orange_pi_nozzle_xy_core.NozzleXYCoreTests.test_signed_selection_and_stock_x_neutral_constraint) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.048s
+
+OK

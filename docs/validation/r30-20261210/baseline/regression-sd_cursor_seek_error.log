@@ -1,0 +1,10 @@
+ERROR:root:virtual_sdcard seek
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/baseline/model-runtime/klippy/extras/virtual_sdcard.py", line 325, in work_handler
+    self.current_file.seek(self.file_position)
+  File "<stdin>", line 1046, in broken_seek
+OSError: Injected SD seek failure
+Traceback (most recent call last):
+  File "<stdin>", line 1375, in <module>
+  File "<stdin>", line 1071, in replay
+AssertionError: {'failure': 'sd_cursor_seek_error', 'state': 'printing', 'shutdown': [], 'targets': [210.0, 0.0], 'fan': 0.0}

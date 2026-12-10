@@ -957,7 +957,7 @@ class SpoolReplay:
 
 def exercise_rfid(replay):
     import struct
-    from extras.inventure_factory_core import parameters
+    from extras.inventure_factory_core import FactoryError, parameters
     from extras.inventure_cartridge_stock import CartridgeStock
     from extras.inventure_materials_core import CATALOG
     from extras.inventure_rfid_core import ACK, counter_block, crc8, frame
@@ -1252,6 +1252,21 @@ def exercise_rfid(replay):
             tag = reader.read_current(slot)
             reader.confirm_load(slot, tag)
             report = dict(live=1, mode=1, a=1, forward=0, reverse=0)
+            assert reader._checkpoint()
+            durable = reader.stock.path.read_bytes()
+            write_count = len(writes)
+            with patch.object(reader.stock, 'save', side_effect=OSError('disk unavailable before print')):
+                try:
+                    reader.begin_print_segment(slot, report)
+                except FactoryError as exc:
+                    assert 'stock journal is unavailable' in str(exc), str(exc)
+                else:
+                    raise AssertionError('Cassette printing started without a durable open marker')
+            assert reader.segment is None and not reader.stock.rows[tag.identity()].open
+            assert reader.stock.path.read_bytes() == durable and len(writes) == write_count
+            assert reader._checkpoint() and reader.save_error is None
+            # A repaired filesystem permits a fresh start. Its persisted open
+            # marker must still recover as interrupted on an abrupt restart.
             reader.begin_print_segment(slot, report)
             identity = tag.identity()
             reader._account_transport(slot, dict(report, forward=3600))
@@ -1301,6 +1316,7 @@ def exercise_rfid(replay):
             reader._tick(replay.now)
             assert writes[-1] == (slot, tag.uid, remaining) and len(writes) == write_count + 1
             assert reader.stock_status(reader.visible_tag(slot))['stock_state'] == 'on_tag'
+        print('PASS T0 and T1 refuse unsaved print accounting, retain the previous journal and retry after disk recovery')
         print('PASS interrupted T0 and T1 stock survives shutdown, verifies the same tag and saves only the confirmed balance')
 
 

@@ -41,7 +41,7 @@ python3 trial/install.py --apply --rfid --fluidd-github
 
 ## Walidacja instalatora
 
-- Osiem etapów offline R30 przeszło dla konfiguracji startowej i wersji z przywróconym PAD, poziomowaniem i meshem.
+- Dziewięć etapów offline R30 przeszło dla konfiguracji startowej i wersji z przywróconym PAD, poziomowaniem i meshem. [Pełna walidacja i poprawki z 10 grudnia 2026](INVENTURE_R30_VALIDATION_2026-12-10.md).
 - Symulacja usług przeszła od startowych plików KIAUH do `Ready` w obu wariantach. Zachowała lokalne ustawienia Fluidd, pliki Moonrakera z dodatkami i istniejące pliki G-code.
 - Sprawdzono odczyt na symulowanym UART 750000 ze słownikiem wydania MCU. Wymuszono także przywrócenie KIAUH po wykryciu obcej wersji MCU i po błędzie weryfikacji podmienionej witryny Fluidd.
 - Test przeglądarkowy przypiętego Fluidd przeszedł dla Tune, temperatur, animacji pomiaru, FULL XYZ i stanów obu kaset.

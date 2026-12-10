@@ -1,0 +1,124 @@
+{
+  "status": "PASS_R30_LINKED_ARM",
+  "physical_hardware": false,
+  "serial_opened": false,
+  "firmware_flashed": false,
+  "mcu_release": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR",
+  "compiler_version": "14.2.1",
+  "elf_sha256": "e52bb543fed0d17a8995ffc7f8bf266ce5941ecb3f372b3d173e65d56ac17db9",
+  "ivb_sha256": "d47b4b5ce5fbb46150d4b4df5c1ca2d41b34d838cea131dd9e10d99b9b6f9c88",
+  "published_image_compared": true,
+  "published_image_identical": true,
+  "adc_physical_channels": 8,
+  "internal_adc_sample_cycles": 480,
+  "nozzle_storage_cases": 5,
+  "adc_resume_cases": 84,
+  "flash_timeout": "PASS",
+  "step": {
+    "actual_arm": true,
+    "fast_high_ticks": 294,
+    "required_low_floor_ticks": 90,
+    "modeled_dma_variation_ticks": 60,
+    "cases": {
+      "diagonal_pa7": {
+        "PA7": {
+          "pulses": 6400,
+          "hardware_steps": 3200,
+          "thumb2_steps": 3200,
+          "minimum_low_ticks": 114,
+          "peak_lag_ticks": 2180,
+          "sustained_low_ticks": 154
+        }
+      },
+      "diagonal_pa6": {
+        "PA6": {
+          "pulses": 6400,
+          "hardware_steps": 3200,
+          "thumb2_steps": 3200,
+          "minimum_low_ticks": 94,
+          "peak_lag_ticks": 2184,
+          "sustained_low_ticks": 94
+        }
+      },
+      "changing_pa7": {
+        "PA7": {
+          "pulses": 6144,
+          "hardware_steps": 1568,
+          "thumb2_steps": 4576,
+          "minimum_low_ticks": 114,
+          "peak_lag_ticks": 1797
+        }
+      },
+      "changing_pa6": {
+        "PA6": {
+          "pulses": 6144,
+          "hardware_steps": 2080,
+          "thumb2_steps": 4064,
+          "minimum_low_ticks": 94,
+          "peak_lag_ticks": 1866
+        }
+      },
+      "short_fragments": {
+        "PA7": {
+          "pulses": 500,
+          "hardware_steps": 0,
+          "thumb2_steps": 500,
+          "minimum_low_ticks": 114,
+          "peak_lag_ticks": 218
+        }
+      },
+      "both_motors_with_sampler": {
+        "PA7": {
+          "pulses": 2550,
+          "hardware_steps": 0,
+          "thumb2_steps": 2550,
+          "minimum_low_ticks": 116,
+          "peak_lag_ticks": 2671
+        },
+        "PA6": {
+          "pulses": 2550,
+          "hardware_steps": 0,
+          "thumb2_steps": 2550,
+          "minimum_low_ticks": 114,
+          "peak_lag_ticks": 2914
+        }
+      },
+      "both_motors_hardware": {
+        "PA7": {
+          "pulses": 2200,
+          "hardware_steps": 2200,
+          "thumb2_steps": 0,
+          "minimum_low_ticks": 340,
+          "peak_lag_ticks": 198
+        },
+        "PA6": {
+          "pulses": 2200,
+          "hardware_steps": 2200,
+          "thumb2_steps": 0,
+          "minimum_low_ticks": 280,
+          "peak_lag_ticks": 602
+        }
+      },
+      "ramp_and_direction_change": {
+        "PA7": {
+          "pulses": 832,
+          "hardware_steps": 0,
+          "thumb2_steps": 832,
+          "minimum_low_ticks": 114,
+          "peak_lag_ticks": 952
+        },
+        "PA6": {
+          "pulses": 850,
+          "hardware_steps": 850,
+          "thumb2_steps": 0,
+          "minimum_low_ticks": 2646,
+          "peak_lag_ticks": 622
+        }
+      }
+    },
+    "simulated_sampler_stalls": 135,
+    "preserves_homing_pulse": true,
+    "aborts_both_motion_modes": true,
+    "physical_printer": false
+  }
+}

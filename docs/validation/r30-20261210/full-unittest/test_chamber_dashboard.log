@@ -1,0 +1,18 @@
+test_guard_all_three_and_clear_both_targets (test_chamber_dashboard.ChamberTests.test_guard_all_three_and_clear_both_targets) ... ok
+test_invalid_and_disarmed_never_start_a_zone (test_chamber_dashboard.ChamberTests.test_invalid_and_disarmed_never_start_a_zone) ... ok
+test_second_output_failure_clears_first (test_chamber_dashboard.ChamberTests.test_second_output_failure_clears_first) ... ok
+test_set_both_display_middle_and_actual_power (test_chamber_dashboard.ChamberTests.test_set_both_display_middle_and_actual_power) ... ok
+test_wait_both_sides_and_unconditional_zero (test_chamber_dashboard.ChamberTests.test_wait_both_sides_and_unconditional_zero) ... ok
+test_host_image_before_ack_pixels_cache_sleep_and_wake (test_chamber_dashboard.OledTests.test_host_image_before_ack_pixels_cache_sleep_and_wake) ... ok
+test_menu_events_coalesce_animation_and_fence_restarts (test_chamber_dashboard.OledTests.test_menu_events_coalesce_animation_and_fence_restarts) ... ok
+test_pending_limit_and_cancellation_are_connection_scoped (test_chamber_dashboard.OledTests.test_pending_limit_and_cancellation_are_connection_scoped) ... ok
+test_queries_share_png_throttle_and_navigation_remains_immediate (test_chamber_dashboard.OledTests.test_queries_share_png_throttle_and_navigation_remains_immediate) ... ok
+test_atomic_upgrade_preserves_config_and_old_assets (test_chamber_dashboard.WebInstallTests.test_atomic_upgrade_preserves_config_and_old_assets) ... ok
+test_empty_nginx_arguments_preserve_missing_and_ambiguous_site_errors (test_chamber_dashboard.WebInstallTests.test_empty_nginx_arguments_preserve_missing_and_ambiguous_site_errors) ... ok
+test_symlink_cannot_redirect_a_staged_asset (test_chamber_dashboard.WebInstallTests.test_symlink_cannot_redirect_a_staged_asset) ... ok
+test_web_root_accepts_empty_nginx_map_keys_and_header_values (test_chamber_dashboard.WebInstallTests.test_web_root_accepts_empty_nginx_map_keys_and_header_values) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.018s
+
+OK

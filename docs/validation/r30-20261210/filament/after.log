@@ -1,0 +1,116 @@
+WARNING:root:Close the front door and top cover
+WARNING:root:Close the front door and top cover
+WARNING:root:Close the front door and top cover
+WARNING:root:Close the front door and top cover
+WARNING:root:Seat the platform tray and waste bin
+WARNING:root:Seat the platform tray and waste bin
+WARNING:root:Seat the platform tray and waste bin
+WARNING:root:Seat the platform tray and waste bin
+WARNING:root:Load test owns the actuators; use INVENTURE_LOAD_TEST or INVENTURE_STOP
+WARNING:root:Close the front door and top cover
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:This spool loading prompt expired
+WARNING:root:Load test owns the actuators; use INVENTURE_LOAD_TEST or INVENTURE_STOP
+WARNING:root:Close the front door and top cover
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:This spool loading prompt expired
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:This spool loading prompt expired
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:This action requires an idle printer
+WARNING:root:This action requires an idle printer
+WARNING:root:No current menu view
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:The selected source is a cassette. Use Cassette Unload for this tool.
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:The selected source is a cassette. Use Cassette Unload for this tool.
+WARNING:root:Close the front door and top cover
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:Close the front door and top cover
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:The selected source is an external spool. Use Unload from spool for this tool.
+WARNING:root:The selected source is a cassette. Use Cassette Unload for this tool.
+WARNING:root:The selected source is a cassette. Use Cassette Unload for this tool.
+WARNING:root:The selected source is an external spool. Use Unload from spool for this tool.
+WARNING:root:The selected source is a cassette. Use Cassette Unload for this tool.
+WARNING:root:The selected source is a cassette. Use Cassette Unload for this tool.
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:Menu view expired or its procedure/job changed; open it again
+WARNING:root:Heat the selected nozzle above its extrusion threshold
+WARNING:root:Heat the selected nozzle above its extrusion threshold
+WARNING:root:Close the front door and top cover while Door lock is enabled
+WARNING:root:Interrupted selector
+WARNING:root:Heat the selected nozzle above its extrusion threshold
+WARNING:root:Heat the selected nozzle above its extrusion threshold
+WARNING:root:No live MCU input reply
+WARNING:root:Heat the selected nozzle above its extrusion threshold
+WARNING:root:Set Extrude Length from 0.1 to 100 mm and speed of at least 0.1 mm/s
+WARNING:root:Close the front door and top cover while Door lock is enabled
+WARNING:root:Heat the selected nozzle above its extrusion threshold
+WARNING:root:Heat the selected nozzle above its extrusion threshold
+WARNING:root:No live MCU input reply
+WARNING:root:Heat the selected nozzle above its extrusion threshold
+WARNING:root:Set Extrude Length from 0.1 to 100 mm and speed of at least 0.1 mm/s
+WARNING:root:Close the front door and top cover while Door lock is enabled
+WARNING:root:Heat the selected nozzle above its extrusion threshold
+WARNING:root:No live MCU input reply
+WARNING:root:Heat the selected nozzle above its extrusion threshold
+WARNING:root:Set Extrude Length from 0.1 to 100 mm and speed of at least 0.1 mm/s
+WARNING:root:Close the front door and top cover while Door lock is enabled
+WARNING:root:Heat the selected nozzle above its extrusion threshold
+WARNING:root:Heat the selected nozzle above its extrusion threshold
+WARNING:root:No live MCU input reply
+WARNING:root:Heat the selected nozzle above its extrusion threshold
+WARNING:root:Set Extrude Length from 0.1 to 100 mm and speed of at least 0.1 mm/s
+WARNING:root:Close the front door and top cover while Door lock is enabled
+WARNING:root:T0 cassette changed since review; open the operation again
+WARNING:root:T1 cassette RFID: tag class
+WARNING:root:T1 cassette RFID: tag class
+WARNING:root:T0 cassette RFID: tag crc or length
+WARNING:root:T0 cassette RFID: tag crc or length
+WARNING:root:T0 used cartridge warning; review the cartridge before loading
+WARNING:root:T0 used cartridge warning; review the cartridge before loading
+WARNING:root:Inventure T0 cassette inventory write deferred: NO_TAG
+ERROR:root:Inventure cassette inventory save failed: disk unavailable before print
+WARNING:root:This action requires an idle printer
+WARNING:root:Verify the available filament and specify ACK=CONFIRM_CASSETTE_STOCK
+WARNING:root:EXPECTED_UID does not match the freshly read cassette
+WARNING:root:Confirmed stock must be between 0 and 14970 mm
+WARNING:root:RFID balance changed since the interrupted print
+ERROR:root:Inventure cassette inventory save failed: disk unavailable
+WARNING:root:Cassette stock could not be saved: disk unavailable
+ERROR:root:Inventure cassette inventory save failed: disk unavailable before print
+WARNING:root:This action requires an idle printer
+WARNING:root:Verify the available filament and specify ACK=CONFIRM_CASSETTE_STOCK
+WARNING:root:EXPECTED_UID does not match the freshly read cassette
+WARNING:root:Confirmed stock must be between 0 and 11984 mm
+WARNING:root:RFID balance changed since the interrupted print
+ERROR:root:Inventure cassette inventory save failed: disk unavailable
+WARNING:root:Cassette stock could not be saved: disk unavailable
+PASS r0323 idle and paused material trees, 17/5 spool presets, original Done icon and unknown sources
+PASS spool T0 Fluidd and T1 OLED, both door settings, hot E polarity and bin return
+PASS spool interlocks, stale prompt, cancel, no flow at limit, cleanup timeout, thermal fault
+PASS all eight Tool entries, cassettes with open doors and spool unload under both door settings
+PASS both Tool cards review unload by the recorded source and recheck when it changes
+PASS selected source and actual cassette unload failure with occupied inlet
+PASS direct cassette macro saves the source and displays its own result after a late refresh
+PASS OLED keeps the physical cursor and rejects stale selection while updating status
+PASS Fluidd Select T0/T1 and E-only buttons preserve the requested heater target
+PASS Fluidd 100 mm on T0/T1 after real reheating commands, cold, delayed MCU data and live interlocks
+PASS T0/T1 250 C Fluidd extrusion and retraction after an occupied inlet ends cassette unload
+PASS T0 and T1 use the main target for cassette and spool load/unload; updated review, cooldown, cancel and PWM handoff
+PASS both cold readers require the r0323 wake burst before ACK and expose MCU UART counters
+PASS R30 dual RFID, separate inlet and load identity, confirmed profile, and unload without a cassette or any RFID traffic
+PASS R30 stock write on both UARTs, metadata preserved, verified retry after restart, load restore and UID conflict
+PASS T0 and T1 refuse unsaved print accounting, retain the previous journal and retry after disk recovery
+PASS interrupted T0 and T1 stock survives shutdown, verifies the same tag and saves only the confirmed balance

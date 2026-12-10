@@ -1,0 +1,20 @@
+test_50_seconds_is_thirty_four_bounded_requests_and_reports_progress (test_orange_pi_feeder_run.FeederRunTests.test_50_seconds_is_thirty_four_bounded_requests_and_reports_progress) ... ok
+test_busy_mcu_after_window_times_out_without_starting_another_window (test_orange_pi_feeder_run.FeederRunTests.test_busy_mcu_after_window_times_out_without_starting_another_window) ... ok
+test_dedicated_stop_and_short_test_stop_cancel_the_same_channel (test_orange_pi_feeder_run.FeederRunTests.test_dedicated_stop_and_short_test_stop_cancel_the_same_channel) ... ok
+test_exact_reported_script_with_real_g4_reproduces_old_error_and_passes_after_fix (test_orange_pi_feeder_run.FeederRunTests.test_exact_reported_script_with_real_g4_reproduces_old_error_and_passes_after_fix) ... WARNING:root:Cassette input comparison requires idle SERVICE mode
+ok
+test_global_stop_cancels_the_job_and_prevents_any_later_restart (test_orange_pi_feeder_run.FeederRunTests.test_global_stop_cancels_the_job_and_prevents_any_later_restart) ... ok
+test_long_run_is_rejected_by_the_real_legacy_owner_dispatcher (test_orange_pi_feeder_run.FeederRunTests.test_long_run_is_rejected_by_the_real_legacy_owner_dispatcher) ... WARNING:root:Feeder service test requires idle operations with no owner or fault
+ok
+test_long_run_returns_immediately_and_ends_only_after_real_mcu_windows (test_orange_pi_feeder_run.FeederRunTests.test_long_run_returns_immediately_and_ends_only_after_real_mcu_windows) ... ok
+test_new_run_after_stop_has_a_different_timer_and_old_callback_cannot_restart (test_orange_pi_feeder_run.FeederRunTests.test_new_run_after_stop_has_a_different_timer_and_old_callback_cannot_restart) ... ok
+test_new_service_actions_and_second_run_do_not_steal_an_active_job (test_orange_pi_feeder_run.FeederRunTests.test_new_service_actions_and_second_run_do_not_steal_an_active_job) ... ok
+test_original_short_sequence_waits_for_idle_in_real_time_without_g4 (test_orange_pi_feeder_run.FeederRunTests.test_original_short_sequence_waits_for_idle_in_real_time_without_g4) ... ok
+test_owner_fault_and_native_transport_changes_abort_before_renewal (test_orange_pi_feeder_run.FeederRunTests.test_owner_fault_and_native_transport_changes_abort_before_renewal) ... ok
+test_shutdown_removes_the_job_without_sending_new_requests (test_orange_pi_feeder_run.FeederRunTests.test_shutdown_removes_the_job_without_sending_new_requests) ... ok
+test_status_and_duration_validation_do_not_energize_anything (test_orange_pi_feeder_run.FeederRunTests.test_status_and_duration_validation_do_not_energize_anything) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.049s
+
+OK

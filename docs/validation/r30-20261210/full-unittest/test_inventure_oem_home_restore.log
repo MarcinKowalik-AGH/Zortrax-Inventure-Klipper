@@ -1,0 +1,13 @@
+test_first_oem_recovery_upgrades_only_existing_service_entry_and_manifest (test_inventure_oem_home_restore.OemHomeRestoreTests.test_first_oem_recovery_upgrades_only_existing_service_entry_and_manifest) ... ok
+test_original_interpreter_confirms_actual_release_steps_before_pad_handoff (test_inventure_oem_home_restore.OemHomeRestoreTests.test_original_interpreter_confirms_actual_release_steps_before_pad_handoff) ... ok
+test_profile_changes_exactly_the_three_reference_modules (test_inventure_oem_home_restore.OemHomeRestoreTests.test_profile_changes_exactly_the_three_reference_modules) ... ok
+test_profile_selection_does_not_leak_after_an_exception (test_inventure_oem_home_restore.OemHomeRestoreTests.test_profile_selection_does_not_leak_after_an_exception) ... ok
+test_restored_generator_releases_each_xy_axis_and_uses_measured_offsets (test_inventure_oem_home_restore.OemHomeRestoreTests.test_restored_generator_releases_each_xy_axis_and_uses_measured_offsets) ... ok
+test_retained_original_backup_is_required_not_the_r21_backup (test_inventure_oem_home_restore.OemHomeRestoreTests.test_retained_original_backup_is_required_not_the_r21_backup) ... ok
+test_selected_profile_loads_the_complete_field_configuration_without_uart (test_inventure_oem_home_restore.OemHomeRestoreTests.test_selected_profile_loads_the_complete_field_configuration_without_uart) ... ok
+test_upgrade_and_exact_rollback_preserve_all_other_runtime_files (test_inventure_oem_home_restore.OemHomeRestoreTests.test_upgrade_and_exact_rollback_preserve_all_other_runtime_files) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 18.113s
+
+OK

@@ -1,0 +1,189 @@
++ /usr/bin/gmake olddefconfig CPP=/workspace/scratch/ffc38b2d1c51/validation/toolchain/arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi/bin/arm-none-eabi-cpp PYTHON=/workspace/scratch/ffc38b2d1c51/validation/venv/bin/python CROSS_PREFIX=arm-none-eabi-
+  Creating symbolic link out/board
+Loaded configuration '/tmp/inventure-r7-00pkzsca/klipper-inventure/.config'
+Configuration saved to '/tmp/inventure-r7-00pkzsca/klipper-inventure/.config'
++ /usr/bin/gmake -j8 CPP=/workspace/scratch/ffc38b2d1c51/validation/toolchain/arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi/bin/arm-none-eabi-cpp PYTHON=/workspace/scratch/ffc38b2d1c51/validation/venv/bin/python CROSS_PREFIX=arm-none-eabi-
+  Creating symbolic link out/board
+  Building out/autoconf.h
+  Compiling out/src/basecmd.o
+  Compiling out/src/sched.o
+  Compiling out/src/command.o
+  Compiling out/src/debugcmds.o
+  Compiling out/src/gpiocmds.o
+  Compiling out/src/initial_pins.o
+  Compiling out/src/endstop.o
+  Compiling out/src/stepper.o
+  Compiling out/src/trsync.o
+  Compiling out/src/adccmds.o
+  Compiling out/src/spicmds.o
+  Compiling out/src/i2ccmds.o
+  Compiling out/src/pwmcmds.o
+  Compiling out/src/buttons.o
+  Compiling out/src/tmcuart.o
+  Compiling out/src/neopixel.o
+  Compiling out/src/pulse_counter.o
+  Compiling out/src/lcd_st7920.o
+  Compiling out/src/lcd_hd44780.o
+  Compiling out/src/spi_software.o
+  Compiling out/src/i2c_software.o
+  Compiling out/src/thermocouple.o
+  Compiling out/src/sensor_adxl345.o
+  Compiling out/src/sensor_lis2dw.o
+  Compiling out/src/sensor_bmi160.o
+  Compiling out/src/sensor_mpu9250.o
+  Compiling out/src/sensor_icm20948.o
+  Compiling out/src/sensor_hx71x.o
+  Compiling out/src/sensor_cs1237.o
+  Compiling out/src/sensor_ads1220.o
+  Compiling out/src/sensor_ads131m0x.o
+  Compiling out/src/sensor_ldc1612.o
+  Compiling out/src/sensor_angle.o
+  Compiling out/src/sensor_bulk.o
+  Compiling out/src/sos_filter.o
+  Compiling out/src/trigger_analog.o
+  Compiling out/src/stm32/watchdog.o
+  Compiling out/src/stm32/clockline.o
+  Compiling out/src/stm32/dfu_reboot.o
+  Compiling out/src/generic/crc16_ccitt.o
+  Compiling out/src/generic/armcm_boot.o
+  Compiling out/src/generic/armcm_irq.o
+  Compiling out/src/generic/armcm_reset.o
+  Compiling out/src/stm32/stm32f4.o
+  Compiling out/src/../lib/stm32f2/system_stm32f2xx.o
+  Compiling out/src/generic/armcm_timer.o
+  Compiling out/src/stm32/gpio.o
+  Compiling out/src/stm32/gpioperiph.o
+  Compiling out/src/stm32/adc.o
+  Compiling out/src/stm32/spi.o
+  Compiling out/src/stm32/i2c.o
+  Compiling out/src/stm32/serial.o
+  Compiling out/src/generic/serial_irq.o
+  Compiling out/src/stm32/hard_pwm.o
+  Compiling out/src/stm32/inventure_board.o
+  Compiling out/src/stm32/inventure_uart.o
+  Compiling out/src/stm32/inventure_panel.o
+  Compiling out/src/stm32/inventure_p4_baud.o
+  Preprocessing out/src/generic/armcm_link.ld
+/tmp/ccG5u4uh.s: Assembler messages:
+/tmp/ccG5u4uh.s:139090: Warning: setting incorrect section attributes for .data.inventure_flash
+  Building out/compile_time_request.o
+Loaded configuration '/tmp/inventure-r7-00pkzsca/klipper-inventure/.config'
+Minimal configuration saved to 'out/defconfig'
+Version: RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c
+  Linking out/klipper.elf
+/workspace/scratch/ffc38b2d1c51/validation/toolchain/arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi/bin/../lib/gcc/arm-none-eabi/14.2.1/../../../../arm-none-eabi/bin/ld: warning: out/klipper.elf has a LOAD segment with RWX permissions
+/tmp/cc0cjjWt.s: Assembler messages:
+/tmp/cc0cjjWt.s:13211: Warning: setting incorrect section attributes for .data.inventure_flash
+/workspace/scratch/ffc38b2d1c51/validation/toolchain/arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi/bin/../lib/gcc/arm-none-eabi/14.2.1/../../../../arm-none-eabi/bin/ld: warning: out/klipper.elf has a LOAD segment with RWX permissions
+  Creating bin file out/klipper.bin
+{
+  "mcu_release": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR",
+  "motor_release": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR",
+  "heartbeat_timeout_s": 5.0,
+  "build_identity": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c",
+  "display_error_abi": 1,
+  "local_oled_animation_abi": 1,
+  "local_oled_gray4": 1,
+  "local_oled_splash_abi": 1,
+  "display_lease_ms": 1500,
+  "motor_test_abi": 2,
+  "xy_seek_abi": 1,
+  "xy_repeat_abi": 1,
+  "load_stream_abi": 1,
+  "factory_abi": 1,
+  "factory_guard_diagnostic_abi": 1,
+  "z_home_abi": 1,
+  "z_edge_abi": 1,
+  "native_z_guard_abi": 1,
+  "native_z_refine_abi": 1,
+  "native_z_clearance_abi": 1,
+  "native_xy_handoff_abi": 1,
+  "native_service_handoff_abi": 1,
+  "native_thermal_profile_abi": 1,
+  "fault_reason_abi": 1,
+  "service_native_split_abi": 1,
+  "policy_status_abi": 1,
+  "scheduler_abi": 1,
+  "scheduler_native_hz": 10000,
+  "scheduler_service_hz": 20000,
+  "scheduler_guard_ms": 10,
+  "nozzle_z_test_abi": 1,
+  "nozzle_z_dual_abi": 1,
+  "nozzle_xy_abi": 1,
+  "nozzle_pad_abi": 1,
+  "nozzle_pad_sweep_abi": 1,
+  "nozzle_pad_sweep_timeout_abi": 1,
+  "nozzle_pad_sweep_open_ms": 150,
+  "nozzle_pad_cold_abi": 2,
+  "nozzle_pad_measurement_band_c": [
+    90,
+    110
+  ],
+  "nozzle_service_target_max_c": 310,
+  "factory_motion_abi": 1,
+  "factory_motion_max_hz": 125000,
+  "factory_motion_tools": 3,
+  "axis_motion_abi": 1,
+  "axis_motion_max_hz": 125000,
+  "axis_motion_z_max_hz": 3200,
+  "axis_motion_e_max_hz": 9600,
+  "door_policy_abi": 1,
+  "oem_door_disable_bit": 3,
+  "door_policy_global": true,
+  "door_policy_default_enabled": false,
+  "release": "RC8-THERMAL-R3-CHAMBER75",
+  "baud_mode": "InventureBoot_journal",
+  "fallback_baud": 250000,
+  "forced_baud": 0,
+  "boot17_abi": 1,
+  "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 14.2.Rel1 (Build arm-14.52)) 14.2.1 20241119",
+  "fan_manual_response": "inventure_fan_manual_state run=%u channel=%c phase=%c reject=%c reason=%c required=%c applied=%c on_edges=%hu off_edges=%hu pcb_adc=%hu pcb_temp=%hi passed=%c failed=%c",
+  "heat_response": "inventure_heat_state run=%u heater=%c phase=%c reason=%c reject=%c elapsed_ms=%u remaining_ms=%u target_c=%hi duty=%c applied=%c cooling_mask=%c",
+  "sensor_response": "inventure_heat_sensor run=%u sensor=%c adc=%hu start_adc=%hu peak_adc=%hu heating_peak_adc=%hu age_ms=%u",
+  "sources_sha256": {
+    "inventure_board.c": "9bd0b2889a6228cb6fe2f5d5a9ff7132e0c611ab9796aa007f53a9750563aaf8",
+    "inventure_control.inc": "754abdb24e25878437cec675477da2eee026ab44eb401e48aebb79a7c867ddc9",
+    "inventure_held_service.inc": "e4f2c651b17c64857004e999fdd5bd03191eefe126349b790aeca33a1a9cd759",
+    "inventure_z_home.inc": "83464ad6e6b24a7dbaba940e2ac53e0638c50e211da8a8a0c36c2f8259dc395f",
+    "inventure_sampler_uart.inc": "5faf3d10e0d0ca6628c8d4cd8f3477d4f6123893d2baf3f3477515c1e6819aff",
+    "inventure_xy_step.inc": "f8d4e870949e32264803b9f4c4ccc300ef3c07bc30de9cb5d0fd927c84ebfe64",
+    "inventure_xy_step.h": "580925212264ecadbd999696ce3119586d78dcf3b3e167daf513c92a9539da6b",
+    "inventure_stepper_timer.inc": "0398f9466f2ecca4a3175f54cc61d26c2905e92ccd05134a83cf839f05639bde",
+    "inventure_xy_step_fast.inc": "c286fca7b6cc3a556ce02b23f7e86ebdb89a10b5d69f9ef39008ea40d241da35",
+    "inventure_factory_info.h": "4be5bb7cd73956e78ba5b5d794f094c27e25e3e99b84f202dd7b1c127018ce04",
+    "inventure_information.inc": "a2527e2df0134e7d448ae19d3c48707b11d3b7551481d319f22a24c54bc48ed4",
+    "inventure_nozzle_offsets.h": "25caaaa5d4017ab1de938f56fb40f6b2f2c05ce19eb5ff5b6156217c05ccb0fe",
+    "inventure_nozzle_offsets_bank.h": "82c1cd6b4925ad266c7fb4985aedc0c455622bdd0fbb4081b453fd68f527b1c7",
+    "inventure_nozzle_offsets.inc": "6088d3c9e30e83bc8eda9a7fe24aec36a4e2041db54964c2c74b9a79970d8253",
+    "inventure_transport.inc": "13881d50d278d529fee2937e6b31ba6572fa3cacc19f970a68bedb2854a5514e",
+    "inventure_transport.h": "5bf88b08064bf68d32c95b0b8a95b9eff8f06fd37073e7af04f22dab4e9fefee",
+    "inventure_motor_test.inc": "22f6bbfcc7b6a19467256cf1c76008379c5b934f9958918883cde825f10b7ca7",
+    "inventure_xy_seek.inc": "d1d2372fb2080eec88f7646ec095ad2bbbadd9e6872a6e80567ce61aa8c95d6a",
+    "inventure_cooling.inc": "755590cbc02eb9dc1dca6b47481184c1a2184cadcd6865aed8a1cd3fd919c62b",
+    "inventure_fan_manual.inc": "e68ed721ef8e6121f203dd89951d2202681cfc56fd28266286c06d303367972b",
+    "inventure_heat_test.inc": "8c6908a761cbf03f960c62406350a3f529f450228b703e0e74c7980df4373563",
+    "inventure_panel.c": "25fdebdc8b81f01493bcdd060fa7cd3d13f3cddd2fae364c90f9589ea8e8843e",
+    "inventure_rgb_pwm.inc": "91c8341cdb09f04e3015bcf164e728246caf694bb9983ed7fa92ab945194903a",
+    "inventure_power_led.inc": "0a1e68f29baa13dc64116a70245be97fe4db06214943f178740ec4b6d1cd1e09",
+    "inventure_led_breath.h": "5a07cc02d8c8ceca53c44560d8d130aedb1d8833d3910a9bbc5bb679061d9062",
+    "inventure_oled_dma_task.inc": "cb4b5c9f61dc491d6835cc5aaa8fc254b0011df12f4d100f982fb783f30fe7c0",
+    "inventure_fans.inc": "fda74f17aff3c85a775ed873cbcb3db21eaa99427ad26d10d6b5131930d00489",
+    "gpioperiph.c": "c738606d0485021059921824c649b70173c0d0b0ae4dde589b2ccd11fedea0ae",
+    "inventure_p4_baud.c": "42f41e5038196bd0511b61a3fd6c64da23db116029e34bb674be478097dc7ef3",
+    "inventure_p4_baud.h": "642f9b62f92a16e847ad158d3cdbb80a71de804aafc636a2ca8a7a336592e7e6",
+    "serial.c": "0206b82a81af763f702d050f634e0b9dc649d1f8be6dc8b3a097154c1b5fb06d",
+    "inventure_oled_local.inc": "d29cd9a5fbe03320b0c32430c5478b8972f6dd63ae292de117e04328cbf41afe",
+    "inventure_oled_fault_glyphs.inc": "33482baa6a7c3127246a2a5d42763423c0e9041d034a0ada23574f8a60af7de4",
+    "inventure_display_errors.inc": "ff7cff3657e16cc0c679b4990936baa21c8b1f2a4942e26c7440453e635076ef",
+    "inventure_oled_activity.inc": "c70a7270fe91c31f05d1b55ac5fdb30666dd97c5c77c5bf775cbf30cda922125",
+    "inventure_oled_error_icons.inc": "a688e126c13bdfdc5ca2381eb87bee517da468c87d691134c060c42ab01ef958",
+    "inventure_oled_startup_logo.inc": "2f78ed41cc7b02ce314f61e131652ac6ac8515b42556875ad4fc6d812b7b7d11",
+    "inventure_oled_rle.h": "ad483c89f727f7084767cf395f4ba307830e0bad58793acd35bd8fcd0cb832da"
+  },
+  "local_oled_diagnostic_abi": 1,
+  "native_heater_handoff_abi": 1,
+  "ivb_bytes": 141952,
+  "ivb_sha256": "d47b4b5ce5fbb46150d4b4df5c1ca2d41b34d838cea131dd9e10d99b9b6f9c88",
+  "application_sha256": "9930dd89e02ddf77ee1b75d263783dbcd23216749264601c826e5aa671dfd67a",
+  "tested_on_printer": false
+}

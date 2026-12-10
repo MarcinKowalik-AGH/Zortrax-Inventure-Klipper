@@ -1,0 +1,61 @@
+test_absolute_include_staging_never_changes_live_configuration (test_r30_upgrade_preservation.R30UpgradePreservationTests.test_absolute_include_staging_never_changes_live_configuration) ... FAIL
+test_nested_motion_owner_is_migrated_without_losing_custom_options (test_r30_upgrade_preservation.R30UpgradePreservationTests.test_nested_motion_owner_is_migrated_without_losing_custom_options) ... ERROR
+test_upgrade_preserves_tuned_mesh_and_existing_service_files (test_r30_upgrade_preservation.R30UpgradePreservationTests.test_upgrade_preserves_tuned_mesh_and_existing_service_files) ... ERROR
+
+======================================================================
+ERROR: test_nested_motion_owner_is_migrated_without_losing_custom_options (test_r30_upgrade_preservation.R30UpgradePreservationTests.test_nested_motion_owner_is_migrated_without_losing_custom_options)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/tests/test_r30_upgrade_preservation.py", line 102, in test_nested_motion_owner_is_migrated_without_losing_custom_options
+    staged = self.run_upgrade()
+             ^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/tests/test_r30_upgrade_preservation.py", line 70, in run_upgrade
+    installer.install(False, False)
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/trial/install.py", line 437, in install
+    path = config.with_name(name)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/pathlib.py", line 634, in with_name
+    raise ValueError("Invalid name %r" % (name))
+ValueError: Invalid name 'machine/motion.cfg'
+
+======================================================================
+ERROR: test_upgrade_preserves_tuned_mesh_and_existing_service_files (test_r30_upgrade_preservation.R30UpgradePreservationTests.test_upgrade_preserves_tuned_mesh_and_existing_service_files)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/tests/test_r30_upgrade_preservation.py", line 116, in test_upgrade_preserves_tuned_mesh_and_existing_service_files
+    staged = self.run_upgrade()
+             ^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/tests/test_r30_upgrade_preservation.py", line 70, in run_upgrade
+    installer.install(False, False)
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/trial/install.py", line 446, in install
+    raise ValueError('Existing trial config differs: '+str(path))
+ValueError: Existing trial config differs: /tmp/tmpb5it9__0/printer_data/config/inventure_spool_load.cfg
+
+======================================================================
+FAIL: test_absolute_include_staging_never_changes_live_configuration (test_r30_upgrade_preservation.R30UpgradePreservationTests.test_absolute_include_staging_never_changes_live_configuration)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/tests/test_r30_upgrade_preservation.py", line 86, in test_absolute_include_staging_never_changes_live_configuration
+    staged = self.run_upgrade()
+             ^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/tests/test_r30_upgrade_preservation.py", line 70, in run_upgrade
+    installer.install(False, False)
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/trial/install.py", line 422, in install
+    moved_limits = {path.relative_to(stage.resolve()) for path in
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/pathlib.py", line 682, in relative_to
+    raise ValueError(f"{str(self)!r} is not in the subpath of {str(other)!r}")
+ValueError: '/tmp/tmpmqau154e/printer_data/config/inventure_model_base.cfg' is not in the subpath of '/tmp/tmpmqau154e/inventure-installations/model-20261210T151642091164/config'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/tests/test_r30_upgrade_preservation.py", line 88, in test_absolute_include_staging_never_changes_live_configuration
+    self.assertEqual(self.snapshot(), original, 'Offline staging modified the live configuration')
+AssertionError: {Posi[12829 chars]ocity: 60\nmax_accel = 200\nmax_z_velocity: 20[38464 chars]}\n'} != {Posi[12829 chars]ocity = 30\nmax_accel = 200\nmax_z_velocity = [38467 chars]}\n'}
+Diff is 126025 characters long. Set self.maxDiff to None to see it. : Offline staging modified the live configuration
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.890s
+
+FAILED (failures=1, errors=2)

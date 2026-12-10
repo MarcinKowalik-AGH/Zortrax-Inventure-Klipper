@@ -1,0 +1,2 @@
+PASS p4_boot_journal_rc5 checks=109
+PASS p4_serial_init_mock checks=93

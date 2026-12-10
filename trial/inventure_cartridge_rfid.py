@@ -427,7 +427,13 @@ class CartridgeRFID(InventureRFID):
             stock = self.stock.rows[identity] = Stock(tag.counter.hex())
         stock.open = True
         self.stock.changed()
-        self._checkpoint()
+        if not self._checkpoint():
+            # The durable open marker is what identifies unreported E steps
+            # after a power loss. Do not start counting (or printing) when it
+            # could not be saved; a later successful retry may start normally.
+            stock.open = False
+            self.stock.changed()
+            raise FactoryError('T%d cassette stock journal is unavailable; print accounting did not start' % channel)
         if self.stopped:
             stock.open = False
             self.stock.changed()

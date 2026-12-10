@@ -1,0 +1,14 @@
+test_cassette_exhausted_native_step_budget_parks_checks_wipes_and_resumes (test_jam_integration.NativeRecoveryIntegration.test_cassette_exhausted_native_step_budget_parks_checks_wipes_and_resumes) ... ok
+test_changing_the_file_while_r1_is_in_progress_stops_further_steps (test_jam_integration.NativeRecoveryIntegration.test_changing_the_file_while_r1_is_in_progress_stops_further_steps) ... ok
+test_exchange_requires_clear_load_flow_and_explicit_resume (test_jam_integration.NativeRecoveryIntegration.test_exchange_requires_clear_load_flow_and_explicit_resume) ... ok
+test_external_runout_needs_reload_and_current_visible_flow_confirmation (test_jam_integration.NativeRecoveryIntegration.test_external_runout_needs_reload_and_current_visible_flow_confirmation) ... ok
+test_missing_report_parks_without_starting_either_feeder (test_jam_integration.NativeRecoveryIntegration.test_missing_report_parks_without_starting_either_feeder) ... ok
+test_operator_break_with_material_still_at_inlet_for_both_sources_and_tools (test_jam_integration.NativeRecoveryIntegration.test_operator_break_with_material_still_at_inlet_for_both_sources_and_tools) ... ok
+test_r2_without_starts_calls_the_real_cassette_loader_and_resumes (test_jam_integration.NativeRecoveryIntegration.test_r2_without_starts_calls_the_real_cassette_loader_and_resumes) ... ok
+test_unconfirmed_cassette_reload_can_be_retried_over_the_bin (test_jam_integration.NativeRecoveryIntegration.test_unconfirmed_cassette_reload_can_be_retried_over_the_bin) ... ok
+test_without_sensor_edges_cassette_stops_at_r1_and_cancel_blocks_sd_resume (test_jam_integration.NativeRecoveryIntegration.test_without_sensor_edges_cassette_stops_at_r1_and_cancel_blocks_sd_resume) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.804s
+
+OK

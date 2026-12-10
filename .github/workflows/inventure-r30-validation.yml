@@ -1,0 +1,202 @@
+name: Validate current Inventure R30
+
+on:
+  push:
+    branches:
+      - codex/inventure-r30-rfid
+      - 'fix/inventure-full-validation-*'
+      - 'release/v1.0.0-rc.*'
+  pull_request:
+    paths:
+      - 'trial/**'
+      - 'tests/**'
+      - 'orange_pi/**'
+      - 'host/**'
+      - 'host_core/**'
+      - 'service_mcu/**'
+      - 'mcu/**'
+      - 'source/**'
+      - 'restored/**'
+      - 'config/**'
+      - 'fluidd/**'
+      - 'releases/rc-1.0/**'
+      - 'inventure_*.py'
+      - 'install*.py'
+      - 'fluidd_web.py'
+      - 'setup-fluidd.py'
+      - 'scripts/**'
+      - 'tools/**'
+      - 'ci/**'
+      - '.github/workflows/inventure-r30-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: inventure-r30-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  installed-host:
+    name: Current host, install configurations and MCU registers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned test dependencies
+        run: python -m pip install cffi==1.17.1 greenlet==3.2.4 pyserial==3.5 Jinja2==3.1.6 Pillow==13.0.0 unicorn==2.1.4
+      - name: Run the complete root unit suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p 'test_*.py' -v 2>&1 | tee "$RUNNER_TEMP/inventure-r30-unit.log"
+      - name: Compile and run current MCU register tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python service_mcu/control_r6/TESTS/run_mcu_tests.py 2>&1 | tee "$RUNNER_TEMP/inventure-r30-registers.log"
+      - name: Stage and replay fresh and restored configurations
+        run: python ci/check_inventure_r30.py --destination "$RUNNER_TEMP/inventure-r30"
+      - name: Preserve reports and exact source/runtime manifests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inventure-r30-software-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/inventure-r30-unit.log
+            ${{ runner.temp }}/inventure-r30-registers.log
+            ${{ runner.temp }}/inventure-r30/*.json
+            ${{ runner.temp }}/inventure-r30/*.log
+            ${{ runner.temp }}/inventure-r30/fresh/*.json
+            ${{ runner.temp }}/inventure-r30/fresh/*.log
+            ${{ runner.temp }}/inventure-r30/restored/*.json
+            ${{ runner.temp }}/inventure-r30/restored/*.log
+          retention-days: 30
+
+  compiled-fluidd:
+    name: Pinned Fluidd production build in Chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned browser test dependencies
+        run: python -m pip install playwright==1.62.0 Pillow==13.0.0
+      - name: Install the matching Playwright Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Verify the pinned Fluidd overlays and exercise compiled controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from hashlib import sha256
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+          from playwright.sync_api import sync_playwright
+          import fluidd_web
+
+          directory = Path(os.environ['RUNNER_TEMP'])/'inventure-r30-browser'
+          directory.mkdir()
+          result = dict(status='RUNNING', source_sha=os.environ['GITHUB_SHA'], physical_hardware=False,
+                        final_overlay_commit=fluidd_web.R30_STOCK_COMMIT)
+          try:
+              with (directory/'browser.log').open('w') as log:
+                  dist = fluidd_web.r30_tool_from_origin(Path.cwd(), directory)
+                  files = {str(path.relative_to(dist)): sha256(path.read_bytes()).hexdigest()
+                           for path in sorted(dist.rglob('*')) if path.is_file()}
+                  (directory/'fluidd-files.json').write_text(json.dumps(files, indent=2, sort_keys=True)+'\n')
+                  with sync_playwright() as playwright:
+                      chromium = playwright.chromium.executable_path
+                  result['chromium'] = chromium
+                  command = [sys.executable, 'ci/check_fluidd_browser.py', str(dist), '--chromium', chromium]
+                  subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True)
+              result['status'] = 'PASS'
+          except BaseException as exc:
+              result.update(status='FAIL', error=type(exc).__name__+': '+str(exc))
+              raise
+          finally:
+              (directory/'report.json').write_text(json.dumps(result, indent=2, sort_keys=True)+'\n')
+          PY
+      - name: Preserve compiled-browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inventure-r30-browser-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/inventure-r30-browser/*.json
+            ${{ runner.temp }}/inventure-r30-browser/*.log
+          retention-days: 30
+
+  linked-arm:
+    name: Published R30 ARM image, storage and timer regressions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned emulator and public-suite dependencies
+        run: python -m pip install cffi==1.17.1 greenlet==3.2.4 pyserial==3.5 Jinja2==3.1.6 Pillow==13.0.0 unicorn==2.1.4
+      - name: Fetch and authenticate GNU Arm 14.2.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --connect-timeout 20 \
+            --output "$RUNNER_TEMP/toolchain.tar.xz" \
+            'https://armkeil.blob.core.windows.net/developer/Files/downloads/gnu/14.2.rel1/binrel/arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi.tar.xz'
+          cd "$RUNNER_TEMP"
+          printf '%s  %s\n' '62a63b981fe391a9cbad7ef51b17e49aeaa3e7b0d029b36ca1e9c3b2a9b78823' toolchain.tar.xz | sha256sum --check
+          mkdir gcc-arm
+          tar -xf toolchain.tar.xz -C gcc-arm --strip-components=1
+          echo "$RUNNER_TEMP/gcc-arm/bin" >> "$GITHUB_PATH"
+      - name: Rebuild the complete R30 firmware and compare the published IVB
+        shell: bash
+        run: |
+          set -euo pipefail
+          python ci/prepare_kit.py --destination "$RUNNER_TEMP/r30-kit"
+          python ci/build_inventure_xy_step_r30.py "$RUNNER_TEMP/r30-kit" "$RUNNER_TEMP/r30-arm" \
+            --native-z-uart --panel-controls --mcu-temperature --nozzle-offsets --power-led \
+            2>&1 | tee "$RUNNER_TEMP/r30-arm-build.log"
+          python ci/check_inventure_r30_arm.py "$RUNNER_TEMP/r30-arm" "$RUNNER_TEMP/gcc-arm/bin" \
+            --expected-ivb mcu/r30-rgb-scenes/INVENTUR.IVB \
+            --output "$RUNNER_TEMP/R30_ARM_VALIDATION.json"
+      - name: Run the retained public regression and acceptance suites
+        shell: bash
+        run: |
+          set -euo pipefail
+          python "$RUNNER_TEMP/r30-kit/scripts/verify_release.py" 2>&1 | tee "$RUNNER_TEMP/r30-public-suite.log"
+          PYTHONPATH="$RUNNER_TEMP/r30-kit/regression_tests/tests" \
+            python -m unittest discover -s tests/regression -p 'test_*.py' -v \
+            2>&1 | tee "$RUNNER_TEMP/r30-legacy-regression.log"
+      - name: Preserve firmware build and emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inventure-r30-arm-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/R30_ARM_VALIDATION.json
+            ${{ runner.temp }}/r30-arm-build.log
+            ${{ runner.temp }}/r30-public-suite.log
+            ${{ runner.temp }}/r30-legacy-regression.log
+            ${{ runner.temp }}/r30-arm/*.json
+            ${{ runner.temp }}/r30-kit/VALIDATION_REPRODUCIBLE_RC7.json
+          retention-days: 30

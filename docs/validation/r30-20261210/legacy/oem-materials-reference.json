@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "source_archive": "26-Inventure_EXTERNAL_DRZWI_WENTYLATORY_TERMISTORY_2026-10-02.zip",
+  "member": "Inventure_EXTERNAL_DRZWI_WENTYLATORY_TERMISTORY_2026-10-02/source/application_r0323.bin",
+  "source_sha256": "9b980ba04531fac4425b77a23969076d24d8f25629fc2a501ac05d262c142268",
+  "compared_material_records": 26,
+  "returncode": 0,
+  "private_oem_uploaded_to_repository": false
+}

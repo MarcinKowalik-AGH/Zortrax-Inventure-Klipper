@@ -1,0 +1,83 @@
+{
+  "active_files": 28,
+  "active_sections": 145,
+  "include_tree": {
+    "inventure_chamber.cfg": [],
+    "inventure_chamber_rgb.cfg": [],
+    "inventure_display.cfg": [],
+    "inventure_heater_control.cfg": [],
+    "inventure_heater_monitors.cfg": [],
+    "inventure_host_temperature.cfg": [],
+    "inventure_mcu_temperature.cfg": [],
+    "inventure_model_base.cfg": [],
+    "inventure_model_cooling.cfg": [],
+    "inventure_model_heaters.cfg": [],
+    "inventure_model_start.cfg": [],
+    "inventure_model_trial.cfg": [
+      "inventure_model_base.cfg",
+      "inventure_temperature_sensors.cfg",
+      "inventure_heater_control.cfg",
+      "inventure_model_heaters.cfg",
+      "inventure_heater_monitors.cfg",
+      "inventure_model_cooling.cfg",
+      "inventure_chamber.cfg",
+      "inventure_services.cfg",
+      "inventure_operations.cfg",
+      "klipper_calibration.cfg",
+      "inventure_panel.cfg",
+      "inventure_model_start.cfg",
+      "inventure_spool_load.cfg",
+      "inventure_platform_keys.cfg",
+      "inventure_host_temperature.cfg",
+      "inventure_mcu_temperature.cfg",
+      "inventure_pad_mesh.cfg",
+      "inventure_nozzle_offsets.cfg",
+      "inventure_rfid.cfg",
+      "inventure_print_fan.cfg",
+      "inventure_print_thermal.cfg",
+      "inventure_motion.cfg"
+    ],
+    "inventure_motion.cfg": [],
+    "inventure_nozzle_offsets.cfg": [],
+    "inventure_oled.cfg": [
+      "inventure_display.cfg"
+    ],
+    "inventure_operations.cfg": [],
+    "inventure_pad_mesh.cfg": [],
+    "inventure_panel.cfg": [
+      "inventure_oled.cfg",
+      "inventure_chamber_rgb.cfg",
+      "inventure_power_led.cfg",
+      "inventure_panel_buttons.cfg"
+    ],
+    "inventure_panel_buttons.cfg": [],
+    "inventure_platform_keys.cfg": [],
+    "inventure_power_led.cfg": [],
+    "inventure_print_fan.cfg": [],
+    "inventure_print_thermal.cfg": [],
+    "inventure_rfid.cfg": [],
+    "inventure_services.cfg": [],
+    "inventure_spool_load.cfg": [],
+    "inventure_temperature_sensors.cfg": [],
+    "klipper_calibration.cfg": []
+  },
+  "panel_section_owners": {
+    "gcode_macro INVENTURE_POWER_LED": "inventure_power_led.cfg",
+    "inventure_display": "inventure_display.cfg",
+    "inventure_lighting": "inventure_chamber_rgb.cfg",
+    "inventure_oled": "inventure_oled.cfg",
+    "inventure_panel_buttons": "inventure_panel_buttons.cfg"
+  },
+  "power_led_mode": "managed",
+  "power_led_output_configured": true,
+  "power_led_probe_pin": null,
+  "repeated_includes": [],
+  "repeated_options": [],
+  "root": "inventure_model_trial.cfg",
+  "saved_sections": [
+    "extruder",
+    "extruder1",
+    "heater_generic chamber_r",
+    "heater_generic chamber_l"
+  ]
+}

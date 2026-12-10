@@ -1,0 +1,8 @@
+test_homes_once_and_prints_both_patterns_under_one_owner (test_orange_pi_nozzle_xy_host.NozzleXYHostTests.test_homes_once_and_prints_both_patterns_under_one_owner) ... ok
+test_saved_correction_is_applied_to_the_next_pattern_baseline (test_orange_pi_nozzle_xy_host.NozzleXYHostTests.test_saved_correction_is_applied_to_the_next_pattern_baseline) ... ok
+test_stop_while_printing_invalidates_the_run_and_motion (test_orange_pi_nozzle_xy_host.NozzleXYHostTests.test_stop_while_printing_invalidates_the_run_and_motion) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.656s
+
+OK

@@ -29,10 +29,17 @@ def _load_restored_native_z():
 
 
 def _load_r20_mcu():
-    path = Path(__file__).resolve().parents[1]/'restored/scheduler_r21/inventure_mcu.py'
+    root = Path(__file__).resolve().parents[1]
+    path = root/'restored/scheduler_r21/inventure_mcu.py'
     spec = importlib.util.spec_from_file_location('orange_pi.inventure_mcu_r20_test', path)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    # The deployed extras directory also contains pinned shared dependencies.
+    # Use their identical fixture copies instead of requiring another test to
+    # have populated this namespace before the native Z tests run.
+    import orange_pi
+    with mock.patch.object(orange_pi, '__path__', [*orange_pi.__path__, str(root/'host'),
+                                                 str(root/'tests/fixtures/host_dependencies')]):
+        spec.loader.exec_module(module)
     return module
 
 

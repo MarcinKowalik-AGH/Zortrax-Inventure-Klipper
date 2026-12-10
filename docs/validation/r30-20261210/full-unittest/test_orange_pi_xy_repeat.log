@@ -1,0 +1,9 @@
+test_a_slow_hit_requires_a_confirmed_release_and_the_complete_backoff (test_orange_pi_xy_repeat.XYRepeatTests.test_a_slow_hit_requires_a_confirmed_release_and_the_complete_backoff) ... ok
+test_busy_old_mcu_and_unconditional_stop_are_explicit (test_orange_pi_xy_repeat.XYRepeatTests.test_busy_old_mcu_and_unconditional_stop_are_explicit) ... ok
+test_each_axis_starts_once_and_polls_without_restarting (test_orange_pi_xy_repeat.XYRepeatTests.test_each_axis_starts_once_and_polls_without_restarting) ... ok
+test_repeat_and_single_seek_use_distinct_tokens (test_orange_pi_xy_repeat.XYRepeatTests.test_repeat_and_single_seek_use_distinct_tokens) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.000s
+
+OK

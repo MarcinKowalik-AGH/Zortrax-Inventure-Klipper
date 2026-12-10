@@ -1,0 +1,10 @@
+test_field_calibration_requires_the_active_matching_pad (test_r30_kiauh_install.KiauhInstallTest.test_field_calibration_requires_the_active_matching_pad) ... ok
+test_fluidd_site_adds_readable_asset_directories_and_keeps_local_config (test_r30_kiauh_install.KiauhInstallTest.test_fluidd_site_adds_readable_asset_directories_and_keeps_local_config) ... ok
+test_moonraker_plan_retires_only_stock_updaters_without_rewriting_access (test_r30_kiauh_install.KiauhInstallTest.test_moonraker_plan_retires_only_stock_updaters_without_rewriting_access) ... ok
+test_stock_config_can_be_disconnected_and_use_stock_fluidd_include (test_r30_kiauh_install.KiauhInstallTest.test_stock_config_can_be_disconnected_and_use_stock_fluidd_include) ... ok
+test_uart_probe_only_reads_and_checks_the_token (test_r30_kiauh_install.KiauhInstallTest.test_uart_probe_only_reads_and_checks_the_token) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.006s
+
+OK

@@ -1,0 +1,15 @@
+test_existing_r5_dictionary_encodes_every_new_diagnostic_read (test_orange_pi_cassette_inputs.CassetteInputTests.test_existing_r5_dictionary_encodes_every_new_diagnostic_read) ... ok
+test_gpio_comparison_finds_known_and_previously_unreported_inputs (test_orange_pi_cassette_inputs.CassetteInputTests.test_gpio_comparison_finds_known_and_previously_unreported_inputs) ... ok
+test_gpio_read_allowlist_rejects_output_registers_and_foreign_ports (test_orange_pi_cassette_inputs.CassetteInputTests.test_gpio_read_allowlist_rejects_output_registers_and_foreign_ports) ... ok
+test_input_command_waits_for_response_and_restores_subscription (test_orange_pi_cassette_inputs.CassetteInputTests.test_input_command_waits_for_response_and_restores_subscription) ... ok
+test_invalid_response_or_disconnection_cannot_reuse_cached_success (test_orange_pi_cassette_inputs.CassetteInputTests.test_invalid_response_or_disconnection_cannot_reuse_cached_success) ... ok
+test_levels_include_both_transport_pins_without_claiming_motion (test_orange_pi_cassette_inputs.CassetteInputTests.test_levels_include_both_transport_pins_without_claiming_motion) ... ok
+test_missing_baseline_and_native_or_busy_mode_reject_before_gpio_reads (test_orange_pi_cassette_inputs.CassetteInputTests.test_missing_baseline_and_native_or_busy_mode_reject_before_gpio_reads) ... ok
+test_real_pinned_retry_wrapper_does_not_remove_periodic_sensor_subscriptions (test_orange_pi_cassette_inputs.CassetteInputTests.test_real_pinned_retry_wrapper_does_not_remove_periodic_sensor_subscriptions) ... ok
+test_sensors_wait_for_new_values_instead_of_reporting_the_old_cache (test_orange_pi_cassette_inputs.CassetteInputTests.test_sensors_wait_for_new_values_instead_of_reporting_the_old_cache) ... ok
+test_timeout_restores_subscription_and_does_not_print_a_false_fresh_sample (test_orange_pi_cassette_inputs.CassetteInputTests.test_timeout_restores_subscription_and_does_not_print_a_false_fresh_sample) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.096s
+
+OK

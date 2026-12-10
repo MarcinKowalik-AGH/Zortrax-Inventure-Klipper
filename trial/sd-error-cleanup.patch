@@ -1,0 +1,92 @@
+diff --git a/klippy/extras/virtual_sdcard.py b/klippy/extras/virtual_sdcard.py
+--- a/klippy/extras/virtual_sdcard.py
++++ b/klippy/extras/virtual_sdcard.py
+@@ -236,16 +236,31 @@
+         self.next_file_position = pos
+     def is_cmd_from_sd(self):
+         return self.cmd_from_sd
++    def _handle_work_error(self, message):
++        # Every unexpected I/O/worker failure must use the same heater cleanup
++        # as a rejected G-code command and remain an error in Moonraker.
++        self.work_timer = None
++        self.cmd_from_sd = False
++        try:
++            self.gcode.run_script(self.on_error_gcode.render())
++        except Exception:
++            logging.exception("virtual_sdcard on_error")
++        self.print_stats.note_error(message)
++        # The first seek can fail before note_start() establishes a timer.
++        # Native note_error() otherwise leaves that selection in standby.
++        self.print_stats.state = "error"
++        self.print_stats.error_message = message
++        self.printer.send_event("virtual_sdcard:r30_error")
++
+     # Background work timer
+     def work_handler(self, eventtime):
+         logging.info("Starting SD card print (position %d)", self.file_position)
+         self.reactor.unregister_timer(self.work_timer)
+         try:
+             self.current_file.seek(self.file_position)
+-        except:
++        except Exception as exc:
+             logging.exception("virtual_sdcard seek")
+-            self.work_timer = None
+-            self.printer.send_event("virtual_sdcard:r30_error")
++            self._handle_work_error("Unable to seek print file: %s" % (exc,))
+             return self.reactor.NEVER
+         self.print_stats.note_start()
+         gcode_mutex = self.gcode.get_mutex()
+@@ -260,8 +275,9 @@
+                 # Read more data
+                 try:
+                     data = self.current_file.read(8192)
+-                except:
++                except Exception as exc:
+                     logging.exception("virtual_sdcard read")
++                    error_message = "Unable to read print file: %s" % (exc,)
+                     failed = True
+                     break
+                 if not data:
+@@ -303,13 +319,10 @@
+             except self.gcode.error as e:
+                 error_message = str(e)
+                 failed = True
+-                try:
+-                    self.gcode.run_script(self.on_error_gcode.render())
+-                except:
+-                    logging.exception("virtual_sdcard on_error")
+                 break
+-            except:
++            except Exception as exc:
+                 logging.exception("virtual_sdcard dispatch")
++                error_message = "Unexpected print command failure: %s" % (exc,)
+                 failed = True
+                 break
+             self.cmd_from_sd = False
+@@ -323,21 +336,18 @@
+             if self.next_file_position != next_file_position:
+                 try:
+                     self.current_file.seek(self.file_position)
+-                except:
++                except Exception as exc:
+                     logging.exception("virtual_sdcard seek")
+-                    self.work_timer = None
+-                    self.cmd_from_sd = False
+-                    self.printer.send_event("virtual_sdcard:r30_error")
+-                    return self.reactor.NEVER
++                    error_message = "Unable to seek print file: %s" % (exc,)
++                    failed = True
++                    break
+                 lines = []
+                 partial_input = ""
+         logging.info("Exiting SD card print (position %d)", self.file_position)
+         self.work_timer = None
+         self.cmd_from_sd = False
+         if failed:
+-            self.printer.send_event("virtual_sdcard:r30_error")
+-        if error_message is not None:
+-            self.print_stats.note_error(error_message)
++            self._handle_work_error(error_message)
+         elif self.current_file is not None:
+             self.print_stats.note_pause()
+         else:

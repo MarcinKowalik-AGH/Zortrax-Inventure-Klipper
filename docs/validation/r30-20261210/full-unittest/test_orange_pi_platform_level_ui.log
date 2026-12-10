@@ -1,0 +1,14 @@
+test_door_menu_button_is_a_separate_read_only_entry (test_orange_pi_platform_level_ui.FluiddLevelingMacros.test_door_menu_button_is_a_separate_read_only_entry) ... ok
+test_next_and_save_bind_active_run_and_cancel_is_immediate (test_orange_pi_platform_level_ui.FluiddLevelingMacros.test_next_and_save_bind_active_run_and_cancel_is_immediate) ... ok
+test_start_selects_T0_automatically_even_with_legacy_tool_parameter (test_orange_pi_platform_level_ui.FluiddLevelingMacros.test_start_selects_T0_automatically_even_with_legacy_tool_parameter) ... ok
+test_deformed_center_shows_replacement_and_allows_cancel (test_orange_pi_platform_level_ui.LevelingUiTests.test_deformed_center_shows_replacement_and_allows_cancel) ... ok
+test_external_run_stale_adjustment_and_review_before_save (test_orange_pi_platform_level_ui.LevelingUiTests.test_external_run_stale_adjustment_and_review_before_save) ... ok
+test_fluidd_shows_adjustment_once_and_closes_after_oled_confirmation (test_orange_pi_platform_level_ui.LevelingUiTests.test_fluidd_shows_adjustment_once_and_closes_after_oled_confirmation) ... ok
+test_legacy_menu_start_parameter_does_not_control_the_selector (test_orange_pi_platform_level_ui.LevelingUiTests.test_legacy_menu_start_parameter_does_not_control_the_selector) ... ok
+test_oled_starts_with_automatic_T0_selection_then_accepts_knob_prompt (test_orange_pi_platform_level_ui.LevelingUiTests.test_oled_starts_with_automatic_T0_selection_then_accepts_knob_prompt) ... ok
+test_rotary_knob_access_waits_for_confirmed_release_on_both_interfaces (test_orange_pi_platform_level_ui.LevelingUiTests.test_rotary_knob_access_waits_for_confirmed_release_on_both_interfaces) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.015s
+
+OK

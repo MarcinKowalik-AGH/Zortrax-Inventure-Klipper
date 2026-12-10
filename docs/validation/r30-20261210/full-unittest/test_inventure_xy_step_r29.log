@@ -1,0 +1,9 @@
+test_fallback_requires_both_timer_channels_and_matched_wiring (test_inventure_xy_step_r29.OEMXYStepTests.test_fallback_requires_both_timer_channels_and_matched_wiring) ... ok
+test_host_upgrade_and_rollback_preserve_the_r28_manifest (test_inventure_xy_step_r29.OEMXYStepTests.test_host_upgrade_and_rollback_preserve_the_r28_manifest) ... ok
+test_installer_accepts_only_matched_mcu_constants (test_inventure_xy_step_r29.OEMXYStepTests.test_installer_accepts_only_matched_mcu_constants) ... ok
+test_oem_motor_clamp_on_both_diagonals_with_mixed_acceleration (test_inventure_xy_step_r29.OEMXYStepTests.test_oem_motor_clamp_on_both_diagonals_with_mixed_acceleration) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 11.027s
+
+OK

@@ -1,0 +1,11 @@
+test_both_tools_preserve_modes_and_resume_above_saved_xy (test_jam_motion.TestJamMotion.test_both_tools_preserve_modes_and_resume_above_saved_xy) ... ok
+test_cancel_during_park_and_soft_range_restore (test_jam_motion.TestJamMotion.test_cancel_during_park_and_soft_range_restore) ... ok
+test_cassette_load_reuses_short_path_without_rehoming_or_reselecting (test_jam_motion.TestJamMotion.test_cassette_load_reuses_short_path_without_rehoming_or_reselecting) ... ok
+test_changed_file_position_or_foreign_move_blocks_resume (test_jam_motion.TestJamMotion.test_changed_file_position_or_foreign_move_blocks_resume) ... ok
+test_p17_interlocks_checked_while_over_waste_bin (test_jam_motion.TestJamMotion.test_p17_interlocks_checked_while_over_waste_bin) ... ok
+test_stops_before_first_move_if_hotend_bin_or_profile_invalid (test_jam_motion.TestJamMotion.test_stops_before_first_move_if_hotend_bin_or_profile_invalid) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.749s
+
+OK

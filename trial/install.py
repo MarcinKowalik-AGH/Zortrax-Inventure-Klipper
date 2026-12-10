@@ -46,14 +46,17 @@ def before_save_block(text, fragment):
     idx = len(text) if idx < 0 else idx
     return text[:idx]+'\n'+fragment+'\n'+text[idx:]
 
-def trial_config_files(main_name, body):
+def trial_config_files(main_name, body, existing=None):
+    existing = {} if existing is None else existing
     files = {}
     for name in (MODEL_START_CFG, 'inventure_spool_load.cfg', 'inventure_platform_keys.cfg',
                  'inventure_pad_mesh.cfg', 'inventure_nozzle_offsets.cfg'):
         include = '[include %s]' % name
-        if include not in body:
+        if name not in existing and include not in body:
             body = before_save_block(body, include)
-        files[name] = (HERE/name).read_text()
+        # Preserve the active service settings and macros. The staged Klipper
+        # validation checks them together with the new runtime before activation.
+        files[name] = existing[name].decode('utf-8') if name in existing else (HERE/name).read_text()
     return {main_name: body, **files}
 
 def temperature_config_files(main, parsed, originals, files, enable):
@@ -265,7 +268,8 @@ def stage_model_runtime(base_host, target):
                   'power-led.patch', 'lighting-scenes.patch', 'cassette-inlet.patch', 'motion.patch',
                   'xy-transit.patch', 'cassette-motion.patch', 'cassette-load-result.patch',
                   'unload-source-review.patch', 'cooling-output-recovery.patch', 'material-recovery.patch',
-                  'hot-material-service.patch', 'manual-selector.patch', 'user-material-temperature.patch'):
+                  'hot-material-service.patch', 'manual-selector.patch', 'user-material-temperature.patch',
+                  'sd-error-cleanup.patch'):
         subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                        cwd=target, check=True)
 
@@ -391,7 +395,9 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         mcu_temperature = temperatures or parsed.has_section('inventure_mcu_temperature')
         if mcu_temperature:
             require_temperature_mcu(detected)
-        cfg = (trial_config_files(main.name, originals[main].decode('utf-8'))
+        cfg = (trial_config_files(main.name, originals[main].decode('utf-8'),
+                                  {str(path.relative_to(config.parent)): data
+                                   for path, data in originals.items()})
                if trial_active else config_files(config))
         if not parsed.has_section('respond'):
             cfg[main.name] = before_save_block(cfg[main.name], '[respond]')
@@ -416,9 +422,14 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
         panel_config.update_power_led(main, cfg, originals, power_led_probe, mcu_power_led=mcu_power_led)
         stage = directory/'config'
         stage.mkdir()
-        _copy_includes(originals, config.parent, stage)
-        for name,value in cfg.items():
-            (stage/name).write_text(value)
+        # Normalize every prospective include into the isolated tree. Writing
+        # raw main-file text after _copy_includes could restore absolute paths
+        # to live files and let a migration alter them even without --apply.
+        proposed = dict(originals)
+        proposed.update({config.parent/name: value.encode('utf-8') for name, value in cfg.items()})
+        _copy_includes(proposed, config.parent, stage)
+        cfg = {name: (stage/name).read_bytes().decode('utf-8') for name in cfg}
+        _read_tree(config_module, stage/main.name)
         moved_limits = {path.relative_to(stage.resolve()) for path in
                         update_motion_limits(config_module, stage/main.name)}
         for path in moved_limits:
@@ -434,7 +445,7 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
                             '--nozzle-pid', *map(str, nozzle_pid)], check=True)
             cfg[main.name] = stage_main.read_text()
         for name, value in cfg.items():
-            path = config.with_name(name)
+            path = config.parent/name
             before = base.regular_bytes(path)
             after = value.encode()
             if before == after:

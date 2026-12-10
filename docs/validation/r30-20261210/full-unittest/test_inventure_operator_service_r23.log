@@ -1,0 +1,12 @@
+test_already_service_and_off_do_not_release_native_motors (test_inventure_operator_service_r23.OperatorServiceEntryTests.test_already_service_and_off_do_not_release_native_motors) ... ok
+test_busy_mcu_guard_remains_a_refusal_without_stop_or_retry (test_inventure_operator_service_r23.OperatorServiceEntryTests.test_busy_mcu_guard_remains_a_refusal_without_stop_or_retry) ... ok
+test_fault_while_disable_is_queued_prevents_service_request (test_inventure_operator_service_r23.OperatorServiceEntryTests.test_fault_while_disable_is_queued_prevents_service_request) ... ok
+test_missing_native_queue_or_enable_owner_refuses_before_transfer (test_inventure_operator_service_r23.OperatorServiceEntryTests.test_missing_native_queue_or_enable_owner_refuses_before_transfer) ... ok
+test_native_idle_after_home_releases_physical_enable_before_service (test_inventure_operator_service_r23.OperatorServiceEntryTests.test_native_idle_after_home_releases_physical_enable_before_service) ... ok
+test_new_owner_during_drain_is_refused_before_motor_release (test_inventure_operator_service_r23.OperatorServiceEntryTests.test_new_owner_during_drain_is_refused_before_motor_release) ... ok
+test_preflight_refuses_busy_or_faulted_native_without_disabling_or_requesting (test_inventure_operator_service_r23.OperatorServiceEntryTests.test_preflight_refuses_busy_or_faulted_native_without_disabling_or_requesting) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.601s
+
+OK

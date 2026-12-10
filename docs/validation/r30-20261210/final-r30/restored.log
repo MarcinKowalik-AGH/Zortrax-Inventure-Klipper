@@ -1,0 +1,11 @@
+Validating the staged R30 configuration offline.
+PASS R30 configuration and tool bindings
+PASS Print start, cassette transport and fault handling (simulation)
+PASS MCU nozzle calibration, recovery and shared save controls (simulation)
+PASS Five-pad mesh, Tune, tool changes and print transform (simulation)
+PASS Tool card, cassette/spool service and interlocks (simulation)
+PASS Shared XY/Z transit and PE12 material-service stops (simulation)
+PASS OLED menu, UART budget, sleep and Fluidd preview (simulation)
+PASS Manual platform lowering and PE12 stop (simulation)
+PASS M300 panel controls, procedure colors and LED errors (simulation)
+Offline validation log /workspace/scratch/ffc38b2d1c51/validation/final-r30/restored/offline-validation.log

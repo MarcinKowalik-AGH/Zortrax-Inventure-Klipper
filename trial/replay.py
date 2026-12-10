@@ -1029,7 +1029,71 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     b._door_policy_query = lambda: dict(enabled=t.phase == 'finishing',
                         front_door_closed=False, lid_closed=True, reject=None)
                 handoffs = dict(t.print_start.nozzle_handoffs) if nozzle_heat_case else {}
+                sd_failure = failure in ('sd_dispatch_error', 'sd_read_error', 'sd_initial_seek_error',
+                                         'sd_cursor_seek_error')
+                if sd_failure:
+                    sd = t.sd
+                    job = sd.current_file
+                    before_line = sd.before_r30_line
+                    original_seek, original_read = job.seek, job.read
+                    calls = [0]
+                    def broken_seek(*args):
+                        calls[0] += 1
+                        if failure == 'sd_initial_seek_error' or calls[0] > 1:
+                            raise OSError('Injected SD seek failure')
+                        return original_seek(*args)
+                    def broken_read(size):
+                        calls[0] += 1
+                        if calls[0] > 1:
+                            raise OSError('Injected SD read failure')
+                        prefix = job.buffer.getvalue().decode('utf-8').index(';REPLAY_SD_FAILURE')
+                        return original_read(prefix)
+                    def broken_dispatch(line):
+                        if line == ';REPLAY_SD_FAILURE':
+                            if failure == 'sd_dispatch_error':
+                                raise RuntimeError('Injected unexpected SD dispatch failure')
+                            if failure == 'sd_cursor_seek_error':
+                                sd.next_file_position = sd.file_position
+                        return before_line(line)
+                    if failure in ('sd_initial_seek_error', 'sd_cursor_seek_error'):
+                        job.seek = broken_seek
+                    elif failure == 'sd_read_error':
+                        job.read = broken_read
+                    sd.before_r30_line = broken_dispatch
                 t.sd.work_handler(io.now)
+                if sd_failure:
+                    observed = dict(failure=failure, state=stats.state, shutdown=shutdown,
+                                    targets=[ex.heater.target_temp for ex in t.tools],
+                                    fan=printer.lookup_object('fan').get_status(io.now)['speed'])
+                    assert not shutdown and stats.state == 'error', observed
+                    assert 'Injected' in stats.error_message, stats.error_message
+                    assert not t.sd.is_active() and not t.sd.cmd_from_sd
+                    assert all(ex.heater.target_temp == 0. for ex in t.tools)
+                    assert printer.lookup_object('fan').get_status(io.now)['speed'] == 0.
+                    try:
+                        run('M24')
+                    except printer.command_error as exc:
+                        assert 'Select the file again' in str(exc), exc
+                    else:
+                        raise AssertionError('M24 restarted a failed SD selection')
+                    if rfid_material:
+                        assert rfid.segment is None
+                        assert all(not record.open for record in rfid.stock.rows.values())
+                    run('CANCEL_PRINT')
+                    assert stats.state == 'cancelled' and sd_closed(t)
+                    assert not t.print_pause.context and t.shared.motion_queue is None
+                    assert t.gm.move_transform is None and t.mesh.applied is None
+                    assert t.bound_tool is t.reference is t.file is None
+                    t.sd.before_r30_line = before_line
+                    next_file = test_file.with_name('after-sd-error.gcode')
+                    next_file.write_text(print_file.replace(';REPLAY_SD_FAILURE\n', ''))
+                    run('SDCARD_PRINT_FILE FILENAME=after-sd-error.gcode')
+                    assert t.print_start.pending
+                    background.pop()(io.now)
+                    t.sd.work_handler(io.now)
+                    assert stats.state == 'complete' and sd_closed(t) and not shutdown
+                    print('PASS SD failure switches heaters and fan off, reports error, cancels and prints again:', failure)
+                    return
                 if nozzle_heat_case:
                     assert nozzle_waits
                     for cursor in {pos for pos, _ in nozzle_waits}:
@@ -1312,6 +1376,13 @@ for fault in (None,'press','missing_home','supply'):
 
 first_layer = Path(__file__).with_name('Inventure_R30_Pierwsza_Warstwa_T0.gcode').read_text()
 replay(print_file=first_layer, expected_tools=(0,))
+for sd_failure in ('sd_dispatch_error', 'sd_read_error', 'sd_initial_seek_error', 'sd_cursor_seek_error'):
+    replay(sd_failure, print_file=first_layer.replace('PRINT_END', 'M106 S128\n;REPLAY_SD_FAILURE\nPRINT_END'),
+           expected_tools=(0,), fan_speeds=(128, 0))
+    t1_sd_error = first_layer.replace('TOOL=0 T0_TEMP', 'TOOL=1 T1_TEMP').replace(
+        'PRINT_END', 'M106 S128\n;REPLAY_SD_FAILURE\nPRINT_END')
+    replay(sd_failure, print_file=t1_sd_error, expected_tools=(1,), source='CASSETTE',
+           rfid_material=True, fan_speeds=(128, 0), mesh_heights=[181, -121, 0, 281, 85])
 replay('missing_filament', print_file=first_layer, expected_tools=(0,))
 replay('cancelled', print_file=first_layer, expected_tools=(0,))
 for hotend_case in ('idle_bore', 'idle_replace', 'cancel_refit', 'door_interlock', 'lid_open'):

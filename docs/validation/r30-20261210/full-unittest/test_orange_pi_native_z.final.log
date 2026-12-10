@@ -1,0 +1,88 @@
+test_bad_preflight_inputs_leave_motion_and_heating_untouched (test_orange_pi_native_z.NativeHomeSequenceTests.test_bad_preflight_inputs_leave_motion_and_heating_untouched) ... ok
+test_bare_home_all_from_fluidd_or_oled_then_confirm (test_orange_pi_native_z.NativeHomeSequenceTests.test_bare_home_all_from_fluidd_or_oled_then_confirm) ... ok
+test_closed_contact_at_bottom_blocks_lateral_homing (test_orange_pi_native_z.NativeHomeSequenceTests.test_closed_contact_at_bottom_blocks_lateral_homing) ... ok
+test_heat_timeout_cools_without_running_contact_refinement (test_orange_pi_native_z.NativeHomeSequenceTests.test_heat_timeout_cools_without_running_contact_refinement) ... ok
+test_home_all_selects_and_cleans_t0_when_t1_is_physically_lowered (test_orange_pi_native_z.NativeHomeSequenceTests.test_home_all_selects_and_cleans_t0_when_t1_is_physically_lowered) ... ok
+test_home_review_back_timeout_stop_or_new_guard_never_moves (test_orange_pi_native_z.NativeHomeSequenceTests.test_home_review_back_timeout_stop_or_new_guard_never_moves) ... ok
+test_home_x_then_y_then_all_still_switches_the_physical_t1_to_t0 (test_orange_pi_native_z.NativeHomeSequenceTests.test_home_x_then_y_then_all_still_switches_the_physical_t1_to_t0) ... ok
+test_home_z_prepares_t0_once_then_runs_the_existing_native_reference (test_orange_pi_native_z.NativeHomeSequenceTests.test_home_z_prepares_t0_once_then_runs_the_existing_native_reference) ... ok
+test_home_z_rechecks_xy_at_confirmation_and_keeps_probe_failure (test_orange_pi_native_z.NativeHomeSequenceTests.test_home_z_rechecks_xy_at_confirmation_and_keeps_probe_failure) ... WARNING:root:Inventure native Z failed: MCU native Z refinement failed: no contact (UART buffers: {})
+WARNING:root:MCU Z readback unavailable: 'types.SimpleNamespace' object has no attribute 'get_serialqueue'
+ok
+test_home_z_uses_known_native_xy_frame_without_second_yx_home (test_orange_pi_native_z.NativeHomeSequenceTests.test_home_z_uses_known_native_xy_frame_without_second_yx_home) ... ok
+test_incomplete_local_retreat_cannot_publish_a_native_zero (test_orange_pi_native_z.NativeHomeSequenceTests.test_incomplete_local_retreat_cannot_publish_a_native_zero) ... WARNING:root:Inventure native Z failed: MCU did not settle on a valid native Z release (UART buffers: {})
+WARNING:root:MCU Z readback unavailable: 'types.SimpleNamespace' object has no attribute 'get_serialqueue'
+ok
+test_invalid_ack_parameters_and_busy_controller_do_not_arm (test_orange_pi_native_z.NativeHomeSequenceTests.test_invalid_ack_parameters_and_busy_controller_do_not_arm) ... ok
+test_mcu_without_heater_handoff_is_refused_before_preparation (test_orange_pi_native_z.NativeHomeSequenceTests.test_mcu_without_heater_handoff_is_refused_before_preparation) ... ok
+test_native_endstop_failure_restores_speeds_and_stops_composite (test_orange_pi_native_z.NativeHomeSequenceTests.test_native_endstop_failure_restores_speeds_and_stops_composite) ... ok
+test_no_native_position_is_imported_without_mcu_handoff_receipt (test_orange_pi_native_z.NativeHomeSequenceTests.test_no_native_position_is_imported_without_mcu_handoff_receipt) ... ok
+test_normal_x_y_xy_have_only_klipper_stepper_planner (test_orange_pi_native_z.NativeHomeSequenceTests.test_normal_x_y_xy_have_only_klipper_stepper_planner) ... ok
+test_operator_cold_axes_and_explicit_z_keep_script_behavior (test_orange_pi_native_z.NativeHomeSequenceTests.test_operator_cold_axes_and_explicit_z_keep_script_behavior) ... ok
+test_operator_order_is_one_xy_home_bin_heat_t0_wipe_pad_bottom_probe_and_retreat (test_orange_pi_native_z.NativeHomeSequenceTests.test_operator_order_is_one_xy_home_bin_heat_t0_wipe_pad_bottom_probe_and_retreat) ... ok
+test_preparation_stop_or_failure_never_starts_native_motion (test_orange_pi_native_z.NativeHomeSequenceTests.test_preparation_stop_or_failure_never_starts_native_motion) ... ok
+test_preparation_suspends_native_targets_and_restores_only_after_success (test_orange_pi_native_z.NativeHomeSequenceTests.test_preparation_suspends_native_targets_and_restores_only_after_success) ... ok
+test_prepare_t0_uses_real_r20_factory_and_requires_mcu_handoff (test_orange_pi_native_z.NativeHomeSequenceTests.test_prepare_t0_uses_real_r20_factory_and_requires_mcu_handoff) ... ok
+test_probe_failure_clears_heat_skips_post_reference_move (test_orange_pi_native_z.NativeHomeSequenceTests.test_probe_failure_clears_heat_skips_post_reference_move) ... ok
+test_refused_native_transition_and_loss_mid_sequence_do_not_rearm (test_orange_pi_native_z.NativeHomeSequenceTests.test_refused_native_transition_and_loss_mid_sequence_do_not_rearm) ... ok
+test_service_preflight_allows_only_its_own_homing_preparation (test_orange_pi_native_z.NativeHomeSequenceTests.test_service_preflight_allows_only_its_own_homing_preparation) ... ok
+test_shutdown_readback_uses_only_ownerless_status_and_matches_the_failed_run (test_orange_pi_native_z.NativeHomeSequenceTests.test_shutdown_readback_uses_only_ownerless_status_and_matches_the_failed_run) ... WARNING:root:Inventure native Z failed: No communication with MCU (UART buffers: {})
+ok
+test_x_and_y_can_be_homed_independently_with_known_clearance (test_orange_pi_native_z.NativeHomeSequenceTests.test_x_and_y_can_be_homed_independently_with_known_clearance) ... ok
+test_xy_uses_y_then_x_with_temporary_clearance_and_scaled_speeds (test_orange_pi_native_z.NativeHomeSequenceTests.test_xy_uses_y_then_x_with_temporary_clearance_and_scaled_speeds) ... ok
+test_xyz_uses_native_reference_then_parks_absolutely_and_restores_heat (test_orange_pi_native_z.NativeHomeSequenceTests.test_xyz_uses_native_reference_then_parks_absolutely_and_restores_heat) ... ok
+test_z_preserves_xy_homing_and_parks_ten_mm_without_changing_reference (test_orange_pi_native_z.NativeHomeSequenceTests.test_z_preserves_xy_homing_and_parks_ten_mm_without_changing_reference) ... ok
+test_coarse_approach_is_one_guarded_pc14_leg_to_refinement_start (test_orange_pi_native_z.NativeZBridgeTests.test_coarse_approach_is_one_guarded_pc14_leg_to_refinement_start) ... ok
+test_coarse_communication_timeout_aborts_without_reference (test_orange_pi_native_z.NativeZBridgeTests.test_coarse_communication_timeout_aborts_without_reference) ... WARNING:root:Inventure native Z failed: Error during homing PC14 coarse approach: Communication timeout during homing (UART buffers: {})
+ok
+test_default_refinement_requires_local_abi_before_issuing_motion (test_orange_pi_native_z.NativeZBridgeTests.test_default_refinement_requires_local_abi_before_issuing_motion) ... ok
+test_default_refines_on_mcu_and_rebases_only_after_confirmed_end (test_orange_pi_native_z.NativeZBridgeTests.test_default_refines_on_mcu_and_rebases_only_after_confirmed_end) ... ok
+test_exact_probe_cycles_aborts_when_second_contact_limit_is_reached (test_orange_pi_native_z.NativeZBridgeTests.test_exact_probe_cycles_aborts_when_second_contact_limit_is_reached) ... WARNING:root:Inventure native Z failed: Native Z never reached PC14 within its span (UART buffers: {})
+ok
+test_exact_probe_cycles_rejects_stability_override_before_motion (test_orange_pi_native_z.NativeZBridgeTests.test_exact_probe_cycles_rejects_stability_override_before_motion) ... ok
+test_exact_probe_cycles_stops_after_three_measured_pairs (test_orange_pi_native_z.NativeZBridgeTests.test_exact_probe_cycles_stops_after_three_measured_pairs) ... ok
+test_keeps_previous_release_if_a_later_upward_leg_exhausts (test_orange_pi_native_z.NativeZBridgeTests.test_keeps_previous_release_if_a_later_upward_leg_exhausts) ... ok
+test_local_refinement_uses_requested_target_for_its_mcu_temperature_band (test_orange_pi_native_z.NativeZBridgeTests.test_local_refinement_uses_requested_target_for_its_mcu_temperature_band) ... ok
+test_local_stop_can_verify_same_trigger_after_opening_halt_overrun (test_orange_pi_native_z.NativeZBridgeTests.test_local_stop_can_verify_same_trigger_after_opening_halt_overrun) ... ok
+test_mcu_refinement_invalidates_native_frame_on_counter_change (test_orange_pi_native_z.NativeZBridgeTests.test_mcu_refinement_invalidates_native_frame_on_counter_change) ... WARNING:root:Inventure native Z failed: Native Z stepper position does not match its queued step count (UART buffers: {})
+WARNING:root:MCU Z readback unavailable: 'types.SimpleNamespace' object has no attribute 'get_serialqueue'
+ok
+test_mcu_refinement_lost_handoff_invalidates_xyz_without_gcode_reset (test_orange_pi_native_z.NativeZBridgeTests.test_mcu_refinement_lost_handoff_invalidates_xyz_without_gcode_reset) ... WARNING:root:Inventure native Z failed: MCU did not confirm native Z tray guard ownership (UART buffers: {})
+WARNING:root:MCU Z readback unavailable: 'types.SimpleNamespace' object has no attribute 'get_serialqueue'
+ok
+test_mcu_refinement_rejects_inconsistent_result_before_rebase (test_orange_pi_native_z.NativeZBridgeTests.test_mcu_refinement_rejects_inconsistent_result_before_rebase) ... WARNING:root:Inventure native Z failed: MCU reported inconsistent native Z refinement state (UART buffers: {})
+WARNING:root:MCU Z readback unavailable: 'types.SimpleNamespace' object has no attribute 'get_serialqueue'
+WARNING:root:Inventure native Z failed: MCU reported inconsistent native Z refinement state (UART buffers: {})
+WARNING:root:MCU Z readback unavailable: 'types.SimpleNamespace' object has no attribute 'get_serialqueue'
+WARNING:root:Inventure native Z failed: Invalid R5 MCU response (UART buffers: {})
+WARNING:root:MCU Z readback unavailable: 'types.SimpleNamespace' object has no attribute 'get_serialqueue'
+WARNING:root:Inventure native Z failed: Invalid R5 MCU response (UART buffers: {})
+WARNING:root:MCU Z readback unavailable: 'types.SimpleNamespace' object has no attribute 'get_serialqueue'
+WARNING:root:Inventure native Z failed: MCU reported inconsistent native Z refinement state (UART buffers: {})
+WARNING:root:MCU Z readback unavailable: 'types.SimpleNamespace' object has no attribute 'get_serialqueue'
+ok
+test_mcu_refinement_requires_fresh_open_contact_before_rebase (test_orange_pi_native_z.NativeZBridgeTests.test_mcu_refinement_requires_fresh_open_contact_before_rebase) ... WARNING:root:Inventure native Z failed: Native Z lost its physical reference or stepper ownership (UART buffers: {})
+WARNING:root:MCU Z readback unavailable: 'types.SimpleNamespace' object has no attribute 'get_serialqueue'
+ok
+test_pc14_touch_at_coarse_target_aborts_before_fine_moves (test_orange_pi_native_z.NativeZBridgeTests.test_pc14_touch_at_coarse_target_aborts_before_fine_moves) ... WARNING:root:Inventure native Z failed: PC14 closed during the guarded coarse approach (UART buffers: {})
+ok
+test_pc14_touch_at_fine_limit_counts_as_real_contact (test_orange_pi_native_z.NativeZBridgeTests.test_pc14_touch_at_fine_limit_counts_as_real_contact) ... ok
+test_per_command_stable_cycles_override_reports_short_test_threshold (test_orange_pi_native_z.NativeZBridgeTests.test_per_command_stable_cycles_override_reports_short_test_threshold) ... ok
+test_preflight_requires_existing_xy_and_t0 (test_orange_pi_native_z.NativeZBridgeTests.test_preflight_requires_existing_xy_and_t0) ... WARNING:root:Inventure native Z failed: Native Z reference uses the physically selected T0 (UART buffers: {})
+ok
+test_rejects_out_of_range_stable_cycles_before_motion (test_orange_pi_native_z.NativeZBridgeTests.test_rejects_out_of_range_stable_cycles_before_motion) ... ok
+test_reports_and_commits_actual_native_reference_while_guarded (test_orange_pi_native_z.NativeZBridgeTests.test_reports_and_commits_actual_native_reference_while_guarded) ... ok
+test_tray_loss_aborts_before_assigning_reference (test_orange_pi_native_z.NativeZBridgeTests.test_tray_loss_aborts_before_assigning_reference) ... WARNING:root:Inventure native Z failed: Tray absent (UART buffers: {})
+ok
+test_watchdog_covers_blocked_preflight_before_guard_ownership (test_orange_pi_native_z.NativeZBridgeTests.test_watchdog_covers_blocked_preflight_before_guard_ownership) ... WARNING:root:Inventure native Z failed: Inventure native Z timeout during preflight (UART buffers: {})
+ok
+test_watchdog_stops_a_blocked_pc14_waiter_at_contact (test_orange_pi_native_z.NativeZBridgeTests.test_watchdog_stops_a_blocked_pc14_waiter_at_contact) ... WARNING:root:Inventure native Z failed: Inventure native Z timeout during PC14 contact (UART buffers: {})
+ok
+test_wrong_or_uncertain_guard_aborts_without_committing_z (test_orange_pi_native_z.NativeZBridgeTests.test_wrong_or_uncertain_guard_aborts_without_committing_z) ... WARNING:root:Inventure native Z failed: MCU did not confirm native Z tray guard ownership (UART buffers: {})
+WARNING:root:Inventure native Z failed: MCU did not confirm native Z tray guard ownership (UART buffers: {})
+ok
+
+----------------------------------------------------------------------
+Ran 53 tests in 0.141s
+
+OK

@@ -1,0 +1,20 @@
+test_enabled_idle_p13_is_compatible_but_active_filament_work_is_not (test_orange_pi_feeder_service.FeederServiceTests.test_enabled_idle_p13_is_compatible_but_active_filament_work_is_not) ... ok
+test_exact_reported_legacy_error_precedes_the_mcu_and_service_entrypoint_works (test_orange_pi_feeder_service.FeederServiceTests.test_exact_reported_legacy_error_precedes_the_mcu_and_service_entrypoint_works) ... WARNING:root:Inventure feeder requires owned load/unload/calibration
+ok
+test_global_owner_or_cancellation_cannot_be_bypassed_through_real_wrapper (test_orange_pi_feeder_service.FeederServiceTests.test_global_owner_or_cancellation_cannot_be_bypassed_through_real_wrapper) ... WARNING:root:Feeder service test requires idle operations with no owner or fault
+WARNING:root:Feeder service test requires idle operations with no owner or fault
+WARNING:root:Feeder service test requires idle operations with no owner or fault
+WARNING:root:Feeder service test requires idle operations with no owner or fault
+WARNING:root:Feeder service test requires idle operations with no owner or fault
+WARNING:root:Feeder service test requires idle operations with no owner or fault
+WARNING:root:Feeder service test requires idle operations with no owner or fault
+ok
+test_invalid_channel_direction_time_and_action_never_send_a_feeder_request (test_orange_pi_feeder_service.FeederServiceTests.test_invalid_channel_direction_time_and_action_never_send_a_feeder_request) ... ok
+test_off_native_fault_latch_busy_and_disconnect_refuse_without_actuation (test_orange_pi_feeder_service.FeederServiceTests.test_off_native_fault_latch_busy_and_disconnect_refuse_without_actuation) ... ok
+test_stop_requests_zero_duration_without_service_mode_permission_or_ownership (test_orange_pi_feeder_service.FeederServiceTests.test_stop_requests_zero_duration_without_service_mode_permission_or_ownership) ... ok
+test_two_channels_and_both_directions_run_only_a_bounded_request (test_orange_pi_feeder_service.FeederServiceTests.test_two_channels_and_both_directions_run_only_a_bounded_request) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.719s
+
+OK

@@ -1,0 +1,20 @@
+PASS: Moonraker startup subscription to all Klipper status objects
+PASS: RFID registration through the Ready Klipper objects/query endpoint
+PASS: F0, F2 and F3 follow either chamber zone and cool until all five thermal channels are safe
+PASS: F2 at zero duty after NATIVE handoff is restored through the native PWM queue
+PASS: Klipper native F1/PB14 PWM, part fan starts OFF and registers M106/M107
+PASS: Klipper native rear F4/PA1 hardware PWM, PCB and chamber cooling controls
+PASS: two native heaters, three cooling mappings, shared E, R30 Home owner
+PASS: Host CPU temperature via Klipper temperature_host
+PASS: STM32 temperature diagnostic uses one native ADC
+Validating the staged R30 configuration offline.
+PASS R30 configuration and tool bindings
+PASS Print start, cassette transport and fault handling (simulation)
+PASS MCU nozzle calibration, recovery and shared save controls (simulation)
+PASS Five-pad mesh, Tune, tool changes and print transform (simulation)
+PASS Tool card, cassette/spool service and interlocks (simulation)
+PASS Shared XY/Z transit and PE12 material-service stops (simulation)
+PASS OLED menu, UART budget, sleep and Fluidd preview (simulation)
+PASS Manual platform lowering and PE12 stop (simulation)
+PASS M300 panel controls, procedure colors and LED errors (simulation)
+Offline validation log /workspace/scratch/ffc38b2d1c51/validation/final-r30/fresh/offline-validation.log

@@ -1,0 +1,101 @@
+{
+  "browser": {
+    "dist": "/workspace/scratch/ffc38b2d1c51/validation/baseline/web/dist",
+    "manifest_sha256": "d8896be80e3dd5b5b31b7e8d0254cc69a9107e1a2be6dea389316f501ec04769",
+    "status": "PASS"
+  },
+  "configurations": [
+    {
+      "config_manifest_sha256": "8e383c5939b81e19d90ebb43d28ee7529977e9aaae0c1c643e4d5eda4d9e3a45",
+      "input_files_unchanged": true,
+      "name": "fresh",
+      "offline_groups": [
+        "R30 configuration and tool bindings",
+        "Print start, cassette transport and fault handling (simulation)",
+        "MCU nozzle calibration, recovery and shared save controls (simulation)",
+        "Five-pad mesh, Tune, tool changes and print transform (simulation)",
+        "Tool card, cassette/spool service and interlocks (simulation)",
+        "Shared XY/Z transit and PE12 material-service stops (simulation)",
+        "OLED menu, UART budget, sleep and Fluidd preview (simulation)",
+        "Manual platform lowering and PE12 stop (simulation)",
+        "M300 panel controls, procedure colors and LED errors (simulation)"
+      ],
+      "replay_pad_fixture_removed": true,
+      "restored_field_calibration": false,
+      "status": "PASS"
+    },
+    {
+      "config_manifest_sha256": "3394dd3b840328f8deb8c8895d2746608d610cf68fc0807bbe92f83289480f13",
+      "input_files_unchanged": true,
+      "name": "restored",
+      "offline_groups": [
+        "R30 configuration and tool bindings",
+        "Print start, cassette transport and fault handling (simulation)",
+        "MCU nozzle calibration, recovery and shared save controls (simulation)",
+        "Five-pad mesh, Tune, tool changes and print transform (simulation)",
+        "Tool card, cassette/spool service and interlocks (simulation)",
+        "Shared XY/Z transit and PE12 material-service stops (simulation)",
+        "OLED menu, UART budget, sleep and Fluidd preview (simulation)",
+        "Manual platform lowering and PE12 stop (simulation)",
+        "M300 panel controls, procedure colors and LED errors (simulation)"
+      ],
+      "replay_pad_fixture_removed": false,
+      "restored_field_calibration": true,
+      "status": "PASS"
+    }
+  ],
+  "deployed": false,
+  "finished_at": "2026-12-10T15:29:18.139143+00:00",
+  "physical_hardware": false,
+  "python": "3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]",
+  "runtime_manifest_sha256": "a87accbf2145ca970b326674f5982316b94f9c2f308460cb7b21afbbdbcc2c74",
+  "source_manifest_sha256": "95ae2c1bebad9f6e8401957df395bc6b5cc9672d09f9c369993ff7bfc740c2c5",
+  "source_sha": "4ebaace64f34d2d6891a0866083d19acedd28136",
+  "stages": [
+    {
+      "log": "bootstrap.log",
+      "name": "bootstrap",
+      "seconds": 1.881,
+      "status": "PASS"
+    },
+    {
+      "log": "runtime-overlay.log",
+      "name": "runtime-overlay",
+      "seconds": 0.14,
+      "status": "PASS"
+    },
+    {
+      "log": "fresh.log",
+      "name": "fresh",
+      "seconds": 28.377,
+      "status": "PASS"
+    },
+    {
+      "log": "restored.log",
+      "name": "restored",
+      "seconds": 25.218,
+      "status": "PASS"
+    },
+    {
+      "log": "fluidd-browser.log",
+      "name": "fluidd-browser",
+      "seconds": 8.42,
+      "status": "PASS"
+    }
+  ],
+  "started_at": "2026-12-10T15:28:13.558994+00:00",
+  "status": "PASS",
+  "working_tree_status": [
+    " M tests/test_orange_pi_native_z.py",
+    " M trial/install.py",
+    " M trial/inventure_cartridge_rfid.py",
+    " M trial/inventure_print_start.py",
+    " M trial/replay.py",
+    " M trial/replay_spool.py",
+    "?? .github/workflows/inventure-r30-validation.yml",
+    "?? ci/check_inventure_r30.py",
+    "?? ci/check_inventure_r30_arm.py",
+    "?? tests/test_r30_upgrade_preservation.py",
+    "?? trial/sd-error-cleanup.patch"
+  ]
+}

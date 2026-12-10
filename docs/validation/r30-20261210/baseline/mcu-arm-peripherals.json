@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "physical_hardware": false,
+  "actual_linked_arm": true,
+  "adc_physical_channels": 8,
+  "adc_internal_sample_cycles": 480,
+  "nozzle_storage_cases": 5,
+  "adc_resume_cases": 84,
+  "flash_timeout": "PASS",
+  "ivb_matches_published": true,
+  "ivb_sha256": "d47b4b5ce5fbb46150d4b4df5c1ca2d41b34d838cea131dd9e10d99b9b6f9c88"
+}

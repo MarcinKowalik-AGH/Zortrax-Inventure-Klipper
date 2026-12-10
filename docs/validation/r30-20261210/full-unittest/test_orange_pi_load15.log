@@ -1,0 +1,15 @@
+test_STOP_OFF_and_shutdown_cancel_all_future_windows_and_heater_renewals (test_orange_pi_load15.Load15Tests.test_STOP_OFF_and_shutdown_cancel_all_future_windows_and_heater_renewals) ... ok
+test_STOP_during_window_START_response_never_schedules_a_later_motor_window (test_orange_pi_load15.Load15Tests.test_STOP_during_window_START_response_never_schedules_a_later_motor_window) ... ok
+test_ZERO_cumulative_actual_steps_and_flow_mark_are_independent_of_heating (test_orange_pi_load15.Load15Tests.test_ZERO_cumulative_actual_steps_and_flow_mark_are_independent_of_heating) ... ok
+test_current_guard_or_expired_lease_during_E_never_restarts_a_window (test_orange_pi_load15.Load15Tests.test_current_guard_or_expired_lease_during_E_never_restarts_a_window) ... ok
+test_driver_poll_is_atomic_against_the_next_window_START (test_orange_pi_load15.Load15Tests.test_driver_poll_is_atomic_against_the_next_window_START) ... ok
+test_exact_previous_R3_loses_readiness_under_repeated_long_heat_OFF_jogs (test_orange_pi_load15.Load15Tests.test_exact_previous_R3_loses_readiness_under_repeated_long_heat_OFF_jogs) ... ok
+test_hold_starts_at_ready_and_all_commands_keep_its_original_deadline (test_orange_pi_load15.Load15Tests.test_hold_starts_at_ready_and_all_commands_keep_its_original_deadline) ... ok
+test_repeated_identical_partial_driver_readbacks_do_not_double_count (test_orange_pi_load15.Load15Tests.test_repeated_identical_partial_driver_readbacks_do_not_double_count) ... ok
+test_three_long_jogs_then_fourth_work_in_both_directions_with_heat_on (test_orange_pi_load15.Load15Tests.test_three_long_jogs_then_fourth_work_in_both_directions_with_heat_on) ... ok
+test_unfinished_jog_waits_for_reheating_then_finishes_exact_remaining_steps (test_orange_pi_load15.Load15Tests.test_unfinished_jog_waits_for_reheating_then_finishes_exact_remaining_steps) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.367s
+
+OK

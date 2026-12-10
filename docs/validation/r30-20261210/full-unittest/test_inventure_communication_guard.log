@@ -1,0 +1,13 @@
+test_background_info_does_no_query_journal_or_commit_while_home_runs (test_inventure_communication_guard.CommunicationGuardTests.test_background_info_does_no_query_journal_or_commit_while_home_runs) ... ok
+test_cached_render_failure_does_not_abort_the_homing_event (test_inventure_communication_guard.CommunicationGuardTests.test_cached_render_failure_does_not_abort_the_homing_event) ... ok
+test_entire_home_including_local_pc14_is_quiet_without_native_move_events (test_inventure_communication_guard.CommunicationGuardTests.test_entire_home_including_local_pc14_is_quiet_without_native_move_events) ... ok
+test_guard_precedes_the_frozen_home_wrapper_that_resumed_pixels_during_hold (test_inventure_communication_guard.CommunicationGuardTests.test_guard_precedes_the_frozen_home_wrapper_that_resumed_pixels_during_hold) ... ok
+test_native_homing_ticks_keep_buttons_and_lease_but_send_no_pixels (test_inventure_communication_guard.CommunicationGuardTests.test_native_homing_ticks_keep_buttons_and_lease_but_send_no_pixels) ... ok
+test_nested_moves_and_shutdown_leave_no_stale_pause_on_reconnect (test_inventure_communication_guard.CommunicationGuardTests.test_nested_moves_and_shutdown_leave_no_stale_pause_on_reconnect) ... ok
+test_rc3_upgrade_preserves_all_accepted_home_and_info_storage_engines (test_inventure_communication_guard.CommunicationGuardTests.test_rc3_upgrade_preserves_all_accepted_home_and_info_storage_engines) ... ok
+test_real_ack_callback_cannot_restart_pixels_or_create_a_busy_loop (test_inventure_communication_guard.CommunicationGuardTests.test_real_ack_callback_cannot_restart_pixels_or_create_a_busy_loop) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 15.365s
+
+OK

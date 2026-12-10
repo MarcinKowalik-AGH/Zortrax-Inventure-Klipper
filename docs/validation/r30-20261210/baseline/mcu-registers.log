@@ -1,0 +1,125 @@
+PASS scheduler: NATIVE 10kHz / SERVICE 20kHz / 10ms guard / tach cadence / wrap / delayed ISR resync
+PASS nozzles near 310 C: temperature cutoff and heartbeat loss turn off both heaters with hotend cooling
+PASS idle SERVICE/OFF to NATIVE restores DIR before the first native STEP
+PASS CLEAN to native Home heating: GPIO mode, safe first duty, existing PWM handles, shared timer and interlocks
+PASS guarded NATIVE->SERVICE after X/Y/XY: no active motors, heaters, Z guard, feeder or STOP bypass
+PASS SERVICE strict and NATIVE broad: unrelated sensor fault tolerated, hot heaters monitored
+PASS separated service/native policy telemetry: effective mask, hot/energized requirements, PC13 fail-closed
+PASS first fault identifies PC13 tray and snapshots raw inputs before safe shutdown
+PASS global door policy: default OFF, idle coil release, raw/pwm/native lock gating, live raw door inputs
+PASS CONTROL-R5: 4-driver DDA, 16 directions, all 16 stop inputs/both polarities, wraps, replay, durations, hardware active-LOW PWM, all 6 fans, native ARM/STOP latch, thermal freshness, both feeders/locks and common STOP
+PASS R7.1: rolling OFF windows, coast-down to stop, rejection of new pulses, six channels, heater locks and heartbeat
+PASS T0 HEAT: exact ISR 20s and 25% duty, wrap, target, both nozzle limits, ADC freshness, heartbeat, stop/cancel, shutdown cooling, no restart, PC4-independent and other outputs locked
+PASS R3: separate nozzle/chamber profiles, no 45C chamber regulation, OEM LUT bounds, chamber cross-sensor cutoff, stale ADC, acquisition peaks through cooling, shutdown and no cross-channel activation
+PASS CHAMBER75: exact 180s and 75% across repeated timer wraps, old START refused, all five overheat inputs, STOP, stale ADC, lost heartbeat and retained cooling
+PASS R7.1: rolling OFF windows, coast-down to stop, rejection of new pulses, six channels, heater locks and heartbeat
+PASS T0 HEAT: exact ISR 20s and 25% duty, wrap, target, both nozzle limits, ADC freshness, heartbeat, stop/cancel, shutdown cooling, no restart, PC4-independent and other outputs locked
+PASS R3: separate nozzle/chamber profiles, no 45C chamber regulation, OEM LUT bounds, chamber cross-sensor cutoff, stale ADC, acquisition peaks through cooling, shutdown and no cross-channel activation
+PASS CHAMBER75: exact 180s and 75% across repeated timer wraps, old START refused, all five overheat inputs, STOP, stale ADC, lost heartbeat and retained cooling
+PASS XY REPEAT R4: existing first approach, exact 1280-pair backoff, 5ms switch release, 640Hz slow approach, retained enable between stages, both axes/initial states/edge phases, stuck/early/missing target failures, cross-mode duplicate tokens, STOP, heartbeat, unrelated switch, shutdown and thermal exclusion
+PASS XY SEEK R3: paired edges, 100us HIGH, both target switches on HIGH/LOW, wrap, exact 102400 pulse limit, 40s timeout, no retract, already-active, X-held/Y-seek, unexpected switch, duplicate START, mutual exclusion, both STOP commands, shutdown and native STEP locks
+PASS MOTOR R2: exact round trips with both door policies, OEM bit3/masks, default OFF, rejected policy changes, 100us pulses, timer wrap, duplicate START, STOP, XY/Z limits, heartbeat, deadline, shutdown, heat exclusion and native STEP locks
+PASS continuous E=171800, one run, elapsed_ms=111942, max_step_gap_us=2403, renewals=447
+PASS continuous E=171800, one run, elapsed_ms=111942, max_step_gap_us=2403, renewals=447
+PASS configurable stream: both nozzle outputs, both cassette channels, both directions; shared TIM9 clock preserved during T1 PID updates
+PASS R6 stream: continuous paired load; PID while E active; no motion restart on renew; all independent guards, replay and STOP
+PASS factory cold owner: both tools, wrap, homing holds enable, cold E/feeder blocked, hot transition accepted
+PASS factory actual AUTO starts: A/B gating, renewals never restart, exact replay and stale START cannot revive, normal STOP retains heat lease
+PASS factory DDA+PID: paired A/B+E, both E polarities and budget accounting, no restart on renewal, held enable, foreign output and old smooth owner excluded
+PASS factory independent guards: lease, heartbeat, cable, hot/cold/stale ADC, heater expiry, transport fault, door, selected feeder STOP, shutdown; late renewal never revives
+PASS factory pulse age: real accepted edges, raw A/B status, accumulated idle age across multiple CLOCK wraps during warm-up
+PASS fast factory cadence: T0/T1, 32/120.68/125 kHz plateaus, bounded jitter and delay, wrap, exact CoreXY/E counts, one-shot drain and GPIO restore
+PASS fast factory scope and guards: T0/T1 leased owners, timer ownership, rate/move validation, overlap/late/CPU abort, cable, lease, door, STOP and shutdown
+PASS L1 mixed T0/T1 first E with 6us callback; same duration stops 125kHz cruise
+PASS fast T1 selected ADC, right cassette clock and direction, PID renewal, E polarity, and thermal shutdown
+PASS both FACTORY cassette paths with both doors open, selected heater and STEP, no coil engagement
+PASS axis timer X/Y/A/B/Z/E mapping, exact counts, register restoration, wrap and 1..400 Hz cadence
+PASS axis timer mandatory directional limits, extra inputs, bounds and exclusive SERVICE ownership
+PASS axis timer hot E uses selected fresh ADC, permits PID renewals, stops on drop/overheat/stale ADC/lease and preserves legacy E
+PASS pad XYZ with 229 C retract: both E directions, PE12, Z ceilings, clearance and thermal/ownership shutdown
+PASS pad XYZ with 260 C retract: both E directions, PE12, Z ceilings, clearance and thermal/ownership shutdown
+PASS pad XYZ with 309 C retract: both E directions, PE12, Z ceilings, clearance and thermal/ownership shutdown
+PASS 90..110 C pad band: every ADC code, both tools and both sample sources; fractional limits preserved
+PASS 100 C pad: both nozzle temperatures required at arming and during Z travel
+PASS latched pad guard: exact over/under band, stale/invalid ADC and heater expiry; STOP and fresh ADC cannot erase it; read-only token-scoped query
+PASS pad contact sweep: local Z latch, one orthogonal stroke, exact XY at PC14 release, bounded MISS, measured clearance, replay, and zero-step/thermal/endstop guards
+PASS PC14 sweep debounce: holds exact XY, resumes after transient opening and preserves immediate endstop guards
+PASS bounded pad sweep timeout: exact 1078/3200 steps at 25 s, timer and sampler, TAP continuation; concurrent guards and global STOP stay fatal
+PASS cold pad center T0: no heaters or tool change, absolute PE12 cap, held Z and guarded XY
+PASS cold pad center T1: no heaters or tool change, absolute PE12 cap, held Z and guarded XY
+PASS native XY handoff: completed owner only, NATIVE ignores SERVICE mask/min, hot T0/PSU still protected, continuous enable, restored DIR, replay and refusals
+PASS R7 FACTORY session register suite
+PASS OEM Z reference: raw PC14 loop, zero-step releases, minimum settle, travel bounds, independent guards and exclusive motor ownership
+PASS host-owned Z-edge: MCU cadence, local contact/release latch, bounded settle, guards and replay
+PASS native Z tray guard: token ownership, PB8 interlock, latched PC13 fault and global STOP
+PASS native Z refine: exact 101 misses, saved DIR, exclusive queue gate, handoff and fault stops
+PASS nozzle Z test: T0/T1 sensing, 201/101 misses, span, wrapped replay, local guards and held PE12 retreat
+PASS dual nozzle Z: shared ownership, both heaters, exact clearance, probe exclusion and secondary guards
+PASS nozzle XY: guarded XYZ/E, cumulative E budget, exact clearance, replay and both heater guards
+PASS actual R5: heated E windows at 160/600/2000/4000/4800 Hz, max750ms, renewal between windows, 1500ms expiry
+PASS actual R5: simultaneous T0 heat, E DIR0 and left cassette DIR1 at 960/1280/1536 Hz; feeder expiry; heater renewal/expiry; STOP/heartbeat/cable stop all three; independent overheat cuts heat, host STOP stops motion
+PASS R22: 12 consecutive NATIVE/SERVICE/heat/motion/handoff/NATIVE cycles, no reset or latch
+PASS R22 sampler endurance: 500 simulated seconds, 13 clock wraps, no past reschedule
+PASS R22: PC13 latches OFF after endurance; old handoff cannot rearm STEP
+PASS all PWM masks and levels, 1 s RGB cycle, 5 s breathing, atomic handoff, wrap and local fault priority
+PASS PG13 boot, on/off, autonomous 5 s breathing through clock wrap, late edge and shutdown
+{
+  "status": "PASS_CONTROL_R6_REGISTER_TESTS",
+  "programs": [
+    {
+      "program": "test_control_board.c",
+      "status": "PASS",
+      "output": "PASS scheduler: NATIVE 10kHz / SERVICE 20kHz / 10ms guard / tach cadence / wrap / delayed ISR resync\nPASS nozzles near 310 C: temperature cutoff and heartbeat loss turn off both heaters with hotend cooling\nPASS idle SERVICE/OFF to NATIVE restores DIR before the first native STEP\nPASS CLEAN to native Home heating: GPIO mode, safe first duty, existing PWM handles, shared timer and interlocks\nPASS guarded NATIVE->SERVICE after X/Y/XY: no active motors, heaters, Z guard, feeder or STOP bypass\nPASS SERVICE strict and NATIVE broad: unrelated sensor fault tolerated, hot heaters monitored\nPASS separated service/native policy telemetry: effective mask, hot/energized requirements, PC13 fail-closed\nPASS first fault identifies PC13 tray and snapshots raw inputs before safe shutdown\nPASS global door policy: default OFF, idle coil release, raw/pwm/native lock gating, live raw door inputs\nPASS CONTROL-R5: 4-driver DDA, 16 directions, all 16 stop inputs/both polarities, wraps, replay, durations, hardware active-LOW PWM, all 6 fans, native ARM/STOP latch, thermal freshness, both feeders/locks and common STOP\n"
+    },
+    {
+      "program": "test_t0_heat_board.c",
+      "status": "PASS",
+      "output": "PASS R7.1: rolling OFF windows, coast-down to stop, rejection of new pulses, six channels, heater locks and heartbeat\nPASS T0 HEAT: exact ISR 20s and 25% duty, wrap, target, both nozzle limits, ADC freshness, heartbeat, stop/cancel, shutdown cooling, no restart, PC4-independent and other outputs locked\nPASS R3: separate nozzle/chamber profiles, no 45C chamber regulation, OEM LUT bounds, chamber cross-sensor cutoff, stale ADC, acquisition peaks through cooling, shutdown and no cross-channel activation\nPASS CHAMBER75: exact 180s and 75% across repeated timer wraps, old START refused, all five overheat inputs, STOP, stale ADC, lost heartbeat and retained cooling\n"
+    },
+    {
+      "program": "test_motor_board.c",
+      "status": "PASS",
+      "output": "PASS R7.1: rolling OFF windows, coast-down to stop, rejection of new pulses, six channels, heater locks and heartbeat\nPASS T0 HEAT: exact ISR 20s and 25% duty, wrap, target, both nozzle limits, ADC freshness, heartbeat, stop/cancel, shutdown cooling, no restart, PC4-independent and other outputs locked\nPASS R3: separate nozzle/chamber profiles, no 45C chamber regulation, OEM LUT bounds, chamber cross-sensor cutoff, stale ADC, acquisition peaks through cooling, shutdown and no cross-channel activation\nPASS CHAMBER75: exact 180s and 75% across repeated timer wraps, old START refused, all five overheat inputs, STOP, stale ADC, lost heartbeat and retained cooling\nPASS XY REPEAT R4: existing first approach, exact 1280-pair backoff, 5ms switch release, 640Hz slow approach, retained enable between stages, both axes/initial states/edge phases, stuck/early/missing target failures, cross-mode duplicate tokens, STOP, heartbeat, unrelated switch, shutdown and thermal exclusion\nPASS XY SEEK R3: paired edges, 100us HIGH, both target switches on HIGH/LOW, wrap, exact 102400 pulse limit, 40s timeout, no retract, already-active, X-held/Y-seek, unexpected switch, duplicate START, mutual exclusion, both STOP commands, shutdown and native STEP locks\nPASS MOTOR R2: exact round trips with both door policies, OEM bit3/masks, default OFF, rejected policy changes, 100us pulses, timer wrap, duplicate START, STOP, XY/Z limits, heartbeat, deadline, shutdown, heat exclusion and native STEP locks\n"
+    },
+    {
+      "program": "test_load_stream.c",
+      "status": "PASS",
+      "output": "PASS continuous E=171800, one run, elapsed_ms=111942, max_step_gap_us=2403, renewals=447\nPASS continuous E=171800, one run, elapsed_ms=111942, max_step_gap_us=2403, renewals=447\nPASS configurable stream: both nozzle outputs, both cassette channels, both directions; shared TIM9 clock preserved during T1 PID updates\nPASS R6 stream: continuous paired load; PID while E active; no motion restart on renew; all independent guards, replay and STOP\n"
+    },
+    {
+      "program": "test_factory_session.c",
+      "status": "PASS",
+      "output": "PASS factory cold owner: both tools, wrap, homing holds enable, cold E/feeder blocked, hot transition accepted\nPASS factory actual AUTO starts: A/B gating, renewals never restart, exact replay and stale START cannot revive, normal STOP retains heat lease\nPASS factory DDA+PID: paired A/B+E, both E polarities and budget accounting, no restart on renewal, held enable, foreign output and old smooth owner excluded\nPASS factory independent guards: lease, heartbeat, cable, hot/cold/stale ADC, heater expiry, transport fault, door, selected feeder STOP, shutdown; late renewal never revives\nPASS factory pulse age: real accepted edges, raw A/B status, accumulated idle age across multiple CLOCK wraps during warm-up\nPASS fast factory cadence: T0/T1, 32/120.68/125 kHz plateaus, bounded jitter and delay, wrap, exact CoreXY/E counts, one-shot drain and GPIO restore\nPASS fast factory scope and guards: T0/T1 leased owners, timer ownership, rate/move validation, overlap/late/CPU abort, cable, lease, door, STOP and shutdown\nPASS L1 mixed T0/T1 first E with 6us callback; same duration stops 125kHz cruise\nPASS fast T1 selected ADC, right cassette clock and direction, PID renewal, E polarity, and thermal shutdown\nPASS both FACTORY cassette paths with both doors open, selected heater and STEP, no coil engagement\nPASS axis timer X/Y/A/B/Z/E mapping, exact counts, register restoration, wrap and 1..400 Hz cadence\nPASS axis timer mandatory directional limits, extra inputs, bounds and exclusive SERVICE ownership\nPASS axis timer hot E uses selected fresh ADC, permits PID renewals, stops on drop/overheat/stale ADC/lease and preserves legacy E\nPASS pad XYZ with 229 C retract: both E directions, PE12, Z ceilings, clearance and thermal/ownership shutdown\nPASS pad XYZ with 260 C retract: both E directions, PE12, Z ceilings, clearance and thermal/ownership shutdown\nPASS pad XYZ with 309 C retract: both E directions, PE12, Z ceilings, clearance and thermal/ownership shutdown\nPASS 90..110 C pad band: every ADC code, both tools and both sample sources; fractional limits preserved\nPASS 100 C pad: both nozzle temperatures required at arming and during Z travel\nPASS latched pad guard: exact over/under band, stale/invalid ADC and heater expiry; STOP and fresh ADC cannot erase it; read-only token-scoped query\nPASS pad contact sweep: local Z latch, one orthogonal stroke, exact XY at PC14 release, bounded MISS, measured clearance, replay, and zero-step/thermal/endstop guards\nPASS PC14 sweep debounce: holds exact XY, resumes after transient opening and preserves immediate endstop guards\nPASS bounded pad sweep timeout: exact 1078/3200 steps at 25 s, timer and sampler, TAP continuation; concurrent guards and global STOP stay fatal\nPASS cold pad center T0: no heaters or tool change, absolute PE12 cap, held Z and guarded XY\nPASS cold pad center T1: no heaters or tool change, absolute PE12 cap, held Z and guarded XY\nPASS native XY handoff: completed owner only, NATIVE ignores SERVICE mask/min, hot T0/PSU still protected, continuous enable, restored DIR, replay and refusals\nPASS R7 FACTORY session register suite\n"
+    },
+    {
+      "program": "test_z_home.c",
+      "status": "PASS",
+      "output": "PASS OEM Z reference: raw PC14 loop, zero-step releases, minimum settle, travel bounds, independent guards and exclusive motor ownership\nPASS host-owned Z-edge: MCU cadence, local contact/release latch, bounded settle, guards and replay\nPASS native Z tray guard: token ownership, PB8 interlock, latched PC13 fault and global STOP\nPASS native Z refine: exact 101 misses, saved DIR, exclusive queue gate, handoff and fault stops\nPASS nozzle Z test: T0/T1 sensing, 201/101 misses, span, wrapped replay, local guards and held PE12 retreat\nPASS dual nozzle Z: shared ownership, both heaters, exact clearance, probe exclusion and secondary guards\nPASS nozzle XY: guarded XYZ/E, cumulative E budget, exact clearance, replay and both heater guards\n"
+    },
+    {
+      "program": "test_load15_joint.c",
+      "status": "PASS",
+      "output": "PASS actual R5: heated E windows at 160/600/2000/4000/4800 Hz, max750ms, renewal between windows, 1500ms expiry\n"
+    },
+    {
+      "program": "test_cassette_load_joint.c",
+      "status": "PASS",
+      "output": "PASS actual R5: simultaneous T0 heat, E DIR0 and left cassette DIR1 at 960/1280/1536 Hz; feeder expiry; heater renewal/expiry; STOP/heartbeat/cable stop all three; independent overheat cuts heat, host STOP stops motion\n"
+    },
+    {
+      "program": "test_r22_full_cycles.c",
+      "status": "PASS",
+      "output": "PASS R22: 12 consecutive NATIVE/SERVICE/heat/motion/handoff/NATIVE cycles, no reset or latch\nPASS R22 sampler endurance: 500 simulated seconds, 13 clock wraps, no past reschedule\nPASS R22: PC13 latches OFF after endurance; old handoff cannot rearm STEP\n"
+    },
+    {
+      "program": "test_panel_rgb_pwm.c",
+      "status": "PASS",
+      "output": "PASS all PWM masks and levels, 1 s RGB cycle, 5 s breathing, atomic handoff, wrap and local fault priority\n"
+    },
+    {
+      "program": "test_power_led.c",
+      "status": "PASS",
+      "output": "PASS PG13 boot, on/off, autonomous 5 s breathing through clock wrap, late edge and shutdown\n"
+    }
+  ]
+}

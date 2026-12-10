@@ -1,0 +1,40 @@
+test_native_status_packs_rows_and_reuses_unchanged_wire (test_rc73_m300_oled.FiveRows.test_native_status_packs_rows_and_reuses_unchanged_wire) ... ok
+test_original_atlas_and_submenu_icon (test_rc73_m300_oled.FiveRows.test_original_atlas_and_submenu_icon) ... ok
+test_root_cursor_diff_small_without_retransmitting_icon (test_rc73_m300_oled.FiveRows.test_root_cursor_diff_small_without_retransmitting_icon) ... ok
+test_root_full_height_pinned_back_scroll_and_return (test_rc73_m300_oled.FiveRows.test_root_full_height_pinned_back_scroll_and_return) ... ok
+test_unqualified_actions_remain_inert (test_rc73_m300_oled.FiveRows.test_unqualified_actions_remain_inert) ... ok
+test_default_m300_status_then_ok_menu_then_back (test_rc73_m300_oled.HostLifecycle.test_default_m300_status_then_ok_menu_then_back) ... ok
+test_immediate_menu_mode_is_opt_in_and_safe (test_rc73_m300_oled.HostLifecycle.test_immediate_menu_mode_is_opt_in_and_safe) ... ok
+test_repeated_static_render_reuses_cached_frame (test_rc73_m300_oled.HostLifecycle.test_repeated_static_render_reuses_cached_frame) ... ok
+test_shutdown_and_menu_do_not_create_motion_or_heater_commands (test_rc73_m300_oled.HostLifecycle.test_shutdown_and_menu_do_not_create_motion_or_heater_commands) ... ok
+test_active_transfer_keeps_two_millisecond_pacing (test_rc74_oled_scheduling.OledScheduling.test_active_transfer_keeps_two_millisecond_pacing) ... ok
+test_held_buttons_keep_repeat_and_power_hold_responsive (test_rc74_oled_scheduling.OledScheduling.test_held_buttons_keep_repeat_and_power_hold_responsive) ... ok
+test_idle_honors_recovery_deadline (test_rc74_oled_scheduling.OledScheduling.test_idle_honors_recovery_deadline) ... ok
+test_idle_never_defers_service_or_render_deadline (test_rc74_oled_scheduling.OledScheduling.test_idle_never_defers_service_or_render_deadline) ... ok
+test_missing_ack_still_times_out_and_invalidates_readiness (test_rc74_oled_scheduling.OledScheduling.test_missing_ack_still_times_out_and_invalidates_readiness) ... ok
+test_old_generation_ack_cannot_unlock_next_operation (test_rc74_oled_scheduling.OledScheduling.test_old_generation_ack_cannot_unlock_next_operation) ... ok
+test_panel_event_wakes_idle_timer_without_gcode (test_rc74_oled_scheduling.OledScheduling.test_panel_event_wakes_idle_timer_without_gcode) ... ok
+test_render_deadline_follows_configured_refresh (test_rc74_oled_scheduling.OledScheduling.test_render_deadline_follows_configured_refresh) ... ok
+test_seconds_defaults_match_drive_and_rc73 (test_rc74_oled_scheduling.OledScheduling.test_seconds_defaults_match_drive_and_rc73) ... ok
+test_static_cache_and_message_return_invalidate_correctly (test_rc74_oled_scheduling.OledScheduling.test_static_cache_and_message_return_invalidate_correctly) ... ok
+test_static_screen_polls_twenty_times_per_second (test_rc74_oled_scheduling.OledScheduling.test_static_screen_polls_twenty_times_per_second) ... ok
+test_text_wakes_timer_but_cannot_reactivate_shutdown (test_rc74_oled_scheduling.OledScheduling.test_text_wakes_timer_but_cannot_reactivate_shutdown) ... ok
+test_all_items_have_label_and_unique_root_paths (test_rc7_oem_menu.OEMMenuTests.test_all_items_have_label_and_unique_root_paths) ... ok
+test_dialog_and_language_no_hw_side_effect (test_rc7_oem_menu.OEMMenuTests.test_dialog_and_language_no_hw_side_effect) ... ok
+test_five_stock_root_branches (test_rc7_oem_menu.OEMMenuTests.test_five_stock_root_branches) ... ok
+test_font_and_icons_from_r0323 (test_rc7_oem_menu.OEMMenuTests.test_font_and_icons_from_r0323) ... ok
+test_inert_heaters_motion_nvm_print (test_rc7_oem_menu.OEMMenuTests.test_inert_heaters_motion_nvm_print) ... ok
+test_no_wrap_pinned_back_and_restored_window (test_rc7_oem_menu.OEMMenuTests.test_no_wrap_pinned_back_and_restored_window) ... ok
+test_noninteractive_pause_exit (test_rc7_oem_menu.OEMMenuTests.test_noninteractive_pause_exit) ... ok
+test_oem_icons_keep_original_4bpp_dynamic_range (test_rc7_oem_menu.OEMMenuTests.test_oem_icons_keep_original_4bpp_dynamic_range) ... ok
+test_oem_renderer_pixel_buffer_and_glyph (test_rc7_oem_menu.OEMMenuTests.test_oem_renderer_pixel_buffer_and_glyph) ... ok
+test_oem_root_viewport_keeps_current_selection_visible (test_rc7_oem_menu.OEMMenuTests.test_oem_root_viewport_keeps_current_selection_visible) ... ok
+test_capability_query_and_valid_reactor_delivery (test_rc8_local_status.LocalStatus.test_capability_query_and_valid_reactor_delivery) ... ok
+test_invalid_and_out_of_order_telemetry_cannot_refresh_state (test_rc8_local_status.LocalStatus.test_invalid_and_out_of_order_telemetry_cannot_refresh_state) ... ok
+test_legacy_mcu_reports_unsupported_without_sending_unknown_command (test_rc8_local_status.LocalStatus.test_legacy_mcu_reports_unsupported_without_sending_unknown_command) ... ok
+test_shutdown_requests_local_status_and_keeps_host_stream_stopped (test_rc8_local_status.LocalStatus.test_shutdown_requests_local_status_and_keeps_host_stream_stopped) ... ok
+
+----------------------------------------------------------------------
+Ran 35 tests in 0.042s
+
+OK

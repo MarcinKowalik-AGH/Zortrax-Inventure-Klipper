@@ -1,0 +1,9 @@
+test_every_executable_procedure_node_matches_the_saved_reference (test_inventure_accepted_home_restore.AcceptedHomeRestoreTests.test_every_executable_procedure_node_matches_the_saved_reference) ... ok
+test_rc7_to_restored_home_changes_only_native_module_and_manifest_and_rolls_back (test_inventure_accepted_home_restore.AcceptedHomeRestoreTests.test_rc7_to_restored_home_changes_only_native_module_and_manifest_and_rolls_back) ... ok
+test_restoration_configuration_guard_accepts_role_moves_and_rejects_motion_changes (test_inventure_accepted_home_restore.AcceptedHomeRestoreTests.test_restoration_configuration_guard_accepts_role_moves_and_rejects_motion_changes) ... ok
+test_retained_backup_must_match_the_current_runtime_and_exact_reference_bytes (test_inventure_accepted_home_restore.AcceptedHomeRestoreTests.test_retained_backup_must_match_the_current_runtime_and_exact_reference_bytes) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 11.388s
+
+OK

@@ -1,0 +1,8 @@
+test_installer_requires_the_exact_r30_timer_bounds (test_inventure_xy_step_r30.InventureFastXYTests.test_installer_requires_the_exact_r30_timer_bounds) ... ok
+test_unmatched_timers_and_software_pulse_fall_back (test_inventure_xy_step_r30.InventureFastXYTests.test_unmatched_timers_and_software_pulse_fall_back) ... ok
+test_upgrade_and_rollback_replace_only_the_paired_r30_sources (test_inventure_xy_step_r30.InventureFastXYTests.test_upgrade_and_rollback_replace_only_the_paired_r30_sources) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 13.705s
+
+OK
