@@ -1,0 +1,85 @@
+{
+  "description": "Private operator logs/config archives read for the field repair. Original contents are not redistributed.",
+  "sources": [
+    {
+      "filename": "20261201-181203.zip",
+      "bytes": 159586,
+      "sha256": "a11a61625d06f7bab8103f800473e976bd931b2dc96bc5e8252386e2f32a91c8"
+    },
+    {
+      "filename": "20261202-111438.zip",
+      "bytes": 317536,
+      "sha256": "e9c61b2d5ff69af94f58ff57adacc9b6d0b9d1e96280b4fd00d99db79eb27326"
+    },
+    {
+      "filename": "20261203-094636.zip",
+      "bytes": 630899,
+      "sha256": "4e1b297ceb71047e5fdb054d3549cebfd4714bf008a22e25a24c0e34b69fbd2c"
+    },
+    {
+      "filename": "20261203-131420.zip",
+      "bytes": 1257198,
+      "sha256": "4f9978e8efdcd63c3b90fa2b9ccd5a31d48bed2aec2cc3796df592b1f5b6afe5"
+    },
+    {
+      "filename": "klippy(1).log(3).zip",
+      "bytes": 1403709,
+      "sha256": "63a6a6b3f86bca041f6d18b3eb20a07c61069ff5b1df9c1883d3c13ee65cda57"
+    },
+    {
+      "filename": "klippy(38).log.zip",
+      "bytes": 709918,
+      "sha256": "ff78936be07942675c44b75aaa63a08eac4b1cfe4e2a6a2793b9e65f8bc5e819"
+    },
+    {
+      "filename": "klippy-2.log.zip",
+      "bytes": 206647,
+      "sha256": "8caa7e0c09f5920f7ed2ed42b1601d7d313616be936e23b113fe47d708f58543"
+    },
+    {
+      "filename": "klippy-3.log.zip",
+      "bytes": 1594854,
+      "sha256": "53883002c08687e427a1e254c477eb4fedb10565da4fc143977414de8ee8ca12"
+    },
+    {
+      "filename": "klippy-4.log.zip",
+      "bytes": 156627,
+      "sha256": "47185976587018f2521c5e6aa99f70f606c0d11341cd5bf04701db37a52c155e"
+    },
+    {
+      "filename": "klippy-5.log.zip",
+      "bytes": 265253,
+      "sha256": "9721543380ff2133e3b280efa5b981182f9e6101c7d1f00bf89f9ebac9624ed1"
+    },
+    {
+      "filename": "klippy-6.log.zip",
+      "bytes": 580953,
+      "sha256": "87fdb9b40886843b133c615454acb466560fe13e02cbe1286e0303e3b0cf7ae7"
+    },
+    {
+      "filename": "klippy-7.log.zip",
+      "bytes": 661391,
+      "sha256": "2360b5cbb018d2444acac72651bdb453d155dad9bc9ff3c7b0acb728da9b73fc"
+    },
+    {
+      "filename": "klippy.log(1).zip",
+      "bytes": 161346,
+      "sha256": "7cc29301831e386ec263457234f6e939e569d10a484a63d98a4542bae22cb37e"
+    },
+    {
+      "filename": "transfer-summary-20261201.md",
+      "bytes": 5238,
+      "sha256": "ce4f1fdcf17b75a634d4f2e00cc7624c93316d8b42f6a7bd5e1f80ac834d8da7"
+    },
+    {
+      "filename": "transfer-thread3-20261201.md",
+      "bytes": 32509,
+      "sha256": "30846920874991699b74b5d301fc19cc54b5d32ef74393b1de04df267b735d80"
+    },
+    {
+      "filename": "transfer-thread4-20261205.md",
+      "bytes": 38671,
+      "sha256": "a06d36e13508a3d7861e6fdff62fb1118a7e4b897ae2adce009821e616da5ad9"
+    }
+  ]
+}

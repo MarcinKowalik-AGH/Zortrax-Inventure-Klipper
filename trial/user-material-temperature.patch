@@ -72,3 +72,17 @@
 
 
  def platform_available(board):
+--- a/klippy/extras/inventure_material_service.py
++++ b/klippy/extras/inventure_material_service.py
+@@ -180,4 +180,11 @@
+             if gcmd.get('TEMP', None) is not None:
+                 options['TARGET'] = gcmd.get('TEMP')
++            elif action in ('LOAD', 'UNLOAD'):
++                # Public Fluidd macros use the same selected temperature as
++                # the Tool card and OLED. Explicit TEMP still takes priority.
++                from .inventure_spool_load import main_temperature
++                target = main_temperature(self.board, int(tool[-1]))
++                if target is not None:
++                    options['TARGET'] = target
+             self.board._factory_start(CommandOptions(gcmd, **options), operation=operation,
+                                       enter_service=True, cassette_jog=operation == 'MANUAL')

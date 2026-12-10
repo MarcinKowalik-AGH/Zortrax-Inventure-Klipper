@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/workspace/scratch/ffc38b2d1c51/validation/field_filament_temperature_red.py", line 18, in <module>
+    replay.verify_macro_temperatures()
+  File "/workspace/scratch/ffc38b2d1c51/inventure-klipper/trial/replay_spool.py", line 856, in verify_macro_temperatures
+    assert (context['tool'], context['target']) == (tool, expected), (
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('INVENTURE_LOAD TOOL=T0', 250.0, 213.0, 250.0)

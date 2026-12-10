@@ -1,0 +1,25 @@
+{
+  "python": "3.13.5 (main, Aug 10 2026, 12:06:59) [GCC 14.2.0]",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "dependencies": {
+    "pyserial": "3.5",
+    "Jinja2": "3.1.6",
+    "cffi": "1.17.1",
+    "greenlet": "3.2.4",
+    "MarkupSafe": "3.0.4",
+    "pycparser": "3.12"
+  },
+  "runtime": "/workspace/scratch/ffc38b2d1c51/validation/field-filament-runtime",
+  "config": "/workspace/scratch/ffc38b2d1c51/field-evidence/config-audit/latest-logged-runtime/config/inventure_model_trial.cfg",
+  "config_sha256": "5286c8a7821123e062573216a1f977f2ae6d9adcb138fa4000d6db568c2f9966",
+  "source_head": "7bdb46394a4065b2be1d138fbe46a3d6b462ce80",
+  "source_files": {
+    "trial/validate.py": "4dea3c356545acf398b1ea37fd22e3a28186d0615598398bc249d8f475c4a248",
+    "trial/replay_spool.py": "3ff14df7e9cbf69a293fb2cbdb07e0d3bdca585cd3e406d51c55a20d2681c794",
+    "trial/user-material-temperature.patch": "61513fdbd78cdd99bbca2e3adef7e47a453124bfeb468ea2da554efacdf09f22",
+    "tests/fixtures/field_filament_20261208.json": "09c97188f331b73abb2996212434971bd309577cdd4a8056e0fa0451d88e7d0e"
+  },
+  "physical_hardware": false,
+  "mcu_flashed": false,
+  "source_commit_scope": "Local pre-publication commit; source file SHA-256 values identify the tested contents."
+}

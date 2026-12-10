@@ -1,0 +1,123 @@
+{
+  "status": "PASS",
+  "physical_hardware": false,
+  "deployed": false,
+  "cases": [
+    {
+      "archive": "20261203-131420.zip",
+      "status": "PASS",
+      "input_files": 54,
+      "input_files_unchanged": true,
+      "calibration_files_unchanged": true,
+      "changed_existing_options": [
+        {
+          "section": "printer",
+          "option": "max_velocity",
+          "before": "30",
+          "after": "60"
+        },
+        {
+          "section": "printer",
+          "option": "max_z_velocity",
+          "before": "8.3",
+          "after": "20"
+        }
+      ],
+      "saved_pid_unchanged": true,
+      "save_block_unchanged": true,
+      "runtime_config_validation": "PASS",
+      "environment_substitutions": [
+        "virtual_sdcard.path",
+        "temperature_sensor Host.sensor_path"
+      ],
+      "power_led_macro_migrated_to_existing_MCU_owner": true
+    },
+    {
+      "archive": "20261203-094636.zip",
+      "status": "PASS",
+      "input_files": 52,
+      "input_files_unchanged": true,
+      "calibration_files_unchanged": true,
+      "changed_existing_options": [
+        {
+          "section": "printer",
+          "option": "max_velocity",
+          "before": "30",
+          "after": "60"
+        },
+        {
+          "section": "printer",
+          "option": "max_z_velocity",
+          "before": "8.3",
+          "after": "20"
+        }
+      ],
+      "saved_pid_unchanged": true,
+      "save_block_unchanged": true,
+      "runtime_config_validation": "PASS",
+      "environment_substitutions": [
+        "virtual_sdcard.path",
+        "temperature_sensor Host.sensor_path"
+      ],
+      "power_led_macro_migrated_to_existing_MCU_owner": true
+    },
+    {
+      "archive": "20261202-111438.zip",
+      "status": "PASS",
+      "input_files": 50,
+      "input_files_unchanged": true,
+      "calibration_files_unchanged": true,
+      "changed_existing_options": [
+        {
+          "section": "printer",
+          "option": "max_velocity",
+          "before": "30",
+          "after": "60"
+        },
+        {
+          "section": "printer",
+          "option": "max_z_velocity",
+          "before": "8.3",
+          "after": "20"
+        }
+      ],
+      "saved_pid_unchanged": true,
+      "save_block_unchanged": true,
+      "runtime_config_validation": "PASS",
+      "environment_substitutions": [
+        "virtual_sdcard.path",
+        "temperature_sensor Host.sensor_path"
+      ],
+      "power_led_macro_migrated_to_existing_MCU_owner": true
+    },
+    {
+      "archive": "20261201-181203.zip",
+      "status": "PASS",
+      "input_files": 42,
+      "input_files_unchanged": true,
+      "calibration_files_unchanged": true,
+      "changed_existing_options": [
+        {
+          "section": "printer",
+          "option": "max_velocity",
+          "before": "30",
+          "after": "60"
+        },
+        {
+          "section": "printer",
+          "option": "max_z_velocity",
+          "before": "8.3",
+          "after": "20"
+        }
+      ],
+      "saved_pid_unchanged": true,
+      "save_block_unchanged": true,
+      "runtime_config_validation": "PASS",
+      "environment_substitutions": [
+        "virtual_sdcard.path",
+        "temperature_sensor Host.sensor_path"
+      ],
+      "power_led_macro_migrated_to_existing_MCU_owner": false
+    }
+  ]
+}

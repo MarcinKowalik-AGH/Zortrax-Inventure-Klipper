@@ -787,9 +787,11 @@ class SpoolReplay:
                 self.run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=250' % LOGICAL_EXTRUDERS[tool])
                 measure(250.)
                 assert tools.tools[tool].get_status(self.now)['can_extrude']
+                before_xyz = head.get_position()[:3]
                 for distance in (2., -2.):
                     self.run(jog(distance))
                 assert moves == [(tool, 2.), (tool, -2.)], moves
+                assert head.get_position()[:3] == before_xyz and heater.target_temp == 250.
                 assert tools.shared.motion_queue is None and monitor.owned_tool is None
                 self.run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=0' % LOGICAL_EXTRUDERS[tool])
                 self.run('INVENTURE_STOP')
@@ -823,6 +825,70 @@ class SpoolReplay:
         self.press('Model')
         assert self.oled.oem_menu.page == 'model_material'
         print('PASS OLED keeps the physical cursor and rejects stale selection while updating status')
+
+    def verify_macro_temperatures(self):
+        from extras.inventure_tools_core import LOGICAL_EXTRUDERS
+
+        tools = self.printer.lookup_object('inventure_tools')
+        saved = self.board.material_service.profiles
+        self.board.material_service.profiles = {
+            'T0': dict(load_temp=213., unload_temp=214.),
+            'T1': dict(load_temp=216., unload_temp=217.),
+        }
+        checks = 0
+        try:
+            for tool, action in product((0, 1), ('LOAD', 'UNLOAD')):
+                name = 'T%d' % tool
+                self.sources.set(name, 'CASSETTE')
+                fallback = self.board.material_service.profiles[name][action.lower()+'_temp']
+                for main, explicit, expected in (
+                        (250., None, 250.), (250., 240., 240.),
+                        (0., None, fallback), (0., 245., 245.)):
+                    self.menu._tick(self.now)
+                    self.run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=%g'
+                             % (LOGICAL_EXTRUDERS[tool], main))
+                    command = 'INVENTURE_%s TOOL=%s' % (action, name)
+                    if explicit is not None:
+                        command += ' TEMP=%g' % explicit
+                    self.run(command)
+                    context = self.board.load_test_context
+                    assert context is not None
+                    assert (context['tool'], context['target']) == (tool, expected), (
+                        command, main, context['target'], expected)
+                    assert context['factory']['parameters']['target'] == expected
+                    assert context['factory']['operation'] == ('AUTO' if action == 'LOAD' else 'UNLOAD')
+                    self.run('INVENTURE_STOP')
+                    self.idle()
+                    assert tools.tools[tool].heater.target_temp == 0.
+                    checks += 1
+                for main, expected in ((250., 250.), (0., fallback)):
+                    self.menu._tick(self.now)
+                    self.run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=%g'
+                             % (LOGICAL_EXTRUDERS[tool], main))
+                    self.run('INVENTURE_TOOL_MATERIAL TOOL=%s SOURCE=CASSETTE ACTION=%s' % (name, action))
+                    assert 'at %gC?' % expected in self.menu.view.title
+                    if tool:
+                        self.press('Yes / Start')
+                    else:
+                        self.run(self.button('Yes / Start'))
+                    context = self.board.load_test_context
+                    assert context and (context['tool'], context['target']) == (tool, expected)
+                    self.run('INVENTURE_STOP')
+                    self.idle()
+                    checks += 1
+                self.menu._tick(self.now)
+                self.sources.set(name, 'EXTERNAL')
+                self.run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=250' % LOGICAL_EXTRUDERS[tool])
+                self.run('INVENTURE_%s_SPOOL TOOL=%s TEMP=240' % (action, name))
+                context = self.board.load_test_context
+                assert context and (context['tool'], context['target']) == (tool, 240.)
+                self.run('INVENTURE_STOP')
+                self.idle()
+                checks += 1
+        finally:
+            self.board.material_service.profiles = saved
+        print('PASS %d T0/T1 temperature cases: literal macros, Tool card/OLED, explicit TEMP, Fluidd target and material fallback'
+              % checks)
 
     def verify_hot_material_service(self):
         from extras.inventure_tools_core import LOGICAL_EXTRUDERS
@@ -953,6 +1019,54 @@ class SpoolReplay:
                 self.run('INVENTURE_STOP')
                 self.idle()
         print('PASS T0 and T1 use the main target for cassette and spool load/unload; updated review, cooldown, cancel and PWM handoff')
+
+
+def exercise_field_transport(state_directory):
+    """Replay the recorded occupied inlet and missing encoder edges, without claiming physical diagnosis."""
+    from extras.inventure_factory_core import E_STEPS_PER_MM
+
+    fixture_path = Path(__file__).resolve().parents[1]/'tests/fixtures/field_filament_20261208.json'
+    fixture = json.loads(fixture_path.read_text())
+    cases = {row['reason']: row for row in fixture['material_failures']}
+    for tool, reason in product((0, 1), ('l3_no_transport', 'unload_sensor_still_present')):
+        recorded = cases[reason]
+        replay = SpoolReplay(state_directory/('field-%d-%s.json' % (tool, reason)))
+        try:
+            replay.device.scenario = 'no_edges' if reason == 'l3_no_transport' else 'unload_hold_a'
+            replay.device.a = recorded['snapshot']['a']
+            replay.device.b = recorded['snapshot']['b']
+            replay.device.pulses = recorded['snapshot']['pulses']
+            replay.device.last_edge = None
+            action = 'LOAD' if reason == 'l3_no_transport' else 'UNLOAD'
+            replay.run('INVENTURE_%s TOOL=T%d TEMP=%g' % (action, tool, recorded['target_c']))
+            context = replay.board.load_test_context
+            for name, value in recorded['parameters'].items():
+                assert context['factory']['parameters'][name] == value, (name, value)
+            replay.until(None)
+            result = replay.board.load_test_last
+            assert (result['phase'], result['reason']) == (recorded['phase'], reason)
+            factory = result['factory']
+            assert factory['history'] == recorded['history']
+            assert factory['snapshot']['a'] == 1 and factory['snapshot']['pulses'] == 0
+            steps = factory['e_steps_by_phase']
+            if reason == 'l3_no_transport':
+                assert steps['L1'] == recorded['steps']['L1']
+                assert steps['L3'] == recorded['steps']['L3'] == 250 * E_STEPS_PER_MM
+            else:
+                # The host timer samples at 120 ms here, unlike the physical log.
+                # Compare the quiet timeout and A-release bound, not identical elapsed steps.
+                assert 3.8 <= -steps['U1'] / E_STEPS_PER_MM <= 4.2
+                assert steps['U2'] == recorded['steps']['U2'] == -1
+                assert 5.8 <= -steps['U3'] / E_STEPS_PER_MM <= 6.1
+            replay.idle()
+            assert replay.device.output(6+tool)['duty'] == 0
+            print('PASS field %s:%d -> T%d %s: bounded stop with A=1 and zero encoder edges'
+                  % (fixture['source']['filename'], recorded['line'], tool, reason))
+        finally:
+            executor = replay.printer.lookup_object('aio_executor', None)
+            if executor is not None:
+                executor._handle_disconnect()
+            replay.loop.finalize()
 
 
 def exercise_rfid(replay):
@@ -1331,12 +1445,14 @@ if __name__ == '__main__':
             replay.verify_direct_cassette()
             replay.verify_menu_telemetry()
             replay.verify_fluidd_jog()
+            replay.verify_macro_temperatures()
             replay.verify_hot_material_service()
         finally:
             executor = replay.printer.lookup_object('aio_executor', None)
             if executor is not None:
                 executor._handle_disconnect()
             replay.loop.finalize()
+        exercise_field_transport(Path(temp))
         replay = SpoolReplay(Path(temp)/'rfid_sources.json', rfid_enabled=True)
         try:
             exercise_rfid(replay)

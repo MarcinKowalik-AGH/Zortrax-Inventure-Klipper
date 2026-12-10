@@ -2,6 +2,14 @@
 
 ## R30 software validation — 10 December 2026
 
+**Field repair and complete update package:** the follow-up uses the operator's
+7–8 December logs and four configuration archives. It fixes the temperature
+disagreement between Load/Unload macros and the Tool card and preserves services
+in renamed or nested includes. The latest logged configuration has also passed
+the installed Klipper loader. [Incident-by-incident findings, tests and installation](docs/INVENTURE_FIELD_REPAIR_2026-12-10.md).
+GitHub Actions supplies an `inventure-r30-install-<commit>` artifact containing
+the complete local source bundle, matching Fluidd and `UPDATE.py`.
+
 The verified update is on `fix/inventure-full-validation-20261210`, based on
 the active R30 RFID branch at `4ebaace64f34d2d6891a0866083d19acedd28136`.
 It fixes failed-print cleanup, durable cassette accounting and configuration

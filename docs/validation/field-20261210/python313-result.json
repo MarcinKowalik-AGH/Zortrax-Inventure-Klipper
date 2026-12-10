@@ -1,0 +1,60 @@
+{
+  "status": "PASS_PYTHON_3_13_5_ACTUAL_FIELD_CONFIG",
+  "completed_source_head": "7bdb46394a4065b2be1d138fbe46a3d6b462ce80",
+  "python": "3.13.5 (main, Aug 10 2026, 12:06:59) [GCC 14.2.0]",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "config_sha256": "5286c8a7821123e062573216a1f977f2ae6d9adcb138fa4000d6db568c2f9966",
+  "source_files_unchanged": true,
+  "stages": {
+    "config_validation": {
+      "exit_code": 0,
+      "pass_groups": 9,
+      "log": "config-validation.log",
+      "sha256": "0f55f4f859ca271a1b86eba56c8a06ef022b9b2e12296cabfde7459e170e737d",
+      "passes": [
+        "PASS: Moonraker startup subscription to all Klipper status objects",
+        "PASS: RFID registration through the Ready Klipper objects/query endpoint",
+        "PASS: F0, F2 and F3 follow either chamber zone and cool until all five thermal channels are safe",
+        "PASS: F2 at zero duty after NATIVE handoff is restored through the native PWM queue",
+        "PASS: Klipper native F1/PB14 PWM, part fan starts OFF and registers M106/M107",
+        "PASS: Klipper native rear F4/PA1 hardware PWM, PCB and chamber cooling controls",
+        "PASS: two native heaters, three cooling mappings, shared E, R30 Home owner",
+        "PASS: Host CPU temperature via Klipper temperature_host",
+        "PASS: STM32 temperature diagnostic uses one native ADC"
+      ]
+    },
+    "material_replay": {
+      "exit_code": 0,
+      "pass_groups": 22,
+      "log": "material-replay.log",
+      "sha256": "6ae01b103d0615dd0b53d7810b0059ae22565ab00ee6e801f4ac4f612bb49499",
+      "passes": [
+        "PASS r0323 idle and paused material trees, 17/5 spool presets, original Done icon and unknown sources",
+        "PASS spool T0 Fluidd and T1 OLED, both door settings, hot E polarity and bin return",
+        "PASS spool interlocks, stale prompt, cancel, no flow at limit, cleanup timeout, thermal fault",
+        "PASS all eight Tool entries, cassettes with open doors and spool unload under both door settings",
+        "PASS both Tool cards review unload by the recorded source and recheck when it changes",
+        "PASS selected source and actual cassette unload failure with occupied inlet",
+        "PASS direct cassette macro saves the source and displays its own result after a late refresh",
+        "PASS OLED keeps the physical cursor and rejects stale selection while updating status",
+        "PASS Fluidd Select T0/T1 and E-only buttons preserve the requested heater target",
+        "PASS Fluidd 100 mm on T0/T1 after real reheating commands, cold, delayed MCU data and live interlocks",
+        "PASS T0/T1 250 C Fluidd extrusion and retraction after an occupied inlet ends cassette unload",
+        "PASS 28 T0/T1 temperature cases: literal macros, Tool card/OLED, explicit TEMP, Fluidd target and material fallback",
+        "PASS T0 and T1 use the main target for cassette and spool load/unload; updated review, cooldown, cancel and PWM handoff",
+        "PASS field klippy-7.log:10455 -> T0 l3_no_transport: bounded stop with A=1 and zero encoder edges",
+        "PASS field klippy-7.log:15377 -> T0 unload_sensor_still_present: bounded stop with A=1 and zero encoder edges",
+        "PASS field klippy-7.log:10455 -> T1 l3_no_transport: bounded stop with A=1 and zero encoder edges",
+        "PASS field klippy-7.log:15377 -> T1 unload_sensor_still_present: bounded stop with A=1 and zero encoder edges",
+        "PASS both cold readers require the r0323 wake burst before ACK and expose MCU UART counters",
+        "PASS R30 dual RFID, separate inlet and load identity, confirmed profile, and unload without a cassette or any RFID traffic",
+        "PASS R30 stock write on both UARTs, metadata preserved, verified retry after restart, load restore and UID conflict",
+        "PASS T0 and T1 refuse unsaved print accounting, retain the previous journal and retry after disk recovery",
+        "PASS interrupted T0 and T1 stock survives shutdown, verifies the same tag and saves only the confirmed balance"
+      ]
+    }
+  },
+  "physical_hardware": false,
+  "mcu_flashed": false,
+  "source_commit_scope": "Local pre-publication commit; source file SHA-256 values identify the tested contents."
+}

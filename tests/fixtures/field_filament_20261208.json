@@ -1,0 +1,240 @@
+{
+  "schema": 1,
+  "source": {
+    "filename": "klippy-7.log",
+    "sha256": "4f1738d675d2d91d4342a71f8f4577f3595667bcdd5578191dcccadf54ddcc75",
+    "bytes": 8276784,
+    "lines": 20353
+  },
+  "material_failures": [
+    {
+      "line": 9409,
+      "tool": "T0",
+      "phase": "failed",
+      "reason": "l3_no_transport",
+      "target_c": 230.0,
+      "temperature_c": 228.2197802197802,
+      "history": [
+        "HOME",
+        "PARK",
+        "HEAT",
+        "SWITCH",
+        "L1",
+        "L2",
+        "L3"
+      ],
+      "steps": {
+        "L1": 19693,
+        "L3": 240000
+      },
+      "snapshot": {
+        "a": 1,
+        "b": 0,
+        "fault": 0,
+        "pulses": 0,
+        "pulse_age_ms": 4294967295,
+        "starts": 2
+      },
+      "parameters": {
+        "unload_l1": 30.0,
+        "unload_l2": 70.0,
+        "unload_speed1": 1.0,
+        "unload_speed2": 1.0,
+        "unload_quiet": 4.0,
+        "unload_a_timeout": 6.0,
+        "long_mm": 250.0,
+        "pulse_count": 6,
+        "pulse_quiet": 2.0
+      }
+    },
+    {
+      "line": 10455,
+      "tool": "T0",
+      "phase": "failed",
+      "reason": "l3_no_transport",
+      "target_c": 230.0,
+      "temperature_c": 228.54212454212453,
+      "history": [
+        "HOME",
+        "PARK",
+        "HEAT",
+        "SWITCH",
+        "L1",
+        "L2",
+        "L3"
+      ],
+      "steps": {
+        "L1": 19693,
+        "L3": 240000
+      },
+      "snapshot": {
+        "a": 1,
+        "b": 0,
+        "fault": 0,
+        "pulses": 0,
+        "pulse_age_ms": 4294967295,
+        "starts": 4
+      },
+      "parameters": {
+        "unload_l1": 30.0,
+        "unload_l2": 70.0,
+        "unload_speed1": 1.0,
+        "unload_speed2": 1.0,
+        "unload_quiet": 4.0,
+        "unload_a_timeout": 6.0,
+        "long_mm": 250.0,
+        "pulse_count": 6,
+        "pulse_quiet": 2.0
+      }
+    },
+    {
+      "line": 10774,
+      "tool": "T0",
+      "phase": "failed",
+      "reason": "unload_sensor_still_present",
+      "target_c": 230.0,
+      "temperature_c": 228.05860805860806,
+      "history": [
+        "HOME",
+        "PARK",
+        "HEAT",
+        "SWITCH",
+        "UNLOAD",
+        "U0",
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "steps": {
+        "U1": -3810,
+        "U2": -1,
+        "U3": -5726
+      },
+      "snapshot": {
+        "a": 1,
+        "b": 1,
+        "fault": 0,
+        "pulses": 0,
+        "pulse_age_ms": 4294967295,
+        "starts": 6
+      },
+      "parameters": {
+        "unload_l1": 30.0,
+        "unload_l2": 70.0,
+        "unload_speed1": 1.0,
+        "unload_speed2": 1.0,
+        "unload_quiet": 4.0,
+        "unload_a_timeout": 6.0,
+        "long_mm": 250.0,
+        "pulse_count": 6,
+        "pulse_quiet": 2.0
+      }
+    },
+    {
+      "line": 15117,
+      "tool": "T0",
+      "phase": "failed",
+      "reason": "unload_sensor_still_present",
+      "target_c": 230.0,
+      "temperature_c": 229.02564102564102,
+      "history": [
+        "HOME",
+        "PARK",
+        "HEAT",
+        "SWITCH",
+        "UNLOAD",
+        "U0",
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "steps": {
+        "U1": -3854,
+        "U2": -1,
+        "U3": -5738
+      },
+      "snapshot": {
+        "a": 1,
+        "b": 0,
+        "fault": 0,
+        "pulses": 0,
+        "pulse_age_ms": 4294967295,
+        "starts": 2
+      },
+      "parameters": {
+        "unload_l1": 30.0,
+        "unload_l2": 70.0,
+        "unload_speed1": 1.0,
+        "unload_speed2": 1.0,
+        "unload_quiet": 4.0,
+        "unload_a_timeout": 6.0,
+        "long_mm": 250.0,
+        "pulse_count": 6,
+        "pulse_quiet": 2.0
+      }
+    },
+    {
+      "line": 15377,
+      "tool": "T0",
+      "phase": "failed",
+      "reason": "unload_sensor_still_present",
+      "target_c": 230.0,
+      "temperature_c": 229.34798534798534,
+      "history": [
+        "HOME",
+        "PARK",
+        "HEAT",
+        "SWITCH",
+        "UNLOAD",
+        "U0",
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "steps": {
+        "U1": -3896,
+        "U2": -1,
+        "U3": -5760
+      },
+      "snapshot": {
+        "a": 1,
+        "b": 0,
+        "fault": 0,
+        "pulses": 0,
+        "pulse_age_ms": 4294967295,
+        "starts": 4
+      },
+      "parameters": {
+        "unload_l1": 30.0,
+        "unload_l2": 70.0,
+        "unload_speed1": 1.0,
+        "unload_speed2": 1.0,
+        "unload_quiet": 4.0,
+        "unload_a_timeout": 6.0,
+        "long_mm": 250.0,
+        "pulse_count": 6,
+        "pulse_quiet": 2.0
+      }
+    }
+  ],
+  "hot_service_refusal": {
+    "lines": [
+      20132,
+      20150,
+      20151,
+      20152
+    ],
+    "message": "Set native heater targets to zero before starting SERVICE heating or motion",
+    "runtime": "model-20261208T130943240211",
+    "target_c": 250.0,
+    "recorded_temperatures_c": [
+      251.1,
+      251.1
+    ],
+    "stats_lines": [
+      20131,
+      20149
+    ],
+    "mcu": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c"
+  }
+}

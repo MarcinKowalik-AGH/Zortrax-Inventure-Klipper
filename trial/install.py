@@ -48,15 +48,31 @@ def before_save_block(text, fragment):
 
 def trial_config_files(main_name, body, existing=None):
     existing = {} if existing is None else existing
+    sections = {section.lower() for data in existing.values()
+                for section, _, _, _ in base.layout.blocks(data.decode('utf-8'))}
     files = {}
     for name in (MODEL_START_CFG, 'inventure_spool_load.cfg', 'inventure_platform_keys.cfg',
                  'inventure_pad_mesh.cfg', 'inventure_nozzle_offsets.cfg'):
-        include = '[include %s]' % name
-        if name not in existing and include not in body:
-            body = before_save_block(body, include)
         # Preserve the active service settings and macros. The staged Klipper
         # validation checks them together with the new runtime before activation.
-        files[name] = existing[name].decode('utf-8') if name in existing else (HERE/name).read_text()
+        if name in existing:
+            files[name] = existing[name].decode('utf-8')
+            continue
+        content = (HERE/name).read_text()
+        # A service may live in a renamed file, a subdirectory or several
+        # includes. Add only sections with no active owner, so a later stock
+        # include cannot override the operator's settings or macro bodies.
+        for section, start, end, _ in reversed(list(base.layout.blocks(content))):
+            if section.lower() in sections:
+                content = content[:start] + content[end:]
+        added = {section.lower() for section, _, _, _ in base.layout.blocks(content)}
+        if not added:
+            continue
+        sections.update(added)
+        include = '[include %s]' % name
+        if include not in body:
+            body = before_save_block(body, include)
+        files[name] = content
     return {main_name: body, **files}
 
 def temperature_config_files(main, parsed, originals, files, enable):

@@ -143,6 +143,66 @@ class R30UpgradePreservationTests(unittest.TestCase):
         report = installer.panel_config.audit(self.module, self.staged)
         self.assertEqual(report['repeated_includes'], [])
 
+    def test_relocated_service_owners_keep_settings_and_macros_without_stock_duplicates(self):
+        nested = self.config.parent/'services'
+        nested.mkdir()
+        moved = {}
+        for index, name in enumerate(('inventure_spool_load.cfg', 'inventure_platform_keys.cfg',
+                                      'inventure_pad_mesh.cfg', 'inventure_nozzle_offsets.cfg')):
+            source = self.config.with_name(name)
+            target = nested/('operator_%d.cfg' % index)
+            text = source.read_text().replace('max_bed_span: 0.8', 'max_bed_span: 0.42')
+            text = text.replace('PRINT_START {rawparams}', 'PRINT_START MESH=NONE {rawparams}')
+            target.write_bytes(text.replace('\n', '\r\n').encode())
+            source.unlink()
+            self.config.write_text(self.config.read_text().replace(
+                '[include %s]' % name, '[include services/%s]' % target.name))
+            moved[name] = target.relative_to(self.config.parent)
+        original = self.snapshot()
+        staged = self.run_upgrade()
+        self.assertEqual(self.snapshot(), original)
+        self.assertEqual(staged.getfloat('inventure_pad_mesh', 'max_bed_span'), .42)
+        self.assertEqual(staged.get('gcode_macro START_PRINT', 'gcode').strip(),
+                         'PRINT_START MESH=NONE {rawparams}')
+        for name, relative in moved.items():
+            self.assertFalse((self.staged.parent/name).exists(), name)
+            self.assertNotIn('[include %s]' % name, self.staged.read_text())
+            self.assertEqual((self.staged.parent/relative).read_bytes(), original[relative])
+        report = installer.panel_config.audit(self.module, self.staged)
+        self.assertFalse(any(row['section'] == 'inventure_pad_mesh'
+                             for row in report['repeated_options']))
+        marker = '#*# <---------------------- SAVE_CONFIG'
+        self.assertEqual(self.staged.read_text().partition(marker)[2],
+                         self.config.read_text().partition(marker)[2])
+
+    def test_split_service_owners_add_only_missing_sections(self):
+        source = self.config.with_name('inventure_pad_mesh.cfg')
+        text = source.read_text().replace('max_bed_span: 0.8', 'max_bed_span: 0.42')
+        macros_at = text.index('[gcode_macro BED_MESH]')
+        nested = self.config.parent/'services'
+        nested.mkdir()
+        settings = nested/'mesh_settings.cfg'
+        settings.write_text(text[:macros_at])
+        macros = nested/'mesh_actions.cfg'
+        macros.write_text('[gcode_macro START_PRINT]\ngcode:\n    PRINT_START MESH=NONE {rawparams}\n')
+        source.unlink()
+        self.config.write_text(self.config.read_text().replace(
+            '[include inventure_pad_mesh.cfg]', '[include services/*.cfg]'))
+        original = self.snapshot()
+        staged = self.run_upgrade()
+        self.assertEqual(self.snapshot(), original)
+        self.assertEqual(staged.getfloat('inventure_pad_mesh', 'max_bed_span'), .42)
+        self.assertEqual(staged.get('gcode_macro START_PRINT', 'gcode').strip(),
+                         'PRINT_START MESH=NONE {rawparams}')
+        self.assertEqual(staged.get('gcode_macro BED_MESH', 'gcode').strip(),
+                         'BED_MESH_CALIBRATE {rawparams}')
+        added = self.module.ConfigFileReader().build_fileconfig(
+            self.staged.with_name(source.name).read_text(), source.name)
+        self.assertEqual(added.sections(), ['gcode_macro BED_MESH'])
+        for path in (settings, macros):
+            relative = path.relative_to(self.config.parent)
+            self.assertEqual((self.staged.parent/relative).read_bytes(), original[relative])
+
     def install_boundaries(self, *, failure=False):
         """Use the real transaction and backups, replacing service/MCU edges."""
         dropin = self.home/'klipper.service.d/50-inventure-release.conf'

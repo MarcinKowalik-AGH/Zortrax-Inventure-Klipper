@@ -1,0 +1,52 @@
+{
+  "status": "PASS",
+  "exit_code": 0,
+  "log": "latest-logged-runtime/runtime-config-validation.log",
+  "original_config_sha256": "8f038f4520bbedda432d1c8dee0c1427b0d48077d9c281d9f5b0832d845bfc22",
+  "original_config_unchanged": true,
+  "original_sections": 145,
+  "validated_sections": 145,
+  "pid_unchanged": true,
+  "pid": {
+    "extruder": {
+      "control": "pid",
+      "pid_kp": "7.554",
+      "pid_ki": "0.666",
+      "pid_kd": "21.435"
+    },
+    "extruder1": {
+      "control": "pid",
+      "pid_kp": "8.194",
+      "pid_ki": "0.738",
+      "pid_kd": "22.74"
+    },
+    "heater_generic chamber_l": {
+      "control": "pid",
+      "pid_kp": "38.961",
+      "pid_ki": "0.812",
+      "pid_kd": "467.534"
+    },
+    "heater_generic chamber_r": {
+      "control": "pid",
+      "pid_kp": "48.701",
+      "pid_ki": "1.077",
+      "pid_kd": "550.326"
+    }
+  },
+  "only_environment_paths_changed": [
+    {
+      "section": "virtual_sdcard",
+      "option": "path",
+      "before": "/home/klipper/printer_data/gcodes",
+      "after": "<test-environment>/gcodes"
+    },
+    {
+      "section": "temperature_sensor Host",
+      "option": "sensor_path",
+      "before": "/sys/class/thermal/thermal_zone0/temp",
+      "after": "<test-environment>/host-temperature"
+    }
+  ],
+  "physical_hardware": false,
+  "deployed": false
+}
