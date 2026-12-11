@@ -503,7 +503,9 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
     if not apply:
         print('Offline validation passed. Use --apply to activate.')
         return
-    subprocess.run(['sudo','-v'],check=True)
+    # Mixed PASSWD/NOPASSWD rules can allow commands but require a password for -v.
+    if subprocess.run(['sudo', '-n', '--', 'true'], stderr=subprocess.DEVNULL).returncode:
+        subprocess.run(['sudo', '-v'], check=True)
     transaction = base.InstallTransaction(directory,updates,unit,False,web_root)
     current = base.discover()
     if current['pid'] != live['pid']:

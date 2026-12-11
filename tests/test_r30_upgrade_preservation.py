@@ -215,7 +215,7 @@ class R30UpgradePreservationTests(unittest.TestCase):
             relative = path.relative_to(self.config.parent)
             self.assertEqual((self.staged.parent/relative).read_bytes(), original[relative])
 
-    def install_boundaries(self, *, failure=False):
+    def install_boundaries(self, *, failure=False, passwordless=True):
         """Use the real transaction and backups, replacing service/MCU edges."""
         dropin = self.home/'klipper.service.d/50-inventure-release.conf'
         dropin.parent.mkdir()
@@ -243,14 +243,26 @@ class R30UpgradePreservationTests(unittest.TestCase):
         self.db_restore = self.enterContext(patch.object(installer.base, 'db_restore',
             side_effect=lambda key, saved: self.database.__setitem__(key, deepcopy(saved))))
         real_run = subprocess.run
+        self.sudo_checks = []
 
         def commands(argv, **kwargs):
+            if argv == ['sudo', '-n', '--', 'true']:
+                self.sudo_checks.append(argv)
+                return subprocess.CompletedProcess(argv, 0 if passwordless else 1)
             if argv == ['sudo', '-v']:
+                self.sudo_checks.append(argv)
+                if passwordless:
+                    raise subprocess.CalledProcessError(1, argv)
                 return subprocess.CompletedProcess(argv, 0)
             return real_run(argv, **kwargs)
 
         self.enterContext(patch.object(installer.subprocess, 'run', side_effect=commands))
         return dropin, before_unit, service
+
+    def test_password_prompt_remains_available_when_noninteractive_probe_fails(self):
+        self.install_boundaries(passwordless=False)
+        installer.install(True, False)
+        self.assertEqual(self.sudo_checks, [['sudo', '-n', '--', 'true'], ['sudo', '-v']])
 
     def test_upgrade_activates_nested_migration_and_retains_operator_settings(self):
         base = self.config.with_name('inventure_model_base.cfg')
@@ -263,6 +275,7 @@ class R30UpgradePreservationTests(unittest.TestCase):
         dropin, old_unit, services = self.install_boundaries()
         original = self.snapshot()
         installer.install(True, False)
+        self.assertEqual(self.sudo_checks, [['sudo', '-n', '--', 'true']])
         active, _ = _read_tree(self.module, self.config)
         self.assertEqual(active.getfloat('printer', 'max_velocity'), 60.)
         self.assertEqual(active.getfloat('printer', 'max_accel'), 177.)
