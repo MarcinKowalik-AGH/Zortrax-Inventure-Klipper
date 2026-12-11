@@ -196,9 +196,32 @@ def check_loaded(printer, config):
              if section.startswith('gcode_macro ')}
     settings, assignments = groups.merge_groups({}, names)
     assert not names.intersection(('INVENTURE_HOME_XYZ', 'ZORTRAX_NOZZLE_PAD_CALIBRATE'))
+    # Category membership follows the OEM catalogue, not a fixed number of
+    # buttons. Restored and staged configurations may install different extras.
+    from trial.inventure_menu_partition import OEM_MACROS, OEM_MACRO_RECORDS
+    records = {record['address'] for record in json.loads(
+        (ROOT/'docs/validation/INVENTURE_OEM_MENU_R0323.json').read_text())}
+    assert set(OEM_MACRO_RECORDS) == OEM_MACROS
+    assert set(OEM_MACRO_RECORDS.values()) <= records
+    expected_oem = names & OEM_MACROS
+    assert {'INVENTURE_MAIN_MENU', 'INVENTURE_LEVEL', 'INVENTURE_NOZZLE_ALIGNMENT',
+            'INVENTURE_LOAD', 'INVENTURE_UNLOAD', 'INVENTURE_DOOR_LOCK'} <= expected_oem
+    expected_klipper = (({name for name in names if name.startswith('INVENTURE_')}
+                        - OEM_MACROS) | (names & groups.KLIPPER)) - groups.LEGACY_COMMANDS.keys()
+    expected = {**dict.fromkeys(expected_oem, 'ZORTRAX INVENTURE'),
+                **dict.fromkeys(expected_klipper, 'Klipper')}
+    assert assignments == expected, (assignments, expected)
+    assert {'PID_HOTEND', 'PID_SAVE', 'PID_STATUS', 'INVENTURE_HOME_ALL',
+            'INVENTURE_NOZZLE_SELECT', 'INVENTURE_PLATFORM_UP'} <= expected_klipper
+    for name in names:
+        if name.startswith(('PID_', 'INVENTURE_HOME_')):
+            assert assignments.get(name) == 'Klipper', (name, assignments.get(name))
+    categories = {category['id']: category['name'] for category in settings['categories']}
+    stored = {row['name']: categories[row['categoryId']] for row in settings['stored']
+              if row['name'] not in groups.LEGACY_COMMANDS}
+    assert stored == expected, (stored, expected)
     counts = {group: sum(value == group for value in assignments.values()) for group in groups.GROUPS}
     visible = sum(row['visible'] for row in settings['stored'])
-    assert counts['Klipper'] == 9
     print('Dashboard macros:', counts, 'visible:', visible)
     print(json.dumps(dict(status='CONFIG_LOADED', limits_c=[t0.max_temp,t1.max_temp],
                          adc_readers=len(board.adcs), chamber_pid_zones=['chamber_l','chamber_r'], chamber_sensors=['PC1','PC2','PA4'])))
