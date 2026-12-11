@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Local Codex launcher for the user-authorized Inventure administrator.
+set -euo pipefail
+
+if [ "$(id -u)" = 0 ]; then
+  printf '%s\n' 'Run as klipper. Codex will use sudo for administrative commands.' >&2
+  exit 1
+fi
+export PATH="$HOME/.local/bin:$PATH"
+inventure_repo="$HOME/inventure-codex"
+inventure_context="$HOME/.local/share/inventure-codex/HOST_CONTEXT_20261211.md"
+inventure_cli="$HOME/.local/bin/codex"
+
+case "${1:-}" in
+  --check)
+    sudo -n -k true
+    "$inventure_cli" --version
+    "$inventure_cli" login status
+    gh auth status --hostname github.com
+    if [ "$(gh api repos/MarcinKowalik-AGH/Zortrax-Inventure-Klipper --jq '.permissions.push')" != true ]; then
+      printf '%s\n' 'The signed-in GitHub account does not have push permission for the Inventure repository.' >&2
+      exit 1
+    fi
+    gh auth setup-git --hostname github.com
+    if ! git -C "$inventure_repo" config user.name >/dev/null; then
+      git -C "$inventure_repo" config user.name "$(gh api user --jq .login)"
+    fi
+    if ! git -C "$inventure_repo" config user.email >/dev/null; then
+      inventure_github_login="$(gh api user --jq .login)"
+      inventure_github_id="$(gh api user --jq .id)"
+      git -C "$inventure_repo" config user.email "${inventure_github_id}+${inventure_github_login}@users.noreply.github.com"
+    fi
+    git -C "$inventure_repo" status --short --branch
+    printf '%s\n' 'PASS: root via sudo, Codex login, GitHub push permission and Git identity.'
+    exit 0
+    ;;
+  --resume)
+    shift
+    exec "$inventure_cli" --cd "$inventure_repo" --sandbox danger-full-access \
+      --ask-for-approval never resume --last "$@"
+    ;;
+  --help|-h)
+    printf '%s\n' 'inventure-codex [task text] | --check | --resume'
+    exit 0
+    ;;
+esac
+
+sudo -n true
+test -r "$inventure_context"
+inventure_task="Przeczytaj $inventure_context oraz AGENTS.md w repozytorium i zastosuj opisany tam kontekst."
+if [ "$#" -gt 0 ]; then
+  inventure_task="$inventure_task Zadanie użytkownika: $*"
+else
+  inventure_task="$inventure_task Wykonaj opisany audyt aktywnej drukarki, odtwórz wykryte błędy, popraw je w źródłach, zweryfikuj i opublikuj sprawdzone poprawki na GitHub."
+fi
+exec "$inventure_cli" --cd "$inventure_repo" --sandbox danger-full-access \
+  --ask-for-approval never "$inventure_task"

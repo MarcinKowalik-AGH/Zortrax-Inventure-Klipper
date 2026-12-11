@@ -1,0 +1,53 @@
+name: Validate Inventure Codex setup
+
+on:
+  push:
+    branches:
+      - 'tools/inventure-codex-*'
+    paths:
+      - 'tools/codex/**'
+      - '.github/workflows/inventure-codex-setup.yml'
+  pull_request:
+    paths:
+      - 'tools/codex/**'
+      - '.github/workflows/inventure-codex-setup.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    name: Installer and native CLI (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test setup and checkout preservation
+        run: python3 -m unittest discover -s tools/codex -p 'test_*.py' -v
+      - name: Check shell syntax
+        run: bash -n tools/codex/inventure-codex
+      - name: Install pinned official CLI without authentication
+        shell: bash
+        env:
+          CODEX_RELEASE: '0.177.1'
+          CODEX_NON_INTERACTIVE: 'true'
+          CODEX_INSTALL_DIR: ${{ runner.temp }}/codex-inventure-bin
+        run: |
+          set -euo pipefail
+          curl --fail --location --show-error --silent --retry 3 \
+            https://chatgpt.com/codex/install.sh -o "$RUNNER_TEMP/codex-install.sh"
+          sha256sum "$RUNNER_TEMP/codex-install.sh"
+          sh "$RUNNER_TEMP/codex-install.sh"
+          "$CODEX_INSTALL_DIR/codex" --version
+          "$CODEX_INSTALL_DIR/codex" --help > "$RUNNER_TEMP/codex-help.txt"
+          "$CODEX_INSTALL_DIR/codex" login --help > "$RUNNER_TEMP/codex-login-help.txt"
+          "$CODEX_INSTALL_DIR/codex" --cd "$GITHUB_WORKSPACE" \
+            --sandbox danger-full-access --ask-for-approval never resume --help
+          python3 tools/codex/check_cli.py "$CODEX_INSTALL_DIR/codex"
