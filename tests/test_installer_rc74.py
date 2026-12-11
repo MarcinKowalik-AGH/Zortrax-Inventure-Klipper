@@ -28,7 +28,8 @@ class InstallerTests(unittest.TestCase):
   (self.host/'klippy/klippy.py').write_text('')
   for p in mod.FILES:(extras/p).write_bytes(self.original[p])
   self.cfg=self.root/'printer.cfg';self.cfg.write_text(SAMPLE)
- def test_precise_preflight_and_rollback(self):
+ @patch.object(mod, 'service_stopped')
+ def test_precise_preflight_and_rollback(self, service_stopped):
   items,orig,patched=mod.make_plan(self.host,self.cfg)
   self.assertEqual(len(items),3)
   self.assertEqual(orig,SAMPLE)
@@ -43,6 +44,17 @@ class InstallerTests(unittest.TestCase):
   self.assertEqual(orig2,patched2)
   self.assertTrue(all(i['action']=='same' for i in items2))
   mod.rollback(self.host,self.cfg,backups[0])
+  self.assertEqual(service_stopped.call_count, 2)
+  self.assertEqual(self.cfg.read_text(),SAMPLE)
+  for p in mod.FILES:self.assertEqual((self.host/'klippy/extras'/p).read_bytes(),self.original[p])
+ def test_running_service_refuses_fixture_update_before_writes(self):
+  items,orig,patched=mod.make_plan(self.host,self.cfg)
+  with patch.object(mod.shutil,'which',return_value='/usr/bin/systemctl'), patch.object(
+      mod.subprocess,'run',return_value=subprocess.CompletedProcess([],0)) as run:
+   with self.assertRaisesRegex(ValueError,'STOP KLIPPER SERVICE FIRST'):
+    mod.apply(self.host,self.cfg,items,orig,patched)
+  self.assertEqual(run.call_args.args[0],['systemctl','is-active','--quiet','klipper.service'])
+  self.assertFalse((self.host/'.inventure-rc74-backups').exists())
   self.assertEqual(self.cfg.read_text(),SAMPLE)
   for p in mod.FILES:self.assertEqual((self.host/'klippy/extras'/p).read_bytes(),self.original[p])
  def test_unknown_modified_file_rejected_without_any_write(self):
