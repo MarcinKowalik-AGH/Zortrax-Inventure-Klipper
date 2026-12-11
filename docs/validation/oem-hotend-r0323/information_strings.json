@@ -1,0 +1,76 @@
+{
+  "application_sha256": "9b980ba04531fac4425b77a23969076d24d8f25629fc2a501ac05d262c142268",
+  "callbacks": {
+    "help": "0x0801637c",
+    "version": "0x08016190",
+    "printer_info": "0x080161f0"
+  },
+  "strings": [
+    {
+      "table": "0x80302f0",
+      "en": {
+        "address": "0x80340c1",
+        "text": "To get help,\nplease visit our support\ncenter at: www.zortrax.com/support"
+      },
+      "pl": {
+        "address": "0x803410a",
+        "text": "Aby uzyskać pomoc, odwiedź nasze\ncentrum wsparcia technicznego pod\nadresem: www.zortrax.com/support"
+      }
+    },
+    {
+      "table": "0x8030230",
+      "en": {
+        "address": "0x80359a8",
+        "text": "Firmware version:"
+      },
+      "pl": {
+        "address": "0x80359ba",
+        "text": "Wersja firmware:"
+      }
+    },
+    {
+      "table": "0x8030608",
+      "en": {
+        "address": "0x8035a34",
+        "text": "Model:"
+      },
+      "pl": {
+        "address": "0x8035a34",
+        "text": "Model:"
+      }
+    },
+    {
+      "table": "0x8030238",
+      "en": {
+        "address": "0x8035985",
+        "text": "Hardware version:"
+      },
+      "pl": {
+        "address": "0x8035997",
+        "text": "Wersja hardware:"
+      }
+    },
+    {
+      "table": "0x8030630",
+      "en": {
+        "address": "0x80359ec",
+        "text": "Serial number:"
+      },
+      "pl": {
+        "address": "0x80359fb",
+        "text": "Numer seryjny:"
+      }
+    },
+    {
+      "table": "0x8030640",
+      "en": {
+        "address": "0x8035a0a",
+        "text": "Total printing time:"
+      },
+      "pl": {
+        "address": "0x8035a1f",
+        "text": "Łączny czas pracy:"
+      }
+    }
+  ]
+}

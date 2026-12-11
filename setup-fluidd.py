@@ -12,8 +12,17 @@ import urllib.request
 import uuid
 
 from orange_pi.inventure_fluidd import LEGACY_COMMANDS
+from trial.inventure_menu_partition import OEM_MACROS
 
 GROUPS = ('ZORTRAX INVENTURE', 'Klipper')
+# Historical documented groups may be removed only after every row has moved;
+# a group containing an unrelated operator macro remains intact.
+LEGACY_GROUPS = frozenset((
+    '01 Inventure — Diagnostics', '02 Inventure — OLED/Menu',
+    '03 Inventure — Materials', '04 Inventure — Calibration',
+    '05 Inventure — Printing', '06 Inventure — Thermal / Fans / Motion',
+    '07 Inventure — Motion (TEST)',
+))
 KLIPPER = frozenset(('BED_MESH', 'CANCEL_PRINT', 'END_PRINT', 'OLED_TIMERS', 'PID_BED',
                      'PID_CHAMBER', 'PID_HOTEND', 'PID_SAVE', 'PID_STATUS', 'START_PRINT',
                      'PAUSE', 'RESUME', 'COOLDOWN', 'PRINT_CONTROL_STATUS', 'FILAMENT_READY',
@@ -23,6 +32,8 @@ KLIPPER = frozenset(('BED_MESH', 'CANCEL_PRINT', 'END_PRINT', 'OLED_TIMERS', 'PI
 SECONDARY_PREFIXES = ('INVENTURE_DIAG_', 'INVENTURE_DISPLAY_', 'INVENTURE_CAL_', 'INVENTURE_PRINT_',
                       'INVENTURE_MATERIAL_', 'INVENTURE_TEST_')
 SECONDARY = {'M141', 'M191', 'INVENTURE_CALIBRATION_STATE', 'INVENTURE_FAN_POLICY', 'INVENTURE_THERMAL_READINGS',
+             'INVENTURE_LEVEL_NEXT', 'INVENTURE_LEVEL_PROGRESS', 'INVENTURE_LEVEL_SAVE', 'INVENTURE_LEVEL_STOP',
+             'INVENTURE_FAN_TEST_END',
              'INVENTURE_MOTION_REFERENCES', 'INVENTURE_MENU_CHOOSE', 'INVENTURE_MENU_CONFIRM', 'INVENTURE_MENU_BACK',
              'INVENTURE_JAM_SERVICE_STEP', 'INVENTURE_JAM_SERVICE_TEST', 'INVENTURE_JAM_CONFIRM_FLOW',
              'INVENTURE_JAM_CLEARED', 'INVENTURE_JAM_RETRY', 'INVENTURE_JAM_UNLOAD', 'INVENTURE_JAM_LOAD',
@@ -37,6 +48,15 @@ def configured_names(configfile):
             if section.lower().startswith('gcode_macro ')}
 
 
+def macro_group(name):
+    """Printer-specific additions belong to Klipper unless OEM-provenanced."""
+    if name in OEM_MACROS:
+        return GROUPS[0]
+    if name.startswith('INVENTURE_') or name in KLIPPER:
+        return GROUPS[1]
+    return None
+
+
 def merge_groups(before, names):
     if not isinstance(before, dict):
         raise ValueError('Unexpected Fluidd macro settings')
@@ -47,14 +67,31 @@ def merge_groups(before, names):
         raise ValueError('Unexpected Fluidd macro categories or rows')
     by_name = {}
     ids = set()
+    candidates = {name: [] for name in GROUPS}
     for item in categories:
         if not isinstance(item, dict) or not all(isinstance(item.get(k), str) for k in ('name', 'id')) or item['id'] in ids:
             raise ValueError('Invalid or duplicate Fluidd category ID')
         ids.add(item['id'])
-        if item['name'] in GROUPS:
-            if item['name'] in by_name:
-                raise ValueError('Duplicate Fluidd category ' + item['name'])
-            by_name[item['name']] = item
+        group = next((name for name in GROUPS
+                      if item['name'].strip().casefold() == name.casefold()), None)
+        if group is not None:
+            candidates[group].append(item)
+    redirects = {}
+    for group, matches in candidates.items():
+        if not matches:
+            continue
+        # Prefer the already canonical category, preserving its ID/settings.
+        keep = next((item for item in matches if item['name'] == group), matches[0])
+        keep['name'] = group
+        by_name[group] = keep
+        for item in matches:
+            if item is keep:
+                continue
+            redirects[item['id']] = keep['id']
+            for key, value in item.items():
+                if key not in ('id', 'name'):
+                    keep.setdefault(key, value)
+            categories.remove(item)
     indexed = {}
     for row in rows:
         if not isinstance(row, dict) or not isinstance(row.get('name'), str):
@@ -63,6 +100,8 @@ def merge_groups(before, names):
         if name in indexed:
             raise ValueError('Duplicate Fluidd macro ' + name)
         indexed[name] = row
+        if row.get('categoryId') in redirects:
+            row['categoryId'] = redirects[row['categoryId']]
     for old, new in LEGACY_COMMANDS.items():
         if new not in names:
             continue
@@ -81,11 +120,16 @@ def merge_groups(before, names):
             del indexed[old]
             row['name'] = new
             indexed[new] = row
-    assignments = {name: GROUPS[0] if name.startswith('INVENTURE_') else GROUPS[1]
-                   for name in sorted(names) if name not in LEGACY_COMMANDS and
-                   (name.startswith('INVENTURE_') or name in KLIPPER)}
+    assignments = {name: macro_group(name) for name in sorted(names)
+                   if name not in LEGACY_COMMANDS and macro_group(name) is not None}
+    # Preserve preferences of temporarily absent managed macros too. Otherwise
+    # old custom rows would reappear in the OEM group when re-enabled later.
+    stored_targets = {name: macro_group(LEGACY_COMMANDS.get(name, name))
+                      for name in indexed}
+    targets = {name: group for name, group in stored_targets.items() if group is not None}
+    targets.update(assignments)
     for group in GROUPS:
-        if group not in assignments.values():
+        if group not in targets.values():
             continue
         if group not in by_name:
             cid = str(uuid.uuid5(uuid.NAMESPACE_URL, 'https://zortrax-inventure.local/macros/' + group))
@@ -94,7 +138,7 @@ def merge_groups(before, names):
             by_name[group] = dict(id=cid, name=group)
             categories.append(by_name[group])
             ids.add(cid)
-        for name, target in assignments.items():
+        for name, target in targets.items():
             if target != group:
                 continue
             if name not in indexed:
@@ -105,6 +149,9 @@ def merge_groups(before, names):
             indexed[name]['categoryId'] = by_name[group]['id']
             if name.startswith('INVENTURE_TEST_') or name in ('INVENTURE_DISPLAY_TEXT_TEST', 'INVENTURE_DISPLAY_REINIT'):
                 indexed[name]['visible'] = False
+    used = {row.get('categoryId') for row in rows}
+    categories[:] = [item for item in categories
+                     if item['name'] not in LEGACY_GROUPS or item['id'] in used]
     if all(group in by_name for group in GROUPS):
         first, second = (categories.index(by_name[group]) for group in GROUPS)
         if first > second:
@@ -193,7 +240,7 @@ def live_names(base, wait, expected_revision=None, expected_pid=None):
 
 
 def setup(base, directory, apply=False, wait=0, rollback=None, *, installed_names=None,
-          expected_revision=None, expected_pid=None, english=False):
+          expected_revision=None, expected_pid=None, english=False, before_write=None):
     runtime = {}
     names = set()
     if rollback is None:
@@ -229,6 +276,11 @@ def setup(base, directory, apply=False, wait=0, rollback=None, *, installed_name
             os.fsync(out.fileno())
         if read_groups(base) != before:
             raise ValueError('Fluidd settings changed while preparing the update')
+        # A surrounding installation transaction owns only writes that reach
+        # this point. Planning, readiness failures and concurrent edits must
+        # not cause it to restore an older, unrelated database snapshot.
+        if before_write is not None:
+            before_write(copy.deepcopy(before))
         response = request(base, '/server/database/item', dict(namespace='fluidd',key='macros',value=after))
         if response.get('value') != after or read_groups(base) != after:
             raise ValueError('Moonraker did not confirm the groups. Backup: ' + str(path))

@@ -65,3 +65,16 @@
      now = board.reactor.monotonic()
      sd = board.printer.lookup_object('virtual_sdcard', None)
      stats = board.printer.lookup_object('print_stats', None)
+--- a/klippy/extras/inventure_jam_monitor.py
++++ b/klippy/extras/inventure_jam_monitor.py
+@@ -140,6 +140,10 @@
+         manual = getattr(tools, 'manual_extrusion', None)
+         if manual is not None and manual.owner is not None:
+             return manual.transport_tool()
++        hotend = getattr(tools, 'hotend_maintenance', None)
++        if hotend is not None and hotend.extrusion is not None:
++            # A cold PE12/XY service reference is not a printing Z datum.
++            return hotend.transport_tool()
+         try:
+             tools.require_binding()
+         except self.printer.command_error:

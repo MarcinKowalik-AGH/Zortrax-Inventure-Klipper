@@ -140,16 +140,60 @@ def audit_menu_returns_and_art():
     arrow = _symbol(platform['icon'])
     assert arrow['frames'][0] == _symbol('oem:0x0802F668')['frames'][0]
     symbols = project_symbols()
-    assert len(symbols) == 40
+    animated_names = {
+        'bed_mesh', 'heat_nozzle', 'heat_bed', 'cooling', 'fan_upper', 'fan_lower',
+        'sd_read', 'file_convert', 'clean_nozzle', 'link_status', 'oled_brightness',
+        'led_brightness', 'filament_jam', 'filament_runout', 'waiting_klipper',
+        'connection_lost', 'hotend_overheat', 'bed_overheat', 'sensor_fault',
+        'heating_failed', 'probe_contact_fault', 'platform_connector', 'emergency_stop',
+        'firmware_update', 'project-klipper', 'project-zortrax', 'homing-xy',
+        'homing-z', 'homing-all', 'menu_models', 'menu_maintenance', 'menu_material',
+        'menu_settings', 'menu_information', 'menu_language', 'menu_sorting',
+        'menu_doorlock', 'menu_filecheck', 'menu_spool', 'move_platform',
+    }
+    # These are original single-frame descriptors decoded from application r0323,
+    # not project animations. Pin both the inventory and the decoded pixel hashes.
+    oem_hotend = {
+        'oem_remove_nozzle': ('0x0802DA74',
+            '72114ff74d80518be3c0949c7c185192eaa1ccac8b7f2b47a5e5fe04288e87e0'),
+        'oem_fit_nozzle': ('0x0802D8E0',
+            '9cd4cb2b796f883bb9ad2542d48943861a8af9abd0cbea7c529b36d6224a2a06'),
+    }
+    assert len(animated_names) == 40
+    assert set(symbols) == animated_names | set(oem_hotend)
     assert symbols['project-klipper']['frames'][0]['sha256'] == (
         '99f89ebbc348161e771988382b36bdc1bdf75c0ba5802a806922e4aae723720f')
-    for name, sprite in symbols.items():
+    for name in animated_names:
+        sprite = symbols[name]
         packed = [_unpack(f, name) for f in sprite['frames']]
         shades = {v for frame in packed for byte in frame for v in (byte >> 4, byte & 15)}
         assert len(packed) == 4 and len(set(packed)) > 1 and len(shades) >= 3, name
+    hotend_frames = []
+    for name, (descriptor, digest) in oem_hotend.items():
+        sprite = symbols[name]
+        assert sprite['descriptor'] == descriptor
+        assert (sprite['width'], sprite['height'], sprite['frame_ms']) == (50, 50, 500)
+        assert len(sprite['frames']) == 1 and sprite['frames'][0]['sha256'] == digest
+        packed = _unpack(sprite['frames'][0], name)
+        view = dict(page='hotend-maintenance', labels=('Hotend maintenance', 'Continue', 'Cancel maintenance'),
+                    icon='project:'+name, selected=1, window=0, animated=True)
+        assert _symbol(view['icon']) is sprite
+        assert activity_index(view, 0.) == activity_index(view, .5) == activity_index(view, 10.) == 0
+        wire = menu_wire(view)
+        assert len(wire) == 8192
+        # Read the actual 50x50 sprite back from the native 256x64 framebuffer.
+        # Each decoded source nibble must reach its OEM pixel at x=203, y=13.
+        pixels = [(wire[y*128+x//2] >> (4 if x % 2 == 0 else 0)) & 15
+                  for y in range(13, 63) for x in range(203, 253)]
+        assert pixels == [shade for byte in packed for shade in (byte >> 4, byte & 15)], name
+        transfer(bytes(8192), wire, working=True)
+        hotend_frames.append(wire)
+    assert hotend_frames[0] != hotend_frames[1]
+    transfer(hotend_frames[0], hotend_frames[1], working=True)
     assert menu_wire(platform, index=activity_index(platform, .0)) != menu_wire(
         platform, index=activity_index(platform, .5))
-    print('PASS %d submenu returns, launcher Back, all 40 animated grayscale sprites and OEM double arrows' % edges)
+    print('PASS %d submenu returns, launcher Back, all 40 animated grayscale sprites, '
+          '2 exact OEM hotend sprites and OEM double arrows' % edges)
 
 
 def verify_controls_and_ack_clock():

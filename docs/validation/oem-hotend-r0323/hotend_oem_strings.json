@@ -1,0 +1,81 @@
+{
+  "source_archive": "30-ZORTRAX_INVENTURE_KOMPLET_2026-10-02_CZESC_1_z_2.zip",
+  "source_member": "ZORTRAX_INVENTURE_HANDOFF_KOMPLET_2026-10-02/10_AUDYT_FIRMWARE/sources/application_r0323.bin",
+  "source_sha256": "9b980ba04531fac4425b77a23969076d24d8f25629fc2a501ac05d262c142268",
+  "application_base": "0x8010000",
+  "entry_t0": "0x08016818",
+  "entry_t1": "0x0801681e",
+  "wizard": "0x08016554",
+  "text_records": [
+    {
+      "record": "0x8036af4",
+      "language_table": "0x80303b8",
+      "flags": 0,
+      "icon": "0x802f738",
+      "en_address": "0x80340b5",
+      "pl_address": "0x80328bd",
+      "en": "Please wait",
+      "pl": "Proszę czekać"
+    },
+    {
+      "record": "0x80367e8",
+      "language_table": "0x80303e8",
+      "flags": 0,
+      "icon": "0x802f738",
+      "en_address": "0x80333e5",
+      "pl_address": "0x8033411",
+      "en": "WARNING – the nozzle is hot.\nPlease wait.",
+      "pl": "OSTRZEŻENIE – dysza jest gorąca.\nProszę czekać."
+    },
+    {
+      "record": "0x8036824",
+      "language_table": "0x8030410",
+      "flags": 0,
+      "icon": "0x802f9cc",
+      "en_address": "0x80337d5",
+      "pl_address": "0x8033824",
+      "en": "WARNING – the nozzle is hot.\nWear safety gloves\nand press the middle button.",
+      "pl": "OSTRZEŻENIE – dysza jest gorąca.\nZałóż rękawice ochronne\ni naciśnij środkowy przycisk funkcyjny."
+    },
+    {
+      "record": "0x8036818",
+      "language_table": "0x8030408",
+      "flags": 0,
+      "icon": "0x802da74",
+      "en_address": "0x80336be",
+      "pl_address": "0x803373c",
+      "en": "WARNING – the hotend is hot.\nRemove the nozzle (teflon) cover.\nUsing a key, unscrew\nthe nozzle and press the middle button.",
+      "pl": "OSTRZEŻENIE – głowica jest gorąca.\nZdejmij osłonkę teflonową z dyszy.\nZa pomocą klucza odkręć dyszę\ni naciśnij środkowy przycisk funkcyjny"
+    },
+    {
+      "record": "0x80367f4",
+      "language_table": "0x80303f0",
+      "flags": 0,
+      "icon": "0x802f738",
+      "en_address": "0x80335fc",
+      "pl_address": "0x8033646",
+      "en": "WARNING – the hotend is hot.\nPress the middle button\nto stop extruding.",
+      "pl": "OSTRZEŻENIE – głowica jest gorąca.\nNaciśnij środkowy przycisk funkcyjny,\naby zatrzymać wytłaczanie materiału."
+    },
+    {
+      "record": "0x8036800",
+      "language_table": "0x80303f8",
+      "flags": 0,
+      "icon": "0x802f9cc",
+      "en_address": "0x8033447",
+      "pl_address": "0x80334a0",
+      "en": "WARNING – the nozzle is hot.\nRemove the extruded material\nand press the middle button.",
+      "pl": "OSTRZEŻENIE – dysza jest gorąca.\nUsuń wytłoczony materiał\ni naciśnij środkowy przycisk funkcyjny."
+    },
+    {
+      "record": "0x803680c",
+      "language_table": "0x8030400",
+      "flags": 0,
+      "icon": "0x802d8e0",
+      "en_address": "0x803350b",
+      "pl_address": "0x8033583",
+      "en": "WARNING – the nozzle is hot.\nUse a key to\nscrew in a new nozzle,\nput the teflon cover on\nand press the middle button.",
+      "pl": "OSTRZEŻENIE – głowica jest gorąca.\nZa pomocą klucza wkręć nową dyszę\ni naciśnij środkowy przycisk funkcyjny."
+    }
+  ]
+}

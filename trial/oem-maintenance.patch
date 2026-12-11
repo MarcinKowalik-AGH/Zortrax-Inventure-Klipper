@@ -1,0 +1,137 @@
+--- a/klippy/extras/inventure_menu_core.py
++++ b/klippy/extras/inventure_menu_core.py
+@@ -38,7 +38,7 @@
+ }
+ CHOICE_ACTIONS = frozenset(('sd_browser','spool_catalog_model','spool_catalog_support',
+     'heat','maintenance_t0','maintenance_t1','move_platform','fan_test','filament_jam','bed_mesh','part_cooling',
+-    'klipper_calibration','klipper_hotend_t0','klipper_hotend_t1'))
++    'klipper_calibration','klipper_hotend_t0','klipper_hotend_t1','klipper_heat','klipper_fan_test'))
+ DISPLAY_ACTIONS = frozenset(('oled_brightness','oled_timers','oled_idle','oled_notice',
+     'oled_dim','oled_sleep','oled_sleep_mode','oled_sleep_light','led_brightness'))
+ HOME_ACTIONS = {'home_' + axes.lower(): axes for axes in ('X','Y','Z','XY','XYZ')}
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -244,7 +244,8 @@
+         if not self.menu_dialog_requested:
+             return
+         view = self.view
+-        if (self.active is not None or view is None or view.used or
++        if ((self.active is not None and self.active['backend'] != 'oem_maintenance')
++                or view is None or view.used or
+                 self.reactor.monotonic() >= view.deadline or
+                 (view.kind not in ('confirm', 'choice', 'fan', 'info', 'files', 'preview')
+                  and not view.data.get('pcb_cooling'))):
+@@ -448,6 +449,11 @@
+             ready = callable(getattr(self._obj('inventure_native_z'), 'cmd_request_home', None))
+             return dict(available=ready, backend='inventure_native_z' if ready else None,
+                         reason=None if ready else 'The native homing module is unavailable')
++        if action == 'fan_test':
++            from .inventure_oem_maintenance import fan_available
++            ready = fan_available(self.board)
++            return dict(available=ready, backend='oem_fan_test' if ready else None,
++                        reason=None if ready else 'Automatic fan test is unavailable with the installed firmware')
+         if action == 'heaters_off':
+             ready=self._obj('heaters') is not None
+             return dict(available=ready,backend='native_heaters',
+@@ -682,7 +688,7 @@
+             return self._info('Current procedure', str(phase or 'No current service operation'))
+         if self.active is not None:self._running_view()
+         if self.active is not None:raise MenuError('A menu procedure is active; use its current controls')
+-        if self.fan_session is not None and action not in READ_ACTIONS and action not in ('fan_test','back','go_status') and not action.startswith('fan_'):
++        if self.fan_session is not None and action not in READ_ACTIONS and action not in ('klipper_fan_test','back','go_status') and not action.startswith('fan_'):
+             return self._info('Fan test active','End the fan-test session before starting another menu operation')
+         if action in ('go_status','back','cancel_no','question_no'):self.view=None;return
+         if action=='question_yes':return self._info('Confirmation','No bound question is active; open the intended operation')
+@@ -765,13 +771,16 @@
+                 (label,('request',dict(action=name+'_t%d'%tool))) for label,name in
+                 [('Select nozzle','select'),('Heat / hold','heat'),('Purge and clean','purge'),
+                  ('Clean nozzle','clean'),('Feed 20mm','manual_load'),('Retract 20mm','manual_unload')]])
+-        if action=='heat':
++        if action in ('heat', 'fan_test'):
++            from .inventure_oem_maintenance import owner
++            return owner(self).heat() if action == 'heat' else owner(self).fan()
++        if action=='klipper_heat':
+             return self._set_view('choice','Heat extruder',[('Back',('close',{})),
+                 ('Model nozzle T0',('request',dict(action='heat_t0'))),('Support nozzle T1',('request',dict(action='heat_t1')))])
+         if action=='move_platform':
+             return self._platform_keys('Hold UP or DOWN')
+-        if action=='fan_test':
+-            return self._set_view('choice','Fan test',[('Back',('close',{}))]+[
++        if action=='klipper_fan_test':
++            return self._set_view('choice','Fan tools',[('Back',('close',{}))]+[
+                 ('F%d %s'%(i,name),('fan_page',dict(channel=i))) for i,name in enumerate(self.board.FAN_NAMES)])
+         if action.startswith('sort_'):
+             self.settings.set(sorting=action[5:]);return self._info('Models sorting',self.settings.value['sorting'])
+@@ -1208,6 +1217,8 @@
+         a=self.active
+         if a is None:return False
+         obj=a['object'];backend=a['backend']
++        if backend == 'oem_maintenance':
++            return obj.run is not None and obj.run['id'] == a['run_id']
+         if backend=='jam':return self._jam_status().get('run_id') == a['run_id']
+         if backend=='service':return getattr(self.board,'load_test_context',None) is obj
+         if backend=='filament':return getattr(obj,'job',None)==a['job']
+@@ -1222,6 +1233,8 @@
+         active=self.active;obj=active['object'];backend=active['backend'];now=self.reactor.monotonic()
+         if not self._owns_active() and backend!='service':
+             self.active=None;return self._info('Owner changed','The previous procedure ended; no command was sent to its replacement')
++        if backend == 'oem_maintenance':
++            return obj.view()
+         options=[('Stop / cancel',('cancel_request',{}))];phase='running';detail={}
+         if backend=='service':
+             ctx=getattr(self.board,'load_test_context',None)
+@@ -1425,6 +1438,10 @@
+         owned=self._owns_active()
+         self.active=None;self.view=None;self.last_native_key=None
+         if not owned:return self._info('Owner changed','Previous procedure no longer owns these resources')
++        if backend == 'oem_maintenance':
++            obj.finish('cancelled')
++            self._obj('inventure_oled').oem_menu.open_page('maintenance')
++            return self.open_operator_page()
+         if backend=='service':
+             if self.board.load_test_context is obj:
+                 run = (obj.get('factory') or {}).get('spool_run')
+@@ -1449,6 +1466,9 @@
+         self._info('Operation cancelled','Current owner stopped; no recovery movement requested')
+ 
+     def _dispatch_choice(self,verb,args):
++        if verb == 'oem_maintenance':
++            from .inventure_oem_maintenance import owner
++            return owner(self).dispatch(**args)
+         if verb == 'klipper_calibration':
+             from .inventure_klipper_calibration import dispatch
+             return dispatch(self, **args)
+@@ -1851,6 +1871,11 @@
+         if self.stopped:return self.reactor.NEVER
+         self.refresh_pending=False
+         try:
++            maintenance = getattr(self.board, 'oem_maintenance', None)
++            if maintenance is not None and maintenance.run is not None and not self.executing:
++                maintenance.tick()
++                self._sync_menu_dialog()
++                return self.reactor.monotonic() + .25
+             if (not self.executing and self.view is not None
+                     and self.view.data.get('klipper_calibration_progress')):
+                 from .inventure_klipper_calibration import open_menu
+@@ -1995,7 +2020,8 @@
+                 if show and gcmd.get('ACTION') not in READ_ACTIONS | DISPLAY_ACTIONS | HOME_ACTIONS.keys() | {
+                         'light','help','sd_browser','current_procedure','oled_icons','fan_test','move_platform','platform_up','platform_down','select_t0','select_t1','leveling','alignment',
+                         'heat_t0','heat_t1','clean_t0','clean_t1','purge_t0','purge_t1',
+-                        'language_en','language_pl','ignore_filament','klipper_calibration'}:
++                        'language_en','language_pl','ignore_filament','klipper_calibration',
++                        'heat','klipper_heat','klipper_fan_test'}:
+                     raise MenuError('This procedure supplies its own operator interface')
+                 params={k:v for k,v in values.items() if k not in ('OP','ACTION','PROMPT')}
+                 if params and gcmd.get('ACTION') in HOME_ACTIONS:
+--- a/klippy/extras/inventure_fluidd.py
++++ b/klippy/extras/inventure_fluidd.py
+@@ -129,6 +129,9 @@
+ 
+ 
+ def require_idle(board):
++    maintenance = getattr(board, 'oem_maintenance', None)
++    if maintenance is not None and maintenance.run is not None and not maintenance.internal:
++        raise ValueError('Finish or cancel the current maintenance procedure first')
+     hotend = getattr(board, 'hotend_maintenance', None)
+     if hotend is not None and not hotend.owns_worker():
+         if hotend.run is not None or hotend.refit_needed is not None:

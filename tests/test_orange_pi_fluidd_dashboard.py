@@ -111,14 +111,102 @@ class FluiddSettingsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Duplicate'):
             setup.merge_groups(dict(stored=[dict(name='A'), dict(name='a')]), names)
 
-    def test_menu_entry_macros_are_visible_in_zortrax_group_and_keep_user_choices(self):
+    def test_menu_entry_macros_follow_their_root_and_keep_user_choices(self):
         names = {'INVENTURE_MAIN_MENU', 'INVENTURE_KLIPPER_MENU',
                  'INVENTURE_MAINTENANCE', 'INVENTURE_MATERIAL_MENU'}
         after, assigned = setup.merge_groups({}, names)
-        self.assertEqual(set(assigned.values()), {'ZORTRAX INVENTURE'})
+        self.assertEqual(assigned['INVENTURE_KLIPPER_MENU'], 'Klipper')
+        for name in names - {'INVENTURE_KLIPPER_MENU'}:
+            self.assertEqual(assigned[name], 'ZORTRAX INVENTURE')
         self.assertTrue(all(row['visible'] for row in after['stored']))
         after['stored'][0]['visible'] = False
         self.assertEqual(setup.merge_groups(after, names)[0], after)
+
+    def test_oem_and_added_controls_split_without_losing_operator_preferences(self):
+        original = {'INVENTURE_LEVEL', 'INVENTURE_NOZZLE_ALIGNMENT', 'INVENTURE_LOAD',
+                    'INVENTURE_UNLOAD', 'INVENTURE_MOVE_PLATFORM', 'INVENTURE_FAN_TEST_START',
+                    'INVENTURE_MODELS', 'INVENTURE_DOOR_LOCK'}
+        added = {'INVENTURE_PAD_CALIBRATE', 'INVENTURE_NOZZLE_OFFSETS', 'INVENTURE_NOZZLE_Z',
+                 'INVENTURE_NOZZLE_XY', 'INVENTURE_HOME_ALL', 'INVENTURE_HOTEND_TOOLS',
+                 'INVENTURE_HEAT', 'INVENTURE_DIAGNOSTICS', 'INVENTURE_POWER_LED',
+                 'INVENTURE_OLED_TIMERS', 'INVENTURE_FUTURE_EXTENSION', 'PID_HOTEND', 'BED_MESH'}
+        added.update(('INVENTURE_LEVEL_NEXT', 'INVENTURE_LEVEL_PROGRESS', 'INVENTURE_LEVEL_SAVE',
+                      'INVENTURE_LEVEL_STOP', 'INVENTURE_FAN_TEST_END'))
+        before = dict(categories=[dict(id='z', name='ZORTRAX INVENTURE'),
+                                  dict(id='k', name='Klipper'), dict(id='u', name='My macros')],
+                      stored=[dict(name=name, categoryId='z', visible=False, color='blue')
+                              for name in sorted(original | added)] +
+                             [dict(name='MY_CALIBRATION', categoryId='u', visible=True)])
+        snapshot = copy.deepcopy(before)
+        after, assigned = setup.merge_groups(before, original | added | {'MY_CALIBRATION'})
+        self.assertEqual(before, snapshot)
+        self.assertEqual({name for name, group in assigned.items() if group == 'ZORTRAX INVENTURE'}, original)
+        self.assertEqual({name for name, group in assigned.items() if group == 'Klipper'}, added)
+        rows = {row['name']: row for row in after['stored']}
+        for name in original | added:
+            self.assertEqual(rows[name], dict(name=name, categoryId='z' if name in original else 'k',
+                                             visible=False, color='blue'))
+        self.assertEqual(rows['MY_CALIBRATION'], before['stored'][-1])
+        self.assertEqual(setup.merge_groups(after, original | added)[0], after)
+
+    def test_duplicate_managed_category_names_merge_and_remap_existing_rows(self):
+        before = dict(categories=[dict(id='old-z', name='Zortrax Inventure', expanded=False),
+                                  dict(id='z', name='ZORTRAX INVENTURE', color='purple'),
+                                  dict(id='old-k', name='KLIPPER'),
+                                  dict(id='k', name='Klipper'),
+                                  dict(id='u', name='Personal group')],
+                      stored=[dict(name='INVENTURE_LEVEL', categoryId='old-z', visible=False),
+                              dict(name='INVENTURE_HOME_ALL', categoryId='old-z', visible=True),
+                              dict(name='INVENTURE_PAD_CALIBRATE', categoryId='old-k', visible=False),
+                              dict(name='MY_CHECK', categoryId='u', visible=True)], layout='compact')
+        names = {row['name'] for row in before['stored']}
+        snapshot = copy.deepcopy(before)
+        after, _ = setup.merge_groups(before, names)
+        self.assertEqual(before, snapshot)
+        categories = {row['name']: row for row in after['categories']}
+        self.assertEqual(set(categories), {'ZORTRAX INVENTURE', 'Klipper', 'Personal group'})
+        self.assertEqual(categories['ZORTRAX INVENTURE'],
+                         dict(id='z', name='ZORTRAX INVENTURE', color='purple', expanded=False))
+        self.assertEqual(categories['Klipper']['id'], 'k')
+        rows = {row['name']: row for row in after['stored']}
+        self.assertEqual(rows['INVENTURE_LEVEL']['categoryId'], 'z')
+        self.assertEqual(rows['INVENTURE_HOME_ALL']['categoryId'], 'k')
+        self.assertEqual(rows['INVENTURE_PAD_CALIBRATE']['categoryId'], 'k')
+        self.assertEqual(rows['MY_CHECK'], before['stored'][-1])
+        self.assertEqual(after['layout'], 'compact')
+        self.assertEqual(setup.merge_groups(after, names)[0], after)
+
+    def test_old_diagnostic_groups_removed_only_after_all_rows_have_moved(self):
+        before = dict(categories=[dict(id='cal', name='04 Inventure — Calibration'),
+                                  dict(id='diag', name='01 Inventure — Diagnostics')],
+                      stored=[dict(name='ZORTRAX_NOZZLE_PAD_CALIBRATE', categoryId='cal', visible=False),
+                              dict(name='MY_INPUT_CHECK', categoryId='diag', visible=True)])
+        after, assigned = setup.merge_groups(before, {'INVENTURE_PAD_CALIBRATE', 'MY_INPUT_CHECK'})
+        self.assertEqual(assigned['INVENTURE_PAD_CALIBRATE'], 'Klipper')
+        self.assertNotIn('cal', {row['id'] for row in after['categories']})
+        self.assertIn(before['categories'][1], after['categories'])
+        self.assertIn(before['stored'][1], after['stored'])
+        migrated = next(row for row in after['stored'] if row['name'] == 'INVENTURE_PAD_CALIBRATE')
+        self.assertFalse(migrated['visible'])
+
+    def test_inactive_custom_macro_preferences_also_leave_the_oem_group(self):
+        before = dict(categories=[dict(id='z', name='ZORTRAX INVENTURE')],
+                      stored=[dict(name='INVENTURE_NOZZLE_OFFSETS', categoryId='z', visible=False)])
+        after, assigned = setup.merge_groups(before, {'INVENTURE_MAIN_MENU'})
+        self.assertEqual(assigned, {'INVENTURE_MAIN_MENU': 'ZORTRAX INVENTURE'})
+        klipper_id = next(row['id'] for row in after['categories'] if row['name'] == 'Klipper')
+        row = next(row for row in after['stored'] if row['name'] == 'INVENTURE_NOZZLE_OFFSETS')
+        self.assertEqual(row, dict(name='INVENTURE_NOZZLE_OFFSETS', categoryId=klipper_id, visible=False))
+
+    def test_every_oem_macro_has_an_original_firmware_record(self):
+        from trial.inventure_menu_partition import OEM_MACRO_RECORDS
+        records = {row['address']: row for row in json.loads(
+            (ROOT/'docs/validation/INVENTURE_OEM_MENU_R0323.json').read_text())}
+        for name, address in OEM_MACRO_RECORDS.items():
+            with self.subTest(name=name):
+                self.assertIn(address, records)
+                self.assertTrue(records[address]['label_en'])
+                self.assertEqual(setup.macro_group(name), 'ZORTRAX INVENTURE')
 
     def test_http_apply_readback_noop_and_restore(self):
         source = {'categories':[dict(name='My group', id='local')], 'stored':[]}
@@ -166,10 +254,39 @@ class FluiddSettingsTests(unittest.TestCase):
                 thread.join()
 
     def test_concurrent_edit_detected_before_writing(self):
+        before_write = MagicMock()
         with tempfile.TemporaryDirectory() as tmp, patch.object(setup, 'live_names', return_value={'PID_STATUS'}), \
                 patch.object(setup, 'read_groups', side_effect=[{}, {'operator':'edited'}]), patch.object(setup, 'request') as post:
             with self.assertRaisesRegex(ValueError, 'changed'):
-                setup.setup('http://localhost',Path(tmp),apply=True)
+                setup.setup('http://localhost',Path(tmp),apply=True, before_write=before_write)
+            post.assert_not_called()
+            before_write.assert_not_called()
+
+    def test_write_callback_runs_only_after_compare_and_before_an_uncertain_post(self):
+        events = []
+        def capture(before):
+            self.assertEqual(before, {})
+            events.append('capture')
+        def post(*args):
+            self.assertEqual(events, ['capture'])
+            events.append('post')
+            raise TimeoutError('Reply lost after POST')
+        with tempfile.TemporaryDirectory() as tmp, patch.object(setup, 'live_names', return_value={'PID_STATUS'}), \
+                patch.object(setup, 'read_groups', return_value={}) as read, \
+                patch.object(setup, 'request', side_effect=post):
+            with self.assertRaisesRegex(TimeoutError, 'Reply lost'):
+                setup.setup('http://localhost', Path(tmp), apply=True, before_write=capture)
+            self.assertEqual(read.call_count, 2)
+            self.assertEqual(events, ['capture', 'post'])
+
+    def test_planning_and_unchanged_groups_do_not_claim_database_ownership(self):
+        before_write = MagicMock()
+        grouped, _ = setup.merge_groups({}, {'PID_STATUS'})
+        with tempfile.TemporaryDirectory() as tmp, patch.object(setup, 'live_names', return_value={'PID_STATUS'}), \
+                patch.object(setup, 'read_groups', return_value=grouped), patch.object(setup, 'request') as post:
+            setup.setup('http://localhost', Path(tmp), apply=True, before_write=before_write)
+            setup.setup('http://localhost', Path(tmp), apply=False, before_write=before_write)
+            before_write.assert_not_called()
             post.assert_not_called()
 
 

@@ -1,5 +1,28 @@
 # Zortrax Inventure project rules
 
+## OEM and Klipper operator groups (operator correction, 11 December 2026)
+
+Keep the `Zortrax Inventure` OLED root and `ZORTRAX INVENTURE` Fluidd macro
+category faithful to the original Inventure r0323 menu and its audited
+procedures. Use `docs/validation/INVENTURE_OEM_MENU_R0323.json` and the decoded
+firmware as the authority for OEM membership, labels and procedure order.
+Shared M300 presentation conventions below do not authorize extra items in
+the OEM group.
+
+Put project additions exclusively under the `Klipper` OLED root and Fluidd
+category: central-pad calibration, manual offset controls, Klipper bed mesh,
+PID tuning, added Home shortcuts, diagnostic commands and extra manual hotend
+tools. Stock platform leveling and the stock printed nozzle-alignment wizard
+remain OEM operations. The `INVENTURE_` command prefix identifies the printer;
+it does not establish that an operation exists in the original firmware.
+
+Both surfaces must call the same underlying action. Preserve established
+motion engines while correcting navigation. For a service-motion defect,
+verify the original call chain and the configured native motion limits before
+changing the target, and test that the required positioning completes before
+the operator is asked to remove a nozzle. Never clear a pending nozzle-refit
+confirmation merely to permit installation, restart, or another motion.
+
 ## Shared configuration and operator interface
 
 Use Zortrax M300 Classic as the reference for the organization of both ports. Before adding or changing a feature, read the corresponding active M300 configuration, menu and host implementation. Follow its file role, section and option names, order, units, English menu labels, navigation, macro grouping and installation conventions wherever the operator is doing the same thing.

@@ -174,6 +174,23 @@ def exercise(printer, loop, temporary):
     # Tune uses the real operator menu prompt for OEM XY and the existing PAD
     # macro for FULL. Exercise both entry points without starting real motion.
     menu = board.zortrax
+
+    def select(label):
+        menu.view.selected = [text for text, _ in menu.view.options].index(label)
+        menu.view.released = True
+        command = menu.panel_select_command(True)
+        run(command)
+        return command
+
+    def open_custom():
+        run('INVENTURE_KLIPPER_CALIBRATION')
+        assert menu.view.title == 'Nozzle offsets / PAD' and menu.menu_dialog_requested
+
+    def start_choice():
+        menu.view.selected = [text for text, _ in menu.view.options].index('Checked / Start FULL')
+        menu.view.released = True
+        return menu.panel_select_command(True)
+
     start_full = ('INVENTURE_PAD_CALIBRATE ACTION=START MODE=FULL SCAN=SWEEP PREP=EMPTY '
                   'ACK=PAD_GEOMETRY_MEASURED T0_PAD_X=81.70 T0_PAD_Y=68.20 T1_PAD_X=70.80 T1_PAD_Y=68.70 '
                   'T0_Z_MAX=139.50 T1_Z_MAX=137.95 Z_CLEARANCE_MM=1 EDGE_TOLERANCE_MM=0.1 PROCEDURE_TIMEOUT=3600')
@@ -199,6 +216,13 @@ def exercise(printer, loop, temporary):
         reject(start_full, 'both doors closed')
         reject(start_hot, 'both doors closed')
         assert not start
+        open_custom()
+        select('FULL / empty nozzles')
+        assert ('Both nozzles are empty', None) in menu.view.options
+        assert ('T0 X81.70 Y68.20 mm', None) in menu.view.options
+        assert ('Z max T1 137.95 mm', None) in menu.view.options
+        reject(start_choice(), 'both doors closed')
+        assert not start
         door.return_value['front_door_closed'] = True
         for command, prep, targets, retract in (
                 (start_full, 'EMPTY', {'T0': 100., 'T1': 100.}, (0., 0.)),
@@ -219,11 +243,62 @@ def exercise(printer, loop, temporary):
             assert owner.get_status(0)['calibration']['pad']['phase'] == 'stopped'
             assert not owner.get_status(0)['calibration']['busy']
 
+        # The installed macro and real token-bound OLED choices share the same
+        # owner. Cancelling review must not start anything; reused tokens fail.
+        before = len(start)
+        open_custom()
+        select('FULL / empty nozzles')
+        expired = start_choice()
+        select('No / Back')
+        reject(expired, 'expired')
+        assert len(start) == before
+        with patch.object(board, 'hotend_maintenance',
+                          SimpleNamespace(refit_needed='T0', run=None, worker=None, owns_worker=lambda: False),
+                          create=True):
+            menu.view.selected = [text for text, _ in menu.view.options].index('FULL / empty nozzles')
+            menu.view.released = True
+            reject(menu.panel_select_command(True), 'nozzle is fitted')
+        assert len(start) == before
+        open_custom()
+        select('FULL / empty nozzles')
+        select('Checked / Start FULL')
+        params = board.nozzle_pad_run['params']
+        assert params['prep'] == 'EMPTY' and params['z_max_mm'] == (139.5, 137.95)
+        assert params['retract_mm'] == (0., 0.) and menu.view.data['klipper_calibration_progress']
+        menu.view.selected = [text for text, _ in menu.view.options].index('Stop measurement')
+        token, chosen = menu.view.token, menu.view.selected
+        deadline = menu.view.deadline
+        menu._tick(loop.monotonic())
+        assert menu.view.token == token and menu.view.selected == chosen and menu.view.deadline >= deadline
+        select('Stop measurement')
+        assert board.nozzle_pad_run['phase'] == 'stopped' and len(start) == before+1
+
+        # Main controls stay authoritative for HOT, with no guessed retract.
+        heaters = [printer.lookup_object(name).get_heater() for name in ('extruder', 'extruder1')]
+        with patch.multiple(heaters[0], target_temp=227., inventure_operator_target=227., create=True), \
+                patch.multiple(heaters[1], target_temp=233., inventure_operator_target=233., create=True):
+            open_custom()
+            select('FULL / hot retract')
+            assert ('T0 target: 227 C (main)', None) in menu.view.options
+            assert ('T1 target: 233 C (main)', None) in menu.view.options
+            assert all(label != 'Review FULL calibration' for label, _ in menu.view.options)
+            for label, value in (('T0 retract: choose', '26 mm'), ('T1 retract: choose', '35 mm')):
+                select(label)
+                select(value)
+            select('Review FULL calibration')
+            select('Checked / Start FULL')
+            pad_run = board.nozzle_pad_run
+            assert pad_run['hot_targets_c'] == {'T0': 227., 'T1': 233.}
+            assert pad_run['params']['retract_mm'] == (26., 35.)
+            select('Stop measurement')
+        assert len(start) == before+2
+        assert any('// action:prompt_begin Hot retract setup' in line for line in reports)
+
     with patch.object(menu, '_xy_available', return_value=True):
         run('INVENTURE_ZORTRAX OP=OPEN ACTION=alignment PROMPT=1')
         assert menu.view.kind == 'confirm' and menu.view.title == 'Print XY test pattern?'
         run('INVENTURE_ZORTRAX OP=BACK')
-    print('PASS Tune FULL empty and hot preparation, Door lock refusal, live progress, stop and shared OEM XY prompt')
+    print('PASS installed Klipper macro/OLED FULL empty and hot, explicit review, doors/refit, stale tokens, stable progress and stop')
 
     # Simulate the end of the unchanged grating print. Exercise the exact
     # operator menu selections that lead to the APPLY boundary.
@@ -295,7 +370,18 @@ def exercise(printer, loop, temporary):
     memo['revision'] += 1
     reject(save_pad+' ACK=PAD_RESULT_REVIEWED', 'changed after the logged result was reviewed')
     memo['revision'] -= 1
-    run(save_pad+' ACK=PAD_RESULT_REVIEWED')
+    open_custom()
+    select('Review / save PAD')
+    assert ('Candidate T1 carriage (mm)', None) in menu.view.options
+    assert ('T0 reseat difference (mm)', None) in menu.view.options
+    menu.view.selected = [text for text, _ in menu.view.options].index('Reviewed / Save PAD')
+    menu.view.released = True
+    expired_save = menu.panel_select_command(True)
+    select('No / Back')
+    reject(expired_save, 'expired')
+    assert not owner.path.exists() and memo['writes'] == 2
+    select('Review / save PAD')
+    select('Reviewed / Save PAD')
     assert json.loads(pad.read_text()) == original and owner.path.is_file()
     commit_tick()
     shift = tuple(v/NM for v in pad_values(result))
@@ -314,7 +400,12 @@ def exercise(printer, loop, temporary):
     tools.print_start.pending = True
     reject('INVENTURE_NOZZLE_OFFSETS ACTION=SELECT SOURCE=OEM', 'preparing a file')
     tools.print_start.pending = False
-    run('INVENTURE_NOZZLE_OFFSETS ACTION=SELECT SOURCE=OEM')
+    open_custom()
+    select('Use OEM offsets')
+    select('No / Back')
+    assert owner.get_status(0)['source'] == 'PAD' and not owner.path.exists()
+    select('Use OEM offsets')
+    select('Yes / Use OEM')
     memo['board_id'] += 1
     attempts = memo['attempts']
     commit_tick()
@@ -322,7 +413,7 @@ def exercise(printer, loop, temporary):
     memo['board_id'] -= 1
     commit_tick()
     assert owner.for_print((1,)) == ((-11.06, .60, shift[2]), 'OEM', 4)
-    print('PASS logged FULL review, identity/revision checks, explicit save and restart/readback without host mirrors')
+    print('PASS logged FULL candidate/reseat review, cancelled/stale saves, explicit OLED save and PAD/OEM selection, MCU restart/readback')
 
 
 if __name__ == '__main__':

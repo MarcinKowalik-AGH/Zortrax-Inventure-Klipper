@@ -117,7 +117,10 @@ def stage_config(target, stage, live, args):
     main.write_text(r30.before_save_block(main.read_text(), '[include %s]' % r30.RFID_CFG))
     module = base.updater.klipper_config_module(target)
     parsed, originals = _read_tree(module, main)
-    feature_files = {main.name: main.read_text()}
+    # Apply the same missing-section additions as an R30 upgrade. The archived
+    # field profile predates new operator menus, while its tuning is retained.
+    feature_files = r30.trial_config_files(main.name, main.read_text(),
+        {str(path.relative_to(stage)): data for path, data in originals.items()})
     r30.print_fan_config_files(main, parsed, feature_files)
     r30.print_thermal_config_files(main, parsed, feature_files)
     r30.motion_config_files(main, parsed, feature_files)

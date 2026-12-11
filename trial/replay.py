@@ -42,6 +42,7 @@ class CassetteIO:
         self.forward_windows = []
         self.reported_forward = 0
         self.portion_ms = [None, None]
+        self.retract_release_steps = 4800
         self.buffer = [96000, 96000] if keep_buffer else None
         self.rows = [dict(mode=0, fault=0, budget=0, starts=0, pulses=0, forward=0, reverse=0)
                      for _ in range(2)]
@@ -89,7 +90,8 @@ class CassetteIO:
             row['forward'] += steps
         else:
             row['reverse'] -= steps
-            if self.monitor.recovery and row['mode'] == 4 and row['reverse'] >= 4800:
+            if (self.monitor.recovery and row['mode'] == 4 and self.retract_release_steps is not None
+                    and row['reverse'] >= self.retract_release_steps):
                 self.inputs['t%d_a' % self.selected] = 0
                 if self.blocked_tool == self.selected:
                     self.blocked_tool = None
@@ -160,6 +162,8 @@ def pick_panel(menu, run, label):
 
 
 def exercise_hotend(case, t, raw, io, moves, messages, callbacks):
+    if case.startswith('oem_'):
+        return exercise_oem_hotend(case, t, raw, io, moves, messages, callbacks)
     hotend, menu = t.hotend_maintenance, t.board.zortrax
     run = t.gcode.run_script_from_command
     ctx = t.print_pause.context
@@ -173,16 +177,12 @@ def exercise_hotend(case, t, raw, io, moves, messages, callbacks):
         original_file = t.sd.current_file
         original_cursor = t.sd.file_position
         original_mesh = t.gm.move_transform
-        menu.open('job_info')
-        pick_panel(menu, run, 'Hotend maintenance')
+        run('INVENTURE_HOTEND_TOOLS')
     elif second:
-        run('INVENTURE_MAIN_MENU')
-        for label in ('Maintenance', 'Hotend maintenance'):
-            pick_panel(menu, run, label)
-    elif case == 'idle_bore':
-        run('INVENTURE_MAINTENANCE')
+        run('INVENTURE_HOTEND_TOOLS TOOL=T1')
     else:
-        run('INVENTURE_HOTEND_MAINTENANCE TOOL=T0')
+        run('INVENTURE_HOTEND_TOOLS TOOL=T0')
+    prepare_index = len(moves)
 
     def pick(label):
         if second:
@@ -192,11 +192,6 @@ def exercise_hotend(case, t, raw, io, moves, messages, callbacks):
 
     if ctx is not None:
         pick('Right hotend (T1)' if second else 'Left hotend (T0)')
-    elif second:
-        pick('Right hotend maintenance (support)')
-    elif case == 'idle_bore':
-        pick('Hotend maintenance')
-        pick('Left hotend maintenance (model)')
     mode = 'Replace nozzle' if replace else ('Clean nozzle' if ctx is not None else 'Clean hotend')
     custom_target = case in ('idle_bore', 'idle_replace', 'paused_clean')
     heater_name = hotend.heaters[tool].get_name()
@@ -241,7 +236,10 @@ def exercise_hotend(case, t, raw, io, moves, messages, callbacks):
     assert hotend.heaters[tool].target_temp == hotend.run.target
     assert not hotend.heaters[1-tool].target_temp
     assert tuple(t.head.get_position()[:2]) == FRONT_XY
-    assert t.head.get_position()[2] >= (ctx.position[2] if ctx is not None else 0.) + SERVICE_CLEARANCE
+    native_bottom = t.head.get_kinematics().limits[2][1]
+    assert t.head.get_position()[2] == native_bottom
+    assert all(a[2] == b[2] == native_bottom for a, b in moves[prepare_index:]
+               if a[:2] != b[:2]), moves[prepare_index:]
     service_index = len(moves)
     for command in ('G1 X82 F600', 'M104 S230', 'SDCARD_PRINT_FILE FILENAME=other.gcode'):
         try:
@@ -329,6 +327,211 @@ def exercise_hotend(case, t, raw, io, moves, messages, callbacks):
     print('PASS guided hotend', case, 'T%d' % tool, 'front XY, bounded native E, prompts and safe exit')
 
 
+def exercise_oem_hotend(case, t, raw, io, moves, messages, callbacks):
+    hotend, menu = t.hotend_maintenance, t.board.zortrax
+    run = t.gcode.run_script_from_command
+    ctx = t.print_pause.context
+    tool = int(case in ('oem_t1_oled', 'oem_paused_t0_to_t1'))
+    panel = case == 'oem_t1_oled'
+    if ctx is not None:
+        callbacks.pop()(io.now)
+        assert ctx.entered and ctx.phase == 'paused'
+        saved = (t.sd.current_file, t.sd.file_position, ctx.saved_state.copy(), t.gm.move_transform)
+    prepare_index = len(moves)
+    # The five-millimetre nozzle retract does not unload the long inlet path.
+    io.retract_release_steps = None
+    manual_targets = case != 'oem_t0_fluidd'
+    if manual_targets:
+        for index, heater in enumerate(hotend.heaters):
+            run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=%d' % (heater.get_name(), 247 if index == tool else 236))
+    else:
+        t.board.material_service.profiles['T0']['load_temp'] = 231.
+        t.board.material_service.profiles['T1']['load_temp'] = 232.
+
+    def command(label):
+        prefix = '// action:prompt_button %s|' % label
+        return next(row[len(prefix):] for row in reversed(messages) if row.startswith(prefix))
+
+    def pick(label):
+        if panel:
+            return pick_panel(menu, run, label)
+        return run(command(label))
+
+    if ctx is None:
+        run('INVENTURE_MAIN_MENU' if panel else 'INVENTURE_MAINTENANCE')
+        if panel:
+            pick('Maintenance')
+        pick('Hotend maintenance')
+    else:
+        menu.open('job_info')
+        pick_panel(menu, run, 'Hotend maintenance')
+    assert not any(label in ('Clean nozzle', 'Clean hotend', 'Replace nozzle', 'Set temperature')
+                   for label, _ in menu.view.options)
+    # A menu opened at 247 C must use the live manual target at activation.
+    if manual_targets:
+        run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=249' % hotend.heaters[tool].get_name())
+    saved_targets = tuple(heater.target_temp for heater in hotend.heaters)
+    heat_targets = saved_targets if manual_targets else (231., 232.)
+    pick('Right hotend maintenance (support)' if tool else 'Left hotend maintenance (model)')
+    assert hotend.run is not None and hotend.run.mode == 'OEM' and hotend.run.target == heat_targets[tool]
+    assert len(callbacks) == 1
+    callbacks.pop()(io.now)
+    if case in ('oem_z_failure', 'oem_no_clearance'):
+        assert hotend.run is None and hotend.last['phase'] == 'failed', hotend.last
+        assert not hotend.refit_needed and not any(heater.target_temp for heater in hotend.heaters)
+        assert not any(a[:2] != b[:2] or a[3] != b[3] for a, b in moves[prepare_index:])
+        assert not any('Wear safety gloves' in message for message in messages)
+        print('PASS OEM hotend preparation failure does not offer nozzle removal or heat:', case)
+        return
+    service = hotend.run
+    assert service is not None and service.phase == 'gloves', hotend.last
+    native_bottom = t.head.get_kinematics().limits[2][1]
+    assert tuple(t.head.get_position()[:2]) == FRONT_XY
+    assert t.head.get_position()[2] == service.access_z == native_bottom
+    preparation = moves[prepare_index:]
+    assert all(a[2] == b[2] == native_bottom for a, b in preparation if a[:2] != b[:2]), preparation
+    assert not any(a[3] != b[3] for a, b in preparation), preparation
+    assert tuple(heater.target_temp for heater in hotend.heaters) == heat_targets
+    if ctx is None:
+        assert service.service_reference is not None and not t.reference_valid()
+        assert t.reference is None
+    else:
+        assert service.service_reference is None and t.reference_valid()
+        assert t.bound_tool == tool
+    if case == 'oem_already_bottom':
+        assert not any(a[2] != b[2] for a, b in preparation), preparation
+    service_index = len(moves)
+    raw['front_door'] = 0
+    if case == 'oem_cancel_before_remove':
+        pick('Cancel maintenance')
+        assert hotend.run is None and hotend.refit_needed is None
+        assert not any(heater.target_temp for heater in hotend.heaters)
+        assert len(moves) == service_index and not t.reference_valid()
+        print('PASS OEM hotend cancel before the removal prompt leaves no false refit requirement')
+        return
+    old_continue = command('Continue')
+    pick('Continue')
+    assert hotend.refit_needed == 'T%d' % tool and hotend.run.phase == 'remove'
+    assert len(moves) == service_index  # No invented purge before nozzle removal.
+    if case == 'oem_stale_choice':
+        try:
+            run(old_continue)
+        except t.printer.command_error as exc:
+            assert 'expired' in str(exc).lower(), str(exc)
+        else:
+            raise AssertionError('The previous OEM prompt was accepted twice')
+        assert hotend.run.phase == 'remove' and len(moves) == service_index
+        run('INVENTURE_HOTEND_MAINTENANCE')
+    if case in ('oem_reference_lost', 'oem_motor_off'):
+        if case == 'oem_reference_lost':
+            t.home.xy_references['X'] = dict(t.home.xy_references['X'])
+            hotend.check_waiting(io.now)
+        else:
+            t.printer.send_event('inventure:native_motion_lost')
+        assert hotend.run is None and hotend.last['phase'] == 'failed'
+        assert hotend.refit_needed == 'T%d' % tool
+        assert not any(heater.target_temp for heater in hotend.heaters)
+        assert len(moves) == service_index and not t.reference_valid()
+        print('PASS OEM hotend reference loss retains refit and shuts down service heat:', case)
+        return
+    if case != 'oem_cancel_not_removed':
+        first_feed = len(moves)
+        pick('Nozzle removed')
+        callbacks.pop()(io.now)
+        assert hotend.run is service and service.phase == 'debris', hotend.last
+        first_moves = moves[first_feed:]
+        forward = sum(b[3]-a[3] for a, b in first_moves if b[3] > a[3])
+        reverse = sum(a[3]-b[3] for a, b in first_moves if b[3] < a[3])
+        assert abs(forward - (1. if case == 'oem_stop_feed' else 100.)) < 1.e-6, forward
+        assert abs(reverse-5.) < 1.e-6, reverse
+        assert all(abs(b[3]-a[3]) <= 1.000001 for a, b in first_moves)
+        negative = next(i for i, (a, b) in enumerate(first_moves) if b[3] < a[3])
+        assert all(b[3] <= a[3] for a, b in first_moves[negative:])
+    if case in ('oem_cancel_not_removed', 'oem_cancel_removed'):
+        pick('Cancel maintenance')
+        assert hotend.run is None and hotend.refit_needed == 'T%d' % tool
+        assert not any(heater.target_temp for heater in hotend.heaters)
+        try:
+            run('G1 X82 F600')
+        except t.printer.command_error as exc:
+            assert 'Refit the nozzle' in str(exc)
+        else:
+            raise AssertionError('Cancellation discarded the nozzle assembly guard')
+        run('INVENTURE_HOTEND_MAINTENANCE')
+        assert menu.view.title == 'Nozzle refit required'
+        if case == 'oem_cancel_removed':
+            assert 'Nozzle and cover fitted' in dict(menu.view.options)
+            assert not callbacks and hotend.refit_needed == 'T%d' % tool
+            print('PASS removed-nozzle cancellation cannot restart or move without operator refit confirmation')
+            return
+        # This models a truthful explicit acknowledgement: the operator never
+        # unscrewed the nozzle. Opening/cancelling alone must not clear it.
+        count = len(moves)
+        pick('Nozzle and cover fitted')
+        assert hotend.refit_needed is None and len(moves) == count
+        assert not any(heater.target_temp for heater in hotend.heaters)
+        try:
+            run('G1 X82 F600')
+        except t.printer.command_error as exc:
+            assert 'Close the front door and lid' in str(exc)
+        else:
+            raise AssertionError('Refit confirmation silently cleared the open-door guard')
+        raw['front_door'] = 1
+        pick('Left hotend maintenance (model)')
+        callbacks.pop()(io.now)
+        assert hotend.run is not None and hotend.run.phase == 'gloves' and hotend.refit_needed is None
+        pick('Cancel maintenance')
+        assert not t.reference_valid()
+        print('PASS explicit still-assembled confirmation recovers a cancelled OEM service without false removal')
+        return
+    pick('Material removed')
+    assert service.phase == 'install' and hotend.refit_needed == 'T%d' % tool
+    second_feed = len(moves)
+    pick('Nozzle fitted')
+    assert hotend.refit_needed is None
+    callbacks.pop()(io.now)
+    assert hotend.run is service and service.phase == 'flow', hotend.last
+    second_moves = moves[second_feed:]
+    expected_feed = 1. if case == 'oem_stop_feed' else 100.
+    assert abs(service.test_mm - expected_feed) < 1.e-6
+    assert abs(sum(b[3]-a[3] for a, b in second_moves)-expected_feed) < 1.e-6
+    assert all(0. <= b[3]-a[3] <= 1.000001 for a, b in second_moves)
+    assert all(a[:3] == b[:3] for a, b in moves[service_index:])
+    pick('Material removed / Finish')
+    assert hotend.run is service and service.phase == 'flow' and not callbacks
+    assert any('Close the front door and lid before moving' == label for label, _ in menu.view.options)
+    raw['front_door'] = 1
+    pick('Material removed / Finish')
+    callbacks.pop()(io.now)
+    assert hotend.run is None and hotend.last['phase'] == 'done' and hotend.refit_needed is None
+    assert tuple(heater.target_temp for heater in hotend.heaters) == saved_targets
+    assert t.head.get_position()[2] == native_bottom
+    labels = dict(menu.view.options)
+    assert 'Nozzle service finished' not in labels and 'Check nozzle alignment / offsets' not in labels
+    if ctx is not None:
+        assert (t.sd.current_file, t.sd.file_position, ctx.saved_state, t.gm.move_transform) == saved
+        assert ctx.nozzle_reference_changed
+        assert menu.view.kind == 'job' and menu.view.data['state'] == 'paused'
+        assert menu.view.data['print_pause'] == ctx.token
+        assert 'Nozzle changed - cancel print' in labels and 'Stop this print' in labels
+        assert 'Resume this print' not in labels and menu.menu_dialog_token is None
+        try:
+            run('RESUME')
+        except t.printer.command_error as exc:
+            assert 'Nozzle removal invalidated' in str(exc)
+        else:
+            raise AssertionError('Nozzle replacement incorrectly retained the print-height datum')
+        run('CANCEL_PRINT')
+        assert t.sd.print_stats.state == 'cancelled'
+    else:
+        assert t.reference is None and not t.reference_valid() and t.shared.motion_queue is None
+        assert menu.view.data['operator_page'] == 'heads'
+        assert set(labels) == {'Back', 'Left hotend maintenance (model)', 'Right hotend maintenance (support)'}
+        assert menu.operator_page_open and menu.menu_dialog_token == menu.view.token
+        assert menu.printer.lookup_object('inventure_oled').oem_menu.page == 'heads'
+    print('PASS OEM hotend', case, 'full native Z, original prompts, 100 mm feed caps / 5 mm retract, target restoration and menu return')
+
+
 def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), expected_load=(), paused=None,
            filename='model.gcode', rejected=None, mesh_heights=None, oem=False, rfid_material=False,
            prime_lane=PRIME_LANES[0], entry='fluidd', stock_short=None, fan_speeds=(), fan_before=0,
@@ -402,7 +605,8 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
             front_door_closed=bool(raw['front_door']), lid_closed=bool(raw['lid']),
             reject=None, lock_command_mask=3 if hotend_case == 'door_interlock' else 0)
         head.get_last_move_time = lambda: io.now
-    t.home._require_native = lambda: None
+    if hotend_case is None or not hotend_case.startswith('oem_'):
+        t.home._require_native = lambda: None
     t.home.kin = kin
     kin.limits = [(-2.,136.),(-3.,135.),(-.7,139.35)]
     limits = kin.limits[:]
@@ -492,6 +696,51 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
             assert not shutdown and mon.latched and t.print_pause.pending_filament, shutdown
             assert row['mode'] == 0 and mon.owned_tool is None  # The feeder stopped before parking.
     head.move = move
+    if hotend_case is not None and hotend_case.startswith('oem_') and paused is None:
+        t.home.toolhead = head
+        native_limits = list(limits)
+        if hotend_case == 'oem_no_clearance':
+            native_limits[2] = (-.7, 10.)
+        t.home.last_result = None
+        t.home.xy_references = {}
+        t.home.xy_frame_release_mm = {}
+        kin.limits = [(1., -1.)] * 3
+        b._z_home_inputs = lambda expected: dict(raw)
+        def service_bottom():
+            stages.append('service_bottom')
+            assert not any(isinstance(stage, str) and stage == 'home' for stage in stages)
+            if hotend_case == 'oem_z_failure':
+                raise FactoryError('Injected PE12 bottom motion failure')
+            kin.limits[2] = native_limits[2]
+            dest = head.get_position()
+            dest[2] = native_limits[2][1]
+            head.move(dest, 3.)
+            head.wait_moves()
+            raw['z_bottom'] = 1
+            t.home.last_result = None
+        def service_clearance(distance):
+            assert raw['z_bottom'] == 1 and head.get_position()[2] >= distance
+        def service_xy(axis, factor):
+            stages.append('service_' + axis)
+            assert head.get_position()[2] == native_limits[2][1]
+            index = 'XY'.index(axis)
+            kin.limits[index] = native_limits[index]
+            dest = head.get_position()
+            dest[index] = 5.
+            head.move(dest, 5.)
+            head.wait_moves()
+            t.home.xy_references[axis] = dict(release_mm=.125)
+            t.home.xy_frame_release_mm[axis] = .125
+        t.home._home_bottom = service_bottom
+        t.home._operator_clearance = service_clearance
+        t.home._home_limit = service_xy
+        if hotend_case == 'oem_already_bottom':
+            kin.limits = native_limits
+            head.commanded_pos[2] = native_limits[2][1]
+            t.home.last_result = dict(reference_established=True, terminal='done')
+            t.home.xy_references = {axis: dict(release_mm=.125) for axis in 'XY'}
+            t.home.xy_frame_release_mm = dict(X=.125, Y=.125)
+            raw['z_bottom'] = 1
     gm._handle_ready()
     expected_mesh = None
     if mesh_heights is not None:
@@ -592,9 +841,10 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 # Set the worker stop flag as do_pause does, then allow the
                 # modeled worker to retire before completing the command.
                 t.sd.must_pause_work = True
-        if hotend_case == 'idle_bore' and t.hotend_maintenance.extrusion is not None:
+        if hotend_case in ('idle_bore', 'oem_stop_feed') and t.hotend_maintenance.extrusion is not None:
             wizard = t.hotend_maintenance
-            if wizard.refit_needed is not None and not wizard.run.stop_e and not gc.get_mutex().test():
+            if ((wizard.refit_needed is not None or hotend_case == 'oem_stop_feed')
+                    and not wizard.run.stop_e and not gc.get_mutex().test()):
                 prefix = '// action:prompt_button Stop extrusion|'
                 gc.run_script_from_command(next(row[len(prefix):] for row in reversed(messages) if row.startswith(prefix)))
         if t.print_start.chamber_heating:
@@ -1214,7 +1464,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                         exercise_cassette_inlet(inlet_case, t, io, messages, background)
                     elif hotend_case is not None:
                         exercise_hotend(hotend_case, t, raw, io, moves, messages, background)
-                        if hotend_case == 'paused_replace':
+                        if hotend_case == 'paused_replace' or hotend_case.startswith('oem_paused_'):
                             assert not shutdown and sd_closed(t)
                             return
                     else:
@@ -1410,9 +1660,18 @@ replay('missing_filament', print_file=first_layer, expected_tools=(0,))
 replay('cancelled', print_file=first_layer, expected_tools=(0,))
 for hotend_case in ('idle_bore', 'idle_replace', 'cancel_refit', 'door_interlock', 'open_front', 'lid_open'):
     replay(source='CASSETTE' if hotend_case == 'idle_replace' else 'EXTERNAL', hotend_case=hotend_case)
+for hotend_case in ('oem_t0_fluidd', 'oem_t1_oled', 'oem_stop_feed', 'oem_cancel_before_remove',
+                    'oem_cancel_not_removed', 'oem_cancel_removed', 'oem_reference_lost', 'oem_motor_off',
+                    'oem_z_failure', 'oem_no_clearance', 'oem_already_bottom', 'oem_stale_choice'):
+    replay(source='CASSETTE' if hotend_case == 'oem_t1_oled' else 'EXTERNAL', hotend_case=hotend_case)
 for hotend_case in ('paused_clean', 'paused_replace'):
     replay(print_file=first_layer.replace('PRINT_END', 'PAUSE\nG1 X82 E.2 F600\nPRINT_END'),
            expected_tools=(0,), paused='hotend', hotend_case=hotend_case)
+for print_tool in (0, 1):
+    hotend_case = 'oem_paused_t%d_to_t%d' % (print_tool, 1-print_tool)
+    single = first_layer.replace('TOOL=0 T0_TEMP', 'TOOL=%d T%d_TEMP' % (print_tool, print_tool))
+    replay(print_file=single.replace('PRINT_END', 'PAUSE\nG1 X82 E.2 F600\nPRINT_END'),
+           expected_tools=(print_tool,), paused='hotend', hotend_case=hotend_case)
 dual_external = Path(__file__).with_name('Inventure_R30_PLA_Dual_PrintStart.gcode').read_text()
 replay(print_file=dual_external, expected_tools=(0, 1))
 test_pass = ('G90\nM83\nG1 Z5 F240\nG1 X56 Y56 F1200\nG1 Z0.35 F180\n'

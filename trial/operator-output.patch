@@ -1,0 +1,36 @@
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -2045,7 +2045,9 @@
+             elif op not in ('STATUS','CATALOG'):raise MenuError('Use OP=OPEN, CHOOSE, CONFIRM, BACK, CANCEL, FAN_END, STATUS or CATALOG')
+         except (ValueError,TypeError,OSError) as exc:raise gcmd.error(str(exc))
+         self._sync_menu_dialog()
+-        if quiet:
++        # The operator already has the OLED/Fluidd prompt. Keep the full
++        # diagnostic JSON behind explicit STATUS/CATALOG or a console open.
++        if quiet or op == 'OPEN' and self.menu_dialog_requested:
+             return
+         status=self.get_status(self.reactor.monotonic())
+         if op!='CATALOG':status.pop('capabilities',None)
+--- a/klippy/extras/inventure_oled.py
++++ b/klippy/extras/inventure_oled.py
+@@ -1191,6 +1191,8 @@
+             gcmd.respond_info('OLED timers | preferred DIM %d min | effective DIM %d min | SLEEP %d min' %
+                               (dim, self.dim_timeout // 60, sleep))
+             return
++        if page is not None and not updates and not led_updates:
++            return
+         gcmd.respond_info('Inventure OLED | brightness %d/16 | sleep %s | idle %g s | notice %g s' % (
+             self.stream.awake_level + 1, 'on' if self.sleep_timeout else 'off', self.sleep_timeout, self.sleep_notice))
+ 
+--- a/klippy/extras/inventure_oem_menu.py
++++ b/klippy/extras/inventure_oem_menu.py
+@@ -381,7 +381,8 @@
+         return 'inert'
+ 
+     def status(self):
+-        return {'page':self.page,'selected':self.selected,'window':self.window,
++        from .inventure_menu_partition import PARTITION_RELEASE
++        return {'partition_release': PARTITION_RELEASE, 'page':self.page,'selected':self.selected,'window':self.window,
+                 'stack_depth':len(self.stack),'language':self.language,
+                 'notice':self.notice,'last_action':self.last_action,
+                 'generation':self.generation, 'root_back_to_status':self.root_back_to_status,

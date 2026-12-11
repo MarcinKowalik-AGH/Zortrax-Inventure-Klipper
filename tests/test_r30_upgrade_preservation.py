@@ -5,6 +5,7 @@ Configuration parsing, migrations, include isolation and update planning use the
 public installer and the pinned Klipper parser.
 """
 from contextlib import redirect_stdout
+from copy import deepcopy
 import io
 from pathlib import Path
 import shutil
@@ -124,6 +125,17 @@ class R30UpgradePreservationTests(unittest.TestCase):
         self.assertEqual(self.staged.read_text().partition(marker)[2],
                          self.config.read_text().partition(marker)[2])
 
+    def test_existing_offset_configuration_gets_separate_klipper_menu_include(self):
+        old_offsets = self.config.with_name('inventure_nozzle_offsets.cfg')
+        before = old_offsets.read_bytes()
+        staged = self.run_upgrade()
+        self.assertEqual(old_offsets.read_bytes(), before)
+        self.assertEqual(self.staged.with_name(old_offsets.name).read_bytes(), before)
+        self.assertEqual(staged.get('gcode_macro INVENTURE_KLIPPER_CALIBRATION', 'gcode').strip(),
+                         'INVENTURE_ZORTRAX OP=OPEN ACTION=klipper_calibration PROMPT=1')
+        self.assertIn('[include inventure_klipper_calibration.cfg]', self.staged.read_text())
+        self.assertFalse(self.config.with_name('inventure_klipper_calibration.cfg').exists())
+
     def test_existing_service_files_keep_windows_newlines(self):
         service = self.config.with_name('inventure_spool_load.cfg')
         service.write_bytes(service.read_bytes().replace(b'\n', b'\r\n'))
@@ -212,15 +224,24 @@ class R30UpgradePreservationTests(unittest.TestCase):
         transaction = installer.base.InstallTransaction
         self.enterContext(patch.object(installer.base, 'InstallTransaction', side_effect=lambda *args, **kwargs:
                                        transaction(*args, dropin=dropin, **kwargs)))
-        self.enterContext(patch.object(installer.base, 'db_read', return_value=dict(exists=False)))
+        self.database = {}
+        self.enterContext(patch.object(installer.base, 'db_read', side_effect=lambda key:
+                                       deepcopy(self.database.get(key, dict(exists=False)))))
         service = self.enterContext(patch.object(installer.base.updater, 'service'))
         self.enterContext(patch.object(installer.base, 'write_unit', side_effect=lambda data, directory, path:
                                        path.write_bytes(data)))
         self.enterContext(patch.object(installer.base, 'reload_units'))
         self.enterContext(patch.object(installer.base, 'wait_ready',
                                        side_effect=RuntimeError('injected startup failure') if failure else None,
-                                       return_value={}))
+                                       return_value={'process_id': 12345}))
         self.enterContext(patch.object(installer, 'require_running_features'))
+        self.real_groups_setup = installer.base.dashboard.setup
+        def grouped(*args, **kwargs):
+            kwargs['before_write']({})
+            return {'status': 'GROUPS_INSTALLED', 'groups': {}}
+        self.groups_setup = self.enterContext(patch.object(installer.base.dashboard, 'setup', side_effect=grouped))
+        self.db_restore = self.enterContext(patch.object(installer.base, 'db_restore',
+            side_effect=lambda key, saved: self.database.__setitem__(key, deepcopy(saved))))
         real_run = subprocess.run
 
         def commands(argv, **kwargs):
@@ -249,6 +270,83 @@ class R30UpgradePreservationTests(unittest.TestCase):
         self.assertEqual(base.read_bytes(), original[Path(base.name)])
         self.assertNotEqual(dropin.read_bytes(), old_unit)
         self.assertEqual([call.args for call in services.call_args_list], [('stop',), ('start',)])
+        self.assertEqual(self.groups_setup.call_args.kwargs['expected_pid'], 12345)
+        self.assertTrue(self.groups_setup.call_args.kwargs['apply'])
+        self.db_restore.assert_not_called()
+
+    def test_group_readback_failure_rolls_back_runtime_config_and_fluidd_preferences(self):
+        original = self.snapshot()
+        dropin, old_unit, services = self.install_boundaries()
+        def failed_readback(*args, **kwargs):
+            kwargs['before_write']({})
+            raise ValueError('Moonraker did not confirm the groups')
+        self.groups_setup.side_effect = failed_readback
+        with self.assertRaisesRegex(ValueError, 'Moonraker did not confirm'):
+            installer.install(True, False)
+        self.assertEqual(self.snapshot(), original)
+        self.assertEqual(dropin.read_bytes(), old_unit)
+        self.assertEqual([call.args for call in self.db_restore.call_args_list],
+                         [('macros', {'exists': False})])
+        self.assertEqual([call.args for call in services.call_args_list],
+                         [('stop',), ('start',), ('stop',), ('start',)])
+
+    def test_prewrite_concurrent_macro_edit_survives_installation_rollback(self):
+        original = self.snapshot()
+        dropin, old_unit, services = self.install_boundaries()
+        concurrent = dict(categories=[dict(id='operator', name='Operator group')],
+                          stored=[dict(name='MY_CHECK', categoryId='operator', visible=False)])
+        reads = 0
+        def read_groups(base):
+            nonlocal reads
+            reads += 1
+            if reads == 2:
+                self.database['macros'] = dict(exists=True, value=deepcopy(concurrent))
+                self.database['uiSettings.general.locale'] = dict(exists=True, value='pl')
+            return deepcopy(self.database.get('macros', {}).get('value', {}))
+        self.groups_setup.side_effect = self.real_groups_setup
+        with patch.object(installer.base.dashboard, 'live_names', return_value={'INVENTURE_DIAGNOSTICS'}), \
+                patch.object(installer.base.dashboard, 'read_groups', side_effect=read_groups), \
+                patch.object(installer.base.dashboard, 'request') as post:
+            with self.assertRaisesRegex(ValueError, 'Fluidd settings changed'):
+                installer.install(True, False)
+            post.assert_not_called()
+        self.db_restore.assert_not_called()
+        self.assertEqual(self.database['macros'], dict(exists=True, value=concurrent))
+        self.assertEqual(self.database['uiSettings.general.locale']['value'], 'pl')
+        self.assertEqual(self.snapshot(), original)
+        self.assertEqual(dropin.read_bytes(), old_unit)
+        self.assertEqual([call.args for call in services.call_args_list],
+                         [('stop',), ('start',), ('stop',), ('start',)])
+
+    def test_uncertain_macro_post_restores_its_latest_preimage_and_leaves_locale(self):
+        original = self.snapshot()
+        dropin, old_unit, _ = self.install_boundaries()
+        latest = dict(categories=[dict(id='operator', name='Operator group')],
+                      stored=[dict(name='MY_CHECK', categoryId='operator', visible=False)])
+        def grouping(*args, **kwargs):
+            # These edits occur after the transaction's initial snapshot and
+            # after activation. The grouping transaction must preserve them.
+            self.database['macros'] = dict(exists=True, value=deepcopy(latest))
+            self.database['uiSettings.general.locale'] = dict(exists=True, value='pl')
+            return self.real_groups_setup(*args, **kwargs)
+        def post(base, endpoint, data):
+            self.assertEqual((data['namespace'], data['key']), ('fluidd', 'macros'))
+            self.database['macros'] = dict(exists=True, value=deepcopy(data['value']))
+            self.database['uiSettings.general.locale'] = dict(exists=True, value='de')
+            raise TimeoutError('Reply lost after accepted macro POST')
+        self.groups_setup.side_effect = grouping
+        with patch.object(installer.base.dashboard, 'live_names', return_value={'INVENTURE_DIAGNOSTICS'}), \
+                patch.object(installer.base.dashboard, 'read_groups',
+                             side_effect=lambda base: deepcopy(self.database['macros']['value'])), \
+                patch.object(installer.base.dashboard, 'request', side_effect=post):
+            with self.assertRaisesRegex(TimeoutError, 'Reply lost'):
+                installer.install(True, False)
+        self.assertEqual([call.args for call in self.db_restore.call_args_list],
+                         [('macros', dict(exists=True, value=latest))])
+        self.assertEqual(self.database['macros'], dict(exists=True, value=latest))
+        self.assertEqual(self.database['uiSettings.general.locale']['value'], 'de')
+        self.assertEqual(self.snapshot(), original)
+        self.assertEqual(dropin.read_bytes(), old_unit)
 
     def test_failed_upgrade_restores_previous_unit_and_every_live_config_byte(self):
         mesh = self.config.with_name('inventure_pad_mesh.cfg')

@@ -1,0 +1,100 @@
+--- a/klippy/extras/inventure_information_ui.py
++++ b/klippy/extras/inventure_information_ui.py
+@@ -9,13 +9,16 @@
+                     'Serial number: '+(info['serial_number'] or 'Unavailable'),
+                     'Total printing time: '+info['total_printing_time']]
+         release = str(info['mcu_release'] or 'Unavailable')
++        if action == 'version':
++            from textwrap import wrap
++            return ['Firmware version:'] + wrap(release, 24)
+         label = 'R25-INFO-OLED' if 'R25-INFO' in release else 'R24-OLED' if 'HOME-R24' in release else release
+         return ['Host R38.6 / Info R25.2', 'MCU '+label,
+                 'Klipper ee2c6fb6b00b', 'OEM reference 1.6.1 r0323']
+ 
+     def _refresh_information(self):
+         view = getattr(self, 'view', None)
+-        if view is None or view.data.get('action') not in ('printer_info', 'version'):
++        if view is None or view.data.get('action') not in ('printer_info', 'version', 'klipper_version'):
+             return
+         owner = self._obj('inventure_information')
+         if owner is None:
+@@ -72,17 +75,17 @@
+         if action == 'information_errors' or action.startswith('information_error_'):
+             from .inventure_information_errors import CODES
+             if action == 'information_errors':
+-                options=([('Back', ('request', dict(action='help')))]+
++                options=([('Back', ('request', dict(action='klipper_help')))]+
+                     [(row['title'], ('request', dict(action='information_error_%d' % i))) for i,row in enumerate(CODES)])
+                 return self._information_view('choice', 'Errors', options,
+-                    data=dict(action=action, information_parent='help', information_parent_selection=1), icon='activity:error')
++                    data=dict(action=action, information_parent='klipper_help', information_parent_selection=1), icon='activity:error')
+             index=int(action.rsplit('_',1)[1])
+             row=CODES[index]
+             lines=([('OEM code #%d' % row['code'])] if row['code'] else [])+[row['hint1'], row['hint2']]
+             return self._information_view('info',row['title'],
+                 [('Back',('request',dict(action='information_errors')))]+[(line,None) for line in lines if line],
+                 data=dict(action=action,information_parent='information_errors',information_parent_selection=index+1),icon='activity:error')
+-        if action not in ('version', 'printer_info', 'help'):
++        if action not in ('version', 'printer_info', 'help', 'klipper_version', 'klipper_help'):
+             return super()._read(action)
+         home = getattr(self, 'home_ui', None)
+         oled = self._obj('inventure_oled')
+@@ -90,7 +93,7 @@
+             nav = oled.oem_menu
+             selected = nav.items()[nav.selected] if nav.items() else None
+             if oled.oem_display_mode != 'menu' or selected is None or selected.action != action:
+-                nav.open_page('information')
++                nav.open_page('klipper_information' if action.startswith('klipper_') else 'information')
+                 nav.focus(next(i for i,item in enumerate(nav.items()) if item.action == action))
+                 self.operator_page_open = self.menu_dialog_requested = True
+                 oled.oem_display_mode = 'menu'
+@@ -98,18 +101,23 @@
+         if owner is None:
+             return self._info('Information', 'Inventure information service unavailable')
+         info = owner.get_status(self.reactor.monotonic())
+-        if action == 'version':
+-            title = 'Firmware version'
++        if action in ('version', 'klipper_version'):
++            title = 'Firmware version' if action == 'version' else 'Klipper versions'
+             lines = self._information_lines(action, info)
+         elif action == 'printer_info':
+             title = 'Printer information'
+             lines = self._information_lines(action, info)
++        elif action == 'help':
++            # r0323 help callback 0x0801637C, EN string at 0x080340C1.
++            title = 'Help'
++            lines = ['To get help,', 'please visit our support', 'center at:',
++                     'www.zortrax.com/support']
+         else:
+-            title = 'Help'
++            title = 'Project help'
+             lines = ['github.com/', 'MarcinKowalik-AGH/', 'Zortrax-Inventure-Klipper',
+                      'Project documentation and issues']
+         options=[('Back', ('close', {}))]
+-        if action == 'help':
++        if action == 'klipper_help':
+             options.append(('Errors', ('request', dict(action='information_errors'))))
+         return self._information_view('info', title,
+             options+[(line, None) for line in lines],
+--- a/klippy/extras/inventure_menu_core.py
++++ b/klippy/extras/inventure_menu_core.py
+@@ -19,7 +19,7 @@
+ SUPPORT_MATERIALS = ((7,'Z-SUPPORT'),(13,'Z-SUPPORT Plus'),
+     (17,'Z-SUPPORT Premium'),(23,'BASF Ultrafuse BVOH'),(127,'External Support'))
+ 
+-READ_ACTIONS = frozenset(('version','printer_info','help','job_info','thermal_info',
++READ_ACTIONS = frozenset(('version','printer_info','help','klipper_version','klipper_help','job_info','thermal_info',
+     'settings_info','current_procedure','oled_info','oled_icons','power_led','panel_buttons',
+     'mcu_info','uart_info','fans_info','adc_info','rfid_info',
+     'save_print','motion_disabled','homing_disabled','heating_disabled'))
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -1974,7 +1974,7 @@
+                     allowed.add('NAME')
+                 query=getattr(gcmd,'get_command_parameters',None)
+                 values=query() if query is not None else getattr(gcmd,'values',{})
+-                info_action = gcmd.get('ACTION') in ('version','printer_info','help','information_errors') or str(gcmd.get('ACTION','')).startswith('information_error_')
++                info_action = gcmd.get('ACTION') in ('version','printer_info','help','klipper_version','klipper_help','information_errors') or str(gcmd.get('ACTION','')).startswith('information_error_')
+                 info_prompt = info_action and not getattr(getattr(self,'home_ui',None),'busy',False)
+                 show = gcmd.get_int('PROMPT', int(info_prompt), minval=0, maxval=1)
+                 if show and gcmd.get('ACTION') not in READ_ACTIONS | DISPLAY_ACTIONS | HOME_ACTIONS.keys() | {

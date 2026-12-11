@@ -1,0 +1,82 @@
+--- a/klippy/extras/inventure_oem_menu.py
++++ b/klippy/extras/inventure_oem_menu.py
+@@ -206,6 +206,9 @@
+ 
+ 
+ OPERATOR_ROWS = _operator_rows()
++# Keep OEM membership separate from the existing callable action owners.
++from .inventure_menu_partition import partition_menu
++partition_menu(MENU, OPERATOR_ROWS, Item)
+ PROJECT_ACTION_ICONS = {'home_xy': 'homing-xy', 'home_z': 'homing-z', 'home_xyz': 'homing-all',
+                         'light': 'led_brightness'}
+ 
+--- a/klippy/extras/inventure_menu_core.py
++++ b/klippy/extras/inventure_menu_core.py
+@@ -37,7 +37,8 @@
+     'manual_unload_t0':('MANUAL',0),'manual_unload_t1':('MANUAL',1),
+ }
+ CHOICE_ACTIONS = frozenset(('sd_browser','spool_catalog_model','spool_catalog_support',
+-    'heat','maintenance_t0','maintenance_t1','move_platform','fan_test','filament_jam','bed_mesh','part_cooling'))
++    'heat','maintenance_t0','maintenance_t1','move_platform','fan_test','filament_jam','bed_mesh','part_cooling',
++    'klipper_calibration','klipper_hotend_t0','klipper_hotend_t1'))
+ DISPLAY_ACTIONS = frozenset(('oled_brightness','oled_timers','oled_idle','oled_notice',
+     'oled_dim','oled_sleep','oled_sleep_mode','oled_sleep_light','led_brightness'))
+ HOME_ACTIONS = {'home_' + axes.lower(): axes for axes in ('X','Y','Z','XY','XYZ')}
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -617,6 +617,13 @@
+                 return hotend.open()
+             if action in ('maintenance_t0', 'maintenance_t1'):
+                 return hotend.open(int(action[-1]))
++            if action in ('klipper_hotend_t0', 'klipper_hotend_t1'):
++                return hotend.open_tools(int(action[-1]))
++        if action in ('klipper_hotend_t0', 'klipper_hotend_t1'):
++            raise MenuError('Hotend tools are not configured')
++        if action == 'klipper_calibration':
++            from .inventure_klipper_calibration import open_menu
++            return open_menu(self)
+         if action == 'bed_mesh':
+             mesh = self._obj('inventure_pad_mesh')
+             if mesh is None:
+@@ -1442,6 +1449,9 @@
+         self._info('Operation cancelled','Current owner stopped; no recovery movement requested')
+ 
+     def _dispatch_choice(self,verb,args):
++        if verb == 'klipper_calibration':
++            from .inventure_klipper_calibration import dispatch
++            return dispatch(self, **args)
+         if verb == 'ignore_material_set':
+             self.gcode.run_script_from_command('INVENTURE_IGNORE_MATERIAL_ENDSTOPS ENABLE=%d' % args['enabled'])
+             view = self._material_endstops_view()
+@@ -1841,6 +1851,11 @@
+         if self.stopped:return self.reactor.NEVER
+         self.refresh_pending=False
+         try:
++            if (not self.executing and self.view is not None
++                    and self.view.data.get('klipper_calibration_progress')):
++                from .inventure_klipper_calibration import open_menu
++                open_menu(self, progress=True)
++                return self.reactor.monotonic() + .25
+             mesh = self._obj('inventure_pad_mesh')
+             if mesh is not None and not self.executing:
+                 if mesh.measuring:
+@@ -1980,7 +1995,7 @@
+                 if show and gcmd.get('ACTION') not in READ_ACTIONS | DISPLAY_ACTIONS | HOME_ACTIONS.keys() | {
+                         'light','help','sd_browser','current_procedure','oled_icons','fan_test','move_platform','platform_up','platform_down','select_t0','select_t1','leveling','alignment',
+                         'heat_t0','heat_t1','clean_t0','clean_t1','purge_t0','purge_t1',
+-                        'language_en','language_pl','ignore_filament'}:
++                        'language_en','language_pl','ignore_filament','klipper_calibration'}:
+                     raise MenuError('This procedure supplies its own operator interface')
+                 params={k:v for k,v in values.items() if k not in ('OP','ACTION','PROMPT')}
+                 if params and gcmd.get('ACTION') in HOME_ACTIONS:
+--- a/klippy/extras/inventure_oled.py
++++ b/klippy/extras/inventure_oled.py
+@@ -1117,7 +1117,7 @@
+         if page is not None:
+             page = page.lower()
+             if page not in ('launcher','root','settings','information','language','sorting',
+-                            'klipper_main','klipper_control','klipper_settings','klipper_information',
++                            'klipper_main','klipper_control','klipper_settings','klipper_information','klipper_heads',
+                             'models','maintenance','material','heads','pause','pause_material',
+                             'doorlock','filecheck','service_tests'):
+                 raise gcmd.error('Unknown Inventure menu page')

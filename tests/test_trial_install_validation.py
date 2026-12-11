@@ -257,6 +257,8 @@ class OfflineValidationTests(unittest.TestCase):
         (self.directory/'replay_oled.py').write_text("print('OLED replay executed')\n")
         (self.directory/'replay_platform.py').write_text("print('platform replay executed')\n")
         (self.directory/'replay_panel.py').write_text("print('panel replay executed')\n")
+        (self.directory/'replay_menu_partition.py').write_text("print('OEM/Klipper menu replay executed')\n")
+        (self.directory/'replay_oem_maintenance.py').write_text("print('OEM maintenance replay executed')\n")
 
     def run_validation(self):
         installer.validate_offline(sys.executable, self.directory/'runtime',
@@ -266,7 +268,9 @@ class OfflineValidationTests(unittest.TestCase):
         (self.directory/'replay.py').write_text(
             "import logging\nlogging.error('injected cassette fault')\nprint('PASS injected fault')\n")
         self.run_validation()
-        self.assertEqual(self.stdout.getvalue().count('PASS '), 9)
+        self.assertEqual(self.stdout.getvalue().count('PASS '), 11)
+        self.assertIn('OEM/Klipper menu replay executed', self.log.read_text())
+        self.assertIn('OEM maintenance replay executed', self.log.read_text())
         self.assertNotIn('injected cassette fault', self.stdout.getvalue())
         self.assertEqual(self.stderr.getvalue(), '')
         self.assertIn(str(self.log), self.stdout.getvalue())

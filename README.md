@@ -1,5 +1,17 @@
 # Zortrax Inventure for Klipper
 
+## R30 OEM maintenance and menu repair — 11 December 2026
+
+This branch corrects the missing platform descent before nozzle maintenance
+and separates the original Inventure menu from Klipper additions on both OLED
+and Fluidd. Original hotend maintenance follows the recovered r0323 sequence;
+PAD, offset controls and manual hotend/fan tools belong to Klipper.
+
+[Changes, evidence, remaining OEM gaps and installation through the local Codex](docs/INVENTURE_OEM_SERVICE_REPAIR_2026-12-11.md).
+The host remains compatible with the installed R30 DIR MCU; this change does
+not require flashing it. A passing software workflow does not establish that
+the new service position has been observed on the physical printer.
+
 ## R30 software validation — 10 December 2026
 
 **Field repair and complete update package:** the follow-up uses the operator's

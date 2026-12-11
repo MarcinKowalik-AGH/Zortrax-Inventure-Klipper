@@ -61,7 +61,7 @@ def exercise_part_cooling(replay):
 
     with patch.object(printer.lookup_object('toolhead'), 'wait_moves'), \
             patch.object(printer.lookup_object('stepper_enable'), 'motor_off'):
-        replay.run('INVENTURE_FAN_TEST_START')
+        replay.run('INVENTURE_ZORTRAX OP=OPEN ACTION=klipper_fan_test PROMPT=1')
         replay.press(next(label for label, _ in menu.view.options if label.startswith('F1 ')))
         replay.press('Cold printer: ON')
         assert not packets and menu.view.kind == 'confirm'
@@ -229,7 +229,7 @@ def exercise_panel_roles(replay):
     keys = lookup('inventure_panel_buttons')
     assert keys.panel is oled and lookup('inventure_lighting') is oled.lighting
     assert replay.printer.event_handlers['inventure:menu_buttons'].count(oled._buttons) == 1
-    replay.run('INVENTURE_SETTINGS')
+    replay.run('INVENTURE_DISPLAY_CONTROL PAGE=klipper_settings PROMPT=1')
     replay.press('Panel buttons')
     assert menu.view.title == 'Panel buttons'
     assert menu.view.data['pins'] == {'Up': 'PD7', 'Down': 'PD6', 'OK': 'PD5', 'Power': 'PA15'}
@@ -285,7 +285,7 @@ def exercise_led_output(replay):
         assert oled.sleep_phase == 'off' and writes[-1] == 0.
         replay.run('INVENTURE_OLED_WAKE')
         oled.wake_wait = False
-        replay.run('INVENTURE_SETTINGS')
+        replay.run('INVENTURE_DISPLAY_CONTROL PAGE=klipper_settings PROMPT=1')
         replay.press('Power button LED')
         replay.press('On')
         assert menu.view.title == 'Power button LED' and writes[-1] == 1.
@@ -396,16 +396,16 @@ def exercise_menu_navigation(replay, path):
     replay.run('INVENTURE_DISPLAY_CONTROL PAGE=klipper_information')
     nav.focus(1)
     oled._select(replay.now)
-    assert menu.view.title == 'Firmware version' and nav.page == 'klipper_information'
+    assert menu.view.title == 'Klipper versions' and nav.page == 'klipper_information'
     oled._panel_back()
-    assert menu.view is None and nav.items()[nav.selected].action == 'version'
+    assert menu.view is None and nav.items()[nav.selected].action == 'klipper_version'
 
     replay.run('INVENTURE_DISPLAY_CONTROL PAGE=klipper_main PROMPT=1')
     pick('Fans')
     fan = menu.view.options[-1][0]
     pick(fan)
     oled._panel_back()
-    assert menu.view.title == 'Fan test' and selected() == fan
+    assert menu.view.title == 'Fan tools' and selected() == fan
 
     packets = len(replay.device.packets)
     replay.run('INVENTURE_DISPLAY_CONTROL PAGE=klipper_control PROMPT=1')
@@ -617,7 +617,7 @@ def exercise(replay, path):
     tick()
     assert calls == [(2, 16)]
 
-    replay.run('INVENTURE_SETTINGS')
+    replay.run('INVENTURE_DISPLAY_CONTROL PAGE=klipper_settings PROMPT=1')
     replay.press('Light')
     assert [name for name, _ in menu.view.options] == ['Back', 'Dynamic', 'White', 'Disabled']
     replay.run(replay.button('White'))

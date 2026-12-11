@@ -52,7 +52,8 @@ def trial_config_files(main_name, body, existing=None):
                 for section, _, _, _ in base.layout.blocks(data.decode('utf-8'))}
     files = {}
     for name in (MODEL_START_CFG, 'inventure_spool_load.cfg', 'inventure_platform_keys.cfg',
-                 'inventure_pad_mesh.cfg', 'inventure_nozzle_offsets.cfg'):
+                 'inventure_pad_mesh.cfg', 'inventure_nozzle_offsets.cfg',
+                 'inventure_klipper_calibration.cfg'):
         # Preserve the active service settings and macros. The staged Klipper
         # validation checks them together with the new runtime before activation.
         if name in existing:
@@ -237,6 +238,8 @@ def validate_offline(python, target, config, directory):
         ('replay_oled.py', 'OLED menu, UART budget, sleep and Fluidd preview (simulation)'),
         ('replay_platform.py', 'Manual platform lowering and PE12 stop (simulation)'),
         ('replay_panel.py', 'M300 panel controls, procedure colors and LED errors (simulation)'),
+        ('replay_menu_partition.py', 'Exact OEM menu membership and separate Klipper controls (simulation)'),
+        ('replay_oem_maintenance.py', 'OEM dual heat and automatic fan capability boundary (simulation)'),
     )
     log_path = directory/'offline-validation.log'
     print('Validating the staged R30 configuration offline.', flush=True)
@@ -269,7 +272,8 @@ def stage_model_runtime(base_host, target):
                    'inventure_power.py', 'inventure_panel_buttons.py', 'inventure_cartridge_rfid.py',
                    'inventure_cartridge_stock.py', 'inventure_print_fan.py', 'inventure_hotend_maintenance.py',
                    'inventure_print_thermal.py', 'inventure_operator_settings.py', 'inventure_oled_locale.py',
-                   'inventure_power_led.py', 'inventure_travel.py'):
+                   'inventure_power_led.py', 'inventure_travel.py', 'inventure_menu_partition.py',
+                   'inventure_klipper_calibration.py', 'inventure_oem_maintenance.py'):
         shutil.copyfile(HERE/module, target/'klippy/extras'/module)
     shutil.copyfile(HERE/'inventure_r30_menu_sprites.json',
                     target/'klippy/extras/inventure_r30_menu_sprites.json')
@@ -285,7 +289,8 @@ def stage_model_runtime(base_host, target):
                   'xy-transit.patch', 'cassette-motion.patch', 'cassette-load-result.patch',
                   'unload-source-review.patch', 'cooling-output-recovery.patch', 'material-recovery.patch',
                   'hot-material-service.patch', 'manual-selector.patch', 'user-material-temperature.patch',
-                  'sd-error-cleanup.patch'):
+                  'sd-error-cleanup.patch', 'oem-menu-partition.patch', 'oem-information.patch',
+                  'operator-output.patch', 'oem-maintenance.patch'):
         subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                        cwd=target, check=True)
 
@@ -537,6 +542,26 @@ def install(apply, restore, fluidd_zip=None, fluidd_root=None, *, fluidd_github=
             transaction.web_previous = base.fluidd_web.activate(web_source, web_root, base.fluidd_web.R30_TOOL_TAG)
             if not base.fluidd_web.same_build(web_source, web_root):
                 raise ValueError('Installed Fluidd Tool build did not verify')
+        if not restore:
+            # The R30 overlay is the upgrade entry point on an existing printer.
+            # A changed category policy must reach its Moonraker preferences,
+            # not only fresh installations through install-new-host.py.
+            def before_groups_write(before):
+                # The operator may have edited preferences since Klipper was
+                # restarted. Capture this write's actual preimage, and never
+                # roll back locale or another database key that we did not write.
+                saved = base.db_read('macros')
+                if saved.get('value', {}) != before:
+                    raise ValueError('Fluidd settings changed while preparing the update')
+                base.json_write(directory/'fluidd-macros-before-write.json', saved)
+                transaction.settings = {'macros': saved}
+                # Set before POST: a timeout can follow an accepted mutation.
+                transaction.settings_changed = True
+            groups = base.dashboard.setup(base.dashboard.BASE, directory, apply=True, wait=60,
+                                          expected_revision=base.bootstrap.HOST_REVISION,
+                                          expected_pid=result['process_id'], before_write=before_groups_write)
+            base.json_write(directory/'fluidd-groups.json', groups)
+            print('Fluidd categories:', groups['status'], flush=True)
     except BaseException:
         errors = transaction.rollback()
         if errors:

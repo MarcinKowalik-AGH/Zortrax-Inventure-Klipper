@@ -1,19 +1,73 @@
-# Inventure — grupy makr Fluidd (RC7.1)
+# Inventure — osobne menu OEM i Klipper
 
-W Fluidd przejdź do ustawień makr/kategorii (Macro Categories) i utwórz poniższe kategorie. Przeciągnij do nich wymienione przyciski. Kategoryzacja jest stanem UI Fluidd zapisanym przez aplikację; **Klipper cfg nie tworzy kategorii w bazie Fluidd samym komentarzem**.
+OLED ma dwa wejścia: **Klipper** oraz **Zortrax Inventure**. Fluidd ma odpowiadające
+im kategorie makr **Klipper** i **ZORTRAX INVENTURE**. Prefiks `INVENTURE_`
+identyfikuje drukarkę; nie oznacza, że funkcja występowała w oryginalnym firmware.
 
-| Kategoria Fluidd | Prefiks makr | Co można sprawdzić |
-|---|---|---|
-| 01 Inventure — Diagnostics | `INV_D_` | wersja MCU/BOOT, UART/P4, inputy, RFID UART, resources, planowanie |
-| 02 Inventure — OLED/Menu | `INV_O_` | status sesji, transport OLED, menu OEM, plansza testowa i reinit |
-| 03 Inventure — Materials | `INV_M_` | P11/P12/P13/P14 status, katalog, zużycie |
-| 04 Inventure — Calibration | `INV_C_` | P09/P10/toolframe i offsety |
-| 05 Inventure — Printing | `INV_P_` | P15 preflight, P16 interlock, P17 cycle |
-| 06 Inventure — Thermal / Fans / Motion | `INV_T_`, `INV_F_`, `INV_R_` | termika i tacho, stan osi (tylko odczyt); TEST w osobnej paczce |
-| 07 Inventure — Motion (TEST) | `INV_R_` | fizyczne homing i wybór narzędzia; **osobny plik opt-in** |
+## ZORTRAX INVENTURE
 
-**Tryb diagnostyczny:** `inventure_01_diagnostyka.cfg` zawiera 29 makr. Przetwarzanie makr nie zmienia stanu grzałek, silników i RFID. Statusy modułów opcjonalnych sprawdzają, czy sekcja jest wczytana.
+Ta kategoria zawiera wejścia do oryginalnych funkcji. Źródłem struktury menu są
+[rekordy r0323](../docs/validation/INVENTURE_OEM_MENU_R0323.json).
 
-**Tryb procedur (opcjonalny):** `inventure_02_procedury_TEST_OPTIN.cfg` ma 19 makr wykonawczych; nie są one automatycznie instalowane i wymagają kwalifikacji sprzętowej. Nie zastępują natywnych limitów Klippera; w szczególności nie narzucają sztucznego ograniczenia 150% w Fluidd i nie obniżają max_velocity/max_accel. Własność procedur pozostaje przy P02/P03/P04/P09/P10/P13/P17.
+| Gałąź OLED | Funkcje |
+| --- | --- |
+| Models | Przeglądanie modeli |
+| Maintenance | Platform leveling; Nozzle alignment calibration; Hotend maintenance; Heat the extruder; Move the platform; Fan test |
+| Material | Model / Support; unload; load from cartridge / spool |
+| Settings | Language; Models sorting; Door lock; File checking; Ignore material endstops |
+| Information | Firmware version; Printer information; Help |
 
-**Ważne:** jeśli sekcja modułu nie jest załadowana, makro diagnostyczne daje informację „module not loaded” zamiast próbować wykonać nieznaną komendę. Nie oznacza to sprawdzenia rzeczywistego stanu czujnika na drukarce.
+`INVENTURE_MAIN_MENU`, `INVENTURE_MAINTENANCE`, `INVENTURE_MATERIAL_MENU`,
+`INVENTURE_SETTINGS` i `INVENTURE_INFORMATION` otwierają te same strony oraz
+te same przyciski w dialogu Fluidd i na OLED. `INVENTURE_LEVEL` uruchamia
+istniejącą procedurę poziomowania. `INVENTURE_NOZZLE_ALIGNMENT` otwiera
+oryginalną funkcję drukowanego wzorca wyrównania XY. Pomocnicze makra NEXT,
+PROGRESS, SAVE i STOP są w Klipperze; obsługa kroków procedury pozostaje
+w jej wspólnym kreatorze.
+
+**Heat the extruder** ma oryginalny przebieg: grzanie obu dysz, komunikat o
+zakończeniu i powrót po potwierdzeniu. **Automatyczny OEM Fan Test pozostaje
+niedostępny w obecnym MCU R30**: ekran informuje o braku tej funkcji i nie
+włącza wentylatorów. Oryginał mierzył cztery wentylatory przy dwóch
+prędkościach; dotychczasowe ręczne testy sześciu kanałów są dostępne w
+**Klipper → Fans**. [Dowody i zakres implementacji](../docs/validation/oem-maintenance-r0323/README.md).
+
+## Klipper
+
+Wszystkie dodatki projektu są w tej części, również wtedy, gdy ich nazwa
+zaczyna się od `INVENTURE_`:
+
+- Home X/Y/Z/XY/XYZ i podgląd bieżącej procedury;
+- kompensacja Bed mesh, pomiary PAD, zapisane offsety dysz, test Z i PID;
+- Hotend tools: dodatkowe czyszczenie, wybór dyszy, grzanie, purge oraz ręczny
+  przesuw filamentu;
+- diagnostyka, odczyty kaset, odzyskiwanie filamentu i ręczne testy;
+- oświetlenie, jasność OLED/LED, przycisk Power, wygaszanie, timery i ikony;
+- sterowanie zadaniem oraz pozostałe funkcje Klippera.
+
+Na OLED wejście do offsetów i pomiarów to **Klipper → Control → Nozzle offsets / PAD**.
+Dodatkowe funkcje głowic są w **Klipper → Hotend tools**. Oryginalny kreator
+serwisowy pozostaje w **Zortrax Inventure → Maintenance → Hotend maintenance**.
+
+Nazwy publicznych poleceń, ustawienia pomiarów i silniki zaakceptowanych procedur
+nie zmieniają się przy porządkowaniu kategorii. Zgodność spisu funkcji z r0323
+jest osobnym sprawdzeniem od fizycznej zgodności każdego kroku procedury.
+
+## Instalacja i migracja istniejących kategorii
+
+Instalator aktualizuje bazę makr Fluidd po sprawdzeniu nowego hosta. Można również
+wykonać samo porządkowanie z katalogu projektu, jako użytkownik `klipper`:
+
+```bash
+python3 setup-fluidd.py --apply
+```
+
+Przed zapisem powstaje kopia poprzednich ustawień. Migracja zachowuje widoczność
+przycisków, dodatkowe właściwości wierszy i kategorie niezwiązane z projektem.
+Scala powtórzone nazwy obu zarządzanych kategorii, przenosi dawne przyciski
+do właściwego miejsca i usuwa historyczną kategorię projektu tylko wtedy,
+gdy nie został w niej żaden wiersz. Ponowne uruchomienie nie powiela kategorii.
+
+Klasyfikacja używa jawnej listy oryginalnych funkcji z adresami rekordów firmware:
+[inventure_menu_partition.py](../trial/inventure_menu_partition.py).
+Nowa funkcja `INVENTURE_*`, której nie ma na tej liście, trafia do Klippera.
