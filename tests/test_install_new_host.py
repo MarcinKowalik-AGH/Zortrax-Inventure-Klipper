@@ -50,6 +50,31 @@ def r24_mcu_identity():
 
 
 class PureGuardsTests(unittest.TestCase):
+    def test_hotend_preflight_refuses_pending_refit_and_active_service(self):
+        for state, reason in (({'refit_needed': 'T0'}, 'T0 nozzle and cover'),
+                              ({'id': 'run', 'refit_needed': None}, 'active hotend')):
+            with self.subTest(state=state), self.assertRaisesRegex(ValueError, reason):
+                installer.check_hotend_service({'hotend_maintenance': state})
+        installer.check_hotend_service({'hotend_maintenance': {'phase': 'cancelled', 'refit_needed': None}})
+
+    def test_previous_host_refit_check_requires_the_current_response(self):
+        prefix = '// INVENTURE_HOTEND_MAINTENANCE '
+        for reply, reason in ((None, 'Unable to verify'), ('T1', 'T1 nozzle and cover')):
+            with self.subTest(reply=reply):
+                rows = [{'type': 'response', 'message': prefix + '{"refit_needed": null}'}]
+
+                def api(endpoint, data=None):
+                    if data is not None:
+                        rows.append({'type': 'command', 'message': data['script']})
+                        if reply:
+                            rows.append({'type': 'response', 'message': prefix + json.dumps({'refit_needed': reply})})
+                        return 'ok'
+                    return {'gcode_store': rows}
+
+                with patch.object(installer, 'api', api), patch.object(installer.time, 'sleep'), self.assertRaisesRegex(
+                        ValueError, reason):
+                    installer.check_hotend_service({'phase': 'hotend_cancelled'})
+
     def test_reuse_compiled_helper_requires_identical_verified_sources(self):
         with tempfile.TemporaryDirectory() as temp:
             old,new=Path(temp)/'old',Path(temp)/'new'

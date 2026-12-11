@@ -13,6 +13,7 @@ from .inventure_factory_core import E_STEPS_PER_MM, FactoryProgram, FactoryError
 from .inventure_filament_core import SPOOL_SPEED
 from .inventure_fluidd import require_idle
 from .inventure_material_service import WAIT_SECONDS
+from .inventure_spool_load import main_temperature
 from .inventure_travel import xy_travel_speed, z_lift_speed
 
 
@@ -152,19 +153,25 @@ class HotendMaintenance:
     def setup(self, tool, mode, edit=False):
         heater = self.heaters[tool]
         ctx = self.pause.context
-        working = self.tools.print_start.service_target(tool, ctx.targets[tool]) if ctx is not None else 0.
-        default = working or self.board.material_service.profiles['T%d' % tool].get(
-            'load_temp', self.tools.geometry(tool)['target'])
+        main_target = main_temperature(self.board, tool)
+        default = main_target
+        if default is None and ctx is not None:
+            default = self.tools.print_start.service_target(tool, ctx.targets[tool])
+        if not default:
+            default = self.board.material_service.profiles['T%d' % tool].get(
+                'load_temp', self.tools.geometry(tool)['target'])
         minimum = math.ceil(max(180., heater.min_extrude_temp))
         maximum = math.floor(min(heater.max_temp, self.board.nozzle_service_target_max))
         rows = [self.option('Back', 'SETUP' if edit else 'MENU',
                             **(dict(tool=tool, mode=mode) if edit else dict(tool=tool)))]
         if edit:
-            rows.extend(self.option('Start at %g C' % temp, 'START', tool=tool, mode=mode, target=temp)
+            rows.extend(self.option('Start at %g C' % temp, 'START', tool=tool, mode=mode, target=temp,
+                                    reviewed_main=main_target)
                         for temp in range(minimum, maximum+1, 5))
         else:
             if minimum <= default <= maximum:
-                rows.append(self.option('Start at %g C' % default, 'START', tool=tool, mode=mode, target=default))
+                rows.append(self.option('Start at %g C' % default, 'START', tool=tool, mode=mode,
+                                        target=default, reviewed_main=main_target))
             rows.append(self.option('Set temperature', 'SETUP', tool=tool, mode=mode, edit=True))
             rows.append(('Close front door and lid first', None))
         return self.view('T%d %s' % (tool, PROCEDURES[mode]), rows, ctx=ctx)
@@ -197,6 +204,8 @@ class HotendMaintenance:
         if action == 'SETUP':
             return self.setup(**args)
         if action == 'START':
+            if main_temperature(self.board, args['tool']) != args.pop('reviewed_main'):
+                return self.setup(args['tool'], args['mode'])
             return self.start(**args)
         if action == 'REFIT' and self.run is None and self.refit_needed is not None:
             self.refit_needed = None

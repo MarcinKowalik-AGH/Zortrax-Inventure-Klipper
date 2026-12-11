@@ -198,8 +198,31 @@ def exercise_hotend(case, t, raw, io, moves, messages, callbacks):
         pick('Hotend maintenance')
         pick('Left hotend maintenance (model)')
     mode = 'Replace nozzle' if replace else ('Clean nozzle' if ctx is not None else 'Clean hotend')
+    custom_target = case in ('idle_bore', 'idle_replace', 'paused_clean')
+    heater_name = hotend.heaters[tool].get_name()
+    if custom_target:
+        run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=247' % heater_name)
     pick(mode)
+    if custom_target:
+        assert 'Start at 247 C' in dict(menu.view.options), menu.view.options
+        run('SET_HEATER_TEMPERATURE HEATER=%s TARGET=249' % heater_name)
+        pick('Start at 247 C')
+        assert hotend.run is None and not callbacks
+        assert 'Start at 249 C' in dict(menu.view.options), menu.view.options
     start = next(label for label, _ in menu.view.options if label.startswith('Start at '))
+    if case == 'open_front':
+        raw['front_door'] = 0
+        oled = t.printer.lookup_object('inventure_oled')
+        menu.view.selected = [label for label, _ in menu.view.options].index(start)
+        with patch.object(t.gcode, 'run_script', run), patch('logging.exception') as unexpected:
+            oled._script(menu.panel_select_command(True))
+        unexpected.assert_not_called()
+        assert menu.view.title == 'Operation unavailable'
+        assert 'Close the front door and lid' in oled.message[1]
+        assert not hotend.run and not moves and not callbacks
+        assert not any(h.target_temp for h in hotend.heaters)
+        print('PASS OLED hotend start refused at the open front door before heat or motion')
+        return
     if case == 'door_interlock':
         try:
             pick(start)
@@ -1375,7 +1398,7 @@ for fault in (None,'press','missing_home','supply'):
     replay(fault)
 
 first_layer = Path(__file__).with_name('Inventure_R30_Pierwsza_Warstwa_T0.gcode').read_text()
-replay(print_file=first_layer, expected_tools=(0,))
+replay(print_file=first_layer, expected_tools=(0,), filename='Part.GCODE')
 for sd_failure in ('sd_dispatch_error', 'sd_read_error', 'sd_initial_seek_error', 'sd_cursor_seek_error'):
     replay(sd_failure, print_file=first_layer.replace('PRINT_END', 'M106 S128\n;REPLAY_SD_FAILURE\nPRINT_END'),
            expected_tools=(0,), fan_speeds=(128, 0))
@@ -1385,7 +1408,7 @@ for sd_failure in ('sd_dispatch_error', 'sd_read_error', 'sd_initial_seek_error'
            rfid_material=True, fan_speeds=(128, 0), mesh_heights=[181, -121, 0, 281, 85])
 replay('missing_filament', print_file=first_layer, expected_tools=(0,))
 replay('cancelled', print_file=first_layer, expected_tools=(0,))
-for hotend_case in ('idle_bore', 'idle_replace', 'cancel_refit', 'door_interlock', 'lid_open'):
+for hotend_case in ('idle_bore', 'idle_replace', 'cancel_refit', 'door_interlock', 'open_front', 'lid_open'):
     replay(source='CASSETTE' if hotend_case == 'idle_replace' else 'EXTERNAL', hotend_case=hotend_case)
 for hotend_case in ('paused_clean', 'paused_replace'):
     replay(print_file=first_layer.replace('PRINT_END', 'PAUSE\nG1 X82 E.2 F600\nPRINT_END'),
@@ -1571,9 +1594,9 @@ replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=
 for slot in (0, 1):
     replay(source='CASSETTE', print_file=dual.replace('LOAD=1', 'LOAD=0'),
            expected_tools=(0, 1), rfid_material=True, stock_interrupted=slot)
-replay(print_file=first_layer, expected_tools=(0,), entry='oled', filename="Próby PLA/Model #2; Jan's.gcode")
+replay(print_file=first_layer, expected_tools=(0,), entry='oled', filename="Próby PLA/Model #2; Jan's.GCODE")
 replay(source='CASSETTE', print_file=dual, expected_tools=(0, 1), expected_load=(0, 1),
-       entry='models_macro', rfid_material=True)
+       entry='models_macro', filename='Dual.GcO', rfid_material=True)
 replay('cancelled', print_file=first_layer, expected_tools=(0,), entry='oled')
 replay('missing_tray', print_file=first_layer, expected_tools=(0,), entry='oled')
 replay('changed_review', print_file=first_layer, expected_tools=(0,), entry='oled',

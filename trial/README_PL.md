@@ -289,7 +289,7 @@ Wolne odcinki mające kontakt z krańcówką XY, selektorem, szczotką lub
 polem pomiarowym zachowują własne profile. Szczegóły i zakres prób są
 w [raporcie przejazdów](../docs/INVENTURE_Z_TRAVEL_2026-12-05.md).
 
-Po zatrzymaniu poprzedniej próby wykonaj `FIRMWARE_RESTART` w Fluidd i poczekaj na `Ready`. Instalację uruchom przy bezczynnej drukarce, z wyłączonymi celami grzania. W pobranej wersji repozytorium wykonaj poniższe polecenie.
+Po przerwanym serwisie głowicy sprawdź montaż dyszy i osłony. Jeśli menu Hotend maintenance oczekuje na „Nozzle and cover fitted”, potwierdź montaż na drukarce przed restartem. Po zakończeniu procedur wykonaj `FIRMWARE_RESTART` w Fluidd i poczekaj na `Ready`. Instalację uruchom przy bezczynnej drukarce, z wyłączonymi celami grzania. W pobranej wersji repozytorium wykonaj poniższe polecenie.
 
     python3 trial/install.py --apply
 

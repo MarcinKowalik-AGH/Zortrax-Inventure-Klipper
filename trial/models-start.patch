@@ -39,7 +39,7 @@
          choices=[('Back to models',('browse',{})),('File '+str(identity['size'])+' bytes',None)]
          if name.lower().endswith('.json'):
              choices.append(('Check manifest (P15)',('request',dict(action='check_model',name=name,identity=identity))))
-+        elif Path(name).suffix in ('.gcode', '.gco') and self._obj('inventure_tools') is not None:
++        elif Path(name).suffix.lower() in ('.gcode', '.gco') and self._obj('inventure_tools') is not None:
 +            choices.insert(1, ('Start printing', ('model_confirm', dict(identity=identity))))
          else:choices.append(('Needs P15 manifest',None))
          return self._set_view('preview',Path(name).name,choices,data=identity, icon='activity:sd_read')
@@ -88,3 +88,14 @@
                                'jam_test', 'jam_test_temperature', 'jam_test_confirm',
                                'jam_report', 'jam_source_menu', 'spool_temperature',
                                'paused_material', 'print_change', 'print_stop_confirm'))
+--- a/klippy/extras/virtual_sdcard.py
++++ b/klippy/extras/virtual_sdcard.py
+@@ -83,7 +83,7 @@
+             for root, dirs, files in os.walk(
+                     self.sdcard_dirname, followlinks=True):
+                 for name in files:
+-                    ext = name[name.rfind('.')+1:]
++                    ext = name[name.rfind('.')+1:].lower()
+                     if ext not in VALID_GCODE_EXTS:
+                         continue
+                     full_path = os.path.join(root, name)

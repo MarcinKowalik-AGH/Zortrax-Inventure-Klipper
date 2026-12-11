@@ -578,6 +578,7 @@ class ModelTools:
         return dict(bound_tool=self.bound_tool, running=self.running, prepared=self.reference_valid()
                     if self.reference is not None else False, phase=self.phase,
                     pause=self.print_pause.status() if hasattr(self, 'print_pause') else {'phase': 'idle'},
+                    hotend_maintenance=self.hotend_maintenance.status() if hasattr(self, 'hotend_maintenance') else None,
                     nozzle_offsets=self.offset_snapshot, cassette_feed=self.feed_status()['tools'])
 
 def load_config(config):

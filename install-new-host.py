@@ -240,6 +240,35 @@ def discover():
                 config=config, info=info)
 
 
+def check_hotend_service(tools):
+    service = tools.get('hotend_maintenance')
+    if service is None and tools.get('phase', '').startswith('hotend_'):
+        # Earlier R30 hosts expose refit_needed only through the status command.
+        # Match our request so an old terminal report cannot admit a restart.
+        command = 'INVENTURE_HOTEND_MAINTENANCE ACTION=STATUS ; preflight %d' % time.monotonic_ns()
+        api('/printer/gcode/script', {'script': command})
+        prefix = '// INVENTURE_HOTEND_MAINTENANCE '
+        for attempt in range(5):
+            seen = False
+            for row in api('/server/gcode_store?count=50')['gcode_store']:
+                if row['type'] == 'command':
+                    seen = row['message'] == command
+                elif seen and row['message'].startswith(prefix):
+                    service = json.loads(row['message'][len(prefix):])
+                    break
+            if service is not None:
+                break
+            if attempt < 4:
+                time.sleep(.1)
+        if not isinstance(service, dict) or 'refit_needed' not in service:
+            raise ValueError('Unable to verify the current hotend service status before switching')
+    if service and service.get('refit_needed'):
+        raise ValueError('Check the %s nozzle and cover and confirm refitting in Hotend maintenance before restarting'
+                         % service['refit_needed'])
+    if service and service.get('id'):
+        raise ValueError('Finish or cancel the active hotend maintenance procedure before restarting')
+
+
 def idle_mcu():
     info = api('/printer/info')
     if info.get('state') != 'ready':
@@ -247,7 +276,7 @@ def idle_mcu():
                          + str(info.get('state_message')))
     names = api('/printer/objects/list')['objects']
     wanted = [name for name in names if name in ('mcu', 'inventure_mcu', 'print_stats', 'idle_timeout',
-                                               'inventure_native_z', 'inventure_oled')
+                                               'inventure_native_z', 'inventure_oled', 'inventure_tools')
               or name == 'extruder' or name.startswith('heater_generic ')]
     status = api('/printer/objects/query?'+ '&'.join(urllib.parse.quote(n, safe='') for n in wanted))['status']
     if status.get('print_stats', {}).get('state') in ('printing', 'paused'):
@@ -272,6 +301,7 @@ def idle_mcu():
     if board.get('fault'):
         raise ValueError('The Inventure MCU reports an active safety fault. '
                          'Inspect its cause before resetting or installing.')
+    check_hotend_service(status.get('inventure_tools', {}))
     if board.get('armed'):
         raise ValueError('The Inventure MCU remains armed after a previous operation. '
                          'A service stop can expire its heartbeat. With the printer idle '

@@ -250,7 +250,7 @@
              # Retain the actual view, not id(view): queued serial input must
              # keep it alive and cannot match a later allocation at the same ID.
              scope=('procedure',view,view.kind)
-@@ -763,8 +774,14 @@
+@@ -763,10 +774,19 @@
              current=self._input_receipt()
              shown=bool(self.sleep_phase in ('awake', 'dim') and self.stream.display_mode != 'off' and self.stream.ready
                  and getattr(self,'_frame_receipt',None)==current
@@ -266,6 +266,11 @@
 
      def _script(self,script):
          try:self.gcode.run_script(script)
++        except self.printer.command_error as exc:
++            logging.info('Inventure panel action refused: %s', exc)
++            self.message=('Operation unavailable',str(exc)[:40])
+         except Exception as exc:
+             logging.exception('Inventure panel action failed')
 @@ -991,7 +1008,7 @@
          current=view.view.render()
          return bool(self.sleep_phase=='awake' and not self.message and self.stream.ready

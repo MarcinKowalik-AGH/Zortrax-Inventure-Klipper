@@ -146,7 +146,7 @@ i sprawdza nowy runtime przed przełączeniem usługi oraz sprawdza Ready po zmi
 ## Uruchomienie na Orange Pi
 
 1. Zakończ lub anuluj bieżące zadanie. Ustaw cele temperatur na 0.
-2. W konsoli Fluidd wykonaj FIRMWARE_RESTART i poczekaj na Ready.
+2. Po przerwanym serwisie sprawdź montaż dyszy i osłony. Potwierdź montaż w Hotend maintenance, jeśli menu o to prosi. Dopiero wtedy wykonaj FIRMWARE_RESTART w konsoli Fluidd i poczekaj na Ready.
 3. Rozpakuj ZIP na Orange Pi, otwórz jego katalog i uruchom:
 
     python3 UPDATE.py
