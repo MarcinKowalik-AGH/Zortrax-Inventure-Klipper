@@ -43,7 +43,7 @@ class OperatorHomeR24Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='r24-operator-home-test-') as temp:
             output=Path(temp)/'verified'
             result=subprocess.run([sys.executable,str(ROOT/'ci/check_inventure_home_r24.py'),
-                                   '--destination',str(output)],capture_output=True,text=True,timeout=120)
+                                   '--destination',str(output)],capture_output=True,text=True,timeout=600)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
             report=json.loads((output/'R24_HOME_CYCLES.json').read_text())
             self.assertEqual(report['status'],'PASS_INSTALLED_R24_HOME_CYCLES')

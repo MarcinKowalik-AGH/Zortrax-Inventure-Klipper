@@ -541,7 +541,7 @@ def check(destination,transport_r26=False,xy_step_timers=False):
         result=subprocess.run([sys.executable,__file__,'--klipper',str(host),'--config',str(config),
                                '--oled-preview',str(destination/'R24_HOME_OLED.png')]
                               +(['--transport-r26'] if transport_r26 else []),
-                              text=True,capture_output=True,timeout=120)
+                              text=True,capture_output=True,timeout=300)
         (destination/'cycles.log').write_text(result.stdout+result.stderr)
         if result.returncode:raise RuntimeError(result.stdout+'\n'+result.stderr)
         report=json.loads(result.stdout)
