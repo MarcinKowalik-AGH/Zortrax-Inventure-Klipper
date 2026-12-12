@@ -1,0 +1,50 @@
+--- a/klippy/extras/inventure_nozzle_xy.py
++++ b/klippy/extras/inventure_nozzle_xy.py
+@@ -45,8 +45,8 @@
+         return _number(gcmd.get(name, default), name, minimum, maximum)
+ 
+     x_mode = str(gcmd.get('X_MODE', 'DIFFERENTIAL_X')).strip().upper()
+-    if x_mode not in ('DIFFERENTIAL_X', 'STOCK_REFERENCE'):
+-        raise FactoryError('X_MODE must be DIFFERENTIAL_X or STOCK_REFERENCE')
++    if x_mode not in ('DIFFERENTIAL_X', 'STOCK_REFERENCE', 'OEM_R0323'):
++        raise FactoryError('X_MODE must be DIFFERENTIAL_X, STOCK_REFERENCE or OEM_R0323')
+     t0_profile = str(gcmd.get('T0_PROFILE', 'STANDARD')).strip().upper()
+     if t0_profile not in ('STANDARD', 'MATERIAL14'):
+         raise FactoryError('T0_PROFILE must be STANDARD or MATERIAL14')
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -338,6 +338,8 @@
+         emit('// action:prompt_show')
+     @staticmethod
+     def _xy_line_options(axis,detail):
++        if detail.get('x_mode') == 'OEM_R0323':
++            return [('Line %d' % (line + 7), ('line', dict(axis=axis, line=line))) for line in range(-6, 7)]
+         choices=(0,) if axis=='X' and detail.get('x_mode')=='STOCK_REFERENCE' else range(-6,7)
+         return [('Line %+d'%line if line else 'Line 0 (neutral)',('line',dict(axis=axis,line=line)))
+             for line in choices]
+@@ -1124,6 +1126,12 @@
+                 self.active=dict(backend='level',object=obj,session=obj.session,action=action)
+         elif action=='alignment':
+             if self._xy_available():
++                from .inventure_spool_load import main_temperature
++                params.setdefault('X_MODE', 'OEM_R0323')
++                for tool in (0, 1):
++                    target = main_temperature(self.board, tool)
++                    if target is not None:
++                        params.setdefault('T%d_TARGET' % tool, target)
+                 self._call(self.board,'cmd_nozzle_xy_test',
+                     **dict(params,ACTION='START',ACK='XY_PATTERN_SURFACE_READY'))
+                 xy=self._xy_status()
+@@ -1351,10 +1359,11 @@
+                 candidate=detail.get('candidate')
+                 if candidate is not None and all(lines.get(axis) is not None for axis in ('Y','X')):
+                     phase='review_xy'
++                    number_offset = 7 if detail.get('x_mode') == 'OEM_R0323' else 0
+                     options += [('Review / save XY',('commit_request',{})),
+                         ('Change left Y',('xy_edit_line',dict(axis='Y'))),
+                         ('Change right X',('xy_edit_line',dict(axis='X'))),
+-                        ('Left Y%d / Right X%d'%(lines['Y'],lines['X']),None)]
++                        ('Left Y%d / Right X%d'%(lines['Y'] + number_offset,lines['X'] + number_offset),None)]
+                 else:
+                     axis='Y' if lines.get('Y') is None else 'X'
+                     phase='choose_left_y' if axis=='Y' else 'choose_right_x'

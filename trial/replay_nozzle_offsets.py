@@ -300,16 +300,34 @@ def exercise(printer, loop, temporary):
         run('INVENTURE_ZORTRAX OP=BACK')
     print('PASS installed Klipper macro/OLED FULL empty and hot, explicit review, doors/refit, stale tokens, stable progress and stop')
 
-    # Simulate the end of the unchanged grating print. Exercise the exact
-    # operator menu selections that lead to the APPLY boundary.
+    from extras.inventure_nozzle_xy import xy_pattern_segments
     old_xy = owner.xy_baseline()
-    board.nozzle_xy_run = dict(run_id='reviewed-pattern', phase='select', baseline=old_xy,
-        lines=dict(X=None, Y=None), candidate=None, params=xy_alignment_parameters({}, old_xy))
-    run('INVENTURE_NOZZLE_XY ACTION=LINE AXIS=Y LINE=2 RUN_ID=reviewed-pattern')
-    run('INVENTURE_NOZZLE_XY ACTION=LINE AXIS=X LINE=-1 RUN_ID=reviewed-pattern')
-    menu = board.zortrax
-    menu.active = dict(backend='nozzle_xy', object=board, run_id='reviewed-pattern', action='alignment')
+    with patch.object(board, 'nozzle_xy_available', return_value=True), \
+            patch.object(board, '_factory_motion_available', return_value=True), \
+            patch.object(board, '_enter_operator_service'), \
+            patch.object(board, '_factory_start', side_effect=factory_start), \
+            patch('extras.inventure_spool_load.main_temperature', side_effect=(223., None)):
+        run('INVENTURE_NOZZLE_ALIGNMENT')
+        select('Yes / Start')
+    xy_run = board.nozzle_xy_run
+    assert xy_run['phase'] == 'printing' and start[-1] == 'NOZZLE_XY_PRINT'
+    assert xy_run['targets_c'] == {'T0': 223., 'T1': board.nozzle_xy_targets[1]}
+    params = xy_run['params']
+    assert params['x_mode'] == 'OEM_R0323'
+    stock = dict(params, x_mode='STOCK_REFERENCE')
+    for tool in (0, 1):
+        printed = xy_pattern_segments(tool, params)
+        assert len(printed) == 28 and printed == xy_pattern_segments(tool, stock)
+    assert xy_pattern_segments(1, params) != xy_pattern_segments(1, dict(params, x_mode='DIFFERENTIAL_X'))
+    # Complete the modeled print, then drive the actual selection and save UI.
+    loop.unregister_timer(board.nozzle_z_context['timer'])
+    board.nozzle_z_context = None
+    xy_run['phase'] = 'select'
     menu._running_view()
+    select('Line 9')
+    select('Line 6')
+    assert xy_run['lines'] == {'Y': 2, 'X': -1}
+    assert ('Left Y9 / Right X6', None) in menu.view.options
     for label in ('Review / save XY', 'Yes / Save'):
         menu.view.selected = [text for text, _ in menu.view.options].index(label)
         run(menu.panel_select_command(True))

@@ -1,8 +1,9 @@
 # Zortrax Inventure — kalibracja położenia dysz w XY
 
-W menu OLED wybierz **Zortrax Inventure → Maintenance → Nozzle alignment**.
-Tę samą procedurę obsługuje makro `ZORTRAX_NOZZLE_XY_TEST` w Fluidd.
-Makro przekazuje argumenty do `INVENTURE_NOZZLE_XY_TEST`.
+W menu OLED wybierz **Zortrax Inventure → Maintenance → Nozzle alignment calibration**.
+W Fluidd tę samą procedurę otwiera przycisk **INVENTURE_NOZZLE_ALIGNMENT** lub
+pozycja **Nozzle alignment calibration** w **INVENTURE_MAINTENANCE**.
+Opis polecenia serwisowego poniżej używa podpisanych indeksów linii od −6 do +6.
 
 Kreator drukuje dwa grzebienie na tacce. T0 drukuje linie bazowe,
 a T1 nakłada na nie linie w drugim kolorze lub z materiału podporowego.
@@ -15,10 +16,10 @@ tackę. Załaduj oba materiały i dobierz do nich temperatury.
 ## OLED
 
 Potwierdź czystą i wypoziomowaną tackę, załadowanie obu materiałów oraz
-sprawdzoną wysokość obu dysz. Po starcie ekran pokazuje etap przygotowania,
+sprawdzoną wysokość obu dysz. W pozycji OEM obie dysze drukują prawy grzebień na siatce r0323. Po starcie ekran pokazuje etap przygotowania,
 pomiaru i wydruku. Po ostygnięciu platformy i tacki obejrzyj wzorzec.
 Wybierz linię w **Choose Left Y**, potem w **Choose Right X**, w zakresie
-od −6 do +6. Środek obu grzebieni ma wartość 0.
+od 1 do 13. Środkowa linia na obu grzebieniach ma numer 7. API zapisuje tę samą linię jako 0.
 **Review / save XY** wyświetla kandydata przed osobnym
 potwierdzeniem zapisu. Do obu wyborów można wrócić z ekranu przeglądu.
 Kreator OLED pokazuje także sesję uruchomioną z Fluidd.
@@ -80,13 +81,13 @@ wyłącznie poprawki XY.
 Domyślne temperatury OLED i Fluidd można zmienić opcjami
 `nozzle_xy_t0_target` i `nozzle_xy_t1_target` w `[inventure_mcu]`.
 Parametry `T0_TARGET` i `T1_TARGET` ustawiają temperaturę pojedynczej
-sesji uruchamianej z Fluidd.
+sesji uruchamianej z Fluidd. W kreatorze OEM jawna nastawa sesji ma pierwszeństwo, następnie bieżąca dodatnia nastawa operatora z Fluidd dla danej dyszy, a potem skonfigurowana temperatura wzorca. Obowiązuje zakres kalibracji 200–230°C.
 
 | Parametr | Domyślnie | Znaczenie |
 |---|---:|---|
 | `T0_TARGET`, `T1_TARGET` | 210 / 215°C | Cele oddzielnych regulatorów, 200–230°C |
 | `MAX_POWER` | 40% | Limit mocy każdej z grzałek |
-| `X_MODE` | `DIFFERENTIAL_X` | Stopniowana pozycja T1 w X. W `STOCK_REFERENCE` wzorzec X dopuszcza wybór neutralnej linii 0 |
+| `X_MODE` | OEM_R0323 w Maintenance, DIFFERENTIAL_X w bezpośrednim poleceniu serwisowym | Stopniowana pozycja T1 w X. W `STOCK_REFERENCE` wzorzec X dopuszcza wybór neutralnej linii 0 |
 | `XY_STEP_MM` | 0,05 mm | Przyrost poprawki między wariantami, 0,025–0,15 mm |
 | `PATTERN_SHIFT_X`, `PATTERN_SHIFT_Y` | 0 mm | Przesunięcie obu grzebieni sprawdzane dla całej trajektorii |
 | `T0_PROFILE` | `STANDARD` | Profil T0 lub `MATERIAL14` z fabrycznej ścieżki ID 14 |
@@ -132,7 +133,7 @@ z natywną zmianą narzędzia. Osobna próba
 W trybie `DIFFERENTIAL_X` Klipper dodaje w prawym grzebieniu
 stopniowany przyrost X dla T1, analogicznie do fabrycznego grzebienia Y.
 Dzięki temu wybór prawej pary wynika z widocznej zmiany pokrycia.
-OLED i Fluidd pokazują pozycje −6 do +6 z neutralnym 0 w środku.
+W tym dodatkowym trybie OLED i Fluidd pokazują pozycje −6 do +6 z neutralnym 0 w środku. W Maintenance oba interfejsy pokazują fabryczną numerację 1–13.
 W pozostałych wymiarach wzór zachowuje fabryczne położenia, długości i
 rozstaw. Zakres temperatur ogranicza się do 200–230°C. Fabryczny profil
 ruchu `MATERIAL14` dotyczy Z-SEMIFLEX, którego katalogowa temperatura
