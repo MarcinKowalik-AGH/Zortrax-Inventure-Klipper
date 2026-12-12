@@ -376,7 +376,7 @@ def exercise_oem_hotend(case, t, raw, io, moves, messages, callbacks):
     assert hotend.run is not None and hotend.run.mode == 'OEM' and hotend.run.target == heat_targets[tool]
     assert len(callbacks) == 1
     callbacks.pop()(io.now)
-    if case in ('oem_z_failure', 'oem_no_clearance'):
+    if case in ('oem_z_failure', 'oem_no_clearance', 'oem_bottom_outside'):
         assert hotend.run is None and hotend.last['phase'] == 'failed', hotend.last
         assert not hotend.refit_needed and not any(heater.target_temp for heater in hotend.heaters)
         assert not any(a[:2] != b[:2] or a[3] != b[3] for a, b in moves[prepare_index:])
@@ -706,6 +706,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
         t.home.xy_frame_release_mm = {}
         kin.limits = [(1., -1.)] * 3
         b._z_home_inputs = lambda expected: dict(raw)
+        t.home.stepper = kin.rails[2].get_steppers()[0]
         def service_bottom():
             stages.append('service_bottom')
             assert not any(isinstance(stage, str) and stage == 'home' for stage in stages)
@@ -717,6 +718,9 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
             head.move(dest, 3.)
             head.wait_moves()
             raw['z_bottom'] = 1
+            if hotend_case in ('oem_t0_fluidd', 'oem_bottom_outside'):
+                steps_after_trigger = 1 if hotend_case == 'oem_t0_fluidd' else 2
+                head.commanded_pos[2] += steps_after_trigger * t.home.stepper.get_step_dist()
             t.home.last_result = None
         def service_clearance(distance):
             assert raw['z_bottom'] == 1 and head.get_position()[2] >= distance
@@ -1662,7 +1666,7 @@ for hotend_case in ('idle_bore', 'idle_replace', 'cancel_refit', 'door_interlock
     replay(source='CASSETTE' if hotend_case == 'idle_replace' else 'EXTERNAL', hotend_case=hotend_case)
 for hotend_case in ('oem_t0_fluidd', 'oem_t1_oled', 'oem_stop_feed', 'oem_cancel_before_remove',
                     'oem_cancel_not_removed', 'oem_cancel_removed', 'oem_reference_lost', 'oem_motor_off',
-                    'oem_z_failure', 'oem_no_clearance', 'oem_already_bottom', 'oem_stale_choice'):
+                    'oem_z_failure', 'oem_no_clearance', 'oem_bottom_outside', 'oem_already_bottom', 'oem_stale_choice'):
     replay(source='CASSETTE' if hotend_case == 'oem_t1_oled' else 'EXTERNAL', hotend_case=hotend_case)
 for hotend_case in ('paused_clean', 'paused_replace'):
     replay(print_file=first_layer.replace('PRINT_END', 'PAUSE\nG1 X82 E.2 F600\nPRINT_END'),

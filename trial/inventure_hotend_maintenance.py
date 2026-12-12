@@ -546,6 +546,18 @@ class HotendMaintenance:
                 # This same PE12-only helper is used by manual nozzle selection.
                 # It does not heat T0 or invoke the nozzle-contact engine.
                 home._home_bottom()
+                # Klipper reports the halt position after the PE12 trigger. On
+                # R30 that can be one Z microstep beyond position_endstop.
+                # Return to the configured endpoint before the first XY leg.
+                low, high = kin.limits[2]
+                halt = self.head.get_position()[2]
+                if halt > high:
+                    limit = math.nextafter(high + home.stepper.get_step_dist(), math.inf)
+                    self.tools.check(halt <= limit and self.board._fresh_inputs()['raw'].get('z_bottom') == 1,
+                                     'Current Z is outside native travel limits: Z=%.6f mm, limits=[%.6f, %.6f] mm'
+                                     % (halt, low, high))
+                    check()
+                    home._move_to([None, None, high], z_lift_speed(self.printer))
             else:
                 low, high = kin.limits[2]
                 position = self.head.get_position()[2]

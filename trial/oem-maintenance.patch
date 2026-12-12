@@ -11,10 +11,14 @@
  HOME_ACTIONS = {'home_' + axes.lower(): axes for axes in ('X','Y','Z','XY','XYZ')}
 --- a/klippy/extras/inventure_menu_service.py
 +++ b/klippy/extras/inventure_menu_service.py
-@@ -244,7 +244,8 @@
+@@ -244,7 +244,12 @@
          if not self.menu_dialog_requested:
              return
          view = self.view
++        # A platform move can yield to the menu timer after claiming its
++        # button. The replacement view is published when choose() returns.
++        if self.executing and view is not None and view.used:
++            return
 -        if (self.active is not None or view is None or view.used or
 +        if ((self.active is not None and self.active['backend'] != 'oem_maintenance')
 +                or view is None or view.used or

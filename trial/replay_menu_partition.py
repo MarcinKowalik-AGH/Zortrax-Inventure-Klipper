@@ -242,6 +242,19 @@ def inspect_installed_routes(replay):
     assert replay.device.packets == before_packets
     print('PASS literal Fluidd menu buttons, OLED rows and custom hotend command share their routes and Back parents')
 
+    # The real reactor refreshes the menu while a platform key waits for Z.
+    replay.run('INVENTURE_MAINTENANCE')
+    choose('Move the platform')
+    def platform_step(*args):
+        menu._sync_menu_dialog()
+        return 'Raised 1.00 mm'
+    with patch('extras.inventure_platform.platform_motion', side_effect=platform_step):
+        replay.run(replay.button('Up'))
+    replay.run(replay.button('OK / Back'))
+    assert menu.view is not None and menu.view.data.get('operator_page') == 'maintenance'
+    assert menu.view.options[menu.view.selected][0] == 'Move the platform'
+    print('PASS Maintenance returns to Move the platform after a yielding Z move')
+
     spec = importlib.util.spec_from_file_location('partition_fluidd_setup', ROOT/'setup-fluidd.py')
     groups = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(groups)
