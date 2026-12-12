@@ -270,18 +270,21 @@ def legacy_fan_results():
 
 
 def r30_fan_limits():
-    from extras.inventure_oem_fan import r30_fan_result
-    for minimum, first, second, floors, ceilings in (
-            (False, (131,99,48,47), (133,99,48,47), (118,90,44,43), (260,205,105,105)),
-            (True, (52,42,30,41), (52,42,27,44), (47,38,25,37), (134,144,79,79))):
-        for channel, floor in enumerate(floors):
-            ceiling = ceilings[channel]
-            for value, expected in ((first[channel], True), (second[channel], True),
-                                    (floor, True), (floor-1, False), (0, False),
-                                    (ceiling, True), (ceiling+1, False)):
-                result = r30_fan_result([value]*20, channel, minimum=minimum)
-                assert result['value'] == value and result['pass'] == expected, (channel, minimum, value)
-    print('PASS R30 fan limits accept both field runs and each 90% boundary, reject one count below, stalls and out-of-range high readings')
+    from extras.inventure_oem_fan import full_speed_result, low_speed_rotation
+    floors = (118,90,44,43)
+    ceilings = (260,205,105,105)
+    for channel, floor in enumerate(floors):
+        for value, expected in ((floor, True), (floor-1, False), (0, False),
+                                (ceilings[channel], True), (ceilings[channel]+1, False)):
+            assert full_speed_result([value]*20, channel)['pass'] == expected
+    # Sparse rotation only needs one edge per quarter, including across uint32 wrap.
+    assert low_speed_rotation([(0xfffffffe + n//4) & 0xffffffff for n in range(20)]) == (4, 4)
+    assert low_speed_rotation([100]*20) == (0, 0)
+    assert low_speed_rotation([0]+[1]*19) == (1, 1)
+    assert low_speed_rotation([min(n,12) for n in range(20)]) == (12, 3)
+    reject(lambda: low_speed_rotation([100]*10+[0]*10), 'moved backwards')
+    reject(lambda: low_speed_rotation([1]*19), 'Incomplete')
+    print('PASS R30 full-speed limits and low-speed raw counter wrap, sparse rotation, stall, isolated pulse, late stop and reset')
 
 
 def r30_fan_results():
@@ -306,7 +309,7 @@ def r30_fan_results():
         assert not session.interrupted
         seq = 0xffffffec
         # Raw edges at the four calibrated full-speed floors. F3 stalls at low duty.
-        for phase, duty, counts in [('full',255,(472,360,176,172)), ('low',96,(71,58,38,0))]:
+        for phase, duty, counts in [('full',255,(472,360,176,172)), ('low',96,(0,4,125,23))]:
             assert session.phase == phase
             assert [replay.device.output(i)['duty'] for i in range(4)] == [256 if duty==255 else 96]*4
             replay.now += 2.
@@ -314,6 +317,11 @@ def r30_fan_results():
                 seq = (seq+1) & 0xffffffff
                 replay.now += 1.
                 clock = board.mcu.print_time_to_clock(replay.now)&0xffffffff
+                if phase == 'low':
+                    # Ungated counters continue on F0 despite zero PWM-gated edges.
+                    # F3 has a static counter, even if its gated report claims motion.
+                    board._deliver_status(dict(p0=(0xffffff00+200*index)&0xffffffff,
+                                               p1=170*index, p2=120*index, p3=900), replay.now)
                 for channel in (2,3,0,1):
                     edges = counts[channel]
                     row = dict(clock=clock, window_clock=clock, sequence=seq, channel=channel,
@@ -339,7 +347,11 @@ def r30_fan_results():
             expected.oem_text(110, index*12, verdict, right=255)
         assert menu_wire(rendered) == expected.wire_bytes()
         assert len(session.full)==len(session.low)==20 and session.phase == 'closed'
-        assert [v['functional'] for v in owner.run['measurements']]==[True,True,True,False]
+        measurements = owner.run['measurements']
+        assert [v['functional'] for v in measurements] == [True,True,True,False]
+        assert [v['low_raw_edges'] for v in measurements] == [3800,3230,2280,0]
+        assert [v['low_active_quarters'] for v in measurements] == [4,4,4,0]
+        assert measurements[0]['low'] == 0 and measurements[3]['low'] > 0
         assert not any(replay.device.output(i)['duty'] for i in range(4))
         replay.press('OK')
         assert owner.run is None and replay.oled.oem_menu.page == 'maintenance'
@@ -347,6 +359,21 @@ def r30_fan_results():
         assert owner.run and owner.run['phase']=='testing'
         replay.run(replay.button('Cancel'))
         assert owner.run is None and not any(replay.device.output(i)['duty'] for i in range(4))
+        for issue in ('absent', 'stale', 'repeat'):
+            replay.run('INVENTURE_FAN_TEST_START')
+            test = owner.run['session']
+            now = replay.now
+            board._deliver_status(dict(p0=1,p1=1,p2=1,p3=1), now)
+            if issue == 'absent':
+                del board.status['p2']
+            elif issue == 'stale':
+                board.status_received = now-1
+            else:
+                test._record_low_counters()
+            test._record_low_counters()
+            owner.tick()
+            assert owner.run is None and 'Missing fresh raw' in replay.menu.last['reason']
+            assert not any(replay.device.output(i)['duty'] for i in range(4))
         replay.run('INVENTURE_FAN_TEST_START')
         replay.run('INVENTURE_STOP')
         owner.tick()

@@ -8,14 +8,25 @@ from .inventure_menu_core import MenuError
 
 # Lower of the two cold R30 field runs on 2026-12-12, F0 through F3.
 FULL_REFERENCE = (131, 99, 48, 47)
-LOW_REFERENCE = (52, 42, 27, 41)
 
 
-def r30_fan_result(samples, channel, minimum=False):
-    reference = (LOW_REFERENCE if minimum else FULL_REFERENCE)[channel]
+def full_speed_result(samples, channel):
     # The normalized reading is integral. Accept the first count >= 90%.
-    floor = (9 * reference + 9) // 10
-    return fan_test_result(samples, channel, minimum=minimum, minimum_value=floor)
+    floor = (9 * FULL_REFERENCE[channel] + 9) // 10
+    return fan_test_result(samples, channel, minimum_value=floor)
+
+
+def low_speed_rotation(counters):
+    """Check for continued rotation across twenty settled raw counter snapshots."""
+    if len(counters) != 20:
+        raise MenuError('Incomplete low-speed tachometer measurement')
+    deltas = [(b - a) & 0xffffffff for a, b in zip(counters, counters[1:])]
+    if any(delta >= 0x80000000 for delta in deltas):
+        raise MenuError('Raw fan tachometer counter moved backwards')
+    # One or more rising edges in each quarter distinguishes continued rotation
+    # from coasting during startup or an isolated electrical pulse.
+    quarters = [sum(deltas[start:start+5]) for start in range(0, len(deltas), 5)]
+    return sum(quarters), sum(count > 0 for count in quarters)
 
 
 def available(board):
@@ -33,6 +44,9 @@ class R30FanTest:
         self.outputs_requested = False
         self.full = []
         self.low = []
+        self.low_counters = []
+        self.last_counter_receipt = None
+        self.counter_error = False
 
     def authorize(self, command, data, start, owner):
         # Called under the board query mutex, including after a queued request
@@ -85,6 +99,18 @@ class R30FanTest:
             mcu = self.board.mcu
             self.first_end = mcu.print_time_to_clock(mcu.estimated_print_time(now) + 3.)
 
+    def _record_low_counters(self):
+        board = self.board
+        received = board.status_received
+        counters = tuple(board.status.get('p%d' % i) for i in range(4))
+        if (received is None or not 0 <= board.reactor.monotonic() - received <= .75
+                or (self.last_counter_receipt is not None and received <= self.last_counter_receipt)
+                or any(type(n) is not int or not 0 <= n <= 0xffffffff for n in counters)):
+            self.counter_error = True
+            return
+        self.last_counter_receipt = received
+        self.low_counters.append(counters)
+
     def sample(self, channel, row):
         if self.phase not in ('full', 'low') or channel >= 4 or self.interrupted:
             return
@@ -118,10 +144,14 @@ class R30FanTest:
             samples = self.full if self.phase == 'full' else self.low
             if len(samples) < 20:
                 samples.append(tuple(frame[i] for i in range(4)))
+                if self.phase == 'low':
+                    self._record_low_counters()
             self.sequence = seq
             self.frames = {n: v for n, v in self.frames.items() if 0 < ((n-seq) & 0xffffffff) < 0x80000000}
 
     def tick(self, command):
+        if self.counter_error:
+            raise MenuError('Missing fresh raw fan tachometer counters')
         if self.interrupted:
             raise MenuError('Fan test stopped or lost a complete tachometer window')
         if self.phase in ('starting', 'switching', 'closed'):
@@ -141,10 +171,12 @@ class R30FanTest:
         elif self.phase == 'low' and len(self.low) == 20:
             results = []
             for channel in range(4):
-                pair = [r30_fan_result([frame[channel] for frame in samples], channel, minimum=low)
-                        for low, samples in ((False, self.full), (True, self.low))]
-                results.append(dict(channel=channel, full=pair[0]['value'], low=pair[1]['value'],
-                                    functional=all(r['pass'] for r in pair)))
+                full = full_speed_result([frame[channel] for frame in self.full], channel)
+                low = fan_test_result([frame[channel] for frame in self.low], channel, minimum=True)
+                pulses, quarters = low_speed_rotation([row[channel] for row in self.low_counters])
+                results.append(dict(channel=channel, full=full['value'], low=low['value'],
+                                    low_raw_edges=pulses, low_active_quarters=quarters,
+                                    functional=full['pass'] and quarters == 4))
             self.close()
             logging.info('OEM Fan Test 20+20 MCU windows: %s', results)
             return results

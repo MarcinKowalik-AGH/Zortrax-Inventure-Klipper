@@ -56,20 +56,32 @@ należeć do tego samego okna MCU. Host pomija rozruch i powtórki, a do oceny
 potrzebuje dwudziestu kolejnych pełnych okien na każdym biegu. Wspólna funkcja
 `fan_test_result` oblicza wartość z tych okien. Wyniki
 **Functional** i **Faulty** odpowiadają dwóm pomiarom każdego kanału.
-Na życzenie operatora R30 przyjmuje co najmniej 90% niższego wskazania
-z dwóch prób na zimnej drukarce z 12 grudnia 2026 r., osobno dla każdego
-kanału i biegu. Dolny próg zaokrągla się w górę do całej jednostki.
-Górne granice pochodzą z r0323. Zakresy w tabeli obejmują oba końce.
-Progi dotyczą wyłącznie wyniku tej procedury diagnostycznej.
+Na pełnym biegu R30 przyjmuje co najmniej 90% niższego wskazania z dwóch
+prób odniesienia z 12 grudnia 2026 r. Dolny próg zaokrągla się w górę
+do całej jednostki. Górne granice pochodzą z r0323.
 
-| Kanał OEM | Pełny bieg, próby 1 / 2 | Zakres R30 | Wolny bieg, próby 1 / 2 | Zakres R30 |
-|---|---:|---:|---:|---:|
-| Extruder Front | 131 / 133 | 118–260 | 52 / 52 | 47–134 |
-| Extruder Bottom | 99 / 99 | 90–205 | 42 / 42 | 38–144 |
-| Chamber Left | 48 / 48 | 44–105 | 30 / 27 | 25–79 |
-| Chamber Right | 47 / 47 | 43–105 | 41 / 44 | 37–79 |
+| Kanał OEM | Pełny bieg, próby 1 / 2 | Akceptowany zakres pełnego biegu |
+|---|---:|---:|
+| Extruder Front | 131 / 133 | 118–260 |
+| Extruder Bottom | 99 / 99 | 90–205 |
+| Chamber Left | 48 / 48 | 44–105 |
+| Chamber Right | 47 / 47 | 43–105 |
 
-Wartości w tabeli i w `klippy.log` są znormalizowanymi wskazaniami tachometru.
+Na wolnym biegu kryterium operatora jest wspólne dla czterech kanałów.
+Przy każdym z 20 kolejnych okien MCU host odczytuje świeże liczniki
+zboczy narastających p0–p3, również poza aktywną częścią PWM. Sprawdza
+przyrost w każdej z czterech części pomiaru (5, 5, 5 i 4 odstępy między
+odczytami). Do zaliczenia wystarcza co najmniej jeden impuls w każdej części.
+Odczyt zastany po rozruchu, pojedynczy impuls i zatrzymanie na całą część
+pomiaru nie potwierdzają ciągłych obrotów. Brak świeżej telemetrii lub cofnięcie
+licznika przerywa pomiar. Licznik może przejść przez zero po 2³² impulsach.
+
+W historii procedury i w `klippy.log` pola `full` i `low` oznaczają nadal
+znormalizowane wartości z okien PWM. Wynik wolnego biegu określają
+`low_raw_edges` (łączna liczba impulsów między pierwszym i ostatnim
+odczytem) i `low_active_quarters` (ile z czterech części wykazało obrót).
+Reguła dotyczy oceny testu serwisowego R30. MCU nadzoruje chłodzenie
+podczas pracy drukarki własnym mechanizmem.
 Nazwy ekranowe pochodzą z menu OEM. W mapie okablowania R30 F2 jest fizycznie
 po prawej stronie komory, F3 po lewej.
 
