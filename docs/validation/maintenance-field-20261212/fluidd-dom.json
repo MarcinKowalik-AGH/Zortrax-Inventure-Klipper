@@ -1,0 +1,50 @@
+[
+  {
+    "case": "maintenance",
+    "caption": "Hotend maintenance",
+    "dialog": "Maintenance\nBACK\nPLATFORM LEVELING\nNOZZLE ALIGNMENT CALIBRATION\nHOTEND MAINTENANCE\nHEAT THE EXTRUDER\nMOVE THE PLATFORM\nFAN TEST",
+    "sent": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=3 QUIET=1"
+  },
+  {
+    "case": "level",
+    "caption": "Yes / Start",
+    "dialog": "Start platform leveling?\nNO / BACK\nYES / START\nAutomatic T0 selection\nNozzle target: 200C",
+    "sent": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=1 QUIET=1"
+  },
+  {
+    "case": "align",
+    "caption": "No / Back",
+    "dialog": "Print XY test pattern?\nNO / BACK\nYES / START\nClean, level tray\nFilament in T0 and T1\nTool heights checked",
+    "sent": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=0 QUIET=1"
+  },
+  {
+    "case": "hot-t0",
+    "caption": "Left hotend maintenance (model)",
+    "dialog": "Hotend maintenance\nBACK\nLEFT HOTEND MAINTENANCE (MODEL)\nRIGHT HOTEND MAINTENANCE (SUPPORT)",
+    "sent": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=1 QUIET=1"
+  },
+  {
+    "case": "hot-t1",
+    "caption": "Cancel maintenance",
+    "dialog": "T1 Hotend maintenance\nWARNING \u2013 the nozzle is hot.\nWear safety gloves\nand press the middle button.\nCONTINUE\nCANCEL MAINTENANCE",
+    "sent": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=4 QUIET=1"
+  },
+  {
+    "case": "heat",
+    "caption": "OK",
+    "dialog": "Heat the extruder\nOK\nWARNING: Hot extruder.\nExtruder heating is done.",
+    "sent": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=0 QUIET=1"
+  },
+  {
+    "case": "move",
+    "caption": "Down",
+    "dialog": "Move the platform\nOK / BACK\nRaised 1.00 mm\nUP\nDOWN",
+    "sent": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=3 QUIET=1"
+  },
+  {
+    "case": "fan",
+    "caption": "OK",
+    "dialog": "Fan test\nOK\nExtruder Front Functional\nExtruder Bottom Functional\nChamber Left Functional\nChamber Right Functional",
+    "sent": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=0 QUIET=1"
+  }
+]
