@@ -1,0 +1,78 @@
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -1805,5 +1805,5 @@
+     def panel_move(self,direction):
+-        if self.view is not None and self.view.data.get('oem_fan_screen'):
++        if self.view is not None and (self.view.data.get('oem_fan_screen') or self.view.data.get('oem_heat_screen')):
+             return
+         view = self.view
+         if view is None:
+@@ -1845,6 +1845,14 @@
+         if self.view is None:
+             return None
+         rendered = self.view.render()
++        if self.view.data.get('oem_heat_screen'):
++            screen = self.board.oem_maintenance.heat_screen()
++            if screen is not None:
++                rendered['oem_heat_screen'] = screen
++                if not screen['done']:
++                    # The OLED render cache keys off these operator-visible labels.
++                    t0, t1 = screen['lines']
++                    rendered['labels'][1:] = [t0, '%s  %d%%' % (t1, screen['percent'])]
+         if self.view.data.get('oem_fan_screen'):
+             screen = self.board.oem_maintenance.fan_screen()
+             if screen is not None:
+--- a/klippy/extras/inventure_oled_graphics.py
++++ b/klippy/extras/inventure_oled_graphics.py
+@@ -343,9 +343,13 @@
+         return wire
+     # The OEM layout reserves this black strip exclusively for the sprite.
+     # Unused outer nibbles and transparent pixels therefore remain black.
+-    result = bytearray(wire)
+     rows = (_activity_rows(icon, index) if _symbol(icon)
+             else _icon_rows(atlas.icons[icon]))
++    return _with_icon_rows(wire, rows)
++
++
++def _with_icon_rows(wire, rows):
++    result = bytearray(wire)
+     for y, row in enumerate(rows, 13):
+         start = y * STRIDE + 101
+         result[start:start + len(row)] = row
+@@ -534,4 +538,18 @@
+ def menu_wire(view, atlas=None, index=0, language='en'):
++    heat = view.get('oem_heat_screen')
++    if heat is not None:
++        frame = native.Frame()
++        title = caption('Heat the extruder', language)
++        if heat['done']:
++            frame.header(title)
++            for y, line in ((15, 'WARNING: Hot extruder.'), (31, 'Extruder heating is done.'), (49, 'OK')):
++                frame.oem_text(4, y, caption(line, language), atlas, right=198)
++        else:
++            t0, t1 = heat['lines']
++            frame.progress(t0, t1, heat['percent'], header=title, right=194)
++            frame.text(136, 17, '%d%%' % heat['percent'])
++            frame.oem_text(126, 28, caption('Cancel', language), atlas, right=198)
++        return _with_icon_rows(frame.wire_bytes(), _activity_rows(view['icon'], index))
+     fan = view.get('oem_fan_screen')
+     if fan is not None:
+         frame = native.Frame()
+--- a/klippy/extras/inventure_oled_render.py
++++ b/klippy/extras/inventure_oled_render.py
+@@ -362,11 +362,11 @@
+-    def progress(self, phase, description, pct, header=TITLE):
++    def progress(self, phase, description, pct, header=TITLE, right=252):
+         pct = min(100,max(0,int(pct)))
+         self.header(header)
+         self.text(4, 17, phase)
+         self.text(4, 30, description)
+         for y in range(45,58):
+-            for x in range(4,252):
+-                border = y in (45,57) or x in (4,251)
+-                if border or x < 5 + 246*pct//100:
++            for x in range(4,right):
++                border = y in (45,57) or x in (4,right-1)
++                if border or x < 5 + (right-6)*pct//100:
+                     self.pixel(x,y,8 if border else 15)
+         return self

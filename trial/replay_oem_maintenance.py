@@ -49,7 +49,7 @@ def targets(replay):
 
 def start_heat(replay):
     replay.run('INVENTURE_MAINTENANCE')
-    choose(replay, 'Heat the extruder')
+    replay.run(replay.button('Heat the extruder'))
     assert replay.menu.view.title == 'Please wait'
     assert [row[0] for row in replay.menu.view.options] == [
         'Cancel', 'Heating both nozzles.', 'Please wait.']
@@ -98,6 +98,51 @@ def heat_success():
         reject(lambda: replay.run(acknowledgment), 'Menu view expired')
         assert targets(replay) == (212., 160.) and replay.device.packets == [('control', 1, 1)]
     print('PASS OEM Heat starts both native heaters, waits for both, keeps one prompt and restores targets only after acknowledgment')
+
+
+def heat_screen_graphics():
+    from extras.inventure_oled_graphics import menu_wire
+    with fixture() as replay:
+        replay.board.temperatures[:2] = [25., 30.]
+        owner = start_heat(replay)
+        t0, t1 = owner.run['targets']
+        token = replay.menu.view.token
+        def screen():
+            view = replay.menu.view_status()
+            return view['oem_heat_screen'], menu_wire(view), view
+        initial, cold_wire, view = screen()
+        assert initial == {'done': False, 'percent': 0, 'lines': [
+            'T0  25 / %.0f C' % t0, 'T1  30 / %.0f C' % t1]}
+        assert view['icon'] == 'project:heat_nozzle' and menu_wire(view,index=1) != cold_wire
+        replay.menu.panel_move(1)
+        assert replay.menu.view.selected == 0
+        replay.board.temperatures[:2] = [t0, (30.+t1)/2]
+        owner.tick()
+        halfway, wire, view = screen()
+        assert halfway['percent'] == 50 and replay.menu.view.token == token
+        assert wire != cold_wire and view['labels'][-1].endswith('50%')
+        # SSD1322 4bpp wire. Compare filled and empty interiors at y=50.
+        assert wire[50*128+20] == 255 and wire[50*128+80] == 0
+        replay.board.temperatures[1] = t1
+        with patch.object(owner.heaters[0], 'check_busy',return_value=False), \
+                patch.object(owner.heaters[1], 'check_busy',return_value=True):
+            owner.tick()
+            assert screen()[0]['percent'] == 99 and replay.menu.view.token == token
+        with patch.object(owner.heaters[0], 'check_busy',return_value=False), \
+                patch.object(owner.heaters[1], 'check_busy',return_value=False):
+            owner.tick()
+        done, warning, view = screen()
+        assert done == {'done': True} and view['icon'] == 'activity:warning'
+        assert warning != wire and menu_wire(view,language='pl') != warning
+        assert replay.menu.view.token != token and view['labels'][0] == 'OK'
+        replay.press('OK')
+        assert owner.run is None and replay.oled.oem_menu.page == 'maintenance'
+        replay.press('Heat the extruder')
+        assert owner.run['phase'] == 'heating'
+        replay.press('Cancel')
+        assert owner.run is None and targets(replay) == (0.,0.)
+        assert replay.oled.oem_menu.page == 'maintenance'
+    print('PASS dual nozzle progress tracks the slower nozzle, animation, exact Fluidd start, OLED OK/Cancel and distinct hot warning; native settling gates completion')
 
 
 def heat_sample_during_query():
@@ -406,6 +451,7 @@ def r30_fan_results():
 
 if __name__ == '__main__':
     heat_success()
+    heat_screen_graphics()
     heat_sample_during_query()
     heat_low_override()
     heat_failures()

@@ -225,6 +225,8 @@ POLISH = {
     'Wipe nozzle over bin': 'Przetrzyj dyszę nad koszem',
     'Heating nozzle': 'Nagrzewanie dyszy',
     'Heating nozzles': 'Nagrzewanie dysz',
+    'WARNING: Hot extruder.': 'UWAGA: gorąca głowica.',
+    'Extruder heating is done.': 'Grzanie zakończone.',
     'WARNING: Hot extruder': 'UWAGA: gorąca głowica',
     'Cold, heaters off? ON': 'Zimne, grzałki wył.? WŁ.',
     'Hot nozzles': 'Gorące dysze',

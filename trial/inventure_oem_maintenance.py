@@ -148,8 +148,9 @@ class OemMaintenance:
         self._bind_heaters()
         targets = tuple(self._target(tool) for tool in range(2))
         now = self.reactor.monotonic()
-        self._temperatures()
+        initial = self._temperatures()
         run = dict(id=uuid4().hex, kind='heat', phase='heating', targets=targets,
+                   initial=initial, temperatures=initial,
                    saved=tuple(heater.target_temp for heater in self.heaters),
                    operator=tuple(getattr(heater, 'inventure_operator_target', None)
                                   for heater in self.heaters), deadline=now+HEAT_TIMEOUT)
@@ -254,6 +255,7 @@ class OemMaintenance:
             now = self.reactor.monotonic()
             temperatures = self._guard(run, now)
             if run['kind'] == 'heat':
+                run['temperatures'] = temperatures
                 if run['phase'] == 'heating' and all(
                         value >= target-2. and not heater.check_busy(now)
                         for value, target, heater in zip(temperatures, run['targets'], self.heaters)):
@@ -300,6 +302,7 @@ class OemMaintenance:
         if 'session' in run:
             display['oem_fan_screen'] = True
         if run['kind'] == 'heat':
+            display['oem_heat_screen'] = True
             title = 'Heat the extruder' if done else 'Please wait'
             rows += [('WARNING: Hot extruder.', None), ('Extruder heating is done.', None)] if done else [
                 ('Heating both nozzles.', None), ('Please wait.', None)]
@@ -308,8 +311,22 @@ class OemMaintenance:
             rows += run['results'] if done else [('Fan test running.', None), ('Please wait.', None)]
         self.menu.menu_dialog_requested = True
         return self.menu._set_view('choice', title, rows, data=display,
-                                   icon='activity:warning' if done and run['kind'] == 'heat' else 'activity:wait',
+                                   icon=('activity:warning' if done else 'project:heat_nozzle')
+                                   if run['kind'] == 'heat' else 'activity:wait',
                                    animated=not done)
+
+    def heat_screen(self):
+        run = self.run
+        if run is None or run['kind'] != 'heat':
+            return None
+        if run['phase'] == 'done':
+            return {'done': True}
+        lines = ['T%d  %.0f / %.0f C' % (tool, value, target)
+                 for tool, (value, target) in enumerate(zip(run['temperatures'], run['targets']))]
+        # Both controllers must settle before the operator can acknowledge.
+        fractions = [1. - abs(target-value) / max(1., abs(target-start))
+                     for start, value, target in zip(run['initial'], run['temperatures'], run['targets'])]
+        return {'done': False, 'lines': lines, 'percent': min(99, max(0, int(100 * min(fractions))))}
 
     def fan_screen(self):
         run = self.run

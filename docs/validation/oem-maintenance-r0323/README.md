@@ -34,6 +34,16 @@ Samo grzanie akceptuje także dodatnie nastawy poniżej temperatury ekstruzji,
 np. 100°C, w granicach `min_temp`/`max_temp` grzejnika oraz górnego limitu
 serwisowego. Nie wymaga `min_extrude_temp`, ponieważ nie przesuwa filamentu.
 
+OLED i jego podgląd we Fluidd wyświetlają pomiary i cele T0/T1 w °C,
+animację grzania dyszy oraz pasek postępu wspólny z Fan test. Postęp jest
+liczony względem temperatur początkowych każdej dyszy. Wskazanie zależy od
+dyszy dalszej od swojego celu i dochodzi do 99% podczas stabilizacji. Oba
+dotychczasowe warunki gotowości sterowników PID muszą być spełnione, aby
+pojawiły się ostrzeżenie OEM, komunikat o zakończeniu i przycisk OK.
+W czasie nagrzewania działa Cancel. Aktualizacja pomiarów zachowuje aktywny
+przycisk i jego token. Wykres postępu i odczyty T0/T1 to adaptacja portu;
+teksty oczekiwania i zakończenia pochodzą z r0323.
+
 ## Fan Test
 
 Rekord menu `0x200009c4`, callback `0x08015E28`.

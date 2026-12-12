@@ -290,7 +290,8 @@ def stage_model_runtime(base_host, target):
                   'unload-source-review.patch', 'cooling-output-recovery.patch', 'material-recovery.patch',
                   'hot-material-service.patch', 'manual-selector.patch', 'user-material-temperature.patch',
                   'sd-error-cleanup.patch', 'oem-menu-partition.patch', 'oem-information.patch',
-                  'operator-output.patch', 'oem-maintenance.patch', 'leveling-result.patch', 'oem-fan-r30.patch'):
+                  'operator-output.patch', 'oem-maintenance.patch', 'leveling-result.patch', 'oem-fan-r30.patch',
+                  'oem-heat-screen.patch'):
         subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                        cwd=target, check=True)
 
