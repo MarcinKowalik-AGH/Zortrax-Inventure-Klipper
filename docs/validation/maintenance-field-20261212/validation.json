@@ -1,0 +1,45 @@
+{
+  "source": "d914908792cf9bfe5c3fdb4f82165e054325a83d",
+  "workflow": "https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/actions/runs/49032541251",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "name": "Published R30 ARM image, storage and timer regressions",
+      "conclusion": "success",
+      "finished_utc": "2026-12-12T22:10:46Z"
+    },
+    {
+      "name": "Pinned Fluidd production build in Chromium",
+      "conclusion": "success",
+      "finished_utc": "2026-12-12T22:10:13Z"
+    },
+    {
+      "name": "Current host, install configurations and MCU registers",
+      "conclusion": "success",
+      "finished_utc": "2026-12-12T22:23:46Z"
+    }
+  ],
+  "root_suite": "1136 tests OK",
+  "local_replay_pass": [
+    "R30 configuration and tool bindings",
+    "Print start, cassette transport and fault handling (simulation)",
+    "MCU nozzle calibration, recovery and shared save controls (simulation)",
+    "Five-pad mesh, Tune, tool changes and print transform (simulation)",
+    "Tool card, cassette/spool service and interlocks (simulation)",
+    "Shared XY/Z transit and PE12 material-service stops (simulation)",
+    "OLED menu, UART budget, sleep and Fluidd preview (simulation)",
+    "Manual platform lowering and PE12 stop (simulation)",
+    "M300 panel controls, procedure colors and LED errors (simulation)",
+    "Exact OEM menu membership and separate Klipper controls (simulation)",
+    "OEM dual heat and automatic four-channel fan test (simulation)"
+  ],
+  "local_level_xy_suite": "72 tests OK",
+  "installer_configurations": {
+    "fresh": "PASS",
+    "restored": "PASS"
+  },
+  "staged_runtime_files": 928,
+  "ci_arch_specific": [
+    "klippy/chelper/c_helper.so"
+  ]
+}

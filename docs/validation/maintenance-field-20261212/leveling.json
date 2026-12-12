@@ -1,0 +1,24 @@
+{
+  "phase": "candidate",
+  "measurement_count": 5,
+  "heights_steps": {
+    "0": -26,
+    "1": 25,
+    "4": 1,
+    "3": -55,
+    "2": -25
+  },
+  "reference_steps": 25,
+  "center_depth_um": 137119,
+  "candidate_depth_um": 137138,
+  "center_error_steps": -12,
+  "deformed": false,
+  "saved_file": null,
+  "applied_to_print": false,
+  "panel": {
+    "ready": true,
+    "host_frame_acknowledged": true
+  },
+  "continue_registered_utc": "2026-12-12T22:11:50.742754Z",
+  "readback_of_preexisting_file_um": 138310
+}
