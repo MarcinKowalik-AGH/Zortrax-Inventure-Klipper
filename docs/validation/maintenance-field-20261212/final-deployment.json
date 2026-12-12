@@ -1,0 +1,375 @@
+{
+  "source": "8f39cd2afd7e6ff0bf4bfb675e6f04a06f1344cd",
+  "checked_utc": "2026-12-12T23:41:29.079178+00:00",
+  "runtime": "/home/klipper/inventure-installations/model-20261212T233426848058/model-runtime",
+  "pid": 74932,
+  "config": "/home/klipper/printer_data/config/inventure_model_trial.cfg",
+  "includes": 29,
+  "sections": 146,
+  "units": {
+    "klipper": "active",
+    "moonraker": "active",
+    "nginx": "active"
+  },
+  "mcu": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c",
+  "ready": "ready",
+  "mcu_fault": 0,
+  "runtime_files": 928,
+  "changed": [
+    "klippy/extras/inventure_mcu.py"
+  ],
+  "ci_architecture_diff": [
+    "klippy/chelper/c_helper.so"
+  ],
+  "oled_partition": "OEM-R0323-KLIPPER-20261211",
+  "before_config_archive": "xy-repair/immediate-pre-apply.tar.gz",
+  "installer_recovery": "/home/klipper/inventure-installations/model-20261212T233426848058",
+  "alignment_empty_T0": {
+    "client": "Production Fluidd / Chromium on the Orange Pi",
+    "scope": "Actual empty-inlet refusal; no physical surface or assembly acceptance. A session-only 0 C target prevents any service entry even if filament appears concurrently.",
+    "command": "INVENTURE_ZORTRAX OP=CHOOSE <view token> INDEX=1 QUIET=1",
+    "response": "!! Load filament in T0 before printing the XY test pattern",
+    "T0_inlet": 0,
+    "T1_inlet": 1,
+    "before": {
+      "lines": {
+        "X": null,
+        "Y": null
+      },
+      "phase": "idle",
+      "run_id": null,
+      "stored_residual_mm": {
+        "X": 0.154688,
+        "Y": -0.330469
+      }
+    },
+    "after": {
+      "lines": {
+        "X": null,
+        "Y": null
+      },
+      "phase": "idle",
+      "run_id": null,
+      "stored_residual_mm": {
+        "X": 0.154688,
+        "Y": -0.330469
+      }
+    },
+    "xyz_e_unchanged": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "heater_targets_after": [
+      0.0,
+      0.0
+    ],
+    "fault": 0,
+    "utc": "2026-12-12T23:41:45.869+00:00"
+  },
+  "install_config_readback": {
+    "immediate_pre_apply_config_entries": 61,
+    "current_config_entries": 61,
+    "changed": []
+  },
+  "protected_after_final_tests": {
+    "checks": {
+      "calibration": true,
+      "sources": true,
+      "material_settings": true,
+      "loaded": true,
+      "fluidd_settings": true,
+      "file_hashes": true,
+      "sections": true,
+      "level_depth": true,
+      "partition": true,
+      "groups": true
+    },
+    "changed_since_accepted_level": [
+      "inventure_cartridge_stock.json"
+    ],
+    "files": 61,
+    "unchanged_since_accepted_level": 60,
+    "OEM": [
+      "INVENTURE_DOOR_LOCK",
+      "INVENTURE_FAN_TEST_START",
+      "INVENTURE_FIRMWARE_VERSION",
+      "INVENTURE_HELP",
+      "INVENTURE_INFORMATION",
+      "INVENTURE_LANGUAGE",
+      "INVENTURE_LEVEL",
+      "INVENTURE_LOAD",
+      "INVENTURE_LOAD_SPOOL",
+      "INVENTURE_MAINTENANCE",
+      "INVENTURE_MAIN_MENU",
+      "INVENTURE_MATERIAL_MENU",
+      "INVENTURE_MODELS",
+      "INVENTURE_MODELS_SORT",
+      "INVENTURE_MOVE_PLATFORM",
+      "INVENTURE_NOZZLE_ALIGNMENT",
+      "INVENTURE_PRINTER_INFORMATION",
+      "INVENTURE_SETTINGS",
+      "INVENTURE_UNLOAD"
+    ],
+    "level_depth_mm": 137.138,
+    "verified_consumption_mm": 32
+  },
+  "github": {
+    "sha": "8f39cd2afd7e6ff0bf4bfb675e6f04a06f1344cd",
+    "url": "https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/actions/runs/49038956575",
+    "result": "success",
+    "jobs": {
+      "Pinned Fluidd production build in Chromium": "success",
+      "Published R30 ARM image, storage and timer regressions": "success",
+      "Current host, install configurations and MCU registers": "success"
+    }
+  },
+  "first_fan": {
+    "start_utc": "2026-12-12T23:42:09.879Z",
+    "end_utc": "2026-12-12T23:42:42.084Z",
+    "status": "FAIL",
+    "owner": {
+      "action": "fan",
+      "reason": "Fan test stopped or lost a complete tachometer window",
+      "result": "failed"
+    },
+    "post_stop_pwm": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "post_stop_fault": 0,
+    "raw_window_trace_available": false
+  },
+  "subsequent_fan_runs": [
+    {
+      "messages": [
+        "// action:prompt_text Extruder Front  Functional",
+        "// action:prompt_text Extruder Bottom  Functional",
+        "// action:prompt_text Chamber Left  Functional",
+        "// action:prompt_text Chamber Right  Functional"
+      ],
+      "MCU_OLED_ACK": true,
+      "since_utc": "2026-12-12T23:43:59.612522+00:00",
+      "after_fan_PWM": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "result": {
+        "action": "fan",
+        "measurements": [
+          {
+            "channel": 0,
+            "full": 133,
+            "functional": true,
+            "low": 54,
+            "low_active_quarters": 4,
+            "low_raw_edges": 4067
+          },
+          {
+            "channel": 1,
+            "full": 99,
+            "functional": true,
+            "low": 42,
+            "low_active_quarters": 4,
+            "low_raw_edges": 3218
+          },
+          {
+            "channel": 2,
+            "full": 48,
+            "functional": true,
+            "low": 41,
+            "low_active_quarters": 4,
+            "low_raw_edges": 2321
+          },
+          {
+            "channel": 3,
+            "full": 47,
+            "functional": true,
+            "low": 16,
+            "low_active_quarters": 4,
+            "low_raw_edges": 2383
+          }
+        ],
+        "reason": null,
+        "result": "done"
+      },
+      "return_to_maintenance": true
+    },
+    {
+      "messages": [
+        "// action:prompt_text Extruder Front  Functional",
+        "// action:prompt_text Extruder Bottom  Functional",
+        "// action:prompt_text Chamber Left  Functional",
+        "// action:prompt_text Chamber Right  Functional"
+      ],
+      "MCU_OLED_ACK": true,
+      "since_utc": "2026-12-12T23:46:11.683150+00:00",
+      "after_fan_PWM": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "result": {
+        "action": "fan",
+        "measurements": [
+          {
+            "channel": 0,
+            "full": 133,
+            "functional": true,
+            "low": 53,
+            "low_active_quarters": 4,
+            "low_raw_edges": 4164
+          },
+          {
+            "channel": 1,
+            "full": 99,
+            "functional": true,
+            "low": 43,
+            "low_active_quarters": 4,
+            "low_raw_edges": 3290
+          },
+          {
+            "channel": 2,
+            "full": 48,
+            "functional": true,
+            "low": 40,
+            "low_active_quarters": 4,
+            "low_raw_edges": 2329
+          },
+          {
+            "channel": 3,
+            "full": 47,
+            "functional": true,
+            "low": 10,
+            "low_active_quarters": 4,
+            "low_raw_edges": 2286
+          }
+        ],
+        "reason": null,
+        "result": "done"
+      },
+      "return_to_maintenance": true
+    }
+  ],
+  "T0_cancel_after_heat": {
+    "start_utc": "2026-12-12T23:49:51.348+00:00",
+    "front_utc": "2026-12-12T23:51:52.878+00:00",
+    "PE12_start": 0,
+    "PE12_front": 1,
+    "front_xyz_mm": [
+      87.5,
+      33.0,
+      139.35
+    ],
+    "nozzles_measured_C_at_gloves": [
+      233.91,
+      234.07
+    ],
+    "selected_tool": "T0",
+    "button": "Cancel maintenance",
+    "outcome": "cancelled",
+    "refit_needed_after": null,
+    "targets_after_cancel": [
+      0.0,
+      0.0
+    ],
+    "fault_after": 0
+  },
+  "heat": {
+    "initial": [
+      31.91,
+      31.88
+    ],
+    "desired": [
+      230.0,
+      230.0
+    ],
+    "after_ack": [
+      0.0,
+      0.0
+    ],
+    "last_sample": {
+      "time": 1797119372.8111436,
+      "temp": [
+        230.6,
+        230.64
+      ],
+      "target": [
+        230.0,
+        230.0
+      ],
+      "power": [
+        0.09771210066666744,
+        0.011652558449870017
+      ],
+      "mcu": [
+        229.992673992674,
+        231.28205128205127
+      ]
+    },
+    "images": {
+      "early": {
+        "sequence": 641,
+        "hash": "6fbb5924821e3cce810b8041a74bf2ddda1998a8cb408456ead61a8421a99bea",
+        "bar_lit": 0,
+        "sprite_pixels": 249,
+        "frame_acknowledged_at_sample": true,
+        "committed_wire_bytes": 413030
+      },
+      "mid": {
+        "sequence": 731,
+        "hash": "2e4654d8a379ddcabeffca9707665175080e11ed8fd43f81ce2db9d0017ea001",
+        "bar_lit": 54,
+        "sprite_pixels": 248,
+        "frame_acknowledged_at_sample": false,
+        "committed_wire_bytes": 447004
+      },
+      "done": {
+        "sequence": 1138,
+        "hash": "382ba5f1f0dd60a8019d521d49e2fa684a3e2d05fe3c0845d1999fb7a8dbe437",
+        "bar_lit": 0,
+        "sprite_pixels": 264
+      }
+    },
+    "cancelled": false,
+    "elapsed_seconds": 130.2
+  },
+  "last_readback": {
+    "utc": "2026-12-12T23:52:52.263+00:00",
+    "state": "ready",
+    "runtime": "/home/klipper/inventure-installations/model-20261212T233426848058/model-runtime",
+    "pid": 74932,
+    "print": "standby",
+    "mcu": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c",
+    "fault": 0,
+    "mcu_connected": true,
+    "T0": {
+      "temperature": 204.69,
+      "target": 0.0
+    },
+    "T1": {
+      "temperature": 206.83,
+      "target": 0.0
+    },
+    "chamber_targets": [
+      0.0,
+      0.0
+    ],
+    "phase": "cancelled",
+    "refit_needed": null,
+    "tool_session_running": false,
+    "xy_active": false,
+    "inlets": [
+      0,
+      1
+    ],
+    "oled_partition": "OEM-R0323-KLIPPER-20261211",
+    "oled_ack": true
+  }
+}
