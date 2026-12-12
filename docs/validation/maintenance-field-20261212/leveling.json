@@ -20,5 +20,9 @@
     "host_frame_acknowledged": true
   },
   "continue_registered_utc": "2026-12-12T22:11:50.742754Z",
-  "readback_of_preexisting_file_um": 138310
+  "readback_of_preexisting_file_um": 138310,
+  "final_phase": "saved",
+  "accepted_depth_um": 137138,
+  "same_run_on_disk": true,
+  "sha256_after_save": "9f7d3c39933f303d4ec382827a45dacd96bfc0d19cb38620a8160bba6206f419"
 }

@@ -1,0 +1,286 @@
+{
+  "source": "d914908792cf9bfe5c3fdb4f82165e054325a83d",
+  "runtime": "/home/klipper/inventure-installations/model-20261212T222606742111/model-runtime",
+  "pid": 63342,
+  "config": "/home/klipper/printer_data/config/inventure_model_trial.cfg",
+  "state": "ready",
+  "mcu": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c",
+  "runtime_files": 928,
+  "changed": [
+    "klippy/extras/inventure_hotend_maintenance.py",
+    "klippy/extras/inventure_menu_service.py",
+    "klippy/extras/inventure_nozzle_xy.py"
+  ],
+  "ci_architecture_diff": [
+    "klippy/chelper/c_helper.so"
+  ],
+  "active_files": 29,
+  "active_sections": 146,
+  "units": {
+    "klipper": "active",
+    "moonraker": "active",
+    "nginx": "active"
+  },
+  "protected_after_install": {
+    "calibration": true,
+    "sources": true,
+    "material_settings": true,
+    "loaded": true,
+    "fluidd_settings": true,
+    "file_hashes": true,
+    "sections": true,
+    "level_depth": true,
+    "partition": true,
+    "groups": true
+  },
+  "recovery_directory": "/home/klipper/inventure-installations/model-20261212T222606742111",
+  "ready_utc": "2026-12-12T22:32:58Z",
+  "post_install_fan": {
+    "action": "fan",
+    "measurements": [
+      {
+        "channel": 0,
+        "full": 132,
+        "functional": true,
+        "low": 54,
+        "low_active_quarters": 4,
+        "low_raw_edges": 4087
+      },
+      {
+        "channel": 1,
+        "full": 99,
+        "functional": true,
+        "low": 42,
+        "low_active_quarters": 4,
+        "low_raw_edges": 3192
+      },
+      {
+        "channel": 2,
+        "full": 48,
+        "functional": true,
+        "low": 14,
+        "low_active_quarters": 4,
+        "low_raw_edges": 2297
+      },
+      {
+        "channel": 3,
+        "full": 47,
+        "functional": true,
+        "low": 15,
+        "low_active_quarters": 4,
+        "low_raw_edges": 2388
+      }
+    ],
+    "reason": null,
+    "result": "done"
+  },
+  "live_chromium": {
+    "move_reopened_and_returned": true,
+    "commands_from_browser": [
+      "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=5 QUIET=1",
+      "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=3 QUIET=1",
+      "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=2 QUIET=1",
+      "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=3 QUIET=1",
+      "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=0 QUIET=1",
+      "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=5 QUIET=1",
+      "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=0 QUIET=1"
+    ],
+    "stale_down_rejected": true,
+    "note": "Browser sent the previous view token immediately after Up. The host refused it. The fresh OK / Back returned to Maintenance; re-entry and exit worked."
+  },
+  "leveling_restart_cancel": {
+    "phase": "cancelled",
+    "saved_depth_um": 137138,
+    "PE12": 0
+  },
+  "heat": {
+    "cancel": {
+      "seconds": 4.8,
+      "targets": [
+        230.0,
+        230.0
+      ],
+      "measured": [
+        35.06,
+        33.82
+      ],
+      "restored": [
+        0.0,
+        0.0
+      ]
+    },
+    "override-repeat": {
+      "seconds": 105.3,
+      "targets": [
+        80.0,
+        100.0
+      ],
+      "measured": [
+        80.79,
+        100.46
+      ],
+      "restored": [
+        80.0,
+        100.0
+      ]
+    }
+  },
+  "hotend_T0": {
+    "PE12_at_start": 0,
+    "PE12_at_front": 1,
+    "front_xyz_mm": [
+      87.5,
+      33.0,
+      139.35
+    ],
+    "selected_tool": 0,
+    "screen_stage": "gloves",
+    "measured_C": [
+      232.95,
+      233.39
+    ],
+    "before_remove": true,
+    "transitions": [
+      {
+        "utc": "2026-12-12T22:42:55+00:00",
+        "phase": "prepare",
+        "Z_mm": 139.35,
+        "PE12": 0,
+        "targets": [
+          0.0,
+          0.0
+        ],
+        "refit_needed": null
+      },
+      {
+        "utc": "2026-12-12T22:44:04+00:00",
+        "phase": "heat",
+        "Z_mm": 139.35,
+        "PE12": 1,
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit_needed": null
+      },
+      {
+        "utc": "2026-12-12T22:45:26+00:00",
+        "phase": "prepare",
+        "Z_mm": 139.35,
+        "PE12": 1,
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit_needed": null
+      },
+      {
+        "utc": "2026-12-12T22:45:40+00:00",
+        "phase": "gloves",
+        "Z_mm": 139.35,
+        "PE12": 1,
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit_needed": null
+      },
+      {
+        "utc": "2026-12-12T22:47:20+00:00",
+        "phase": "remove",
+        "Z_mm": 139.35,
+        "PE12": 1,
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit_needed": "T0"
+      },
+      {
+        "utc": "2026-12-12T22:47:26+00:00",
+        "phase": "feed",
+        "Z_mm": 139.35,
+        "PE12": 1,
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit_needed": "T0"
+      },
+      {
+        "utc": "2026-12-12T22:47:27+00:00",
+        "phase": "debris",
+        "Z_mm": 139.35,
+        "PE12": 1,
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit_needed": "T0"
+      },
+      {
+        "utc": "2026-12-12T22:47:37+00:00",
+        "phase": "install",
+        "Z_mm": 139.35,
+        "PE12": 1,
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit_needed": "T0"
+      },
+      {
+        "utc": "2026-12-12T22:47:40+00:00",
+        "phase": "flow",
+        "Z_mm": 139.35,
+        "PE12": 1,
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit_needed": null
+      },
+      {
+        "utc": "2026-12-12T22:47:45+00:00",
+        "phase": "park",
+        "Z_mm": 139.35,
+        "PE12": 1,
+        "targets": [
+          0.0,
+          0.0
+        ],
+        "refit_needed": null
+      },
+      {
+        "utc": "2026-12-12T22:47:55+00:00",
+        "phase": "done",
+        "Z_mm": 139.35,
+        "PE12": 1,
+        "targets": [
+          0.0,
+          0.0
+        ],
+        "refit_needed": null
+      }
+    ],
+    "inlet_present_samples": 0,
+    "sample_count": 240,
+    "door_lid_states": [
+      "(1, 1)"
+    ],
+    "terminal": {
+      "phase": "done",
+      "tool": "T0",
+      "procedure": "OEM",
+      "reason": "Nozzle service finished",
+      "test_mm": 0.0,
+      "flow": false,
+      "refit_needed": null
+    },
+    "terminal_xyz_mm": [
+      82.8,
+      152.5,
+      139.35
+    ]
+  }
+}
