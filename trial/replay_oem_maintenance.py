@@ -100,6 +100,33 @@ def heat_success():
     print('PASS OEM Heat starts both native heaters, waits for both, keeps one prompt and restores targets only after acknowledgment')
 
 
+def heat_sample_during_query():
+    with fixture() as replay:
+        board = replay.board
+        del board.panel_temperature  # Use the installed sensor freshness check.
+        board.raw_adc[:2] = [155, 155]
+        board.adc_received[:2] = [replay.now, replay.now]
+        owner = start_heat(replay)
+        query = board._control_query
+
+        def query_with_sample():
+            state = query()
+            replay.now += .002
+            board.adc_received[0] = replay.now
+            return state
+
+        with patch.object(board, '_control_query', side_effect=query_with_sample):
+            expected = targets(replay)
+            owner.tick()
+            assert owner.run and owner.run['phase'] == 'heating' and targets(replay) == expected
+            # A fresh T0 sample must never hide an expired T1 sample.
+            replay.now += 1.
+            owner.tick()
+            assert owner.run is None and targets(replay) == (0., 0.)
+            assert not any(packet[0] in ('motion', 'output') for packet in replay.device.packets)
+    print('PASS dual heat accepts ADC received during its MCU query and still stops for a stale channel')
+
+
 def heat_failures():
     for reason in ('cancel', 'off', 'timeout', 'stale', 'fault', 'target_changed', 'disconnect'):
         with fixture() as replay:
@@ -243,6 +270,7 @@ def legacy_fan_results():
 
 if __name__ == '__main__':
     heat_success()
+    heat_sample_during_query()
     heat_low_override()
     heat_failures()
     fan_boundary()

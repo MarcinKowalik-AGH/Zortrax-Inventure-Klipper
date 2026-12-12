@@ -139,7 +139,7 @@ class OemMaintenance:
         self._bind_heaters()
         targets = tuple(self._target(tool) for tool in range(2))
         now = self.reactor.monotonic()
-        self._temperatures(now)
+        self._temperatures()
         run = dict(id=uuid4().hex, kind='heat', phase='heating', targets=targets,
                    saved=tuple(heater.target_temp for heater in self.heaters),
                    operator=tuple(getattr(heater, 'inventure_operator_target', None)
@@ -182,7 +182,9 @@ class OemMaintenance:
                           deadline=self.reactor.monotonic()+FAN_TIMEOUT))
         return self.view()
 
-    def _temperatures(self, now):
+    def _temperatures(self):
+        # The control query may yield to a newer ADC sample before returning.
+        now = self.reactor.monotonic()
         values = []
         for tool, heater in enumerate(self.heaters):
             value, status = self.board.panel_temperature(tool, now)
@@ -205,7 +207,7 @@ class OemMaintenance:
                 raise MenuError('Nozzle heating lost native control')
             if any(heater.target_temp != target for heater, target in zip(self.heaters, run['targets'])):
                 raise MenuError('Nozzle heating targets changed')
-            return self._temperatures(now)
+            return self._temperatures()
 
     def _fan_results(self, state):
         if state['full'] != 20 or state['low'] != 20:
