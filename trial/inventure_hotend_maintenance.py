@@ -466,7 +466,8 @@ class HotendMaintenance:
             current_z = run.expected[2]
             self.tools.check(all(math.isfinite(value) for value in (low, height, current_z))
                              and low <= current_z <= height,
-                             'Current Z is outside native travel limits')
+                             'Current Z is outside native travel limits: Z=%.6f mm, limits=[%.6f, %.6f] mm'
+                             % (current_z, low, height))
             clearance = SERVICE_CLEARANCE
             if run.pause is not None:
                 clearance = max(clearance, run.pause.position[2] + SERVICE_CLEARANCE)
@@ -550,7 +551,8 @@ class HotendMaintenance:
                 position = self.head.get_position()[2]
                 self.tools.check(all(math.isfinite(value) for value in (low, high, position))
                                  and low <= position <= high,
-                                 'Current Z is outside native travel limits')
+                                 'Current Z is outside native travel limits: Z=%.6f mm, limits=[%.6f, %.6f] mm'
+                                 % (position, low, high))
                 home._move_to([None, None, high], z_lift_speed(self.printer))
             check()
             self.tools.check(self.head.get_position()[2] >= SERVICE_CLEARANCE,
