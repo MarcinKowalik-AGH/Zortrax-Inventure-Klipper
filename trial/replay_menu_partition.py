@@ -80,6 +80,55 @@ def inspect_catalogue():
     print('PASS %d original submenu records match exactly; all added actions stay under Klipper' % checked)
 
 
+def inspect_panel_hotend_refusal(replay):
+    oled, menu = replay.oled, replay.menu
+    nav = oled.oem_menu
+    owner = replay.board.hotend_maintenance
+    before_packets = list(replay.device.packets)
+    reason = 'Close the front door and lid before moving'
+    for tool, doors in ((0, 1), (1, 2)):
+        replay.doors = doors
+        replay.refresh()
+        oled.oem_display_mode = 'menu'
+        nav.open_page('heads')
+        nav.selected = next(i for i, node in enumerate(nav.items())
+                            if node.action == 'maintenance_t%d' % tool)
+        assert menu.view is None
+        # A physical OK on the native menu has no Fluidd view/token.
+        replay.now += .25
+        replay.sequence += 1
+        oled._buttons(replay.now, 4, replay.sequence, replay.now, oled._input_receipt() + (True,))
+        assert menu.view.title == 'Operation unavailable' and menu.view.data['reason'] == reason
+        assert owner.run is None and owner.worker is None and owner.refit_needed is None
+        assert not any(heater.target_temp for heater in owner.heaters)
+        replay.sequence += 1
+        oled._buttons(replay.now, 0, replay.sequence)
+        replay.press('Back')
+        assert menu.view is None and nav.page == 'heads'
+    assert replay.device.packets == before_packets
+    replay.doors = 3
+    replay.refresh()
+    replay.now += .25
+    replay.sequence += 1
+    oled._buttons(replay.now, 4, replay.sequence, replay.now, oled._input_receipt() + (True,))
+    assert owner.run is not None and owner.run.tool == 1 and owner.run.phase == 'prepare'
+    replay.sequence += 1
+    oled._buttons(replay.now, 0, replay.sequence)
+    replay.run(replay.button('Cancel maintenance'))
+    assert owner.run is None and owner.refit_needed is None
+
+    replay.doors = 1
+    replay.refresh()
+    replay.run('INVENTURE_MAINTENANCE')
+    replay.run(replay.button('Hotend maintenance'))
+    replay.reject(replay.button('Left hotend maintenance (model)'), reason)
+    assert menu.view.title == 'Operation unavailable' and menu.view.data['reason'] == reason
+    assert owner.run is None and not any(heater.target_temp for heater in owner.heaters)
+    replay.doors = 3
+    replay.refresh()
+    print('PASS native OLED and Fluidd refuse open covers; Back, closed-cover retry and Cancel work')
+
+
 def inspect_installed_routes(replay):
     nav, menu = replay.oled.oem_menu, replay.menu
     before_packets = list(replay.device.packets)
@@ -188,6 +237,7 @@ if __name__ == '__main__':
             # The installed Hotend owner is created by this real connection
             # method; creating it does not start motion or a heater.
             replay.printer.lookup_object('inventure_tools').connect()
+            inspect_panel_hotend_refusal(replay)
             inspect_installed_routes(replay)
             inspect_information(replay)
         finally:

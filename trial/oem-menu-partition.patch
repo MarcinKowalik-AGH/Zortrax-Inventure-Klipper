@@ -71,7 +71,19 @@
                  if params and gcmd.get('ACTION') in HOME_ACTIONS:
 --- a/klippy/extras/inventure_oled.py
 +++ b/klippy/extras/inventure_oled.py
-@@ -1117,7 +1117,7 @@
+@@ -916,7 +916,9 @@
+                 elif selected in ('inert','language') and zortrax is not None:
+                     try:
+                         zortrax.open(self.oem_menu.last_action, **self.oem_menu.action_parameters())
+-                        self.oem_menu.notice=None
+-                    except ValueError as exc:self.message=('Operation unavailable',str(exc)[:40])
++                    except (ValueError, self.printer.command_error) as exc:
++                        logging.info('Inventure panel action %s refused: %s', self.oem_menu.last_action, exc)
++                        zortrax._info('Operation unavailable', str(exc))
++                    self.oem_menu.notice=None
+                 elif selected == 'inert' and self.oem_menu.last_action in ('door_unlock','door_lock'):
+                     enabled=int(self.oem_menu.last_action == 'door_lock')
+@@ -1117,7 +1119,7 @@
          if page is not None:
              page = page.lower()
              if page not in ('launcher','root','settings','information','language','sorting',
