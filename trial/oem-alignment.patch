@@ -50,16 +50,15 @@
                      phase='choose_left_y' if axis=='Y' else 'choose_right_x'
 --- a/klippy/extras/inventure_mcu.py
 +++ b/klippy/extras/inventure_mcu.py
-@@ -3254,6 +3254,12 @@
+@@ -3254,6 +3254,11 @@
                  baseline=self._read_nozzle_xy_offsets()
                  params=xy_alignment_parameters(gcmd,baseline)
                  budget=xy_pattern_e_budget(params)
-+                if params['x_mode'] == 'OEM_R0323':
-+                    raw = self._fresh_inputs()['raw']
-+                    tools = self.printer.lookup_object('inventure_tools')
-+                    for tool in (0, 1):
-+                        if not tools.print_inlet_allowed(raw, tool, confirm_cassette=True):
-+                            raise ValueError('Load filament in T%d before printing the XY test pattern' % tool)
++                raw = self._fresh_inputs()['raw']
++                tools = self.printer.lookup_object('inventure_tools')
++                for tool in (0, 1):
++                    if not tools.print_inlet_allowed(raw, tool, confirm_cassette=True):
++                        raise ValueError('Load filament in T%d before printing the XY test pattern' % tool)
                  plans=self._nozzle_probe_plans(gcmd,(0,1),alignment=True,residual=baseline)
                  self._enter_operator_service()
              except (KeyError,OSError,ValueError,TypeError) as exc:

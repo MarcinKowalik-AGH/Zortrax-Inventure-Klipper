@@ -323,7 +323,7 @@ def exercise(printer, loop, temporary):
         # presence for a cassette, or turn a missing input sample into a pass.
         with patch.dict(board.operator_settings.store.value, ignore_material_endstops=True), \
                 patch.object(tools.jam.monitor, 'source', side_effect={'T0': 'EXTERNAL', 'T1': 'CASSETTE'}.__getitem__):
-            direct = 'INVENTURE_NOZZLE_XY_TEST ACTION=START X_MODE=OEM_R0323 ACK=XY_PATTERN_SURFACE_READY'
+            direct = 'INVENTURE_NOZZLE_XY_TEST ACTION=START ACK=XY_PATTERN_SURFACE_READY'
             with patch.dict(raw, t0_a=0, t1_a=0):
                 reject(direct, 'Load filament in T1')
             with patch.dict(raw, clear=True):
