@@ -302,13 +302,36 @@ def exercise(printer, loop, temporary):
 
     from extras.inventure_nozzle_xy import xy_pattern_segments
     old_xy = owner.xy_baseline()
+    tools.jam = board.filament_jam
+    tools.operator_settings = board.operator_settings
+    raw = {'t0_a': 1, 't1_a': 1}
     with patch.object(board, 'nozzle_xy_available', return_value=True), \
             patch.object(board, '_factory_motion_available', return_value=True), \
-            patch.object(board, '_enter_operator_service'), \
+            patch.object(board, '_fresh_inputs', return_value={'raw': raw}), \
+            patch.object(board, '_enter_operator_service') as enter_service, \
             patch.object(board, '_factory_start', side_effect=factory_start), \
-            patch('extras.inventure_spool_load.main_temperature', side_effect=(223., None)):
+            patch('extras.inventure_spool_load.main_temperature', side_effect=lambda board, tool: (223., None)[tool]):
+        for tool in (0, 1):
+            with patch.dict(raw, {'t%d_a' % tool: 0}):
+                run('INVENTURE_NOZZLE_ALIGNMENT')
+                menu.view.selected = [text for text, _ in menu.view.options].index('Yes / Start')
+                menu.view.released = True
+                reject(menu.panel_select_command(True), 'Load filament in T%d' % tool)
+                enter_service.assert_not_called()
+                assert 'NOZZLE_XY_PRINT' not in start and getattr(board, 'nozzle_xy_run', None) is None
+        # Match the normal print policy. The external override cannot bypass
+        # presence for a cassette, or turn a missing input sample into a pass.
+        with patch.dict(board.operator_settings.store.value, ignore_material_endstops=True), \
+                patch.object(tools.jam.monitor, 'source', side_effect={'T0': 'EXTERNAL', 'T1': 'CASSETTE'}.__getitem__):
+            direct = 'INVENTURE_NOZZLE_XY_TEST ACTION=START X_MODE=OEM_R0323 ACK=XY_PATTERN_SURFACE_READY'
+            with patch.dict(raw, t0_a=0, t1_a=0):
+                reject(direct, 'Load filament in T1')
+            with patch.dict(raw, clear=True):
+                reject(direct, 'Load filament in T0')
+            enter_service.assert_not_called()
         run('INVENTURE_NOZZLE_ALIGNMENT')
         select('Yes / Start')
+    enter_service.assert_called_once()
     xy_run = board.nozzle_xy_run
     assert xy_run['phase'] == 'printing' and start[-1] == 'NOZZLE_XY_PRINT'
     assert xy_run['targets_c'] == {'T0': 223., 'T1': board.nozzle_xy_targets[1]}

@@ -24,6 +24,8 @@ od 1 do 13. Środkowa linia na obu grzebieniach ma numer 7. API zapisuje tę sam
 potwierdzeniem zapisu. Do obu wyborów można wrócić z ekranu przeglądu.
 Kreator OLED pokazuje także sesję uruchomioną z Fluidd.
 
+Po potwierdzeniu startu kreator Maintenance odczytuje z MCU stan obu wlotów, zanim rozpocznie ruch lub grzanie. Dla źródła EXTERNAL obowiązuje zapisana opcja ignorowania czujników druku. Przy źródle CASSETTE wymagany jest sygnał obecności materiału. Brak odczytu wlotu zatrzymuje start. Czystość tacki i wysokości dysz sprawdza operator.
+
 ## Fluidd
 
 Skopiuj `config/INVENTURE_NOZZLE_XY.cfg` do katalogu konfiguracji drukarki
