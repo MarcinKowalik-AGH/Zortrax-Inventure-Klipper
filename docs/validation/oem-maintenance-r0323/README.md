@@ -48,18 +48,30 @@ Rekord menu `0x200009c4`, callback `0x08015E28`.
   pomiaru dla obu prędkości. Interfejs pokazuje Functional albo Faulty.
 - Oryginalny komunikat podczas pomiaru brzmi `Fan test running.` / `Please wait.`.
 
-Obecna aplikacja MCU R30 udostępnia test ręczny: jeden kanał 255/OFF oraz
-obserwację jego pracy. Nie zapewnia automatycznego testu czterech kanałów przy
-dwóch prędkościach. Z tego powodu **automatyczny OEM Fan Test pozostaje
-niedostępny w aktywnym profilu R30**; ekran mówi o tym wprost i niczego nie
-włącza. Dotychczasowy ręczny test F0–F5 działa w Klipper → Fans.
+Na R30 DIR menu **Maintenance → Fan test** i makro Fluidd
+`INVENTURE_FAN_TEST_START` rozpoczynają tę samą próbę. Orange Pi zleca czterem
+wyjściom SERVICE F0–F3 pełny bieg, przerwę i bieg minimalny. MCU odmierza
+PWM 400 Hz i jednosekundowe okna tachometru. Dwie pary raportów UART muszą
+należeć do tego samego okna MCU. Host pomija rozruch i powtórki, a do oceny
+potrzebuje dwudziestu kolejnych pełnych okien na każdym biegu. Progi i
+obliczenia pochodzą ze wspólnego modułu `inventure_fans_core.py`. Wyniki
+**Functional** i **Faulty** odpowiadają dwóm pomiarom każdego kanału.
+Wartości w klippy.log są znormalizowanymi wskazaniami tachometru.
+Nazwy ekranowe pochodzą z menu OEM. W mapie okablowania R30 F2 jest fizycznie
+po prawej stronie komory, F3 po lewej.
 
-Jeśli host otrzyma istniejący, zgodny interfejs automatycznego testu oraz
-diagnostyczny profil z `allow_actuators: False`, adapter korzysta z jego
-oryginalnej kontroli temperatur, wyników 20+20 próbek i anulowania. Samo
-istnienie nazwy polecenia w profilu NATIVE nie usuwa ograniczenia. Ta zmiana
-nie modyfikuje MCU i nie uzasadnia wgrywania innego firmware wyłącznie w celu
-zmiany układu menu.
+Próba wymaga bezczynnej drukarki, wyłączonych grzałek, świeżych pomiarów
+dwóch dysz i trzech temperatur komory do 40°C oraz zakończonego chłodzenia
+ochronnego. Każde żądanie PWM ma własny limit czasu w MCU. Anulowanie
+wycofuje żądania czterech wyjść. Sprzętowe chłodzenie ochronne zachowuje
+pierwszeństwo. Wynik wymaga prawidłowej telemetrii z obu etapów.
+Ręczny test sześciu kanałów pozostaje w **Klipper → Fans**. Dwa wyjścia
+bez tachometrów nie należą do oryginalnego automatycznego testu.
+
+Profil diagnostyczny ze starszym dedykowanym interfejsem MCU zachowuje
+dotychczasową ścieżkę. Profil bez obsługiwanego interfejsu nadal pokazuje
+informację o niedostępności. R30 korzysta z istniejącego firmware
+`RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c`.
 
 ## Walidacja
 
@@ -69,5 +81,5 @@ i kontrolery, zachowanie wcześniejszych temperatur, jednorazowe potwierdzenie,
 anulowanie, timeout, utratę czujnika/kontroli, częściową odmowę rozpoczęcia,
 blokadę podczas druku/pauzy oraz brak komend wykonawczych przy niedostępnym
 teście wentylatorów. Osobna symulacja zgodnego interfejsu weryfikuje cztery
-wyniki z wszystkich próbek obu prędkości. To testy programu i modeli
+wyniki z wszystkich próbek obu prędkości. Regresja R30 uruchamia również przyciski Fluidd i OLED, sprawdza poprawny i zatrzymany kanał, odmowę przy gorącej dyszy oraz anulowanie. Test rejestrów sprawdza cztery jednoczesne wyjścia i dwie prędkości na kodzie MCU. To testy programu i modeli
 interfejsów, nie pomiar rzeczywistej temperatury ani obrotów drukarki.

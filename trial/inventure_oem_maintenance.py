@@ -3,7 +3,7 @@
 
 r0323 callbacks: Heat 0x080163C4, Fan Test 0x08015E28. No motion is issued
 here. The old single-nozzle heater and six-channel manual fan dialogs remain
-separate Klipper tools. The R30 fan-manual ABI cannot run the original test.
+separate Klipper tools. R30 uses four leased SERVICE PWM outputs and synchronized tach reports.
 """
 from contextlib import contextmanager
 import logging
@@ -11,6 +11,7 @@ import math
 import struct
 from uuid import uuid4
 
+from . import inventure_oem_fan
 from .inventure_fans_core import fan_test_result, normalized_tach
 from .inventure_fluidd import native_control_state, require_idle, select_native_control
 from .inventure_menu_core import MenuError
@@ -28,6 +29,8 @@ FAN_NAMES = ('Extruder Front', 'Extruder Bottom', 'Chamber Left', 'Chamber Right
 def fan_available(board):
     # Do not bypass the existing diagnostic-profile interlock or substitute a
     # manual ON/OFF test for the original simultaneous full/minimum sequence.
+    if inventure_oem_fan.available(board):
+        return True
     rows = board.commands.get('fan_diag_row', ())
     return (board.connected and not board.allow_actuators
             and callable(getattr(board.commands.get('fan_diag'), 'send', None))
@@ -48,9 +51,15 @@ class OemMaintenance:
         self.run = None
         self.internal = 0
         self.heaters = ()
+        self.printer.register_event_handler('inventure:fan_report', self._fan_report)
         for event in ('klippy:shutdown', 'klippy:disconnect', 'gcode:request_restart',
                       'inventure:native_motion_lost'):
             self.printer.register_event_handler(event, self.interrupt)
+
+    def _fan_report(self, channel, sample, received):
+        session = getattr(self.board, 'oem_fan_session', None)
+        if session is not None:
+            session.sample(channel, sample)
 
     @contextmanager
     def owned(self):
@@ -168,6 +177,16 @@ class OemMaintenance:
                 data={'oem_fan_unavailable': True})
         self._idle()
         command = Command(self.menu, ACK='COLD')
+        if inventure_oem_fan.available(self.board):
+            session = inventure_oem_fan.R30FanTest(self.board)
+            try:
+                session.start(command)
+            except Exception:
+                session.close(restore=False)
+                raise
+            self._attach(dict(id=uuid4().hex, kind='fan', phase='testing', session=session,
+                              deadline=self.reactor.monotonic()+FAN_TIMEOUT))
+            return self.view()
         self.board._require_cold_idle_fan_test(command)
         try:
             state = self.board._fan_diag_state(command, 1)
@@ -197,7 +216,7 @@ class OemMaintenance:
     def _guard(self, run, now):
         if self.run is not run or not self.board.connected or self.printer.is_shutdown():
             raise MenuError('Printer connection was interrupted')
-        if now >= run['deadline']:
+        if now >= run['deadline'] and not (run.get('session') and run['phase'] == 'done'):
             raise MenuError('Maintenance timed out')
         self._idle()
         if run['kind'] == 'heat':
@@ -239,6 +258,14 @@ class OemMaintenance:
                         value >= target-2. and not heater.check_busy(now)
                         for value, target, heater in zip(temperatures, run['targets'], self.heaters)):
                     run['phase'] = 'done'
+            elif run['phase'] == 'testing' and 'session' in run:
+                results = run['session'].tick(Command(self.menu, ACK='COLD'))
+                if results is not None:
+                    run['results'] = [('%s  %s' % (FAN_NAMES[row['channel']],
+                                      'Functional' if row['functional'] else 'Faulty'), None)
+                                      for row in results]
+                    run['measurements'] = results
+                    run['phase'] = 'done'
             elif run['phase'] == 'testing':
                 state = self.board._fan_diag_state(Command(self.menu), 0)
                 if state['run'] != run['mcu_run']:
@@ -269,6 +296,9 @@ class OemMaintenance:
         action = 'ack' if done else 'cancel'
         rows = [('OK' if done else 'Cancel',
                  ('oem_maintenance', dict(action=action, run_id=run['id'])))]
+        display = {'oem_maintenance': key}
+        if 'session' in run:
+            display['oem_fan_screen'] = True
         if run['kind'] == 'heat':
             title = 'Heat the extruder' if done else 'Please wait'
             rows += [('WARNING: Hot extruder.', None), ('Extruder heating is done.', None)] if done else [
@@ -277,9 +307,19 @@ class OemMaintenance:
             title = 'Fan test'
             rows += run['results'] if done else [('Fan test running.', None), ('Please wait.', None)]
         self.menu.menu_dialog_requested = True
-        return self.menu._set_view('choice', title, rows, data={'oem_maintenance': key},
+        return self.menu._set_view('choice', title, rows, data=display,
                                    icon='activity:warning' if done and run['kind'] == 'heat' else 'activity:wait',
                                    animated=not done)
+
+    def fan_screen(self):
+        run = self.run
+        if run is None or 'session' not in run:
+            return None
+        session = run['session']
+        if run['phase'] == 'done':
+            return {'table': [(FAN_NAMES[row['channel']], 'Functional' if row['functional'] else 'Faulty')
+                              for row in run['measurements']], 'percent': 100}
+        return {'percent': (len(session.full) + len(session.low)) * 100 // 40}
 
     def dispatch(self, action, run_id):
         run = self.run
@@ -322,6 +362,11 @@ class OemMaintenance:
                             heater.set_temp(0.)
                         except Exception:
                             logging.exception('Could not clear a nozzle target during maintenance cleanup')
+        elif 'session' in run:
+            try:
+                run['session'].close(restore=result in ('done', 'cancelled'))
+            except Exception as exc:
+                error = exc
         elif result != 'done' and self.board.connected:
             try:
                 command = Command(self.menu)
@@ -334,6 +379,8 @@ class OemMaintenance:
             self.menu.active = None
         self.menu.last = dict(action=run['kind'], result='failed' if error else result,
                               reason=str(error) if error else reason)
+        if 'measurements' in run:
+            self.menu.last['measurements'] = run['measurements']
         if not self.menu.stopped:
             self.menu.menu_dialog_requested = True
             message = str(error) if error else reason

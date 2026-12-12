@@ -239,7 +239,7 @@ def validate_offline(python, target, config, directory):
         ('replay_platform.py', 'Manual platform lowering and PE12 stop (simulation)'),
         ('replay_panel.py', 'M300 panel controls, procedure colors and LED errors (simulation)'),
         ('replay_menu_partition.py', 'Exact OEM menu membership and separate Klipper controls (simulation)'),
-        ('replay_oem_maintenance.py', 'OEM dual heat and automatic fan capability boundary (simulation)'),
+        ('replay_oem_maintenance.py', 'OEM dual heat and automatic four-channel fan test (simulation)'),
     )
     log_path = directory/'offline-validation.log'
     print('Validating the staged R30 configuration offline.', flush=True)
@@ -273,7 +273,7 @@ def stage_model_runtime(base_host, target):
                    'inventure_cartridge_stock.py', 'inventure_print_fan.py', 'inventure_hotend_maintenance.py',
                    'inventure_print_thermal.py', 'inventure_operator_settings.py', 'inventure_oled_locale.py',
                    'inventure_power_led.py', 'inventure_travel.py', 'inventure_menu_partition.py',
-                   'inventure_klipper_calibration.py', 'inventure_oem_maintenance.py'):
+                   'inventure_klipper_calibration.py', 'inventure_oem_maintenance.py', 'inventure_oem_fan.py'):
         shutil.copyfile(HERE/module, target/'klippy/extras'/module)
     shutil.copyfile(HERE/'inventure_r30_menu_sprites.json',
                     target/'klippy/extras/inventure_r30_menu_sprites.json')
@@ -290,7 +290,7 @@ def stage_model_runtime(base_host, target):
                   'unload-source-review.patch', 'cooling-output-recovery.patch', 'material-recovery.patch',
                   'hot-material-service.patch', 'manual-selector.patch', 'user-material-temperature.patch',
                   'sd-error-cleanup.patch', 'oem-menu-partition.patch', 'oem-information.patch',
-                  'operator-output.patch', 'oem-maintenance.patch', 'leveling-result.patch'):
+                  'operator-output.patch', 'oem-maintenance.patch', 'leveling-result.patch', 'oem-fan-r30.patch'):
         subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                        cwd=target, check=True)
 

@@ -121,10 +121,7 @@ jednostkowych, testy rejestrów MCU, produkcyjny Fluidd w Chromium i emulację A
 Wyniki należy czytać dla konkretnego commitu; wyniki poprzedniej gałęzi nie
 stanowią walidacji tej poprawki.
 
-Nie jest to stwierdzenie pełnej zgodności całego portu z OEM. Automatyczny
-test wentylatorów r0323 wymaga jednoczesnego sterowania i pomiarów, których
-bieżący interfejs MCU R30 nie udostępnia. Zostaje jawnie niedostępny w OEM,
-a ręczny test nadal jest dostępny pod Klipper. Fizyczny czytnik SD MCU,
+Nie jest to stwierdzenie pełnej zgodności całego portu z OEM. W wydaniu z 11 grudnia automatyczny test wentylatorów był niedostępny. Aktualizacja hosta z 12 grudnia wykorzystuje cztery równoległe wyjścia SERVICE i okna tachometru istniejącego MCU R30. [Sekwencja i zgodność](validation/oem-maintenance-r0323/README.md#fan-test). Fizyczny czytnik SD MCU,
 bezpośredni druk klasycznego `.zcode` z kontrolą OEM oraz trwałe wznowienie
 **Save the print** po restarcie pozostają osobnymi brakami projektu.
 

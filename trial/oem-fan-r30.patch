@@ -1,0 +1,72 @@
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -930,12 +930,15 @@
+         # SerialRetryCommand callback while either waits for the same reply.
+         mutex=getattr(self,'query_mutex',None)
+         with mutex if mutex is not None else nullcontext():
++            fan = getattr(self, 'oem_fan_session', None)
++            if fan is not None:
++                fan.authorize(command, data, start, owner)
+             context=getattr(self,'load_test_context',None)
+             if start and context is not None and owner is not context:
+                 raise ValueError('Load test owns the actuators; use INVENTURE_LOAD_TEST or INVENTURE_STOP')
+             if start and owner is None and getattr(self,'nozzle_z_context',None) is not None:
+                 raise ValueError('Nozzle Z test owns the actuators; use INVENTURE_STOP')
+-            if owner is not None:
++            if owner is not None and owner is not fan:
+                 if context is not owner or not self.connected:
+                     raise ValueError('Load test was stopped before the actuator request')
+                 if start and self.reactor.monotonic()>=owner['deadline']:
+@@ -2028,6 +2031,8 @@
+         return self.control_last
+ 
+     def _control_service(self):
++        if getattr(self, 'oem_fan_session', None) is not None:
++            raise ValueError('Automatic fan test owns the SERVICE outputs')
+         if getattr(self,'load_test_context',None) is not None:
+             raise ValueError('Load test is active; use INVENTURE_LOAD_TEST or INVENTURE_STOP')
+         if getattr(self,'feeder_run_context',None) is not None:
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -1803,6 +1803,8 @@
+         self.reactor.register_callback(dispatch)
+ 
+     def panel_move(self,direction):
++        if self.view is not None and self.view.data.get('oem_fan_screen'):
++            return
+         view = self.view
+         if view is None:
+             return
+@@ -1843,6 +1845,12 @@
+         if self.view is None:
+             return None
+         rendered = self.view.render()
++        if self.view.data.get('oem_fan_screen'):
++            screen = self.board.oem_maintenance.fan_screen()
++            if screen is not None:
++                rendered['oem_fan_screen'] = screen
++                if 'table' not in screen:
++                    rendered['labels'][-1] += ' %d%%' % screen['percent']
+         if self.view.data.get('chamber_cooldown'):
+             thermal = self._obj('inventure_print_thermal')
+             minute, second = divmod(thermal.remaining(self.reactor.monotonic()), 60)
+--- a/klippy/extras/inventure_oled_graphics.py
++++ b/klippy/extras/inventure_oled_graphics.py
+@@ -532,6 +532,17 @@
+ 
+ 
+ def menu_wire(view, atlas=None, index=0, language='en'):
++    fan = view.get('oem_fan_screen')
++    if fan is not None:
++        frame = native.Frame()
++        if 'table' in fan:
++            frame.oem_text(0, 0, 'Fan test', atlas)
++            for i, (name, verdict) in enumerate(fan['table'], 1):
++                frame.oem_text(0, 12*i, name, atlas, right=110)
++                frame.oem_text(110, 12*i, verdict, atlas, right=255)
++        else:
++            frame.progress('Fan test running.', 'Please wait.', fan['percent'], header='Fan test')
++        return frame.wire_bytes()
+     if view.get('display_editor') is not None:
+         return _display_editor_wire(atlas or native.get_oem_assets(), caption(view['title'], language),
+                                     *view['display_editor'], view.get('icon'), index, language)

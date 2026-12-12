@@ -229,6 +229,32 @@ static void motion_guards(void) {
     heartbeat_live=0;control_guard(mock_now);
     assert(!cm.active && cm.phase==CM_FAILED && cm.reason==CR_HEARTBEAT);
 }
+/* Use production SERVICE PWM and tach accumulation with four concurrent leases. */
+static void oem_fan_windows(void) {
+    control_reset(0);
+    for (unsigned phase=0; phase<2; phase++) {
+        unsigned duty=phase ? 96 : 256;
+        for (unsigned ch=0; ch<4; ch++)
+            output(1,ch,duty,28000,0,10+phase);
+        for (unsigned win=0; win<21; win++) {
+            for (unsigned slot=0; slot<20000; slot++) {
+                control_fan_tick();
+                /* Four tach inputs rise together once per PWM cycle. */
+                fan_sample(control_fan_phase==0 ? 15 : 0, mock_now, 1);
+            }
+            for (unsigned ch=0; ch<4; ch++) {
+                assert(fan_window_duty[ch]==(phase ? 96 : 255));
+                if (win) assert(fan_window_edges[ch]==400);
+                if (win) assert(fan_normalized[ch]==400*255/fan_window_duty[ch]/4);
+            }
+            if (win) assert(!(fan_window_mixed & 15));
+            advance(1000);
+        }
+        for (unsigned ch=0; ch<4; ch++) output(2,ch,0,0,0,0);
+        assert(!(fan_high & 15));
+        advance(2000);
+    }
+}
 static void pwm_outputs(void) {
     for(unsigned h=0;h<4;h++) {
         control_reset(0xffffff00);
@@ -674,7 +700,7 @@ static void global_door_policy(void) {
 }
 int main(void) {
     scheduler_native_service_stress();
-    dda_and_replay();input_stops();motion_guards();pwm_outputs();temperature_stops();
+    dda_and_replay();input_stops();motion_guards();oem_fan_windows();pwm_outputs();temperature_stops();
     nozzle_310_cutoff_and_link_loss();
     service_to_native_direction();
     service_to_native_heat();native_ownership();native_to_service_quiescent_handoff();service_strict_native_broad_guards();service_native_policy_telemetry();first_fault_cause_snapshotted();auxiliary_controls();global_door_policy();

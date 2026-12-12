@@ -229,7 +229,7 @@ def fan_boundary():
         assert [row[0] for row in replay.menu.view.options] == [
             'Back', 'Model nozzle T0', 'Support nozzle T1']
         assert targets(replay) == (0., 0.) and not packets
-    print('PASS R30 OEM Fan Test is explicitly unavailable without sending actuator commands; manual F0–F5 and selected-nozzle heating remain under Klipper')
+    print('PASS OEM Fan Test with missing telemetry is explicitly unavailable without sending actuator commands; manual F0–F5 and selected-nozzle heating remain under Klipper')
 
 
 def legacy_fan_results():
@@ -268,6 +268,99 @@ def legacy_fan_results():
     print('PASS compatible automatic ABI uses all20 samples at both speeds for exactly four original fan results')
 
 
+
+def r30_fan_results():
+    with fixture() as replay:
+        board = replay.board
+        manual = dict(run=0, channel=255, phase=0, reject=0, reason=0, required=0, applied=0,
+                      on_edges=65535, off_edges=65535, pcb_adc=100, pcb_temp=25, passed=0, failed=0)
+        board.commands.update(fans_batch=object(), fan_manual=SimpleNamespace(send=lambda _: manual))
+        board.mcu.estimated_print_time = lambda t: t
+        board.mcu.print_time_to_clock = lambda t: round(120000000*t)
+        def expand(clock):
+            current = board.mcu.print_time_to_clock(replay.now)
+            return current + ((clock-current+0x80000000) & 0xffffffff) - 0x80000000
+        board.mcu.clock32_to_clock64 = expand
+        replay.run('INVENTURE_MAINTENANCE')
+        replay.run(replay.button('Fan test'))
+        owner = board.oem_maintenance
+        assert owner.run and owner.run['phase']=='testing', replay.menu.view.status()
+        session = owner.run['session']
+        assert [replay.device.output(i)['duty'] for i in range(4)] == [256]*4
+        replay.reject('INVENTURE_OUTPUT CHANNEL=F2 POWER=20 ACTION=SET', 'Automatic fan test')
+        assert not session.interrupted
+        seq = 0xffffffec
+        for phase, duty, counts in [('full',255,(720,680,360,360)), ('low',96,(45,45,45,0))]:
+            assert session.phase == phase
+            assert [replay.device.output(i)['duty'] for i in range(4)] == [256 if duty==255 else 96]*4
+            replay.now += 2.
+            for index in range(20):
+                seq = (seq+1) & 0xffffffff
+                replay.now += 1.
+                clock = board.mcu.print_time_to_clock(replay.now)&0xffffffff
+                for channel in (2,3,0,1):
+                    edges = counts[channel]
+                    row = dict(clock=clock, window_clock=clock, sequence=seq, channel=channel,
+                               duty=duty, window_duty=duty, edges=edges, normalized=edges*255//duty//4,
+                               bad=0, peak=0, fault_mask=0, mixed=0, required_mask=0)
+                    board._deliver_fan(row, replay.now)
+                    session.sample(channel,row)  # repeat of a valid UART report
+                owner.tick()
+            if phase == 'full':
+                assert session.phase == 'off' and not any(replay.device.output(i)['duty'] for i in range(4))
+                replay.now += 2.
+                owner.tick()
+        from extras.inventure_oled_graphics import menu_wire
+        from extras.inventure_oled_render import Frame
+        rendered = replay.menu.view_status()
+        table = rendered['oem_fan_screen']['table']
+        assert rendered['oem_fan_screen']['percent'] == 100
+        assert [pair[1] for pair in table] == ['Functional']*3 + ['Faulty']
+        expected = Frame()
+        expected.oem_text(0, 0, 'Fan test')
+        for index, (name, verdict) in enumerate(table, 1):
+            expected.oem_text(0, index*12, name, right=110)
+            expected.oem_text(110, index*12, verdict, right=255)
+        assert menu_wire(rendered) == expected.wire_bytes()
+        assert len(session.full)==len(session.low)==20 and session.phase == 'closed'
+        assert [v['functional'] for v in owner.run['measurements']]==[True,True,True,False]
+        assert not any(replay.device.output(i)['duty'] for i in range(4))
+        replay.press('OK')
+        assert owner.run is None and replay.oled.oem_menu.page == 'maintenance'
+        replay.press('Fan test')
+        assert owner.run and owner.run['phase']=='testing'
+        replay.run(replay.button('Cancel'))
+        assert owner.run is None and not any(replay.device.output(i)['duty'] for i in range(4))
+        replay.run('INVENTURE_FAN_TEST_START')
+        replay.run('INVENTURE_STOP')
+        owner.tick()
+        assert owner.run is None and not any(replay.device.output(i)['duty'] for i in range(4))
+        replay.run('INVENTURE_FAN_TEST_START')
+        board.temperatures[0]=50.
+        owner.tick()
+        assert owner.run is None and not any(replay.device.output(i)['duty'] for i in range(4))
+        board.temperatures[0]=50.
+        replay.reject('INVENTURE_FAN_TEST_START','cool to 40')
+        assert owner.run is None and not any(replay.device.output(i)['duty'] for i in range(4))
+        board.temperatures[0] = 25.
+        actual_output = board._output_query
+        def lose_second_reply(channel, action=0, *args, **kwargs):
+            result = actual_output(channel, action, *args, **kwargs)
+            if action == 1 and channel == 1:
+                raise ValueError('Lost second PWM acknowledgment')
+            return result
+        with patch.object(board, '_output_query', side_effect=lose_second_reply):
+            replay.reject('INVENTURE_FAN_TEST_START', 'Lost second PWM acknowledgment')
+        assert not any(replay.device.output(i)['duty'] for i in range(4))
+        assert owner.run is None and board.oem_fan_session is None
+        replay.run('INVENTURE_FAN_TEST_START')
+        replay.now += 28.
+        owner.tick()
+        assert owner.run is None and not any(replay.device.output(i)['duty'] for i in range(4))
+        assert 'twenty complete fan windows' in replay.menu.last['reason']
+    print('PASS R30 Fluidd/OLED OEM Fan Test measures four synchronized tach channels at 255 and 96, catches a stalled fan, releases outputs on cancel, and refuses hot hardware')
+
+
 if __name__ == '__main__':
     heat_success()
     heat_sample_during_query()
@@ -275,3 +368,4 @@ if __name__ == '__main__':
     heat_failures()
     fan_boundary()
     legacy_fan_results()
+    r30_fan_results()
