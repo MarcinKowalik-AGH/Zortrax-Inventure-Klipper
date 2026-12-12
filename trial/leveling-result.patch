@@ -1,0 +1,77 @@
+--- a/klippy/extras/inventure_oled_graphics.py
++++ b/klippy/extras/inventure_oled_graphics.py
+@@ -300,12 +300,12 @@
+
+
+ def _symbol(icon):
+-    if icon and icon.startswith('oem:'):
++    if not icon:
++        return None
++    if icon.startswith('oem:'):
+         return _menu_oem_symbols().get(icon[4:])
+     if icon.startswith('home:'):
+         return _home_symbols().get(icon[5:])
+-    if not icon:
+-        return None
+     if icon.startswith('leveling:'):
+         return _LEVELING_OEM['symbols'].get(icon[9:])
+     if icon.startswith('project:'):
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -5,6 +5,7 @@
+ qualification flags, native coordinates, RFID identities or print checkpoints.
+ """
+ import json
++import logging
+ import math
+ import textwrap
+ from pathlib import Path
+@@ -1977,10 +1978,23 @@
+                     self.last_pause_view=job;self._job_view()
+         except Exception as exc:
+             reason=str(exc)
++            platform_run = getattr(self.board, 'platform_level_run', None) or {}
+             if self.active and self.active['backend'] == 'jam':
+                 # Failure to render a view must not stop recovery or resume a print.
+                 self.last_native_key = None
+                 self._info('Recovery display', reason)
++            elif (self.active and self.active['backend'] == 'platform_level'
++                  and platform_run.get('run_id') == self.active['run_id']
++                  and platform_run.get('phase') == 'candidate'):
++                # The board finished and published the measurements. Only the
++                # operator may save or discard them, even if rendering failed.
++                logging.exception('Unable to render the completed platform leveling result')
++                options = [('Discard result', ('cancel_request', {}))]
++                if not platform_run.get('deformed'):
++                    options.insert(0, ('Review / save result', ('commit_request', {})))
++                else:
++                    options.insert(0, ('Replace deformed tray', None))
++                self._set_view('choice', 'Leveling result', options)
+             else:
+                 try:self._cancel_active()
+                 except Exception as cancel_error:reason+='; cancellation: '+str(cancel_error)
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -2529,7 +2529,9 @@
+             state=self._control_query()
+             if getattr(self,'motion_last',{}).get('active'):
+                 motion=self._motion_query()
+-                if not (context or {}).get('pad_run_id'):
++                if ((context or {}).get('factory') or {}).get('operation') == 'PLATFORM_LEVEL':
++                    logging.info('V9_MOTION %s', json.dumps(motion,sort_keys=True))
++                elif not (context or {}).get('pad_run_id'):
+                     self.gcode.respond_info('V9_MOTION '+json.dumps(motion,sort_keys=True))
+             for name,row in list(getattr(self,'output_last',{}).items()):
+                 if row.get('duty'):
+@@ -2797,7 +2799,10 @@
+             self.gcode.respond_info('V9_NOZZLE_PAD_PROGRESS '+json.dumps(progress,separators=(',',':')))
+             return
+         result=self._load_test_report(context,phase,reason)
+-        self.gcode.respond_info('V9_LOAD_TEST '+json.dumps(result,sort_keys=True))
++        if factory.get('operation') == 'PLATFORM_LEVEL':
++            logging.info('V9_LOAD_TEST %s', json.dumps(result,sort_keys=True))
++        else:
++            self.gcode.respond_info('V9_LOAD_TEST '+json.dumps(result,sort_keys=True))
+         return result
+
+     def _native_nozzle_max_temp(self,tool):

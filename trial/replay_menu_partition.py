@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from unittest import TestCase
 
 from replay_spool import SpoolReplay
 from extras.inventure_menu_core import ALL_ACTIONS
@@ -78,6 +80,84 @@ def inspect_catalogue():
     nav.open_page('heads')
     assert nav.back() and nav.page == 'maintenance'
     print('PASS %d original submenu records match exactly; all added actions stay under Klipper' % checked)
+
+
+def inspect_leveling_result(replay):
+    from extras import inventure_menu_service as service
+    from extras.inventure_oled_graphics import menu_wire
+    from extras.inventure_platform_level import _new_run, final_result, publish_candidate
+
+    menu, board = replay.menu, replay.board
+    packets = list(replay.device.packets)
+    for surface in ('OLED', 'Fluidd', 'display fault'):
+        run = _new_run()
+        heights = {0: -31, 1: 14, 4: -8, 3: -60, 2: -30}
+        run.update(phase='finishing', measurement_count=5, heights_steps=heights,
+                   center_depth_um=137109, center_release_steps=110787,
+                   reference_datum_steps=825, reference_steps=14,
+                   _pending_result=final_result(heights, 14, 137109))
+        board.platform_level_run = run
+        publish_candidate(run)
+        if surface == 'display fault':
+            with patch.object(service, 'leveling_screen', side_effect=ValueError('broken graphic')):
+                with TestCase().assertLogs(level='ERROR') as errors:
+                    menu._tick(replay.now)
+                assert 'Unable to render' in errors.output[0]
+        else:
+            menu._tick(replay.now)
+            assert menu.view_status()['leveling']['icon'] is None
+            assert any(menu_wire(menu.view_status()))
+        assert run['phase'] == 'candidate' and run['candidate_depth_um'] == 137137
+        assert run['center_error_steps'] == -9
+
+        def choose(label):
+            rows = [text for text, _ in menu.view.options]
+            replay.run('INVENTURE_MENU_CHOOSE TOKEN=%s INDEX=%s' % (menu.view.token, rows.index(label)))
+
+        with patch.object(board, '_write_calibration_file') as write:
+            if surface == 'Fluidd':
+                replay.run(replay.button('Save result').split('|', 1)[0])
+            else:
+                if surface == 'OLED':
+                    oled = replay.oled
+                    oled.oem_display_mode = 'menu'
+                    assert menu.view.options[menu.view.selected][0] == 'Review / save result'
+                    with patch.object(oled, '_zortrax_acknowledged', return_value=True):
+                        for mask in (4, 0):
+                            replay.now += .30
+                            replay.sequence += 1
+                            receipt = oled._input_receipt() + (True,)
+                            oled._buttons(replay.now, mask, replay.sequence, replay.now, receipt)
+                    assert menu.view.title == 'Save leveling result?'
+                else:
+                    choose('Review / save result')
+                assert not write.called
+                choose('Yes / Save')
+            write.assert_called_once()
+            assert write.call_args.args[1]['depth_um'] == 137137
+        assert run['phase'] == 'saved'
+        menu._tick(replay.now)
+        assert not menu.active
+    assert replay.device.packets == packets
+    print('PASS five measured points survive OLED rendering and a display fault; explicit OLED/Fluidd saves match')
+
+
+def inspect_leveling_telemetry(replay):
+    board = replay.board
+    ctx = dict(factory=dict(operation='PLATFORM_LEVEL'), display_state=(None, None, (), None))
+    motion = {'active': 1}
+    with (patch.object(board, 'load_test_context', ctx),
+          patch.object(board, 'motion_last', motion, create=True),
+          patch.object(board, '_control_query', return_value={'mode': 'NATIVE'}) as control,
+          patch.object(board, '_motion_query', return_value=motion) as poll,
+          patch.object(board, '_load_test_report', return_value=motion),
+          patch.object(board.gcode, 'respond_info') as terminal):
+        assert board._control_poll(replay.now) == replay.now + .5
+        control.assert_called_once()
+        poll.assert_called_once()
+        assert board._load_test_emit(ctx) == motion
+        terminal.assert_not_called()
+    print('PASS leveling still polls the MCU without streaming diagnostic JSON to operator consoles')
 
 
 def inspect_panel_hotend_refusal(replay):
@@ -240,6 +320,8 @@ if __name__ == '__main__':
             inspect_panel_hotend_refusal(replay)
             inspect_installed_routes(replay)
             inspect_information(replay)
+            inspect_leveling_result(replay)
+            inspect_leveling_telemetry(replay)
         finally:
             executor = replay.printer.lookup_object('aio_executor', None)
             if executor is not None:
