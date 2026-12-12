@@ -70,3 +70,20 @@
      if view.get('display_editor') is not None:
          return _display_editor_wire(atlas or native.get_oem_assets(), caption(view['title'], language),
                                      *view['display_editor'], view.get('icon'), index, language)
+--- a/klippy/extras/inventure_fans_core.py
++++ b/klippy/extras/inventure_fans_core.py
+@@ -44,3 +44,3 @@
+-def fan_test_result(samples,channel,minimum=False):
++def fan_test_result(samples,channel,minimum=False,*,minimum_value=None):
+     if len(samples)!=20 or not 0<=channel<4 or any(not math.isfinite(v) for v in samples):
+         raise ValueError('Fan Test needs exactly twenty finite samples')
+@@ -50,4 +50,8 @@
+     value=math.trunc(sum(included)/len(included))
+     low=(135,145,80,80)[channel]; high=(260,205,105,105)[channel]
+-    return {'value':value,'pass':0<value<low if minimum else low<=value<=high,
++    lower = 1 if minimum else low
++    upper = low - 1 if minimum else high
++    if minimum_value is not None:
++        lower = minimum_value
++    return {'value':value,'pass':lower<=value<=upper,
+             'included':len(included),'mean':mean,'population_sigma':sigma}

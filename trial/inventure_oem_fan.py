@@ -6,6 +6,18 @@ from .inventure_fans_core import fan_test_result
 from .inventure_menu_core import MenuError
 
 
+# Lower of the two cold R30 field runs on 2026-12-12, F0 through F3.
+FULL_REFERENCE = (131, 99, 48, 47)
+LOW_REFERENCE = (52, 42, 27, 41)
+
+
+def r30_fan_result(samples, channel, minimum=False):
+    reference = (LOW_REFERENCE if minimum else FULL_REFERENCE)[channel]
+    # The normalized reading is integral. Accept the first count >= 90%.
+    floor = (9 * reference + 9) // 10
+    return fan_test_result(samples, channel, minimum=minimum, minimum_value=floor)
+
+
 def available(board):
     return (board.connected and board.allow_actuators
             and all(key in board.commands for key in ('control', 'output', 'fans_batch', 'fan_manual')))
@@ -129,7 +141,7 @@ class R30FanTest:
         elif self.phase == 'low' and len(self.low) == 20:
             results = []
             for channel in range(4):
-                pair = [fan_test_result([frame[channel] for frame in samples], channel, minimum=low)
+                pair = [r30_fan_result([frame[channel] for frame in samples], channel, minimum=low)
                         for low, samples in ((False, self.full), (True, self.low))]
                 results.append(dict(channel=channel, full=pair[0]['value'], low=pair[1]['value'],
                                     functional=all(r['pass'] for r in pair)))

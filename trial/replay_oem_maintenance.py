@@ -269,6 +269,21 @@ def legacy_fan_results():
 
 
 
+def r30_fan_limits():
+    from extras.inventure_oem_fan import r30_fan_result
+    for minimum, first, second, floors, ceilings in (
+            (False, (131,99,48,47), (133,99,48,47), (118,90,44,43), (260,205,105,105)),
+            (True, (52,42,30,41), (52,42,27,44), (47,38,25,37), (134,144,79,79))):
+        for channel, floor in enumerate(floors):
+            ceiling = ceilings[channel]
+            for value, expected in ((first[channel], True), (second[channel], True),
+                                    (floor, True), (floor-1, False), (0, False),
+                                    (ceiling, True), (ceiling+1, False)):
+                result = r30_fan_result([value]*20, channel, minimum=minimum)
+                assert result['value'] == value and result['pass'] == expected, (channel, minimum, value)
+    print('PASS R30 fan limits accept both field runs and each 90% boundary, reject one count below, stalls and out-of-range high readings')
+
+
 def r30_fan_results():
     with fixture() as replay:
         board = replay.board
@@ -290,7 +305,8 @@ def r30_fan_results():
         replay.reject('INVENTURE_OUTPUT CHANNEL=F2 POWER=20 ACTION=SET', 'Automatic fan test')
         assert not session.interrupted
         seq = 0xffffffec
-        for phase, duty, counts in [('full',255,(720,680,360,360)), ('low',96,(45,45,45,0))]:
+        # Raw edges at the four calibrated full-speed floors. F3 stalls at low duty.
+        for phase, duty, counts in [('full',255,(472,360,176,172)), ('low',96,(71,58,38,0))]:
             assert session.phase == phase
             assert [replay.device.output(i)['duty'] for i in range(4)] == [256 if duty==255 else 96]*4
             replay.now += 2.
@@ -368,4 +384,5 @@ if __name__ == '__main__':
     heat_failures()
     fan_boundary()
     legacy_fan_results()
+    r30_fan_limits()
     r30_fan_results()

@@ -53,10 +53,23 @@ Na R30 DIR menu **Maintenance → Fan test** i makro Fluidd
 wyjściom SERVICE F0–F3 pełny bieg, przerwę i bieg minimalny. MCU odmierza
 PWM 400 Hz i jednosekundowe okna tachometru. Dwie pary raportów UART muszą
 należeć do tego samego okna MCU. Host pomija rozruch i powtórki, a do oceny
-potrzebuje dwudziestu kolejnych pełnych okien na każdym biegu. Progi i
-obliczenia pochodzą ze wspólnego modułu `inventure_fans_core.py`. Wyniki
+potrzebuje dwudziestu kolejnych pełnych okien na każdym biegu. Wspólna funkcja
+`fan_test_result` oblicza wartość z tych okien. Wyniki
 **Functional** i **Faulty** odpowiadają dwóm pomiarom każdego kanału.
-Wartości w klippy.log są znormalizowanymi wskazaniami tachometru.
+Na życzenie operatora R30 przyjmuje co najmniej 90% niższego wskazania
+z dwóch prób na zimnej drukarce z 12 grudnia 2026 r., osobno dla każdego
+kanału i biegu. Dolny próg zaokrągla się w górę do całej jednostki.
+Górne granice pochodzą z r0323. Zakresy w tabeli obejmują oba końce.
+Progi dotyczą wyłącznie wyniku tej procedury diagnostycznej.
+
+| Kanał OEM | Pełny bieg, próby 1 / 2 | Zakres R30 | Wolny bieg, próby 1 / 2 | Zakres R30 |
+|---|---:|---:|---:|---:|
+| Extruder Front | 131 / 133 | 118–260 | 52 / 52 | 47–134 |
+| Extruder Bottom | 99 / 99 | 90–205 | 42 / 42 | 38–144 |
+| Chamber Left | 48 / 48 | 44–105 | 30 / 27 | 25–79 |
+| Chamber Right | 47 / 47 | 43–105 | 41 / 44 | 37–79 |
+
+Wartości w tabeli i w `klippy.log` są znormalizowanymi wskazaniami tachometru.
 Nazwy ekranowe pochodzą z menu OEM. W mapie okablowania R30 F2 jest fizycznie
 po prawej stronie komory, F3 po lewej.
 
