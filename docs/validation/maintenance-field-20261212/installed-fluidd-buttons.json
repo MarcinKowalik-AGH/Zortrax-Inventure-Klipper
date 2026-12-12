@@ -1,0 +1,204 @@
+{
+  "software": "Fluidd production, Chromium on Orange Pi",
+  "source": "d914908792cf9bfe5c3fdb4f82165e054325a83d",
+  "actual_dialogs": 18,
+  "button_clicks": 39,
+  "transport": "Intercepted G-code WebSocket requests before delivery; previous hardware runs supplied the dialog rows.",
+  "results": [
+    {
+      "view": "T0-stage-0",
+      "button": "Continue",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=3 QUIET=1"
+    },
+    {
+      "view": "T0-stage-0",
+      "button": "Cancel maintenance",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=4 QUIET=1"
+    },
+    {
+      "view": "T0-stage-1",
+      "button": "Nozzle removed",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=4 QUIET=1"
+    },
+    {
+      "view": "T0-stage-1",
+      "button": "Cancel maintenance",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=5 QUIET=1"
+    },
+    {
+      "view": "T0-stage-2",
+      "button": "Stop extrusion",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=3 QUIET=1"
+    },
+    {
+      "view": "T0-stage-2",
+      "button": "Cancel maintenance",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=4 QUIET=1"
+    },
+    {
+      "view": "T0-stage-3",
+      "button": "Material removed",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=3 QUIET=1"
+    },
+    {
+      "view": "T0-stage-3",
+      "button": "Cancel maintenance",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=4 QUIET=1"
+    },
+    {
+      "view": "T0-stage-4",
+      "button": "Nozzle fitted",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=5 QUIET=1"
+    },
+    {
+      "view": "T0-stage-4",
+      "button": "Cancel maintenance",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=6 QUIET=1"
+    },
+    {
+      "view": "T0-stage-5",
+      "button": "Stop extrusion",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=3 QUIET=1"
+    },
+    {
+      "view": "T0-stage-5",
+      "button": "Cancel maintenance",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=4 QUIET=1"
+    },
+    {
+      "view": "T0-stage-6",
+      "button": "Material removed / Finish",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=4 QUIET=1"
+    },
+    {
+      "view": "T0-stage-6",
+      "button": "Cancel maintenance",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=5 QUIET=1"
+    },
+    {
+      "view": "T0-stage-7",
+      "button": "Cancel maintenance",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=1 QUIET=1"
+    },
+    {
+      "view": "T0-stage-8",
+      "button": "Back",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=0 QUIET=1"
+    },
+    {
+      "view": "T0-stage-8",
+      "button": "Left hotend maintenance (model)",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=1 QUIET=1"
+    },
+    {
+      "view": "T0-stage-8",
+      "button": "Right hotend maintenance (support)",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=2 QUIET=1"
+    },
+    {
+      "view": "Maintenance",
+      "button": "Back",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=0 QUIET=1"
+    },
+    {
+      "view": "Maintenance",
+      "button": "Platform leveling",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=1 QUIET=1"
+    },
+    {
+      "view": "Maintenance",
+      "button": "Nozzle alignment calibration",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=2 QUIET=1"
+    },
+    {
+      "view": "Maintenance",
+      "button": "Hotend maintenance",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=3 QUIET=1"
+    },
+    {
+      "view": "Maintenance",
+      "button": "Heat the extruder",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=4 QUIET=1"
+    },
+    {
+      "view": "Maintenance",
+      "button": "Move the platform",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=5 QUIET=1"
+    },
+    {
+      "view": "Maintenance",
+      "button": "Fan test",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=6 QUIET=1"
+    },
+    {
+      "view": "Level",
+      "button": "No / Back",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=0 QUIET=1"
+    },
+    {
+      "view": "Level",
+      "button": "Yes / Start",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=1 QUIET=1"
+    },
+    {
+      "view": "Align",
+      "button": "No / Back",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=0 QUIET=1"
+    },
+    {
+      "view": "Align",
+      "button": "Yes / Start",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=1 QUIET=1"
+    },
+    {
+      "view": "Hotend",
+      "button": "Back",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=0 QUIET=1"
+    },
+    {
+      "view": "Hotend",
+      "button": "Left hotend maintenance (model)",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=1 QUIET=1"
+    },
+    {
+      "view": "Hotend",
+      "button": "Right hotend maintenance (support)",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=2 QUIET=1"
+    },
+    {
+      "view": "Heat-wait",
+      "button": "Cancel",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=0 QUIET=1"
+    },
+    {
+      "view": "Heat-result",
+      "button": "OK",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=0 QUIET=1"
+    },
+    {
+      "view": "Move",
+      "button": "OK / Back",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=0 QUIET=1"
+    },
+    {
+      "view": "Move",
+      "button": "Up",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=2 QUIET=1"
+    },
+    {
+      "view": "Move",
+      "button": "Down",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=3 QUIET=1"
+    },
+    {
+      "view": "Fan-start",
+      "button": "Cancel",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=0 QUIET=1"
+    },
+    {
+      "view": "Fan-result",
+      "button": "OK",
+      "emitted": "INVENTURE_ZORTRAX OP=CHOOSE TOKEN=<view> INDEX=0 QUIET=1"
+    }
+  ]
+}

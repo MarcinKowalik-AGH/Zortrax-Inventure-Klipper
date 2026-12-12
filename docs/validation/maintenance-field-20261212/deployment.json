@@ -282,5 +282,603 @@
       152.5,
       139.35
     ]
+  },
+  "verified_owner_files": {
+    "inventure_platform_level.py": {
+      "897ad1d": "beed0513104e95782162fc305a94d0fca7ebe36fff68a3eeca1193394aae65b8",
+      "d914908": "beed0513104e95782162fc305a94d0fca7ebe36fff68a3eeca1193394aae65b8",
+      "unchanged": true
+    },
+    "inventure_oem_fan.py": {
+      "897ad1d": "db2a9cae3f7274856eb9f7fed82a1fe15e13af329e29112442ff20f94d0cb530",
+      "d914908": "db2a9cae3f7274856eb9f7fed82a1fe15e13af329e29112442ff20f94d0cb530",
+      "unchanged": true
+    },
+    "inventure_oem_maintenance.py": {
+      "897ad1d": "ce775aed03c1421d3c98aca07fc1919a4102cfe841b9d2d76359724009b7f841",
+      "d914908": "ce775aed03c1421d3c98aca07fc1919a4102cfe841b9d2d76359724009b7f841",
+      "unchanged": true
+    },
+    "inventure_hotend_maintenance.py": {
+      "897ad1d": "f85b2bbc261a6c2a5ee2cdcfc63bb8821d9a14d6b1e7a216c77e6115b4d302ab",
+      "d914908": "af2b151ff0dfc7f4e48b2f8f4f42fac39c16ae8f5afcf557fdcbc998e7bba621",
+      "unchanged": false
+    },
+    "inventure_nozzle_xy.py": {
+      "897ad1d": "f6589eab9de005ca18eddb45f1ea589b0cccb737ba8966ce168d3d1525cdcbe1",
+      "d914908": "c3281fd179f347254f99e85f2faa434204663e83474d1d0b87788ce2f3c49ec6",
+      "unchanged": false
+    },
+    "inventure_platform.py": {
+      "897ad1d": "c205b4527bd185e57d494566076fd1809e86afdc6c4b242f50596dae69a368c3",
+      "d914908": "c205b4527bd185e57d494566076fd1809e86afdc6c4b242f50596dae69a368c3",
+      "unchanged": true
+    },
+    "inventure_menu_service.py": {
+      "897ad1d": "a1ce947d7bc8249ff74ee0342d9af8e7eea0461e982790014a52080bb2a49f35",
+      "d914908": "65149c5ed70499aada9299cbcacb8f4cce9cb8201b3cad105b3c5e44cc7aa067",
+      "unchanged": false
+    },
+    "inventure_oled.py": {
+      "897ad1d": "c2ce7b37d451cb09b8739874dcff712e46fb6b5c09ef017b49ebcd301adf3f14",
+      "d914908": "c2ce7b37d451cb09b8739874dcff712e46fb6b5c09ef017b49ebcd301adf3f14",
+      "unchanged": true
+    },
+    "inventure_nozzle_offsets.py": {
+      "897ad1d": "198a55aab07a157c60066779c3641f8d14d80bd1a0decc4a568f6fe48a6fb9e1",
+      "d914908": "198a55aab07a157c60066779c3641f8d14d80bd1a0decc4a568f6fe48a6fb9e1",
+      "unchanged": true
+    }
+  },
+  "alignment_review_after_install": {
+    "result": "WAITING_FOR_OPERATOR",
+    "T0_inlet": 0,
+    "T1_inlet": 1,
+    "prompt": "Print XY test pattern?",
+    "OLED_ACK": true,
+    "back_to_maintenance": true,
+    "XY_save": false
+  },
+  "hotend_T1": {
+    "preselection_Z": 138.35,
+    "preselection_PE12": 0,
+    "transitions": [
+      {
+        "utc": "2026-12-12T22:56:25.086+00:00",
+        "phase": "prepare",
+        "xyz_mm": [
+          82.8,
+          152.5,
+          139.35
+        ],
+        "PE12": 0,
+        "bound": null,
+        "temperatures": [
+          37.3,
+          36.46
+        ],
+        "targets": [
+          0.0,
+          0.0
+        ],
+        "refit": null
+      },
+      {
+        "utc": "2026-12-12T22:56:32.087+00:00",
+        "phase": "heat",
+        "xyz_mm": [
+          82.8,
+          152.5,
+          139.35
+        ],
+        "PE12": 1,
+        "bound": null,
+        "temperatures": [
+          37.21,
+          36.36
+        ],
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit": null
+      },
+      {
+        "utc": "2026-12-12T22:58:01.312+00:00",
+        "phase": "prepare",
+        "xyz_mm": [
+          72.0,
+          152.5,
+          139.35
+        ],
+        "PE12": 1,
+        "bound": null,
+        "temperatures": [
+          235.09,
+          228.26
+        ],
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit": null
+      },
+      {
+        "utc": "2026-12-12T22:58:16.352+00:00",
+        "phase": "gloves",
+        "xyz_mm": [
+          87.5,
+          33.0,
+          139.35
+        ],
+        "PE12": 1,
+        "bound": 1,
+        "temperatures": [
+          232.06,
+          233.62
+        ],
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit": null
+      },
+      {
+        "utc": "2026-12-12T23:00:16.633+00:00",
+        "phase": "failed",
+        "xyz_mm": [
+          87.5,
+          33.0,
+          139.35
+        ],
+        "PE12": 1,
+        "bound": null,
+        "temperatures": [
+          229.7,
+          229.83
+        ],
+        "targets": [
+          0.0,
+          0.0
+        ],
+        "refit": null
+      }
+    ],
+    "sample_count": 232,
+    "terminal_or_current_state": {
+      "phase": "failed",
+      "tool": "T1",
+      "procedure": "OEM",
+      "reason": "Hotend maintenance timed out",
+      "test_mm": 0.0,
+      "flow": false,
+      "refit_needed": null
+    },
+    "reported_door_and_lid_states": [
+      "(1, 1)"
+    ],
+    "oled_acknowledged_at_warning": true,
+    "extruder_coordinate_range": [
+      0.0,
+      0.0
+    ],
+    "flow_observed_by_operator": null
+  },
+  "platform_panel": {
+    "start": "2026-12-12T22:48:16.023+00:00",
+    "last_change": "2026-12-12T22:54:24.701+00:00",
+    "raw_key_presses_seen": false,
+    "actual_separate_Fluidd_actions": [
+      "Down",
+      "Up",
+      "OK / Back"
+    ],
+    "visual_observation": "WAITING_FOR_OPERATOR"
+  },
+  "hotend_T1_repeat": {
+    "preselection_Z": 139.35,
+    "preselection_PE12": 1,
+    "transitions": [
+      {
+        "utc": "2026-12-12T23:01:27.068+00:00",
+        "phase": "heat",
+        "xyz_mm": [
+          82.8,
+          152.5,
+          139.35
+        ],
+        "PE12": 1,
+        "bound": null,
+        "temperatures": [
+          223.65,
+          215.75
+        ],
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit": null
+      },
+      {
+        "utc": "2026-12-12T23:01:35.085+00:00",
+        "phase": "prepare",
+        "xyz_mm": [
+          72.0,
+          152.5,
+          139.35
+        ],
+        "PE12": 1,
+        "bound": null,
+        "temperatures": [
+          235.75,
+          228.41
+        ],
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit": null
+      },
+      {
+        "utc": "2026-12-12T23:01:50.126+00:00",
+        "phase": "gloves",
+        "xyz_mm": [
+          87.5,
+          33.0,
+          139.35
+        ],
+        "PE12": 1,
+        "bound": 1,
+        "temperatures": [
+          233.28,
+          234.5
+        ],
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit": null
+      },
+      {
+        "utc": "2026-12-12T23:03:49.407+00:00",
+        "phase": "remove",
+        "xyz_mm": [
+          87.5,
+          33.0,
+          139.35
+        ],
+        "PE12": 1,
+        "bound": 1,
+        "temperatures": [
+          230.2,
+          230.62
+        ],
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit": "T1"
+      },
+      {
+        "utc": "2026-12-12T23:03:55.421+00:00",
+        "phase": "feed",
+        "xyz_mm": [
+          87.5,
+          33.0,
+          139.35
+        ],
+        "PE12": 1,
+        "bound": 1,
+        "temperatures": [
+          230.74,
+          229.76
+        ],
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit": "T1"
+      },
+      {
+        "utc": "2026-12-12T23:04:08.453+00:00",
+        "phase": "debris",
+        "xyz_mm": [
+          87.5,
+          33.0,
+          139.35
+        ],
+        "PE12": 1,
+        "bound": 1,
+        "temperatures": [
+          229.99,
+          230.95
+        ],
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit": "T1"
+      },
+      {
+        "utc": "2026-12-12T23:04:13.461+00:00",
+        "phase": "install",
+        "xyz_mm": [
+          87.5,
+          33.0,
+          139.35
+        ],
+        "PE12": 1,
+        "bound": 1,
+        "temperatures": [
+          231.01,
+          229.6
+        ],
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit": "T1"
+      },
+      {
+        "utc": "2026-12-12T23:04:16.469+00:00",
+        "phase": "feed",
+        "xyz_mm": [
+          87.5,
+          33.0,
+          139.35
+        ],
+        "PE12": 1,
+        "bound": 1,
+        "temperatures": [
+          231.18,
+          229.46
+        ],
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit": null
+      },
+      {
+        "utc": "2026-12-12T23:04:30.502+00:00",
+        "phase": "flow",
+        "xyz_mm": [
+          87.5,
+          33.0,
+          139.35
+        ],
+        "PE12": 1,
+        "bound": 1,
+        "temperatures": [
+          229.7,
+          230.61
+        ],
+        "targets": [
+          230.0,
+          230.0
+        ],
+        "refit": null
+      },
+      {
+        "utc": "2026-12-12T23:04:40.522+00:00",
+        "phase": "park",
+        "xyz_mm": [
+          122.0,
+          152.5,
+          139.35
+        ],
+        "PE12": 1,
+        "bound": 1,
+        "temperatures": [
+          229.99,
+          230.51
+        ],
+        "targets": [
+          0.0,
+          0.0
+        ],
+        "refit": null
+      },
+      {
+        "utc": "2026-12-12T23:04:49.548+00:00",
+        "phase": "done",
+        "xyz_mm": [
+          72.0,
+          152.5,
+          139.35
+        ],
+        "PE12": 1,
+        "bound": null,
+        "temperatures": [
+          225.58,
+          221.68
+        ],
+        "targets": [
+          0.0,
+          0.0
+        ],
+        "refit": null
+      }
+    ],
+    "sample_count": 203,
+    "terminal_or_current_state": {
+      "phase": "done",
+      "tool": "T1",
+      "procedure": "OEM",
+      "reason": "Nozzle service finished",
+      "test_mm": 19.0,
+      "flow": false,
+      "refit_needed": null
+    },
+    "reported_door_and_lid_states": [
+      "(1, 1)"
+    ],
+    "oled_acknowledged_at_warning": true,
+    "extruder_coordinate_range": [
+      0.0,
+      27.0
+    ],
+    "flow_observed_by_operator": null
+  },
+  "T1_material_stock_readback": {
+    "source_before": "config-accepted-before-deploy.tar.gz",
+    "journal_hash_before": "d4606ba2d863b4f9ffef93c5627e18a748334a1277e0499dbc7d15f97d26b5b1",
+    "journal_hash_after": "8cf2d4cb940be0f4bd64ec09ff3e7eda00bc7cf74ae664af336cd0d3acb24ce0",
+    "channels": [
+      {
+        "channel": 0,
+        "same_loaded_identity": true,
+        "same_display_material": true,
+        "inlet": false,
+        "tag_visible": false,
+        "confirmed_same_tag_when_visible": false,
+        "write_error": null
+      },
+      {
+        "channel": 1,
+        "same_loaded_identity": true,
+        "same_display_material": true,
+        "inlet": true,
+        "tag_visible": true,
+        "confirmed_same_tag_when_visible": true,
+        "write_error": null
+      }
+    ],
+    "same_bindings": true,
+    "same_inventory_entries": true,
+    "records": [
+      {
+        "channels": [
+          1
+        ],
+        "before": {
+          "tag_mm": 117751,
+          "pending_steps": 574,
+          "effective_mm": 117750.40208333333
+        },
+        "after": {
+          "tag_mm": 117719,
+          "pending_steps": 574,
+          "effective_mm": 117718.40208333333
+        },
+        "consumed_mm": 32.0,
+        "open": false,
+        "interrupted": false
+      }
+    ],
+    "stock_error": null
+  },
+  "protected_after_T1": {
+    "checks": {
+      "calibration": true,
+      "sources": true,
+      "material_settings": true,
+      "loaded": true,
+      "fluidd_settings": true,
+      "file_hashes": true,
+      "sections": true,
+      "level_depth": true,
+      "partition": true,
+      "groups": true
+    },
+    "changed_since_accepted_level": [
+      "inventure_cartridge_stock.json"
+    ],
+    "files": 61,
+    "unchanged_since_accepted_level": 60,
+    "OEM": [
+      "INVENTURE_DOOR_LOCK",
+      "INVENTURE_FAN_TEST_START",
+      "INVENTURE_FIRMWARE_VERSION",
+      "INVENTURE_HELP",
+      "INVENTURE_INFORMATION",
+      "INVENTURE_LANGUAGE",
+      "INVENTURE_LEVEL",
+      "INVENTURE_LOAD",
+      "INVENTURE_LOAD_SPOOL",
+      "INVENTURE_MAINTENANCE",
+      "INVENTURE_MAIN_MENU",
+      "INVENTURE_MATERIAL_MENU",
+      "INVENTURE_MODELS",
+      "INVENTURE_MODELS_SORT",
+      "INVENTURE_MOVE_PLATFORM",
+      "INVENTURE_NOZZLE_ALIGNMENT",
+      "INVENTURE_PRINTER_INFORMATION",
+      "INVENTURE_SETTINGS",
+      "INVENTURE_UNLOAD"
+    ],
+    "level_depth_mm": 137.138,
+    "verified_consumption_mm": 32
+  },
+  "empty_T0_XY_trial": {
+    "printer": "d914908792cf9bfe5c3fdb4f82165e054325a83d",
+    "start": "2026-12-12T23:05:08Z",
+    "inlets": [
+      0,
+      1
+    ],
+    "ignore_material_endstops": false,
+    "stage_at_stop": {
+      "candidate": null,
+      "coordinate_saved": false,
+      "error": null,
+      "lines": {
+        "X": null,
+        "Y": null
+      },
+      "mcu_save": null,
+      "phase": "printing",
+      "printed_segments": null,
+      "residual_before_mm": {
+        "X": 0.154688,
+        "Y": -0.330469
+      },
+      "run_id": "4947cfc290f342e79f0f0b5f7f4622cc",
+      "stage": "Z_APPROACH",
+      "stored_residual_mm": {
+        "X": 0.154688,
+        "Y": -0.330469
+      },
+      "targets_c": {
+        "T0": 210.0,
+        "T1": 215.0
+      },
+      "tool": "T0",
+      "x_mode": "OEM_R0323"
+    },
+    "after_stop": {
+      "candidate": null,
+      "coordinate_saved": false,
+      "error": "operator_stop",
+      "lines": {
+        "X": null,
+        "Y": null
+      },
+      "mcu_save": null,
+      "phase": "stopped",
+      "printed_segments": null,
+      "residual_before_mm": {
+        "X": 0.154688,
+        "Y": -0.330469
+      },
+      "run_id": "4947cfc290f342e79f0f0b5f7f4622cc",
+      "stored_residual_mm": {
+        "X": 0.154688,
+        "Y": -0.330469
+      },
+      "targets_c": {
+        "T0": 210.0,
+        "T1": 215.0
+      },
+      "x_mode": "OEM_R0323"
+    }
+  },
+  "T1_material_movements_mm": {
+    "first_forward": 13,
+    "first_retraction": 5,
+    "second_forward": 19,
+    "final_E": 27,
+    "total_stock_debit": 32,
+    "physical_flow_confirmed": null
   }
 }
