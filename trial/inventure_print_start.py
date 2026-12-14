@@ -977,7 +977,6 @@ class PrintStart:
 
     def lay_prime(self, tool, *, last):
         left, right = self.prime_lane
-        y = PRIME_Y[tool]
         nozzle = self.tools.tools[tool]
         height, amount = prime_extrusion(nozzle, right-left)
         gm = self.tools.gm
@@ -1011,7 +1010,7 @@ class PrintStart:
             finally:
                 gm.saved_states.pop(name, None)
         self.tools.phase = 'T%d printing' % tool
-        self.gcode.respond_info('PRINT_START | T%d prime line X%g to %g at Y%g' % (tool, left, right, y))
+        self.gcode.respond_info('PRINT_START | T%d prime line X%g to %g at Y%g' % (tool, left, right, PRIME_Y[tool]))
 
     def marker(self, gcmd):
         self.tools.check(self.file is not None and self.file is self.sd.current_file

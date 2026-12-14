@@ -1593,6 +1593,9 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     assert abs(a[0] - dx - prime_lane[0]) < 1e-7
                     assert abs(b[0] - dx - prime_lane[1]) < 1e-7
                     assert abs(a[1] - dy - PRIME_Y[tool]) < 1e-7 and a[1] == b[1]
+                    report = '// PRINT_START | T%d prime line X%g to %g at Y%g' % (
+                        tool, a[0] - dx, b[0] - dx, a[1] - dy)
+                    assert report in messages, report
                     for point in (a, b):
                         adjust = (expected_mesh.calc_z(point[0]-dx, point[1]-dy)
                                   if expected_mesh is not None and 'MESH=NONE' not in print_file else 0.)
