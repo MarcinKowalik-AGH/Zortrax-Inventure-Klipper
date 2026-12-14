@@ -1604,7 +1604,12 @@
         "duration_s": 98.77
       }
     },
-    "visual_flow": "WAITING_FOR_OPERATOR"
+    "visual_flow": "PASS",
+    "confirmation": {
+      "reply": "tak",
+      "observation": "operator confirmed visible filament from T0 and T1 over the bin",
+      "recorded_utc": "2026-12-14T15:30:47.055038+00:00"
+    }
   },
   "alignment_review": {
     "utc": "2026-12-14T12:48:11Z",
@@ -1618,5 +1623,352 @@
       "test_orange_pi_nozzle_xy_core",
       "test_orange_pi_nozzle_xy_host"
     ]
+  },
+  "oem_pattern": {
+    "recorded_on_printer": true,
+    "command": "INVENTURE_NOZZLE_ALIGNMENT T0_TARGET=220 T1_TARGET=220",
+    "button": "Yes / Start",
+    "start_utc": "2026-12-14T15:30:56Z",
+    "terminal_utc": "2026-12-14T15:43:50Z",
+    "result": {
+      "candidate": null,
+      "coordinate_saved": false,
+      "error": null,
+      "lines": {
+        "X": null,
+        "Y": null
+      },
+      "mcu_save": null,
+      "phase": "select",
+      "printed_segments": {
+        "T0": 28,
+        "T1": 28
+      },
+      "residual_before_mm": {
+        "X": 0.230469,
+        "Y": 0.990625
+      },
+      "run_id": "5f57395cfc83456e938fa6f8fb05fac3",
+      "stored_residual_mm": {
+        "X": 0.230469,
+        "Y": 0.990625
+      },
+      "targets_c": {
+        "T0": 220.0,
+        "T1": 220.0
+      },
+      "x_mode": "OEM_R0323"
+    },
+    "samples": 148,
+    "fault_codes": [
+      0
+    ],
+    "stages": [
+      {
+        "utc": "2026-12-14T15:30:56Z",
+        "phase": "printing",
+        "tool": "T0",
+        "stage": "HOME",
+        "temperatures_c": {
+          "extruder": 29.34,
+          "extruder1": 29.27
+        }
+      },
+      {
+        "utc": "2026-12-14T15:31:23Z",
+        "phase": "printing",
+        "tool": "T0",
+        "stage": "SWITCH",
+        "temperatures_c": {
+          "extruder": 29.33,
+          "extruder1": 29.27
+        }
+      },
+      {
+        "utc": "2026-12-14T15:31:28Z",
+        "phase": "printing",
+        "tool": "T0",
+        "stage": "Z_POSITION_PAD",
+        "temperatures_c": {
+          "extruder": 29.34,
+          "extruder1": 29.27
+        }
+      },
+      {
+        "utc": "2026-12-14T15:31:33Z",
+        "phase": "printing",
+        "tool": "T0",
+        "stage": "Z_APPROACH",
+        "temperatures_c": {
+          "extruder": 35.02,
+          "extruder1": 33.13
+        }
+      },
+      {
+        "utc": "2026-12-14T15:31:39Z",
+        "phase": "printing",
+        "tool": "T0",
+        "stage": "HEAT_WAIT",
+        "temperatures_c": {
+          "extruder": 50.0,
+          "extruder1": 45.68
+        }
+      },
+      {
+        "utc": "2026-12-14T15:33:40Z",
+        "phase": "printing",
+        "tool": "T0",
+        "stage": "NOZZLE_Z_SAMPLE_1",
+        "temperatures_c": {
+          "extruder": 219.41,
+          "extruder1": 218.3
+        }
+      },
+      {
+        "utc": "2026-12-14T15:34:01Z",
+        "phase": "printing",
+        "tool": "T0",
+        "stage": "NOZZLE_Z_SAMPLE_2",
+        "temperatures_c": {
+          "extruder": 218.26,
+          "extruder1": 216.72
+        }
+      },
+      {
+        "utc": "2026-12-14T15:34:16Z",
+        "phase": "printing",
+        "tool": "T0",
+        "stage": "PRINT_T0_Y",
+        "temperatures_c": {
+          "extruder": 218.48,
+          "extruder1": 217.86
+        }
+      },
+      {
+        "utc": "2026-12-14T15:36:17Z",
+        "phase": "printing",
+        "tool": "T0",
+        "stage": "PRINT_T0_X",
+        "temperatures_c": {
+          "extruder": 219.61,
+          "extruder1": 217.83
+        }
+      },
+      {
+        "utc": "2026-12-14T15:38:18Z",
+        "phase": "printing",
+        "tool": "T0",
+        "stage": "Z_TOOL_CLEARANCE",
+        "temperatures_c": {
+          "extruder": 218.04,
+          "extruder1": 217.82
+        }
+      },
+      {
+        "utc": "2026-12-14T15:38:24Z",
+        "phase": "printing",
+        "tool": "T1",
+        "stage": "SWITCH",
+        "temperatures_c": {
+          "extruder": 218.06,
+          "extruder1": 217.31
+        }
+      },
+      {
+        "utc": "2026-12-14T15:38:29Z",
+        "phase": "printing",
+        "tool": "T1",
+        "stage": "HEAT_WAIT",
+        "temperatures_c": {
+          "extruder": 218.23,
+          "extruder1": 218.28
+        }
+      },
+      {
+        "utc": "2026-12-14T15:39:16Z",
+        "phase": "printing",
+        "tool": "T1",
+        "stage": "NOZZLE_Z_SAMPLE_1",
+        "temperatures_c": {
+          "extruder": 218.21,
+          "extruder1": 218.48
+        }
+      },
+      {
+        "utc": "2026-12-14T15:39:32Z",
+        "phase": "printing",
+        "tool": "T1",
+        "stage": "NOZZLE_Z_SAMPLE_2",
+        "temperatures_c": {
+          "extruder": 218.95,
+          "extruder1": 217.78
+        }
+      },
+      {
+        "utc": "2026-12-14T15:39:43Z",
+        "phase": "printing",
+        "tool": "T1",
+        "stage": "NOZZLE_Z_SAMPLE_3",
+        "temperatures_c": {
+          "extruder": 219.43,
+          "extruder1": 217.24
+        }
+      },
+      {
+        "utc": "2026-12-14T15:39:53Z",
+        "phase": "printing",
+        "tool": "T1",
+        "stage": "PRINT_T1_Y",
+        "temperatures_c": {
+          "extruder": 218.46,
+          "extruder1": 217.2
+        }
+      },
+      {
+        "utc": "2026-12-14T15:41:49Z",
+        "phase": "printing",
+        "tool": "T1",
+        "stage": "PRINT_T1_X",
+        "temperatures_c": {
+          "extruder": 217.92,
+          "extruder1": 218.54
+        }
+      },
+      {
+        "utc": "2026-12-14T15:43:50Z",
+        "phase": "select",
+        "tool": null,
+        "stage": null,
+        "temperatures_c": {
+          "extruder": 217.97,
+          "extruder1": 217.48
+        }
+      }
+    ],
+    "service": {
+      "phase": "done",
+      "reason": "factory_procedure_completed",
+      "factory": {
+        "operation": "NOZZLE_XY_PRINT",
+        "phase": "DONE",
+        "result": {
+          "cleaning_done": false,
+          "kind": "done",
+          "printed_segments": {
+            "T0": 28,
+            "T1": 28
+          },
+          "references": {
+            "T0": [
+              {
+                "cycles": 312,
+                "down_steps": 1673,
+                "non_improvements": 201,
+                "release_mm_from_bottom": 138.077307,
+                "release_steps_from_bottom": 110738,
+                "up_steps": 2537
+              },
+              {
+                "cycles": 202,
+                "down_steps": 1154,
+                "non_improvements": 201,
+                "release_mm_from_bottom": 138.083541,
+                "release_steps_from_bottom": 110743,
+                "up_steps": 2023
+              }
+            ],
+            "T1": [
+              {
+                "cycles": 472,
+                "down_steps": 1522,
+                "non_improvements": 201,
+                "release_mm_from_bottom": 137.625935,
+                "release_steps_from_bottom": 110376,
+                "up_steps": 2024
+              },
+              {
+                "cycles": 211,
+                "down_steps": 417,
+                "non_improvements": 201,
+                "release_mm_from_bottom": 137.629676,
+                "release_steps_from_bottom": 110379,
+                "up_steps": 922
+              },
+              {
+                "cycles": 270,
+                "down_steps": 494,
+                "non_improvements": 201,
+                "release_mm_from_bottom": 137.63217,
+                "release_steps_from_bottom": 110381,
+                "up_steps": 1001
+              }
+            ]
+          },
+          "success": true,
+          "table_at_bottom": false,
+          "terminal": "NOZZLE_XY_PRINT"
+        },
+        "e_steps_by_phase": {
+          "NOZZLE_Z_SAMPLE_2": -960,
+          "NOZZLE_Z_SAMPLE_3": -2880,
+          "PRINT_T0_X": 185760,
+          "PRINT_T0_Y": 185760,
+          "PRINT_T1_X": 61920,
+          "PRINT_T1_Y": 61920
+        },
+        "e_sent_steps": 491520
+      }
+    },
+    "after_print": {
+      "offsets": {
+        "t1_carriage_mm": [
+          -11.030469,
+          -0.990625,
+          0.476621
+        ],
+        "revision": 3,
+        "source": "PAD",
+        "pad_xyz_mm": [
+          -11.030469,
+          -0.990625,
+          0.476621
+        ],
+        "oem_xy_residual_mm": null,
+        "pending": false,
+        "error": null,
+        "storage_status": 0
+      },
+      "changed_files": [],
+      "targets": [
+        0.0,
+        0.0
+      ],
+      "selected_mesh": "inventure_pads",
+      "fault": 0
+    },
+    "selection_menu": {
+      "active": {
+        "action": "alignment",
+        "backend": "nozzle_xy"
+      },
+      "title": "Choose Left Y",
+      "options": [
+        "Stop / cancel",
+        "Line 1",
+        "Line 2",
+        "Line 3",
+        "Line 4",
+        "Line 5",
+        "Line 6",
+        "Line 7",
+        "Line 8",
+        "Line 9",
+        "Line 10",
+        "Line 11",
+        "Line 12",
+        "Line 13"
+      ]
+    },
+    "line_selection": "WAITING_FOR_OPERATOR"
   }
 }

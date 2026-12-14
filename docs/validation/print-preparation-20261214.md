@@ -137,6 +137,19 @@ Po gorącym przygotowaniu PAD materiał pozostał cofnięty. 14 grudnia, pomięd
 | Etap wzorca | Wynik | Dowód |
 |---|---|---|
 | Podawanie T0 i T1 nad koszem | PASS | Dwa zakończone przebiegi sprzętowe. Odczyt MCU obejmuje wykonanie procedury i kroki ekstrudera dla każdej dyszy. |
-| Widoczny wypływ materiału po retrakcji | WAITING_FOR_OPERATOR | Operator otrzymał informację przed podaniem. Po zakończeniu obu przebiegów poproszono o obserwację obu kolorów. |
+| Widoczny wypływ materiału po retrakcji | PASS | Operator potwierdził wypływ obu kolorów z T0 i T1 po podaniu nad koszem. |
 | Dialog startu wzorca w Fluidd | PASS | Przy obu zadanych temperaturach 220°C aktywny host wystawił dialog `Print XY test pattern?` z przyciskami `No / Back` i `Yes / Start`. Przed potwierdzeniem stan przebiegu wynosił `idle`. |
 | Logika wzorca na hoście | PASS w symulacji | Ponowiono osiem testów geometrii oraz wykonania, zatrzymania i zapisu wzorca z modułów `test_orange_pi_nozzle_xy_core` oraz `test_orange_pi_nozzle_xy_host`. |
+
+## Fizyczny wydruk wzorca OEM po kalibracji PAD
+
+14 grudnia 2026, 15:30:56–15:43:50 UTC. Na wdrożonym hoście `a6e90bbda16b90d8309ba4f83006ace694f5af3b` i MCU `RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c` wykonano jeden przebieg `5f57395cfc83456e938fa6f8fb05fac3`. Poprzedni dialog wygasł w czasie oczekiwania na odpowiedź operatora. Po sprawdzeniu stanu `idle` otwarto świeży dialog `INVENTURE_NOZZLE_ALIGNMENT T0_TARGET=220 T1_TARGET=220` i użyto wystawionego przycisku `Yes / Start`. Aktywny tryb wzorca to `OEM_R0323`.
+
+| Etap | Wynik | Dowód |
+|---|---|---|
+| T0, pomiar i druk obu grzebieni | PASS | Dwa pomiary zwolnienia styku od PE12 wyniosły 138,077307 i 138,083541 mm. Automat wykonał 28 odcinków. Etap Y zarejestrowano o 15:34:16, a X o 15:36:17 UTC. |
+| Odjazd stołu, przełączenie i T1 | PASS | Po etapie `Z_TOOL_CLEARANCE` automat wybrał T1. Trzy pomiary wyniosły 137,625935 / 137,629676 / 137,632170 mm. Wykonano dalsze 28 odcinków, najpierw Y, następnie X. |
+| Zakończenie, grzałki i zachowanie ustawień | PASS | Sterownik zwrócił `done`, `success=true`, po 28 odcinków na dyszę i końcową pozycję nad koszem. W 148 próbkach MCU zgłaszał `fault=0`. Cele obu grzałek wynosiły po zakończeniu 0°C. Odczyt MCU nadal zwracał PAD rewizję 3. Sumy wszystkich plików konfiguracji były zgodne z kopią wykonaną przed wyborem linii. |
+| Odczyt tacki i zapis korekty XY | WAITING_FOR_OPERATOR | Aktywna sesja osiągnęła `select`. Wspólne menu zgłosiło `Choose Left Y` z opcjami od 1 do 13. Operator musi wskazać najlepsze pokrycie kolorów na lewym grzebieniu Y i prawym X. Do tego czasu obowiązuje zmierzona kalibracja PAD. |
+
+[Pomiary, przebieg temperatur, wynik i odczyt MCU](print-preparation-20261214-pad.json)
