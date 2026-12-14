@@ -1489,5 +1489,74 @@
       },
       "motion_count": 411
     }
+  },
+  "mesh": {
+    "center_xy": [
+      81.846875,
+      69.8796875
+    ],
+    "heights_steps": [
+      -38,
+      60,
+      0,
+      -12,
+      64
+    ],
+    "references": {
+      "level": "9f7d3c39933f303d4ec382827a45dacd96bfc0d19cb38620a8160bba6206f419",
+      "pad": "34a6c4f80001dddd4d36e719632e1234d7be9b40355ea5b51829a96c92e178d4"
+    }
+  },
+  "firmware_restart": {
+    "before": {
+      "process_id": 187825,
+      "klipper_path": "/home/klipper/inventure-installations/model-20261214T111835599809/model-runtime",
+      "state": "ready"
+    },
+    "after": {
+      "process_id": 187825,
+      "klipper_path": "/home/klipper/inventure-installations/model-20261214T111835599809/model-runtime",
+      "state": "ready"
+    },
+    "mcu": {
+      "source": "PAD",
+      "pending": false,
+      "error": null,
+      "storage_status": 0,
+      "revision": 3,
+      "t1_carriage_mm": [
+        -11.030469,
+        -0.990625,
+        0.476621
+      ]
+    },
+    "mesh_profile": "inventure_pads"
+  },
+  "cube_simulation_with_rev3": {
+    "runtime_sha": "a6e90bbda16b90d8309ba4f83006ace694f5af3b",
+    "file": "Inventure_R30_Kostka20_T0_T1_Inventure_1_0p10.gcode",
+    "sha256": "4bac5309d407e0e0649b4621086c74dfa74ea3d53021449436546bc15354c670",
+    "expected_layers": 102,
+    "moves": 5285,
+    "positive_e_moves": [
+      {
+        "tool": 0,
+        "gcode_origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "count": 2986
+      },
+      {
+        "tool": 1,
+        "gcode_origin": [
+          -11.030469,
+          -0.990625,
+          0.476621
+        ],
+        "count": 1082
+      }
+    ]
   }
 }
