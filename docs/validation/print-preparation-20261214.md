@@ -28,3 +28,22 @@ Po podaniu i przetarciu nad koszem głowica przechodzi prosto nad zweryfikowaną
 | Ruchy odkładające materiał modelu (T0/T1) | 3780 | 3780 |
 
 Porównanie kolejnych numerów narzędzi, końców ruchów XYZ i przyrostów E w modelu, z dokładnością 0,000001 mm, dało identyczny wynik. Wliczając pierwsze polecenie Z slicera, droga stołu zmniejszyła się o 14 mm. Porównanie pomija ruchy wewnętrzne bazowania, które w tej próbie było modelowane. Obie kreski oraz mechaniczne procedury wybieraka i szczotki zostały zachowane. Akceptacja sprzętowa wymaga ponownego wydruku.
+
+## Walidacja i wdrożenie na Orange Pi
+
+Stan z 2026-12-14T10:10:12.649299+00:00. [Commit 81c3a8d34d198f7cc339278eccafc337cb47e3da](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/commit/81c3a8d34d198f7cc339278eccafc337cb47e3da) · [GitHub Actions SUCCESS](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/actions/runs/49258013257).
+
+| Próba | Wynik | Dowód |
+|---|---|---|
+| Odtworzenie wyłączenia na poprzednim hoście | PASS | Dwie szpule zewnętrzne, druga linia rozbiegowa, czas timera 6 ms wcześniejszy od odbioru wejść. Poprzedni kod wysłał T0 MONITOR_ERROR. |
+| Pełny plik w symulacji | PASS | 102 warstwy. W drugim przebiegu z wysokościami zapisanego mesha −37, 23, 0, −41, 21 kroków i wektorem PAD rewizji 2 wszystkie 3780 ruchów odkładających materiał pokryło się przed i po poprawce. |
+| Walidacja lokalna i CI | PASS | 11 grup offline na Orange Pi i 1136 testów jednostkowych w CI. Wszystkie trzy zadania R30 na GitHubie zakończone sukcesem dla wskazanego SHA. |
+| Instalacja oraz uruchomienie usług | PASS | Instalator projektu uruchomiony jako klipper. Klipper, Moonraker i nginx aktywne. Moonraker zgłosił Ready, MCU RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c, fault=0. |
+| Tożsamość procesu | PASS | PID 179490, runtime `/home/klipper/inventure-installations/model-20261214T100311719410/model-runtime`, główna konfiguracja `/home/klipper/printer_data/config/inventure_model_trial.cfg`. 928 plików zgodnych z lokalnie zweryfikowanym runtime. |
+| Kalibracje i ustawienia | PASS | Porównano 29 aktywnych plików konfiguracji, w tym zapis Klippera, PID, mesh, PAD i ustawienia narzędzi, a także zapisany stan, źródła obu szpul i preferencje Fluidd. Mesh `inventure_pads`. |
+| Polecenia hosta po restarcie | PASS | INVENTURE_VERSION, INVENTURE_NOZZLE_OFFSETS, INVENTURE_OLED_STATUS. Partycja OLED `OEM-R0323-KLIPPER-20261211`. |
+| Kolejna fizyczna kostka na poprawionym runtime | WAITING_FOR_OPERATOR | Potrzebne potwierdzenie czystej tacy i gotowości do jednego wydruku. |
+
+Poprzedni runtime jest dostępny na hoście. Kopia poprzedniego ustawienia systemd znajduje się w `/home/klipper/inventure-installations/model-20261214T100311719410/previous-service.conf`. Lokalna kopia konfiguracji i logów została wykonana przed zmianą. Pełny manifest CI różni się od lokalnego w pliku zależnym od architektury `klippy/chelper/c_helper.so`.
+
+W dzienniku Moonrakera przy zatrzymaniu starego procesu o 10:09:57 UTC wystąpił pojedynczy `ConnectionResetError` podczas zamykania jego gniazda Unix. Moonraker ponownie połączył się z nowym Klipperem, odczytał stan Ready i obsłużył wszystkie trzy polecenia diagnostyczne. W nowej sesji Klippera po uruchomieniu nie wystąpiło przejście do shutdown.
