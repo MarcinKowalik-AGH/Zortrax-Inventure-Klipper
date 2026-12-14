@@ -537,7 +537,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
            prime_lane=PRIME_LANES[0], entry='fluidd', stock_short=None, fan_speeds=(), fan_before=0,
            chamber_target=None, hotend_case=None, thermal_case=None, ignore_inlet=False,
            stock_interrupted=None, nozzle_heat_case=None, tool_changes=(), restore_loads=False,
-           stock_mm=12000):
+           stock_mm=12000, expected_layers=None):
     loop = reactor.Reactor()
     printer = read_config(loop, config, 'offline-model-replay')
     rfid = cassette_reader(printer)
@@ -1480,6 +1480,9 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                         return
                     t.sd.work_handler(io.now)
                 assert not shutdown and stats.state == 'complete'
+                if expected_layers is not None:
+                    assert stats.get_status(io.now)['info'] == dict(
+                        total_layer=expected_layers, current_layer=expected_layers)
                 if failure == 'finish_open_door':
                     assert moves[-1][1][:3] == (80., 56., .35)
                     assert any('Park skipped or stopped: Close the front door' in m for m in messages)
@@ -1881,6 +1884,20 @@ stock_job = ('M82\nPRINT_START TOOL=0 T0_TEMP=220 T1_TEMP=240 PRIME=0\nG1 X10 E6
              'M600\nT0\nG1 E2\nPRINT_END\n')
 plan, text = prepare_file(stock_job.encode())
 assert stock_requirements(text, plan, [(20, 20), (1, 2.02), (50, 50)], [0, 0], True) == (52, 46)
+# Orca's standalone markers are inside the executable block. Ignore header,
+# footer and inline comments, and preserve explicit slicer layer commands.
+layer_job = (';LAYER_CHANGE\n' + stock_job.replace('G1 X10 E6', ';LAYER_CHANGE\nG1 X10 E6')
+             .replace('T1\n', 'T1 ;LAYER_CHANGE\n;LAYER_CHANGE\n') + ';LAYER_CHANGE\n')
+plan, counted = prepare_file(layer_job.encode())
+layer_commands = [line for line in counted.splitlines() if line.startswith('SET_PRINT_STATS_INFO')]
+assert layer_commands == ['SET_PRINT_STATS_INFO TOTAL_LAYER=2 CURRENT_LAYER=1',
+                          'SET_PRINT_STATS_INFO CURRENT_LAYER=2']
+assert stock_requirements(counted, plan, [(20, 20), (1, 2.02), (50, 50)], [0, 0], True) == (52, 46)
+explicit = layer_job.replace('G1 X10 E6', 'SET_PRINT_STATS_INFO TOTAL_LAYER=10 CURRENT_LAYER=4\nG1 X10 E6')
+assert prepare_file(explicit.encode())[1] == explicit
+layer_dual = dual.replace(test_pass, ';LAYER_CHANGE\n' + test_pass)
+replay(print_file=layer_dual, expected_tools=(0, 1), expected_layers=2)
+print('PASS Orca layer counts through VirtualSD, explicit slicer ownership and cassette stock planning')
 record = Stock(counter_block(15000).hex())
 reports = [dict(forward=0xffffff00, reverse=0), dict(forward=704, reverse=0),
            dict(forward=704, reverse=1152), dict(forward=1856, reverse=1152)]

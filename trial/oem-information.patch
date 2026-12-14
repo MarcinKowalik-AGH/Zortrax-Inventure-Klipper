@@ -98,3 +98,20 @@
                  info_prompt = info_action and not getattr(getattr(self,'home_ui',None),'busy',False)
                  show = gcmd.get_int('PROMPT', int(info_prompt), minval=0, maxval=1)
                  if show and gcmd.get('ACTION') not in READ_ACTIONS | DISPLAY_ACTIONS | HOME_ACTIONS.keys() | {
+--- a/klippy/extras/inventure_info_store.py
++++ b/klippy/extras/inventure_info_store.py
+@@ -139,7 +139,13 @@
+         with self.lock:
+             lock_path = self.path+'.lock'
+             Path(lock_path).parent.mkdir(parents=True, exist_ok=True)
+-            descriptor = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
++            try:
++                # flock needs no write access on the local filesystem. Opening
++                # an existing lock for writing emits an unmatched CLOSE_WRITE
++                # in Moonraker's watched configuration directory on every save.
++                descriptor = os.open(lock_path, os.O_RDONLY | os.O_NOFOLLOW)
++            except FileNotFoundError:
++                descriptor = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+             try:
+                 fcntl.flock(descriptor, fcntl.LOCK_EX)
+                 current = self.load()

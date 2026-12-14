@@ -95,7 +95,7 @@ STOCK_MOVES = re.compile(r'^G[01235](?=\s|[A-Z]|$)')
 NUMBERED_COMMAND = re.compile(r'^[GM]\d+')
 STOCK_PASSIVE = frozenset('''G4 G21 M18 M25 M73 M84 M104 M105 M106 M107 M109 M114 M117 M118
     M140 M141 M190 M191 M220 M400 M600 PAUSE CANCEL_PRINT TURN_OFF_HEATERS
-    SET_VELOCITY_LIMIT SET_PRESSURE_ADVANCE SET_FAN_SPEED EXCLUDE_OBJECT_DEFINE
+    SET_VELOCITY_LIMIT SET_PRESSURE_ADVANCE SET_FAN_SPEED SET_PRINT_STATS_INFO EXCLUDE_OBJECT_DEFINE
     EXCLUDE_OBJECT_START EXCLUDE_OBJECT_END'''.split())
 
 
@@ -211,11 +211,19 @@ def prepare_file(raw):
     referenced = {plan.first}
     active_tool = plan.first
     finished = False
-    for line_number, line in enumerate(lines[marker+1:], marker+2):
+    layer_markers = []
+    explicit_layers = False
+    for index in range(marker + 1, len(lines)):
+        line = lines[index]
+        line_number = index + 1
         code = gcode_line(line).upper()
         if not code:
+            if not finished and line.strip() == ';LAYER_CHANGE':
+                layer_markers.append(index)
             continue
         command = code.split(None, 1)[0]
+        if command == 'SET_PRINT_STATS_INFO':
+            explicit_layers = True
         if command in START_COMMANDS:
             raise ValueError('Use one PRINT_START per file')
         if command == 'PRINT_END':
@@ -258,6 +266,12 @@ def prepare_file(raw):
         raise ValueError('PRINT_START temperatures must match tools selected in the file')
     if not finished:
         raise ValueError('Add PRINT_END to Machine end G-code')
+    # Translate slicer layer markers only when the file does not supply its
+    # own counters. The prepared VirtualSD copy is shared by Fluidd and OLED.
+    if not explicit_layers:
+        for layer, index in enumerate(layer_markers, 1):
+            total = ' TOTAL_LAYER=%d' % len(layer_markers) if layer == 1 else ''
+            lines[index] += 'SET_PRINT_STATS_INFO%s CURRENT_LAYER=%d\n' % (total, layer)
     prepared = ''.join(lines)
     if not prepared.endswith('\n'):
         prepared += '\n'
