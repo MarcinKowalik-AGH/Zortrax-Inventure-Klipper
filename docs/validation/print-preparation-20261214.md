@@ -129,3 +129,12 @@ Dwa osobne zimne pomiary dały różnicę położeń karetki T1 względem T0 ró
 | Pomiar siatki na drukarce | PASS | 12:31:35–12:41:49 UTC, `BED_MESH_CALIBRATE PROFILE=inventure_pads`. Pięć punktów względem środka X81,846875 / Y69,879688 mm dało −0,047382 / +0,074813 / 0 / −0,014963 / +0,079800 mm. Spośród plików konfiguracji zmienił się tylko `inventure_pad_mesh.json`. Referencje siatki odpowiadają zapisanej rewizji PAD i wcześniejszemu poziomowaniu platformy. |
 | Odczyt po restarcie firmware | PASS | Przy bezczynnej drukarce i obu celach 0°C wykonano `FIRMWARE_RESTART`. Nowa sesja Klippera osiągnęła Ready. MCU zwrócił tę samą rewizję 3 i wektor XYZ, stan zapisu 0, bez oczekującej operacji. Po restarcie pliki PAD i siatki zgadzały się bajt w bajt z tymi przed restartem, a wybranym profilem pozostał `inventure_pads`. |
 | Odtworzenie pliku kostki | PASS w symulacji | Ten sam plik 102-warstwowej kostki przeszedł od startu przez T0/T1 do zakończenia na zainstalowanym kodzie, z pomiarami rewizji 3 i nową siatką. Ślad obejmuje 5285 ruchów. Przy dodatnim E zarejestrowano zerowy początek G-code w 2986 ruchach T0 oraz nowy wektor w 1082 ruchach T1. Przyczepność i nakładanie się kolorów wymagają obserwacji wydruku. |
+
+## Przygotowanie obu materiałów do wzorca OEM
+
+Po gorącym przygotowaniu PAD materiał pozostał cofnięty. 14 grudnia, pomiędzy 12:42 i 12:46 UTC, uruchomiono kolejno rzeczywiste przyciski Fluidd `INVENTURE_NOZZLE_PURGE TOOL=T0 TARGET=220` i `INVENTURE_NOZZLE_PURGE TOOL=T1 TARGET=220` wraz z potwierdzeniami z ich dialogów. Dla każdej dyszy automat zgłosił `done`, `success=true` i zakończenie czyszczenia. W obu przypadkach źródłem była zewnętrzna szpula, a napęd kasety był wyłączony. Szczegóły zapisano w [danych próby](print-preparation-20261214-pad.json).
+
+| Etap wzorca | Wynik | Dowód |
+|---|---|---|
+| Podawanie T0 i T1 nad koszem | PASS | Dwa zakończone przebiegi sprzętowe. Odczyt MCU obejmuje wykonanie procedury i kroki ekstrudera dla każdej dyszy. |
+| Widoczny wypływ materiału po retrakcji | WAITING_FOR_OPERATOR | Operator otrzymał informację przed podaniem. Po zakończeniu obu przebiegów poproszono o obserwację obu kolorów. |
