@@ -138,3 +138,5 @@ Po gorącym przygotowaniu PAD materiał pozostał cofnięty. 14 grudnia, pomięd
 |---|---|---|
 | Podawanie T0 i T1 nad koszem | PASS | Dwa zakończone przebiegi sprzętowe. Odczyt MCU obejmuje wykonanie procedury i kroki ekstrudera dla każdej dyszy. |
 | Widoczny wypływ materiału po retrakcji | WAITING_FOR_OPERATOR | Operator otrzymał informację przed podaniem. Po zakończeniu obu przebiegów poproszono o obserwację obu kolorów. |
+| Dialog startu wzorca w Fluidd | PASS | Przy obu zadanych temperaturach 220°C aktywny host wystawił dialog `Print XY test pattern?` z przyciskami `No / Back` i `Yes / Start`. Przed potwierdzeniem stan przebiegu wynosił `idle`. |
+| Logika wzorca na hoście | PASS w symulacji | Ponowiono osiem testów geometrii oraz wykonania, zatrzymania i zapisu wzorca z modułów `test_orange_pi_nozzle_xy_core` oraz `test_orange_pi_nozzle_xy_host`. |

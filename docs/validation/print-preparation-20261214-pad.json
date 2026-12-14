@@ -1605,5 +1605,18 @@
       }
     },
     "visual_flow": "WAITING_FOR_OPERATOR"
+  },
+  "alignment_review": {
+    "utc": "2026-12-14T12:48:11Z",
+    "macro": "INVENTURE_NOZZLE_ALIGNMENT T0_TARGET=220 T1_TARGET=220",
+    "phase": "idle",
+    "fluidd_title": "Print XY test pattern?"
+  },
+  "nozzle_xy_software": {
+    "passed": 8,
+    "modules": [
+      "test_orange_pi_nozzle_xy_core",
+      "test_orange_pi_nozzle_xy_host"
+    ]
   }
 }
