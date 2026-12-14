@@ -80,3 +80,17 @@ Na pauzie zmierzone Z wynosiło 15,800983637261014 mm, limit 139,35 mm. Sprawdze
 | Położenie pola względem T0 | WAITING_FOR_OPERATOR | Potrzebne oględziny położenia końcówki w ostatnim punkcie próby względem metalowego kółka. Dopóki położenie i sygnał nie są rozróżnione, przyczyna fizyczna pozostaje otwarta. |
 
 Szczegóły poprzednich prób siedmiu funkcji, w tym wyniki dla obu głowic i odrębne potwierdzenia panelu, zawiera [matryca odbioru Maintenance z 12 grudnia](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/blob/b7045174fdc748f665fd712b24f6ee4a99b2edad/docs/validation/maintenance-field-20261212/README.md).
+
+W odtworzeniu programowym podano procedurze z aktywnego runtime oba zarejestrowane przypadki. Dla wcześniejszego zwarcia odtworzono zatrzymanie na kroku 111071. Dla dodatniej granicy Y podano osobno oba zmierzone położenia zatrzaśnięcia PC14. Po dwóch wycofaniach i sprawdzeniach rozwarcia kod odrzucił tę granicę. Wynik symulacji ma status PASS dla działania obu zabezpieczeń.
+
+## Wdrożenie po anulowanej kostce i przerwanym pomiarze
+
+14 grudnia o 11:25:31 UTC Moonraker potwierdził Ready po wdrożeniu [a6e90bbda16b90d8309ba4f83006ace694f5af3b](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/commit/a6e90bbda16b90d8309ba4f83006ace694f5af3b). Trzy zadania [GitHub Actions dla dokładnego SHA](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/actions/runs/49270671195) zakończyły się SUCCESS. Instalator `python3 trial/install.py --apply`, uruchomiony jako klipper przy zatrzymanym pomiarze, bez czynnego zadania, oczekującego zapisu i grzania, przeszedł 11 grup walidacji.
+
+| Kontrola | Wynik | Odczyt |
+|---|---|---|
+| Uruchomiony host | PASS | PID 187825 używa `/home/klipper/inventure-installations/model-20261214T111835599809/model-runtime` i `/home/klipper/printer_data/config/inventure_model_trial.cfg`. Wszystkie 928 plików runtime zgodne z lokalnym kandydatem. Różnica względem artefaktu CI ogranicza się do natywnego c_helper.so dla ARM64. Względem poprzedniego hosta zmieniły się moduły print_start i print_pause. |
+| Usługi i MCU | PASS | Klipper, Moonraker i nginx aktywne. MCU `RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c` połączony, fault=0. Dwie odpowiedzi HTTP 503 na /printer/info podczas przeładowania. Potem Ready, bez błędu konfiguracji, wyjątku ani zatrzymania w nowej sesji Klippera. |
+| Dane i interfejs | PASS | 61 z 61 plików i dowiązań w katalogu konfiguracji zgodnych z kopią bezpośrednio przed wdrożeniem, w tym 29 aktywnych plików konfiguracji. Sprawdzono SAVE_CONFIG, PID, PAD, poziomowanie, mesh, zapas, dane RFID, oba źródła EXTERNAL i preferencje Fluidd. Odczytano INVENTURE_VERSION, INVENTURE_NOZZLE_OFFSETS i INVENTURE_OLED_STATUS. Partycja menu `OEM-R0323-KLIPPER-20261211`, mesh `inventure_pads`, PAD rewizja 2. |
+| Zabezpieczenie powrotu | PASS | Poprzedni runtime istnieje. Instalator zachował poprzedni override systemd w `/home/klipper/inventure-installations/model-20261214T111835599809/previous-service.conf` oraz manifest kopii konfiguracji. |
+| Parkowanie przy odtworzonej wysokości | PASS w symulacji | Wydruk na poprawionym hoście i fizyczne parkowanie na tej wysokości pozostają do sprawdzenia po ustaleniu geometrii dysz. |
