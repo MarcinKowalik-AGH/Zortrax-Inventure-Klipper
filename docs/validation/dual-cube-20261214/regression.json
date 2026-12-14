@@ -1,0 +1,83 @@
+{
+  "deployed_before": {
+    "sha256": "4bac5309d407e0e0649b4621086c74dfa74ea3d53021449436546bc15354c670",
+    "profile": "AUTO",
+    "raw_bytes": 246941,
+    "filtered_bytes": 246943,
+    "native_layers": [
+      null,
+      null
+    ],
+    "sequence_valid": false,
+    "switches": [
+      [
+        "T1",
+        null
+      ],
+      [
+        "T0",
+        null
+      ]
+    ],
+    "stream_without_native_layer_info_sha256": "3aac407c9902bdad0d621f36cb6ee7565063370b9634d2c63c62f350568f1a38",
+    "reserve_mm": [
+      976,
+      446
+    ],
+    "existing_lock_close_write": 8,
+    "checkpoints": 8,
+    "durable_seconds": 135
+  },
+  "candidate": {
+    "sha256": "4bac5309d407e0e0649b4621086c74dfa74ea3d53021449436546bc15354c670",
+    "profile": "AUTO",
+    "raw_bytes": 246941,
+    "filtered_bytes": 250829,
+    "native_layers": [
+      102,
+      102
+    ],
+    "sequence_valid": true,
+    "switches": [
+      [
+        "T1",
+        33
+      ],
+      [
+        "T0",
+        73
+      ]
+    ],
+    "stream_without_native_layer_info_sha256": "3aac407c9902bdad0d621f36cb6ee7565063370b9634d2c63c62f350568f1a38",
+    "reserve_mm": [
+      976,
+      446
+    ],
+    "existing_lock_close_write": 0,
+    "checkpoints": 8,
+    "durable_seconds": 135
+  },
+  "moonraker_local_directory": {
+    "before": {
+      "existing_lock_transactions": 8,
+      "unmatched_Moonraker_events": 8,
+      "durable_print_seconds": 135
+    },
+    "after": {
+      "existing_lock_transactions": 8,
+      "unmatched_Moonraker_events": 0,
+      "durable_print_seconds": 135
+    }
+  },
+  "concurrent_writers": {
+    "processes": 4,
+    "updates": 48,
+    "revision": 48,
+    "print_seconds": 720,
+    "both_durable_copies_equal": true
+  },
+  "invalid_lock_rejected": [
+    "symlink",
+    "FIFO"
+  ]
+}

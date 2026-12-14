@@ -1,0 +1,117 @@
+{
+  "source": "8f39cd2afd7e6ff0bf4bfb675e6f04a06f1344cd",
+  "runtime": "/home/klipper/inventure-installations/model-20261212T233426848058/model-runtime",
+  "mcu": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c",
+  "job": {
+    "job_id": "00002C",
+    "filename": "Inventure_R30_Kostka20_T0_T1_Inventure_1_0p10.gcode",
+    "status": "completed",
+    "total_duration": 2856.273461320001,
+    "print_duration": 2716.5097745870007,
+    "filament_used": 1404.449683473354
+  },
+  "start_request_utc": "2026-12-14T07:37:03.652+00:00",
+  "history_start_utc": "2026-12-14T07:41:02.007+00:00",
+  "history_end_utc": "2026-12-14T08:28:38.275+00:00",
+  "slicer": {
+    "slicer": "OrcaSlicer",
+    "layer_count": 102,
+    "estimated_time": 2431,
+    "filament_type": "[\"PLA\", \"PLA\"]"
+  },
+  "raw_file_sha256": "4bac5309d407e0e0649b4621086c74dfa74ea3d53021449436546bc15354c670",
+  "events": [
+    {
+      "utc": "2026-12-14T07:37:03.868+00:00",
+      "message": "PRINT_START | T1 offsets from MCU PAD revision 2"
+    },
+    {
+      "utc": "2026-12-14T07:37:03.872+00:00",
+      "message": "PRINT_START | Home XYZ"
+    },
+    {
+      "utc": "2026-12-14T07:41:05.653+00:00",
+      "message": "PRINT_START | Heat and prime T0, T1"
+    },
+    {
+      "utc": "2026-12-14T07:44:24.075+00:00",
+      "message": "PRINT_START | T1 prime line X18 to 58 at Y9"
+    },
+    {
+      "utc": "2026-12-14T07:45:45.741+00:00",
+      "message": "PRINT_START | T0 prime line X18 to 58 at Y6"
+    },
+    {
+      "utc": "2026-12-14T07:45:45.744+00:00",
+      "message": "PRINT_START | Ready T0 | Mesh inventure_pads"
+    },
+    {
+      "utc": "2026-12-14T08:02:33.618+00:00",
+      "message": "Tool change | T0 to T1 | short"
+    },
+    {
+      "utc": "2026-12-14T08:15:55.374+00:00",
+      "message": "Tool change | Waiting for T0 at 210 C"
+    },
+    {
+      "utc": "2026-12-14T08:16:11.468+00:00",
+      "message": "Tool change | T1 to T0 | short"
+    },
+    {
+      "utc": "2026-12-14T08:28:30.322+00:00",
+      "message": "Inventure | Platform at Z max 139.350 mm"
+    },
+    {
+      "utc": "2026-12-14T08:28:38.104+00:00",
+      "message": "Inventure | Parked over the waste bin"
+    },
+    {
+      "utc": "2026-12-14T08:28:38.194+00:00",
+      "message": "Done printing file"
+    }
+  ],
+  "tool_trace": [
+    "Inventure T0 first depositing move: XYZ=(55.047, 45.765, 0.21306949405133002) E=0.15541, feed={'source': 'EXTERNAL'}",
+    "Inventure T1 first depositing move: XYZ=(66.88631199999999, 74.67146899999999, 8.538124098971322) E=0.67900, feed={'source': 'EXTERNAL'}",
+    "Inventure | Platform at Z max 139.350 mm",
+    "Inventure | Parked over the waste bin",
+    "INVENTURE_MODEL_FEED {\"phase\": \"finished\", \"tools\": {\"T0\": {\"source\": \"EXTERNAL\"}, \"T1\": {\"source\": \"EXTERNAL\"}}}"
+  ],
+  "final_job_state": "complete",
+  "final_native_layers": {
+    "total_layer": null,
+    "current_layer": null
+  },
+  "sd_bytes_consumed": 246943,
+  "sd_bytes_total": 246943,
+  "heater_targets_after": {
+    "extruder": 0.0,
+    "extruder1": 0.0,
+    "heater_generic chamber_l": 0.0,
+    "heater_generic chamber_r": 0.0
+  },
+  "mesh_profile": "inventure_pads",
+  "mesh_applied_after_print": null,
+  "sources": {
+    "T0": "EXTERNAL",
+    "T1": "EXTERNAL"
+  },
+  "mcu_fault": 0,
+  "max_print_stall": 0,
+  "uart_counters": {
+    "bytes_invalid": [
+      0,
+      0
+    ],
+    "bytes_retransmit": [
+      11731,
+      12054
+    ]
+  },
+  "klipper_exceptions_or_shutdowns": [],
+  "unmatched_Moonraker_lock_events": 179,
+  "first_lock_event": "2026-12-14 07:44:13,823",
+  "last_lock_event": "2026-12-14 08:28:38,304",
+  "lifetime_completed_jobs": 3,
+  "operator_observation": "Operator confirmed that the two-colour cube printed."
+}

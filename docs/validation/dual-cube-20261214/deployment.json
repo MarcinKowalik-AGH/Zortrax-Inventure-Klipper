@@ -1,0 +1,136 @@
+{
+  "checked_utc": "2026-12-14T09:18:52.834514+00:00",
+  "source": "2f99947b993ca44817d1f0b6cbf300727b4bb860",
+  "ci": "https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/actions/runs/49247701967",
+  "runtime": "/home/klipper/inventure-installations/model-20261214T091118213907/model-runtime",
+  "pid": 170137,
+  "main_config": "/home/klipper/printer_data/config/inventure_model_trial.cfg",
+  "include_files": 29,
+  "sections": 146,
+  "runtime_files": 928,
+  "changed_runtime_modules": [
+    "klippy/extras/inventure_info_store.py",
+    "klippy/extras/inventure_print_start.py"
+  ],
+  "architecture_difference_with_ci": [
+    "klippy/chelper/c_helper.so"
+  ],
+  "state": "ready",
+  "units": {
+    "klipper": "active",
+    "moonraker": "active",
+    "nginx": "active"
+  },
+  "MCU": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c",
+  "MCU_fault": 0,
+  "partition": "OEM-R0323-KLIPPER-20261211",
+  "config_files": 61,
+  "changed_config_state": [
+    "inventure_information.json.runtime-sync",
+    "inventure_information.json.runtime-sync.checkpoint"
+  ],
+  "sources": {
+    "T0": "EXTERNAL",
+    "T1": "EXTERNAL"
+  },
+  "mesh": "inventure_pads",
+  "lifetime_completed_jobs": 3,
+  "print_history_preserved": true,
+  "rollback": "/home/klipper/inventure-installations/model-20261214T091118213907/previous-service.conf",
+  "lifetime_counter_readback": {
+    "lifetime_minutes_before": 83146,
+    "lifetime_minutes_after": 83191,
+    "accounted_minutes_before": 366,
+    "accounted_minutes_after": 411,
+    "counter_minutes_added": 45,
+    "matching_checkpoint_copies": true,
+    "same_printer_identity": true,
+    "pending": null
+  },
+  "live_layer_smoke": {
+    "checked_utc": "2026-12-14T09:18:28.426291+00:00",
+    "source": "2f99947b993ca44817d1f0b6cbf300727b4bb860",
+    "measured_live_print_stats": [
+      {
+        "total_layer": 102,
+        "current_layer": 1
+      },
+      {
+        "total_layer": 102,
+        "current_layer": 33
+      },
+      {
+        "total_layer": 102,
+        "current_layer": 73
+      },
+      {
+        "total_layer": 102,
+        "current_layer": 102
+      }
+    ],
+    "restored_to": {
+      "total_layer": null,
+      "current_layer": null
+    },
+    "tool_position_unchanged": true,
+    "heater_targets_C": [
+      0,
+      0
+    ],
+    "fault": 0,
+    "status_commands": [
+      "INVENTURE_VERSION",
+      "INVENTURE_NOZZLE_OFFSETS",
+      "INVENTURE_OLED_STATUS"
+    ],
+    "print_started": false
+  },
+  "old_and_installed_lock_watch": {
+    "before": {
+      "existing_lock_transactions": 8,
+      "unmatched_Moonraker_events": 8,
+      "durable_print_seconds": 135
+    },
+    "after": {
+      "existing_lock_transactions": 8,
+      "unmatched_Moonraker_events": 0,
+      "durable_print_seconds": 135
+    }
+  },
+  "installed_cube_replay": {
+    "sha256": "4bac5309d407e0e0649b4621086c74dfa74ea3d53021449436546bc15354c670",
+    "profile": "AUTO",
+    "raw_bytes": 246941,
+    "filtered_bytes": 250829,
+    "native_layers": [
+      102,
+      102
+    ],
+    "sequence_valid": true,
+    "switches": [
+      [
+        "T1",
+        33
+      ],
+      [
+        "T0",
+        73
+      ]
+    ],
+    "stream_without_native_layer_info_sha256": "3aac407c9902bdad0d621f36cb6ee7565063370b9634d2c63c62f350568f1a38",
+    "reserve_mm": [
+      976,
+      446
+    ],
+    "existing_lock_close_write": 0,
+    "checkpoints": 8,
+    "durable_seconds": 135
+  },
+  "unit_tests": 1136,
+  "local_validation_groups": 11,
+  "ci_jobs": {
+    "Published R30 ARM image, storage and timer regressions": "success",
+    "Pinned Fluidd production build in Chromium": "success",
+    "Current host, install configurations and MCU registers": "success"
+  }
+}
