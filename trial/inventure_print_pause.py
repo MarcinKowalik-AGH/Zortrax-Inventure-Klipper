@@ -570,8 +570,11 @@ class PrintPause(JamMotion):
         ctx.params = self.tools.geometry(ctx.tool)
         self.validate(ctx)
         self.monitor.stop_recovery()
-        z = min(ctx.limits[2][1], max(20., ctx.position[2] + 5.))
-        if z < 19. or z - ctx.position[2] < 5.:
+        required_z = ctx.position[2] + 5.
+        z = min(ctx.limits[2][1], max(20., required_z))
+        # Compare absolute destinations. Subtracting a mesh-compensated
+        # origin can round an available 5 mm lift down to 4.999999999999998.
+        if z < max(19., required_z):
             message = 'Z clearance is insufficient for filament service'
             thermal = self.tools.print_thermal
             if thermal.holds(ctx):

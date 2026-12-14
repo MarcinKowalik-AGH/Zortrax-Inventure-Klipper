@@ -1727,6 +1727,10 @@ replay(print_file=dual_external, expected_tools=(0, 1))
 test_pass = ('G90\nM83\nG1 Z5 F240\nG1 X56 Y56 F1200\nG1 Z0.35 F180\n'
              'G92 E0\nG1 X80 E1.57 F600\nG1 E-0.8 F1200\nG1 E0.8 F1200\n')
 fan_start = 'PRINT_START TOOL=0 T0_TEMP=210\n'
+# Actual compensated carriage Z at the layer-75 pause of dual job 00002E.
+for height, scenario in (('15.800983637261014', 'plain'), ('134.350001', 'low_clearance')):
+    replay(print_file=fan_start + test_pass.replace('Z0.35', 'Z' + height)
+           + 'PAUSE\nG1 Y57 E0.05 F600\nM400\nPRINT_END\n', expected_tools=(0,), paused=scenario)
 replay(print_file=fan_start+'M106 P0 S64\nM106 P2 S255\n'+test_pass
        +'M106 S192\nM107 P3\nM107\nM106 S128\nPRINT_END\n', expected_tools=(0,), entry='oled',
        fan_before=255, fan_speeds=(255, 0, 64, 192, 0, 128, 0))
