@@ -1,0 +1,85 @@
+--- a/klippy/extras/inventure_jam_monitor.py
++++ b/klippy/extras/inventure_jam_monitor.py
+@@ -175,15 +175,21 @@
+         return 20 * remaining <= tag.nominal_mm
+
+     def inlet_present(self, tool):
+-        return bool(self._inputs(tool, self.reactor.monotonic())['a'])
+-
+-    def _inputs(self, tool, now):
++        return bool(self._inputs(tool)['a'])
++
++    def _inputs(self, tool):
++        # The UART thread can publish a sample during a reactor timer pass.
++        # Measure its age after reading it, using the same monotonic clock.
+         received = self.board.inputs_received
+-        if (not self.board.connected or received is None or not 0 <= now - received <= .75
+-                or self.board.status_received is None or not 0 <= now-self.board.status_received <= .75
+-                or self.board.status.get('fault')):
+-            raise ValueError('Filament input data is stale or the MCU is faulted')
+         row = self.board.inputs.get('raw', {})
++        status_received = self.board.status_received
++        now = self.reactor.monotonic()
++        input_age = None if received is None else now - received
++        status_age = None if status_received is None else now - status_received
++        if (not self.board.connected or input_age is None or not 0 <= input_age <= .75
++                or status_age is None or not 0 <= status_age <= .75 or self.board.status.get('fault')):
++            raise ValueError('Filament monitor MCU connected=%s fault=%s input_age=%s status_age=%s'
++                             % (self.board.connected, self.board.status.get('fault'), input_age, status_age))
+         a, b = row.get(tool.lower() + '_a'), row.get(tool.lower() + '_b')
+         if a not in (0, 1) or b not in (0, 1):
+             raise ValueError('Filament inputs are unavailable')
+@@ -462,7 +468,7 @@
+     def sample(self, tool):
+         idx = _index(tool)
+         if self.source(tool) == 'EXTERNAL':
+-            return self._inputs(tool, self.reactor.monotonic())
++            return self._inputs(tool)
+         if self.lease_error:
+             raise ValueError(self.lease_error)
+         if self.owned_tool != tool or self.active_tool() != tool:
+@@ -563,10 +569,11 @@
+             jam._start(transport_event('T%d' % channel, 'CASSETTE', reason, row))
+             self.latched = jam.active
+
+-    def _legacy_sample(self, tool, now):
++    def _legacy_sample(self, tool):
+         idx = _index(tool)
+         backend = self._p13()
+         row, stamp = backend.reports[idx], backend.received[idx]
++        now = self.reactor.monotonic()
+         if row is None or stamp is None or not 0 <= now-stamp <= .5 or not row['live']:
+             raise ValueError('Native transport has no current active-tool print report')
+         # P13 selects the issued-STEP counter at the first E move after
+@@ -610,9 +617,9 @@
+                 raise ValueError(self.lease_error)
+             self.print_tool = tool
+             if source == 'EXTERNAL':
+-                row = self._inputs(tool, eventtime)
++                row = self._inputs(tool)
+             elif self._p13():
+-                row = self._legacy_sample(tool, eventtime)
++                row = self._legacy_sample(tool)
+                 if row is None:
+                     return None
+             elif self.owned_tool == tool:
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -1843,14 +1843,15 @@
+                    'tray','bin','front_door','lid','t0_a','t0_b','t1_a','t1_b',
+                    'up','down','ok','power')
+     def _inputs(self, params):
+-        self.inputs_received = self.reactor.monotonic()
+-        received_at=params.get('#receive_time',self.inputs_received)
++        received = self.reactor.monotonic()
++        received_at=params.get('#receive_time',received)
+         receipt=getattr(self,'_oled_input_receipt',None)
+         generation=self.adc_generation
+         self.inputs = {'raw_mask': params['raw'], 'buttons': params['buttons'],
+                        'sequence': params['sequence'],
+                        'raw': {name: (params['raw'] >> i) & 1
+                                for i, name in enumerate(self.INPUT_NAMES)}}
++        self.inputs_received = received
+         buttons, sequence = params['buttons'], params['sequence']
+         raw = self.inputs['raw']
+         def deliver(eventtime):

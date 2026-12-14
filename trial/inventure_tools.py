@@ -168,12 +168,13 @@ class ModelTools:
         self.manual_extrusion.select(gcmd.get_int('TOOL', minval=0, maxval=1))
 
     def inputs(self):
-        now = self.printer.get_reactor().monotonic()
         b = self.board
-        self.check(b.connected and b.inputs_received is not None and 0 <= now-b.inputs_received < .75
-                   and b.status_received is not None and 0 <= now-b.status_received < .75
+        received, status_received = b.inputs_received, b.status_received
+        raw = b.inputs.get('raw', {})
+        now = self.printer.get_reactor().monotonic()
+        self.check(b.connected and received is not None and 0 <= now-received < .75
+                   and status_received is not None and 0 <= now-status_received < .75
                    and b.status.get('armed') and not b.status.get('fault'), 'Stale or unarmed MCU')
-        raw = b.inputs['raw']
         self.check(raw.get('tray') == raw.get('bin') == 0 and raw.get('nozzle_contact') == 1,
                    'Check tray, waste bin and nozzle contact')
         return raw
@@ -390,7 +391,7 @@ class ModelTools:
             self.move((None, None), speed, part if distance > 0. else -part, service=True)
             remaining -= part
 
-    def change(self, gcmd, t, mode=0):
+    def change(self, gcmd, t, mode=0, *, prime_xy=None):
         self.check(self.sd.is_cmd_from_sd() and self.sd.current_file is not None,
                    'Start the model from Fluidd')
         self.check(self.reference_valid(), 'Run INVENTURE_MODEL_PREPARE first')
@@ -425,6 +426,12 @@ class ModelTools:
             offset = self.offsets[t]
             self.check(offset is not None, 'T1 nozzle offset is unavailable from the MCU')
             dest = [v + n - o for v,n,o in zip(current, offset, self.origin)]
+            if prime_xy is not None:
+                # Exit the bin at selector clearance directly above the verified line.
+                handoff = [v + n for v, n in zip(self.entry, offset)]
+                self.check(all(lo <= v <= hi for v, (lo, hi) in zip(handoff, self.home.kin.limits)),
+                           'Print entry outside print area')
+                dest = [prime_xy[0] + offset[0], prime_xy[1] + offset[1], handoff[2]]
             limits = self.home.kin.limits
             self.check(all(lo <= v <= hi for v,(lo,hi) in zip(dest, limits)), 'Return outside print area')
             self.check(self.tools[t].get_heater().can_extrude, 'Heat T%d before tool change' % t)
@@ -477,7 +484,8 @@ class ModelTools:
             self._extrude_at_bin(-profile.final_retract[t], 10.)
             self.parked_retraction[t] = 0.
             self.move(dest[:2],xy_travel_speed(self.printer))
-            self.move((None,None,dest[2]),z_lift_speed(self.printer))
+            if prime_xy is None:
+                self.move((None,None,dest[2]),z_lift_speed(self.printer))
             self.gm.base_position[3] = self.head.get_position()[3] - logical_e * self.gm.extrude_factor
             if fan_speed:
                 self.gcode.run_script_from_command('M106 S%g' % (fan_speed * 255.))

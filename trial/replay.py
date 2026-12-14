@@ -23,7 +23,7 @@ from extras.inventure_hotend_maintenance import FRONT_XY, SERVICE_CLEARANCE
 from extras.inventure_jam_monitor import JamMonitor, classify
 from extras.inventure_operator_settings import ControlSettings
 from extras.inventure_info_store import InfoStore
-from extras.inventure_print_start import (CHAMBER_HEAT_TIMEOUT, PRIME_LANES, PRIME_Y, clear_prime_lane,
+from extras.inventure_print_start import (starts_with_low_z, CHAMBER_HEAT_TIMEOUT, PRIME_LANES, PRIME_Y, prime_route,
                                          prepare_file, schedule_dual_heat, stock_requirements)
 from extras.inventure_pad_mesh import DEFAULT, build_mesh
 from extras.inventure_nozzle_offsets import FIELDS
@@ -540,7 +540,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
            prime_lane=PRIME_LANES[0], entry='fluidd', stock_short=None, fan_speeds=(), fan_before=0,
            chamber_target=None, hotend_case=None, thermal_case=None, ignore_inlet=False,
            stock_interrupted=None, nozzle_heat_case=None, tool_changes=(), restore_loads=False,
-           stock_mm=12000, expected_layers=None):
+           stock_mm=12000, expected_layers=None, prime_timing=False):
     loop = reactor.Reactor()
     printer = read_config(loop, config, 'offline-model-replay')
     rfid = cassette_reader(printer)
@@ -629,9 +629,20 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     job = Path(__file__).with_name('Inventure_R30_PLA_Dual.gcode')
     positions = []
     primes = []
+    timer_samples = set()
     moves = []
     messages = []
     gc.register_output_handler(messages.append)
+    def check_print_entry(message):
+        if prime_timing and 'PRINT_START | Ready' in message:
+            handoff = [v + n for v, n in zip(t.entry, t.origin)]
+            pos = head.get_position()
+            assert all(abs(a - b) < 1.e-7 for a, b in zip(pos[:2], handoff))
+            if t.print_start.direct_start_z:
+                assert abs(gm.get_status(io.now)['gcode_position'][2] - 3.) < 1.e-7
+            else:
+                assert abs(pos[2] - handoff[2]) < 1.e-7
+    gc.register_output_handler(check_print_entry)
     pending = io.now
     runout = paused is not None and paused.startswith('runout_')
     jam = paused in ('extruder_jam', 'cassette_jam')
@@ -651,6 +662,11 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 head.get_extruder().last_position = pos[3]
                 if t.phase.endswith(' prime line'):
                     primes.append((len(moves)-1, t.bound_tool))
+                    if prime_timing:
+                        refresh()
+                        # UART updated the input 6 ms after this timer pass began.
+                        assert mon.poll(io.now - .006) is None and not mon.latched
+                        timer_samples.add(t.bound_tool)
                 elif t.hotend_maintenance.run is None:
                     positions.append((t.bound_tool, list(pos), t.shared.stepper.get_dir_inverted()[0], m.axes_d[3]))
                 if source == 'CASSETTE' or paused:
@@ -952,9 +968,9 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
         expected_changes = iter(tool_changes)
         original_change = t.change
 
-        def check_change(gcmd, tool, mode=0):
+        def check_change(gcmd, tool, mode=0, **kwargs):
             if not t.print_start.started:
-                return original_change(gcmd, tool, mode)
+                return original_change(gcmd, tool, mode, **kwargs)
             old = t.bound_tool
             saved_origin = tuple(t.origin)
             saved_position = tuple(head.get_position()[:3])
@@ -1111,9 +1127,9 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
 
                 def submit(func, *args, **kwargs):
                     result = func(*args, **kwargs)
-                    if func in (prepare_file, clear_prime_lane):
+                    if func in (prepare_file, prime_route):
                         gcode_checks.append(func)
-                    if func is clear_prime_lane and failure == 'prime_scan_shutdown':
+                    if func is prime_route and failure == 'prime_scan_shutdown':
                         shutdown.append('MCU stopped while scanning the prime lane')
                     return result
 
@@ -1237,7 +1253,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     return
                 background.pop()(io.now)
                 if failure == 'prime_scan_shutdown':
-                    assert gcode_checks == [prepare_file, clear_prime_lane] and shutdown
+                    assert gcode_checks == [prepare_file, prime_route] and shutdown
                     assert stages == ['home'] and not positions and sd_closed(t)
                     assert stats.state == 'error' and not t.sd.is_active()
                     assert stats.error_message == 'PRINT_START was interrupted'
@@ -1301,7 +1317,7 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                     assert chamber.get_status(io.now)['zone_targets'] == [chamber_target]*2
                     assert not chamber.check_busy(io.now)
                 assert stages == before_print and t.sd.is_active()
-                assert gcode_checks[-2:] == [prepare_file, clear_prime_lane]
+                assert gcode_checks[-2:] == [prepare_file, prime_route]
                 if failure == 'cancel_open_door':
                     b._door_policy_query = lambda: dict(enabled=True, front_door_closed=False,
                                                        lid_closed=True, reject=None)
@@ -1558,6 +1574,19 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
                 order = [tool for tool in expected_tools if tool != first] + [first]
                 prime_runs = [(tool, list(run)) for tool, run in groupby(primes, key=lambda row: row[1])]
                 assert [tool for tool, run in prime_runs] == (order if prime_lane is not None else [])
+                if prime_timing:
+                    assert timer_samples == set(expected_tools)
+                    for key, value in (('inputs_received', io.now - .751), ('inputs_received', io.now + .001),
+                                       ('status_received', io.now - .751), ('connected', False),
+                                       ('status', {'fault': 1})):
+                        refresh()
+                        with patch.object(b, key, value):
+                            try:
+                                mon.inlet_present('T0')
+                            except ValueError as exc:
+                                assert 'input_age=' in str(exc)
+                            else:
+                                raise AssertionError('Filament monitor accepted %s=%s' % (key, value))
                 for tool, run in prime_runs:
                     a, b = moves[run[0][0]][0], moves[run[-1][0]][1]
                     dx, dy, dz = t.offsets[tool]
@@ -1650,6 +1679,14 @@ def replay(failure=None, source='EXTERNAL', print_file=None, expected_tools=(), 
     finally:
         printer.lookup_object('aio_executor')._handle_disconnect()
         loop.finalize()
+
+
+for prefix, direct in (('M83\nG1 E-1 F2100\nG1 Z.7', True),
+                       ('G90\nG1 Z3', True), ('G91\nG1 Z.7', False),
+                       ('PAUSE\nG1 Z.7', False), ('T1\nG1 Z.7', False),
+                       ('G1 X40 Z.7', False), ('G1 E.2\nG1 Z.7', False),
+                       ('M114\nG1 Z.7', False), ('G1 Z12', False)):
+    assert starts_with_low_z(prefix.splitlines(), 0, 0) is direct, prefix
 
 replay(source='CASSETTE')
 replay('lost_reports', source='CASSETTE')
@@ -2038,7 +2075,9 @@ for data, error in (('', 'No complete G-code'), ('; only a preview\n', 'No compl
 mesh_test = 'START_PRINT TOOL=0 T0_TEMP=210 T1_TEMP=210 MESH=AUTO\n' + test_pass
 mesh_test += 'T1\n' + test_pass + 'T0\n' + test_pass + 'PRINT_END\n'
 mesh_heights = [181, -121, 0, 281, 85]
-replay(print_file=mesh_test, expected_tools=(0, 1), mesh_heights=mesh_heights)
+replay(print_file=mesh_test, expected_tools=(0, 1), mesh_heights=mesh_heights, prime_timing=True)
+replay(print_file=mesh_test.replace('MESH=AUTO\n', 'MESH=AUTO\nG90\nG1 Z.7\n', 1),
+       expected_tools=(0, 1), mesh_heights=mesh_heights, prime_timing=True)
 replay(print_file=mesh_test.replace('\nT1\n', '\nPAUSE\nT1\n', 1), expected_tools=(0, 1),
        mesh_heights=mesh_heights, paused='hotend', hotend_case='paused_other')
 replay(print_file=mesh_test, expected_tools=(0, 1), mesh_heights=mesh_heights, oem=True)

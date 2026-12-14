@@ -441,33 +441,63 @@ def stock_requirements(text, plan, purge, prime, initial_absolute_e, initial_par
     return tuple(math.ceil(amount) for amount in peak)
 
 
-def clear_prime_lane(stream, plan, entry):
+def starts_with_low_z(lines, start, first):
+    """Can the slicer take Z from 3 mm without observing the old height?"""
+    relative_e = False
+    for index in range(start, len(lines)):
+        code = gcode_line(lines[index]).upper()
+        if not code or code in ('G21', 'G90', 'T%d' % first):
+            continue
+        if code in ('M82', 'M83'):
+            relative_e = code == 'M83'
+            continue
+        if code.split()[0] in ('M106', 'M107', 'M73', 'SET_PRINT_STATS_INFO', 'SET_VELOCITY_LIMIT'):
+            continue
+        move = LINEAR_MOVE.match(code)
+        if move is None:
+            return False
+        try:
+            axes = _parameters(code[move.end():], index + 1)
+        except ValueError:
+            return False
+        axes.pop('F', None)
+        if not axes or (relative_e and set(axes) == {'E'} and axes['E'] < 0.):
+            continue
+        return set(axes) == {'Z'} and 0. <= axes['Z'] <= 3.
+    return False
+
+
+def prime_route(stream, plan, entry):
     """Choose a lane outside the low model, skirt and travel moves."""
     candidates = list(PRIME_LANES)
     if not plan.prime:
-        return None
+        return None, False
     if isinstance(stream, bytes):
         stream = stream.decode('utf-8')
     position = tuple(entry)
     absolute = True
     in_body = False
-    for line_number, line in enumerate(stream.splitlines(), 1):
+    lines = stream.splitlines()
+    body_start = None
+    for line_number, line in enumerate(lines, 1):
         code = gcode_line(line).upper()
         if not in_body:
             in_body = code.split(None, 1)[0] in START_COMMANDS if code else False
+            if in_body:
+                body_start = line_number
             continue
         if code in ('G90', 'G91'):
             absolute = code == 'G90'
             continue
         if CURVED_MOVE.match(code):
-            return None
+            return None, False
         move = LINEAR_MOVE.match(code)
         if not move:
             continue
         try:
             axes = _parameters(code[move.end():], line_number)
         except ValueError:
-            return None
+            return None, False
         previous, position = position, tuple(
             old if axis not in axes else axes[axis] if absolute else old+axes[axis]
             for axis, old in zip('XYZ', position))
@@ -479,8 +509,10 @@ def clear_prime_lane(stream, plan, entry):
             candidates = [(left, right) for left, right in candidates
                           if xhi + PRIME_MARGIN < left or xlo - PRIME_MARGIN > right]
             if not candidates:
-                return None
-    return candidates[0]
+                return None, False
+    direct_z = (entry[2] > 3. and body_start is not None
+                and starts_with_low_z(lines, body_start, plan.first))
+    return candidates[0], direct_z
 
 
 class PrintStart:
@@ -491,6 +523,7 @@ class PrintStart:
         self.file = self.plan = None
         self.mesh_profile = None
         self.prime_lane = None
+        self.direct_start_z = False
         self.reviewed_file = None
         self.active_load = None
         self.pending = False
@@ -640,6 +673,7 @@ class PrintStart:
         self.file = self.plan = None
         self.mesh_profile = None
         self.prime_lane = None
+        self.direct_start_z = False
         self.started = False
         self.inventory = False
         self.nozzle_handoffs = {}
@@ -921,10 +955,10 @@ class PrintStart:
                     self.check_inputs(plan)
                 # The full file may take seconds to scan on the printer host.
                 # Keep the reactor available for the native heater PWM updates.
-                lane = self.sd.executor.submit(clear_prime_lane, job.buffer.getvalue(), plan,
-                                               tuple(self.tools.head.get_position()[:3]))
+                route = self.sd.executor.submit(prime_route, job.buffer.getvalue(), plan,
+                                                tuple(self.tools.head.get_position()[:3]))
                 self.check_job(job)
-                self.prime_lane = lane
+                self.prime_lane, self.direct_start_z = route
                 resume()
         except Exception as exc:
             logging.warning('Inventure PRINT_START failed: %s', exc, exc_info=True)
@@ -941,33 +975,35 @@ class PrintStart:
         finally:
             self.pending = False
 
-    def lay_prime(self, tool):
+    def lay_prime(self, tool, *, last):
         left, right = self.prime_lane
         y = PRIME_Y[tool]
         nozzle = self.tools.tools[tool]
         height, amount = prime_extrusion(nozzle, right-left)
         gm = self.tools.gm
-        x0, y0, z0 = gm.get_status(self.reactor.monotonic())['gcode_position'][:3]
-        lift = max(3., z0)
+        return_z = max(3., self.tools.entry[2]) if last and not self.direct_start_z else 3.
         name = '_INVENTURE_PRIME_STATE'
         run = self.gcode.run_script_from_command
         self.tools.phase = 'T%d prime line' % tool
         run('SAVE_GCODE_STATE NAME='+name)
         try:
-            # Use the same move transform and material supervision as the
-            # sliced first layer. Return to the accepted tool-change entry.
+            # The selector has already placed this nozzle above the lane.
+            # Only the last nozzle returns to the slicer's original XYZ.
             for command in ('G90', 'M83', 'M220 S100', 'M221 S100',
-                            'G1 Z%.8f F240' % lift,
-                            'G1 X%g Y%g F1200' % (left, y),
                             'G1 Z%g F180' % height,
                             'G1 X%g E%.8f F720' % (right, amount),
-                            'G1 Z%.8f F240' % lift,
-                            'G1 X%.8f Y%.8f F1200' % (x0, y0),
-                            'G1 Z%.8f F240' % z0):
+                            'G1 Z%.8f F240' % return_z):
                 self.tools.live()
                 run(command)
             self.tools.head.wait_moves()
             self.tools.live()
+            if last:
+                x, y, z = self.tools.entry
+                run('G1 X%.8f Y%.8f F1200' % (x, y))
+                self.tools.head.wait_moves()
+                self.tools.live()
+                if not self.direct_start_z:
+                    self.tools.move((None, None, z + self.tools.origin[2]), 4.)
         finally:
             try:
                 if not self.printer.is_shutdown():
@@ -1004,11 +1040,12 @@ class PrintStart:
             order = tuple(t for t in plan.tools if t != plan.first) + (plan.first,)
             mesh = self.tools.mesh
             for tool in order:
-                self.tools.change(gcmd, tool)
+                prime_xy = (self.prime_lane[0], PRIME_Y[tool]) if self.prime_lane is not None else None
+                self.tools.change(gcmd, tool, prime_xy=prime_xy)
                 if self.prime_lane is not None:
                     if mesh is not None and tool == order[0]:
                         mesh.apply(self.mesh_profile, self.tools)
-                    self.lay_prime(tool)
+                    self.lay_prime(tool, last=tool == plan.first)
             self.tools.require_binding()
             self.gcode.run_script_from_command('G90\nM220 S100\nM221 S100\nG92 E0')
             if mesh is not None and self.prime_lane is None:
