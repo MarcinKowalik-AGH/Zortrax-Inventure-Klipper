@@ -100,18 +100,21 @@
                  if show and gcmd.get('ACTION') not in READ_ACTIONS | DISPLAY_ACTIONS | HOME_ACTIONS.keys() | {
 --- a/klippy/extras/inventure_info_store.py
 +++ b/klippy/extras/inventure_info_store.py
-@@ -139,7 +139,13 @@
+@@ -139,8 +139,16 @@
          with self.lock:
              lock_path = self.path+'.lock'
              Path(lock_path).parent.mkdir(parents=True, exist_ok=True)
 -            descriptor = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-+            try:
-+                # flock needs no write access on the local filesystem. Opening
-+                # an existing lock for writing emits an unmatched CLOSE_WRITE
-+                # in Moonraker's watched configuration directory on every save.
-+                descriptor = os.open(lock_path, os.O_RDONLY | os.O_NOFOLLOW)
-+            except FileNotFoundError:
-+                descriptor = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
++            flags = os.O_NOFOLLOW | os.O_NONBLOCK
              try:
++                # A read-only exclusive flock avoids an unmatched CLOSE_WRITE
++                # in Moonraker's watched directory on every checkpoint.
++                descriptor = os.open(lock_path, flags | os.O_RDONLY)
++            except FileNotFoundError:
++                descriptor = os.open(lock_path, flags | os.O_CREAT | os.O_RDWR, 0o600)
++            try:
++                if not stat.S_ISREG(os.fstat(descriptor).st_mode):
++                    raise ValueError('Information lock must be a regular file')
                  fcntl.flock(descriptor, fcntl.LOCK_EX)
                  current = self.load()
+                 candidate = deepcopy(current)

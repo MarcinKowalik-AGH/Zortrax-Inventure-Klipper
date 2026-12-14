@@ -4,6 +4,8 @@ from functools import reduce
 from itertools import groupby
 from operator import xor
 from pathlib import Path
+import fcntl
+import os
 import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -20,6 +22,7 @@ from extras.inventure_fluidd import bind_operator_heaters
 from extras.inventure_hotend_maintenance import FRONT_XY, SERVICE_CLEARANCE
 from extras.inventure_jam_monitor import JamMonitor, classify
 from extras.inventure_operator_settings import ControlSettings
+from extras.inventure_info_store import InfoStore
 from extras.inventure_print_start import (CHAMBER_HEAT_TIMEOUT, PRIME_LANES, PRIME_Y, clear_prime_lane,
                                          prepare_file, schedule_dual_heat, stock_requirements)
 from extras.inventure_pad_mesh import DEFAULT, build_mesh
@@ -1757,6 +1760,38 @@ def replay_cassette_motion(tool):
     row, _ = monitor._print_sample(tool, wire, before_auto=True)
     assert row['budget'] == 100 * E_STEPS_PER_MM and not row.get('filament_motion')
 
+
+def verify_print_counter_lock():
+    with TemporaryDirectory() as directory:
+        path = Path(directory)/'info.json'
+        store = InfoStore(path)
+        def advance(doc):
+            doc['counters']['print_seconds'] += 15
+        store.update(advance)
+        flock = fcntl.flock
+        def lock_existing(fd, mode):
+            flags = fcntl.fcntl(fd, fcntl.F_GETFL)
+            assert flags & os.O_ACCMODE == os.O_RDONLY and flags & os.O_NONBLOCK
+            assert mode == fcntl.LOCK_EX
+            return flock(fd, mode)
+        with patch.object(fcntl, 'flock', side_effect=lock_existing) as locked:
+            store.update(advance)
+        locked.assert_called_once()
+        assert InfoStore(path).snapshot()['counters']['print_seconds'] == 30
+        assert store._read(store.path) == store._read(store.checkpoint)
+        lock_path = Path(str(path) + '.lock')
+        lock_path.unlink()
+        os.mkfifo(lock_path)
+        try:
+            store.update(advance)
+        except ValueError as exc:
+            assert 'regular file' in str(exc)
+        else:
+            raise AssertionError('Accepted a non-regular counter lock')
+
+
+verify_print_counter_lock()
+print('PASS durable print counter, quiet exclusive lock and non-regular lock refusal')
 
 for tool in ('T0', 'T1'):
     replay_cassette_motion(tool)
