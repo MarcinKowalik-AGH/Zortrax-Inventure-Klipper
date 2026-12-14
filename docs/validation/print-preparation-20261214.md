@@ -107,3 +107,19 @@ Na wdrożonym hoście `a6e90bbda16b90d8309ba4f83006ace694f5af3b` użyto istniej�
 | Zimny pomiar czterech krawędzi T1, 11:49:23–11:55:49 | PASS | Przebieg `71229c95e08242b5b9f766189aca8538`. Przy zachowanym limicie 137,95 mm i prześwicie 1 mm wszystkie cztery przedziały miały szerokość 0,078125 mm. Środek X70,82344 / Y68,88281 mm, elektryczna szerokość pola w X i Y po 7,50000 mm. |
 
 Dwa osobne zimne pomiary dały różnicę położeń karetki T1 względem T0 równą X−11,071875 / Y−1,035938 mm. Przy aktualnych zimnych punktach startowych T0 zarejestrowała parę 110926 / 110925 kroków od PE12, a T1 110545 / 110545 kroków w pierwszej próbie z limitem 137,95 mm. Różnica wysokości załączenia wynosi około 0,47 mm. Procedura FULL wyznacza osobny wynik z rozwarcia styku na gorąco i powtórnego wyboru T0. Zimne próby pozostawiły aktywną rewizję 2.
+
+## Zapis pełnej kalibracji T0 → T1 → T0 na Orange Pi
+
+14 grudnia 2026, 11:55:56–12:30:28 UTC. Na zimno ustalono położenie czterech krawędzi pola dla każdej dyszy. Te pomiary pozwoliły dobrać punkty początkowe pełnej procedury. Przebieg sprzętowy `3347e1e3efc5440381b6ab11fbe4c23e` zakończył wszystkie trzy pomiary. W 490 próbkach MCU zgłaszał `fault=0`. Cele przygotowania wynosiły po 220°C, a retrakcja po 5 mm. [Pomiary, wyniki i polecenie](print-preparation-20261214-pad.json).
+
+| Pomiar na drukarce | X pola [mm] | Y pola [mm] | Z zwolnienia styku od PE12 [mm] |
+|---|---:|---:|---:|
+| T0 | 81,846875 | 69,879688 | 138,281796 |
+| T1 | 70,812500 | 68,882813 | 137,807357 |
+| T0 po ponownym wyborze | 81,839063 | 69,867188 | 138,286160 |
+
+| Sprawdzenie | Wynik | Dowód |
+|---|---|---|
+| Powtarzalność po przełączeniu głowicy | PASS | Różnica T0 w XYZ wyniosła −0,007813 / −0,012500 / +0,004364 mm przy limitach 0,08 / 0,08 / 0,05 mm. |
+| Zapis i odczyt MCU | PASS | Po niezależnym przeliczeniu wyniku zapisano przebieg poleceniem `INVENTURE_PAD_CALIBRATE ACTION=SAVE` z jego identyfikatorem i potwierdzeniem przeglądu. Odczyt MCU zwrócił źródło PAD, rewizję 3, `pending=false`, `storage_status=0` i wektor T1 **X−11,030469 / Y−0,990625 / Z+0,476621 mm**. Zmiana względem rewizji 2 wynosi −0,075781 / −1,321094 / −1,159913 mm. |
+| Porównanie konfiguracji bezpośrednio po zapisie | PASS | Zmienił się wyłącznie `inventure_nozzle_pad.json`, SHA-256 `34a6c4f80001dddd4d36e719632e1234d7be9b40355ea5b51829a96c92e178d4`. Zachowano kopię konfiguracji bezpośrednio sprzed zapisu. |

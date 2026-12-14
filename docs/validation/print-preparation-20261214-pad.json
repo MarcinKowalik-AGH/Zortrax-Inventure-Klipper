@@ -1,0 +1,1493 @@
+{
+  "date": "2026-12-14",
+  "timezone": "UTC",
+  "source_sha": "a6e90bbda16b90d8309ba4f83006ace694f5af3b",
+  "mcu_version": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c",
+  "cold_runs": [
+    {
+      "start_utc": "2026-12-14T11:30:39Z",
+      "command": "INVENTURE_PAD_CALIBRATE ACTION=CENTER TOOL=T0 SCAN=TAP T0_PAD_X=81.93438 T0_PAD_Y=70.70000 T0_Z_MAX=138.5000 Z_CLEARANCE_MM=1 EDGE_TOLERANCE_MM=0.1",
+      "run_id": "c9c67ee17b444901b3f81a02baca9505",
+      "terminal_utc": "2026-12-14T11:36:52Z",
+      "phase": "verified",
+      "error": null,
+      "edge_brackets_mm": {
+        "X+": [
+          85.528125,
+          85.60625
+        ],
+        "X-": [
+          78.184375,
+          78.2625
+        ],
+        "Y+": [
+          73.590625,
+          73.66875
+        ],
+        "Y-": [
+          66.16875,
+          66.246875
+        ]
+      },
+      "center_mm": [
+        81.8953125,
+        69.91875
+      ],
+      "widths_mm": [
+        7.34375,
+        7.421875
+      ],
+      "raw_taps": [
+        {
+          "xy_mm": [
+            81.934375,
+            70.7
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110926,
+            110925
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            86.934375,
+            70.7
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            84.434375,
+            70.7
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110920,
+            110920
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            85.684375,
+            70.7
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            85.059375,
+            70.7
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110924,
+            110924
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            85.371875,
+            70.7
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110927,
+            110927
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            85.528125,
+            70.7
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110944,
+            110944
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            85.60625,
+            70.7
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            76.934375,
+            70.7
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            79.434375,
+            70.7
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110922,
+            110923
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            78.184375,
+            70.7
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            78.809375,
+            70.7
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110923,
+            110923
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            78.496875,
+            70.7
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110923,
+            110923
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            78.340625,
+            70.7
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110923,
+            110923
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            78.2625,
+            70.7
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110929,
+            110932
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            81.8953125,
+            70.7
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110924,
+            110922
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            81.8953125,
+            75.7
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            81.8953125,
+            73.2
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110932,
+            110933
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            81.8953125,
+            74.45
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            81.8953125,
+            73.825
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            81.8953125,
+            73.5125
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110944,
+            110944
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            81.8953125,
+            73.66875
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            81.8953125,
+            73.590625
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110956,
+            110957
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            81.8953125,
+            65.7
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            81.8953125,
+            68.2
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110908,
+            110908
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            81.8953125,
+            66.95
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110903,
+            110903
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            81.8953125,
+            66.325
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110900,
+            110900
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            81.8953125,
+            66.0125
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            81.8953125,
+            66.16875
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            81.8953125,
+            66.246875
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110912,
+            110914
+          ],
+          "misses": 0
+        }
+      ],
+      "revision_after": 2
+    },
+    {
+      "start_utc": "2026-12-14T11:37:02Z",
+      "command": "INVENTURE_PAD_CALIBRATE ACTION=CENTER TOOL=T1 SCAN=TAP T1_PAD_X=70.94062 T1_PAD_Y=70.24922 T1_Z_MAX=136.9500 Z_CLEARANCE_MM=1 EDGE_TOLERANCE_MM=0.1",
+      "run_id": "287bf2a2e27f4dffbab42cee70f3ccf6",
+      "terminal_utc": "2026-12-14T11:39:43Z",
+      "phase": "failed",
+      "error": "X_TOUCH | PC14 contact was not confirmed when probing axis X",
+      "edge_brackets_mm": {},
+      "center_mm": null,
+      "widths_mm": null,
+      "raw_taps": [
+        {
+          "xy_mm": [
+            70.940625,
+            70.25
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            71.940625,
+            70.25
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            69.940625,
+            70.25
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            72.940625,
+            70.25
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            68.940625,
+            70.25
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        }
+      ],
+      "revision_after": 2
+    },
+    {
+      "start_utc": "2026-12-14T11:40:03Z",
+      "command": "INVENTURE_PAD_CALIBRATE ACTION=CENTER TOOL=T1 SCAN=TAP T1_PAD_X=70.94062 T1_PAD_Y=70.24922 T1_Z_MAX=137.9500 Z_CLEARANCE_MM=2 EDGE_TOLERANCE_MM=0.1",
+      "run_id": "3acd4c75487648fdb82ad3718bd9f8a3",
+      "terminal_utc": "2026-12-14T11:49:06Z",
+      "phase": "failed",
+      "error": "Y-_TOUCH | PC14 remained closed at the end of the scan range",
+      "edge_brackets_mm": {
+        "X+": [
+          74.221875,
+          74.3
+        ],
+        "X-": [
+          67.26875,
+          67.346875
+        ],
+        "Y+": [
+          72.59375,
+          72.671875
+        ]
+      },
+      "center_mm": null,
+      "widths_mm": null,
+      "raw_taps": [
+        {
+          "xy_mm": [
+            70.940625,
+            70.25
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110545,
+            110545
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            75.940625,
+            70.25
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            73.440625,
+            70.25
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110544,
+            110545
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            74.690625,
+            70.25
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            74.065625,
+            70.25
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110574,
+            110547
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            74.378125,
+            70.25
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            74.221875,
+            70.25
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110574,
+            110572
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            74.3,
+            70.25
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            65.940625,
+            70.25
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            68.440625,
+            70.25
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110547,
+            110548
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            67.190625,
+            70.25
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            67.815625,
+            70.25
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110554,
+            110554
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            67.503125,
+            70.25
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110555,
+            110555
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            67.346875,
+            70.25
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110561,
+            110559
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            67.26875,
+            70.25
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            70.784375,
+            70.25
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110546,
+            110546
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            70.784375,
+            75.25
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            70.784375,
+            72.75
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            70.784375,
+            71.5
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110551,
+            110554
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            70.784375,
+            72.125
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110555,
+            110555
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            70.784375,
+            72.4375
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110561,
+            110561
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            70.784375,
+            72.59375
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110566,
+            110567
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            70.784375,
+            72.671875
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            70.784375,
+            65.25
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110526,
+            110526
+          ],
+          "misses": 0
+        }
+      ],
+      "revision_after": 2
+    },
+    {
+      "start_utc": "2026-12-14T11:49:23Z",
+      "command": "INVENTURE_PAD_CALIBRATE ACTION=CENTER TOOL=T1 SCAN=TAP T1_PAD_X=70.78437 T1_PAD_Y=68.92188 T1_Z_MAX=137.9500 Z_CLEARANCE_MM=1 EDGE_TOLERANCE_MM=0.1",
+      "run_id": "71229c95e08242b5b9f766189aca8538",
+      "terminal_utc": "2026-12-14T11:55:49Z",
+      "phase": "verified",
+      "error": null,
+      "edge_brackets_mm": {
+        "X+": [
+          74.534375,
+          74.6125
+        ],
+        "X-": [
+          67.034375,
+          67.1125
+        ],
+        "Y+": [
+          72.59375,
+          72.671875
+        ],
+        "Y-": [
+          65.09375,
+          65.171875
+        ]
+      },
+      "center_mm": [
+        70.8234375,
+        68.8828125
+      ],
+      "widths_mm": [
+        7.5,
+        7.5
+      ],
+      "raw_taps": [
+        {
+          "xy_mm": [
+            70.784375,
+            68.921875
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110535,
+            110533
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            75.784375,
+            68.921875
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            73.284375,
+            68.921875
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110537,
+            110538
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            74.534375,
+            68.921875
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110540,
+            110540
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            75.159375,
+            68.921875
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            74.846875,
+            68.921875
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            74.690625,
+            68.921875
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            74.6125,
+            68.921875
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            65.784375,
+            68.921875
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            68.284375,
+            68.921875
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110538,
+            110537
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            67.034375,
+            68.921875
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            67.659375,
+            68.921875
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110540,
+            110540
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            67.346875,
+            68.921875
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110545,
+            110545
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            67.190625,
+            68.921875
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110550,
+            110549
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            67.1125,
+            68.921875
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110561,
+            110561
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            70.8234375,
+            68.921875
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110533,
+            110532
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            70.8234375,
+            73.921875
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            70.8234375,
+            71.421875
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110549,
+            110550
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            70.8234375,
+            72.671875
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            70.8234375,
+            72.046875
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110554,
+            110553
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            70.8234375,
+            72.359375
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110557,
+            110557
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            70.8234375,
+            72.515625
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110562,
+            110561
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            70.8234375,
+            72.59375
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110564,
+            110564
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            70.8234375,
+            63.921875
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            70.8234375,
+            66.421875
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110523,
+            110524
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            70.8234375,
+            65.171875
+          ],
+          "contact": true,
+          "latched_z_steps": [
+            110528,
+            110529
+          ],
+          "misses": 0
+        },
+        {
+          "xy_mm": [
+            70.8234375,
+            64.546875
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            70.8234375,
+            64.859375
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            70.8234375,
+            65.015625
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        },
+        {
+          "xy_mm": [
+            70.8234375,
+            65.09375
+          ],
+          "contact": false,
+          "latched_z_steps": [],
+          "misses": 2
+        }
+      ],
+      "revision_after": 2
+    }
+  ],
+  "full_run": {
+    "run_id": "3347e1e3efc5440381b6ab11fbe4c23e",
+    "phase": "candidate",
+    "error": null,
+    "elapsed_s": 2068.99,
+    "mode": "FULL",
+    "scan": "SWEEP",
+    "prep": "RETRACT",
+    "hot_targets_c": {
+      "T0": 220.0,
+      "T1": 220.0
+    },
+    "sample_temperatures_c": [
+      {
+        "T0": 103.15018315018315,
+        "T1": 103.3113553113553,
+        "tool": "T0"
+      },
+      {
+        "T0": 102.82783882783883,
+        "T1": 100.89377289377289,
+        "tool": "T1"
+      },
+      {
+        "T0": 101.53846153846153,
+        "T1": 100.24908424908425,
+        "tool": "T0"
+      }
+    ],
+    "measurements": {
+      "T0": {
+        "center_xy_mm": [
+          81.846875,
+          69.8796875
+        ],
+        "edge_sources": [
+          {
+            "X": "SWEEP",
+            "Y": "TAP"
+          },
+          {
+            "X": "TAP",
+            "Y": "TAP"
+          }
+        ],
+        "edges_mm": [
+          [
+            78.096875,
+            85.59609375
+          ],
+          [
+            66.2078125,
+            73.5515625
+          ]
+        ],
+        "electrical_diameter_mm": [
+          7.49921875,
+          7.34375
+        ],
+        "scan_method": "SWEEP+TAP",
+        "xy_center_repeat_mm": 0.0390625,
+        "z_release_mm_from_pe12": 138.28179551122196,
+        "z_release_spread_mm": 0.0024937655860349127
+      },
+      "T0_RETURN": {
+        "center_xy_mm": [
+          81.8390625,
+          69.8671875
+        ],
+        "edge_sources": [
+          {
+            "X": "TAP",
+            "Y": "TAP"
+          },
+          {
+            "X": "TAP",
+            "Y": "TAP"
+          }
+        ],
+        "edges_mm": [
+          [
+            78.0890625,
+            85.58828125
+          ],
+          [
+            66.19609375,
+            73.5390625
+          ]
+        ],
+        "electrical_diameter_mm": [
+          7.49921875,
+          7.34296875
+        ],
+        "scan_method": "SWEEP+TAP",
+        "xy_center_repeat_mm": 0.0125,
+        "z_release_mm_from_pe12": 138.2861596009975,
+        "z_release_spread_mm": 0.0012468827930174563
+      },
+      "T1": {
+        "center_xy_mm": [
+          70.8125,
+          68.8828125
+        ],
+        "edge_sources": [
+          {
+            "X": "TAP",
+            "Y": "TAP"
+          },
+          {
+            "X": "TAP",
+            "Y": "TAP"
+          }
+        ],
+        "edges_mm": [
+          [
+            67.0234375,
+            74.6015625
+          ],
+          [
+            65.09375,
+            72.671875
+          ]
+        ],
+        "electrical_diameter_mm": [
+          7.578125,
+          7.578125
+        ],
+        "scan_method": "SWEEP+TAP",
+        "xy_center_repeat_mm": 0.028125,
+        "z_release_mm_from_pe12": 137.8073566084788,
+        "z_release_spread_mm": 0.003740648379052369
+      }
+    },
+    "candidate": {
+      "t0_reseat_mm": {
+        "X": -0.007812,
+        "Y": -0.0125,
+        "Z": 0.004364
+      },
+      "t1_carriage_shift_mm": {
+        "X": -11.030469,
+        "Y": -0.990625
+      },
+      "t1_lower_by_mm": 0.476621,
+      "t1_offset_mm": {
+        "X": 11.030469,
+        "Y": 0.990625
+      }
+    },
+    "measurement_settings": {
+      "center_tool": null,
+      "edge_tolerance_mm": 0.1,
+      "host_revision": "RC8-CONTROL-R7-HOMING-R38.6",
+      "mcu_release": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR",
+      "mode": "FULL",
+      "pad_diameter_mm": 7.0,
+      "pad_xy_mm": {
+        "T0": [
+          81.89531,
+          69.91875
+        ],
+        "T1": [
+          70.82344,
+          68.88281
+        ]
+      },
+      "prep": "RETRACT",
+      "procedure_timeout_s": 3600.0,
+      "retract_mm": [
+        5.0,
+        5.0
+      ],
+      "retract_speed": 1.6,
+      "scan": "SWEEP",
+      "scan_radius_mm": 5.0,
+      "xy_repeat_mm": 0.08,
+      "xy_sweep_speed": 0.25,
+      "z_clearance_mm": 1.0,
+      "z_max_mm": [
+        138.5,
+        137.95
+      ],
+      "z_repeat_mm": 0.05,
+      "z_tap_speed": 0.25
+    },
+    "z_release_diagnostics": [
+      {
+        "accepted": true,
+        "attempt": 1,
+        "closed": true,
+        "edge_steps": 110907,
+        "measurement": "T0",
+        "missed": false,
+        "recovery_steps": 4,
+        "release_hit": 8,
+        "release_raw": 0,
+        "release_sent_steps": 5,
+        "release_steps": 110903,
+        "sample": 1,
+        "settle_raw": null,
+        "tool": "T0",
+        "touch_hit": 8,
+        "touch_qualification": "mcu_latched_edge",
+        "touch_raw": 0,
+        "touch_sent_steps": 637,
+        "touch_steps": 110912
+      },
+      {
+        "accepted": true,
+        "attempt": 1,
+        "closed": true,
+        "edge_steps": 110905,
+        "measurement": "T0",
+        "missed": false,
+        "recovery_steps": 4,
+        "release_hit": 8,
+        "release_raw": 0,
+        "release_sent_steps": 7,
+        "release_steps": 110901,
+        "sample": 2,
+        "settle_raw": null,
+        "tool": "T0",
+        "touch_hit": 8,
+        "touch_qualification": "mcu_latched_edge",
+        "touch_raw": 0,
+        "touch_sent_steps": 637,
+        "touch_steps": 110912
+      },
+      {
+        "accepted": true,
+        "attempt": 1,
+        "closed": true,
+        "edge_steps": 110524,
+        "measurement": "T1",
+        "missed": false,
+        "recovery_steps": 4,
+        "release_hit": 8,
+        "release_raw": 0,
+        "release_sent_steps": 3,
+        "release_steps": 110520,
+        "sample": 1,
+        "settle_raw": null,
+        "tool": "T1",
+        "touch_hit": 8,
+        "touch_qualification": "mcu_latched_edge",
+        "touch_raw": 0,
+        "touch_sent_steps": 694,
+        "touch_steps": 110527
+      },
+      {
+        "accepted": true,
+        "attempt": 1,
+        "closed": true,
+        "edge_steps": 110527,
+        "measurement": "T1",
+        "missed": false,
+        "recovery_steps": 4,
+        "release_hit": 8,
+        "release_raw": 0,
+        "release_sent_steps": 0,
+        "release_steps": 110523,
+        "sample": 2,
+        "settle_raw": null,
+        "tool": "T1",
+        "touch_hit": 8,
+        "touch_qualification": "mcu_latched_edge",
+        "touch_raw": 1,
+        "touch_sent_steps": 694,
+        "touch_steps": 110527
+      },
+      {
+        "accepted": true,
+        "attempt": 1,
+        "closed": true,
+        "edge_steps": 110910,
+        "measurement": "T0_RETURN",
+        "missed": false,
+        "recovery_steps": 4,
+        "release_hit": 8,
+        "release_raw": 0,
+        "release_sent_steps": 0,
+        "release_steps": 110906,
+        "sample": 1,
+        "settle_raw": null,
+        "tool": "T0",
+        "touch_hit": 8,
+        "touch_qualification": "mcu_latched_edge",
+        "touch_raw": 1,
+        "touch_sent_steps": 635,
+        "touch_steps": 110910
+      },
+      {
+        "accepted": true,
+        "attempt": 1,
+        "closed": true,
+        "edge_steps": 110909,
+        "measurement": "T0_RETURN",
+        "missed": false,
+        "recovery_steps": 4,
+        "release_hit": 8,
+        "release_raw": 0,
+        "release_sent_steps": 2,
+        "release_steps": 110905,
+        "sample": 2,
+        "settle_raw": null,
+        "tool": "T0",
+        "touch_hit": 8,
+        "touch_qualification": "mcu_latched_edge",
+        "touch_raw": 0,
+        "touch_sent_steps": 636,
+        "touch_steps": 110911
+      }
+    ],
+    "retract_e_steps": {
+      "T0": 4800,
+      "T1": 4800
+    },
+    "command": "INVENTURE_PAD_CALIBRATE ACTION=START MODE=FULL SCAN=SWEEP PREP=RETRACT ACK=PAD_GEOMETRY_MEASURED T0_PAD_X=81.89531 T0_PAD_Y=69.91875 T0_Z_MAX=138.5000 T1_PAD_X=70.82344 T1_PAD_Y=68.88281 T1_Z_MAX=137.9500 Z_CLEARANCE_MM=1 EDGE_TOLERANCE_MM=0.1 PROCEDURE_TIMEOUT=3600 T0_TARGET=220 T0_RETRACT_MM=5 T1_TARGET=220 T1_RETRACT_MM=5",
+    "start_utc": "2026-12-14T11:55:56Z",
+    "terminal_utc": "2026-12-14T12:30:28Z",
+    "sample_count": 490,
+    "fault_codes": [
+      0
+    ],
+    "independent_review": {
+      "run_id": "3347e1e3efc5440381b6ab11fbe4c23e",
+      "measured": [
+        -11.030468749999997,
+        -0.9906249999999943,
+        0.47662094763092
+      ],
+      "repeat": [
+        -0.0078125,
+        -0.012500000000002842,
+        0.004364089775549473
+      ],
+      "limits": [
+        0.08,
+        0.08,
+        0.05
+      ],
+      "baseline": [
+        -10.954688,
+        0.330469,
+        1.636534
+      ],
+      "delta": [
+        -0.07578074999999629,
+        -1.3210939999999942,
+        -1.15991305236908
+      ],
+      "raw_centers": {
+        "T0": [
+          81.846875,
+          69.8796875
+        ],
+        "T0_RETURN": [
+          81.8390625,
+          69.8671875
+        ],
+        "T1": [
+          70.8125,
+          68.8828125
+        ]
+      },
+      "raw_z": {
+        "T0": 138.28179551122196,
+        "T0_RETURN": 138.2861596009975,
+        "T1": 137.8073566084788
+      },
+      "old_revision": 2
+    }
+  },
+  "mcu_readback": {
+    "revision": 3,
+    "source": "PAD",
+    "pad_xyz_mm": [
+      -11.030469,
+      -0.990625,
+      0.476621
+    ],
+    "t1_carriage_mm": [
+      -11.030469,
+      -0.990625,
+      0.476621
+    ],
+    "pending": false,
+    "error": null,
+    "storage_status": 0
+  },
+  "simulation": {
+    "reference_clearance_1": {
+      "error": "Pad clearance Z move stopped unexpectedly",
+      "motion_count": 109
+    },
+    "reference_clearance_2": {
+      "error": "PC14 remained closed at the end of the scan range",
+      "motion_count": 152
+    },
+    "current_full": {
+      "terminal": "NOZZLE_PAD_XYZ",
+      "scan_sequence": [
+        "T0",
+        "T1",
+        "T0_RETURN"
+      ],
+      "candidate": {
+        "t1_offset_mm": {
+          "X": 11.071875,
+          "Y": 1.035938
+        },
+        "t1_carriage_shift_mm": {
+          "X": -11.071875,
+          "Y": -1.035938
+        },
+        "t1_lower_by_mm": 0.474439,
+        "t0_reseat_mm": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Z": 0.001247
+        }
+      },
+      "motion_count": 411
+    }
+  }
+}
