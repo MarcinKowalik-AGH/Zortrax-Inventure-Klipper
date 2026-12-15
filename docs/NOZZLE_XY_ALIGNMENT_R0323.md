@@ -74,7 +74,11 @@ poziom Z dla drukowania każdego wzorca. Każda dysza drukuje 28 odcinków,
 czyli po 13 linii i jednej poprzeczce na grzebień. Po ostatnim odcinku T0
 stół opuszcza się o 10 mm przed zmianą dyszy. Po ostatnim odcinku T1 stół
 opuszcza się o kolejne 10 mm względem wysokości wydruku T1. Głowica
-parkuje nad koszem z wybraną T1, po czym obie grzałki są wyłączane.
+parkuje nad koszem z wybraną T1. W Maintenance, w trybie OEM, stół następnie
+wraca do dolnej pozycji przed wyborem linii. R30 wykorzystuje dolną referencję
+ustaloną na początku tej samej sesji. Zjazd wymaga potwierdzenia PE12 i otwartego
+styku dyszy PC14. Po zatrzymaniu wyjść i zwolnieniu SERVICE można wyjąć ostygłą
+tackę. Zatwierdzony później wybór XY trafia do pamięci MCU.
 Wyniki pomiaru Z służą temu wydrukowi. Zatwierdzanie XY zapisuje
 wyłącznie poprawki XY.
 
@@ -130,7 +134,14 @@ z natywną zmianą narzędzia. Osobna próba
 | Lewy wzorzec Y | Poprzeczka od (10; 95,5) do (10; 35,5). Linie X od 10 do 55 mm dla Y równych 65,5 + 5 × indeks. W T1 firmware dodaje do Y także 0,05 × indeks | `0x08018390–0x0801841F` |
 | Prawy wzorzec X | Poprzeczka od (132,5; 43) do (72,5; 43). Linie Y od 43 do 88 mm dla X równych 102,5 + 5 × indeks. Oba narzędzia wywołują ten sam generator z tą samą siatką XY | `0x08018420–0x0801848B`, wywołania `0x080187E6` i `0x08018920` |
 | Ruch jednej linii | Uniesienie o 0,2 mm, przejazd, opuszczenie, podanie E, druk, retrakcja i 2 mm wyjazdu w kierunku linii. Rekordy profili dotyczą kolejno T0 standard, T0 materiał 14 i T1 | `0x08017F40`, `0x08036BA8`, `0x08036BC4`, `0x08036BE0` |
+| Po wydruku T1 | Po ostatnim grzebieniu X firmware wywołuje parkowanie XY, a następnie dolną pozycję Z przed pokazaniem lewych linii Y. Po wyborze prawej linii X zapisuje wynik i pokazuje zakończenie. | wywołania `0x08018920`, `0x080189C6`, `0x080189D8`, `0x08018A36`, `0x08018ABE` |
 | Ocena | Wewnętrzny wybór od −6 do +6, na fabrycznym ekranie 1–13 ze środkiem 7. Najpierw Y i rekord 8, następnie X i rekord 7. Nowa poprawka to stara minus wybór × 0,05 mm | `0x0801821C`, `0x080182D8`, `0x08018A4E–0x08018A6E`, `0x08018AA0–0x08018ABE` |
+
+Dla osi ze znaną referencją oryginalny pomocnik `0x0801D6C0` korzysta z zapisanej
+głębokości platformy lub domyślnych 135 mm. Przy braku referencji potrafi szukać
+dolnego wyłącznika. W R30 ruch SERVICE kończy się na fizycznym PE12 z limitem
+wyliczonym z wykonanych kroków Z. [Analiza dolnej pozycji OEM](validation/oem-hotend-r0323/HOTEND_OEM_R0323_2026-12-11.md#opuszczenie-platformy-przed-dostępem-do-dyszy).
+[Instrukcja producenta dotycząca wyjęcia tacki](https://support.zortrax.com/nozzle-alignment-calibration/).
 
 W trybie `DIFFERENTIAL_X` Klipper dodaje w prawym grzebieniu
 stopniowany przyrost X dla T1, analogicznie do fabrycznego grzebienia Y.

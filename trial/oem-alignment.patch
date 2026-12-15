@@ -11,6 +11,18 @@
      t0_profile = str(gcmd.get('T0_PROFILE', 'STANDARD')).strip().upper()
      if t0_profile not in ('STANDARD', 'MATERIAL14'):
          raise FactoryError('T0_PROFILE must be STANDARD or MATERIAL14')
+@@ -237,5 +237,10 @@
+         yield from self._phase('PARK')
+         yield from self.park()
++        tray_access = xy['x_mode'] == 'OEM_R0323'
++        if tray_access:
++            # r0323 0x080189D8 returns to the bottom before line selection.
++            # The SERVICE frame already has the measured PE12 reference.
++            yield from self._module('z_return_bottom', self._return_nozzle_bottom())
+         yield from self._phase('DONE')
+         yield dict(kind='done', success=True, terminal='NOZZLE_XY_PRINT', cleaning_done=False,
+-                   table_at_bottom=False, printed_segments=printed, references=references)
++                   table_at_bottom=tray_access, printed_segments=printed, references=references)
 --- a/klippy/extras/inventure_menu_service.py
 +++ b/klippy/extras/inventure_menu_service.py
 @@ -338,6 +338,8 @@
@@ -62,3 +74,25 @@
                  plans=self._nozzle_probe_plans(gcmd,(0,1),alignment=True,residual=baseline)
                  self._enter_operator_service()
              except (KeyError,OSError,ValueError,TypeError) as exc:
+@@ -4845,13 +4845,17 @@
+         if kind=='done':
+             if f['module_stack']:raise ValueError('Factory procedure left a module unfinished')
+             if 'z_home_settings' in f:
+-                self._z_home_inputs({'nozzle_contact':1,
+-                    'z_bottom':int(f['operation'] in ('Z_PREPARE','NOZZLE_Z_PREPARE','PLATFORM_LEVEL'))})
++                at_bottom = (action['table_at_bottom'] if 'xy_budget' in f else
++                             f['operation'] in ('Z_PREPARE','NOZZLE_Z_PREPARE','PLATFORM_LEVEL'))
++                self._z_home_inputs({'nozzle_contact':1, 'z_bottom':int(at_bottom)})
+                 if self.load_test_context is not context:return None
+             if 'xy_budget' in f or 'pad_budget' in f or 'platform_level_run' in f:
+-                state=self._control_query(2)
++                # The XY session is finished. OFF stops its outputs and permits
++                # the later, operator-confirmed flash write on R30.
++                state=self._control_query(1, CONTROL_MODES.index('OFF')) if 'xy_budget' in f else self._control_query(2)
+                 if self.load_test_context is not context:return None
+-                if state['reject'] or state['active'] or state['armed']:
++                if (state['reject'] or state['active'] or state['armed']
++                        or 'xy_budget' in f and state['mode'] != 'OFF'):
+                     raise ValueError('MCU did not confirm that nozzle calibration stopped')
+             if 'native_homing' in f:
+                 motion = context['motion']

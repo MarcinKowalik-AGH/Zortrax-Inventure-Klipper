@@ -131,6 +131,8 @@ def check(args):
         with bootstrap.procedure_profile('operator-home-r24'), bootstrap.xy_step_timers('r30'):
             stage('bootstrap', lambda: bootstrap.prepare_host(base_host))
         stage('runtime-overlay', lambda: r30.stage_model_runtime(base_host, runtime))
+        stage('alignment-tray-return', lambda: subprocess.run(
+            [sys.executable, str(ROOT/'ci/check_alignment_return.py'), str(runtime)], check=True))
         temperature = destination/'host-temperature'
         temperature.write_text('35000\n')
         report['configurations'] = []
