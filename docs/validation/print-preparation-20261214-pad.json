@@ -2334,5 +2334,91 @@
       "status": "PASS",
       "physical_probe_retest": "WAITING_FOR_OPERATOR"
     }
+  },
+  "wide_xy_retest_20261215": {
+    "sha": "532e5955a8cea31a05f7d8ac878c1c4581ee3385",
+    "run_id": "47c3b49388fe4ac39de27d75f019ffe6",
+    "start_utc": "2026-12-15T11:45:12+00:00",
+    "stop_utc": "2026-12-15T11:53:13+00:00",
+    "field_result": "FAIL",
+    "cause": "z_contact_cycle_limit",
+    "test_result": "PASS: 11 nozzle Z regression tests",
+    "t0": {
+      "phases": [
+        "NOZZLE_Z_SAMPLE_1",
+        "NOZZLE_Z_SAMPLE_2",
+        "PRINT_T0_Y",
+        "PRINT_T0_X"
+      ],
+      "extrusion_steps_by_comb": {
+        "PRINT_T0_Y": 185760,
+        "PRINT_T0_X": 185760
+      }
+    },
+    "t1": {
+      "stage": "NOZZLE_Z_SAMPLE_1",
+      "result": {
+        "status": 5,
+        "up_steps": 2301,
+        "down_steps": 1761,
+        "net_steps": 540,
+        "best_steps": 536,
+        "cycles": 512,
+        "non_improvements": 170
+      },
+      "required_stable": 201,
+      "probe_xy_mm": [
+        71.769531,
+        67.209375
+      ],
+      "recorded_pad_center_xy_mm": [
+        70.8125,
+        68.8828125
+      ],
+      "recorded_pad_edges_mm": [
+        [
+          67.0234375,
+          74.6015625
+        ],
+        [
+          65.09375,
+          72.671875
+        ]
+      ]
+    },
+    "transport": {
+      "samples": 138,
+      "faults": [
+        0
+      ],
+      "no_new_oled_error": true,
+      "probe_pixels_paused": true,
+      "bytes_retransmitted_start_end": [
+        338,
+        4837
+      ]
+    },
+    "at_abort": {
+      "native_heater_targets_c": [
+        0.0,
+        0.0
+      ],
+      "coordinate_saved": false
+    },
+    "tray_access": {
+      "distance_mm": 137.67,
+      "endstop": "PE12",
+      "readback": 1
+    },
+    "after": {
+      "revision": 4,
+      "t1_carriage_mm": [
+        -11.030469,
+        -0.790625,
+        0.476621
+      ],
+      "pending": false,
+      "source": "OEM"
+    }
   }
 }

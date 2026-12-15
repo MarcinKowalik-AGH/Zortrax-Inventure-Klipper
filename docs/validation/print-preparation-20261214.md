@@ -201,4 +201,17 @@ W teście dotychczasowy host zezwalał na kolejną transmisję pikseli po rozpoc
 
 **PASS — wdrożenie poprawki hosta.** Wszystkie trzy zadania walidacji commita `532e5955a8cea31a05f7d8ac878c1c4581ee3385` zakończyły się powodzeniem, w tym 1136 testów jednostkowych. Instalator projektu uruchomiony jako użytkownik klipper ukończył walidację na Orange Pi. Nowy proces 260524 działa z `/home/klipper/inventure-installations/model-20261215T110452630907/model-runtime`. Klipper jest Ready, OLED potwierdził łączność, a MCU R30 DIR `bea330f4a73c` zgłasza `fault=0`. Sprawdzono aktywny runtime względem lokalnie zbudowanej wersji i manifestu CI. W manifeście CI różni się skompilowana biblioteka właściwa dla architektury hosta. Porównano 62 pliki konfiguracji i dowiązania. Różnice dotyczyły wyłącznie dwóch plików synchronizacji liczników. PID, SAVE_CONFIG, PAD, OEM nr 4, mesh, zapas, RFID i ustawienia Fluidd zachowały wartości. Poprzedni runtime i override systemd są dostępne do powrotu. [GitHub Actions dla wdrożonego commita](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/actions/runs/49522518843).
 
-**WAITING_FOR_OPERATOR — kolejny fizyczny pomiar.** Po zgłoszeniu migania potrzebne jest potwierdzenie stanu na miejscu, szczególnie położenia dyszy T0 względem pola pomiarowego. Poprawkę komunikacji sprawdzono w symulacji i przy starcie usług. Wartość Y z szerszego wzorca pozostaje do wyznaczenia na drukarce.
+## Powtórzenie szerszego wzorca na poprawionym hoście
+
+Po potwierdzeniu przez operatora uruchomiono wzorzec z krokiem 0,10 mm i nastawami 220°C dla obu dysz. Przebieg `47c3b49388fe4ac39de27d75f019ffe6` trwał od 11:45:12 do 11:53:13 UTC.
+
+| Etap | Wynik | Odczyt z drukarki |
+|---|---|---|
+| Pomiar T0 i obydwa grzebienie T0 | PASS | Dwa pomiary kontaktu umożliwiły przejście do druku. MCU potwierdził po 185760 kroków podawania w etapach Y i X, po czym automat przełączył głowicę na T1. |
+| OLED podczas pomiarów | PASS w tej próbie | Monitor wykazał wstrzymanie transmisji obrazu podczas próbkowania. Znacznik ostatniego błędu OLED nie zmienił się od startu do zakończenia testu. Na łączu nadal występowały retransmisje. |
+| Pierwszy pomiar T1 | FAIL | MCU zgłosił `z_contact_cycle_limit` po 512 cyklach. Od ostatniego nowego minimum naliczył 170 z wymaganych 201 kolejnych rozwarć. Przyczyna zmienności fizycznego styku pozostaje nieustalona. |
+| Wybór linii i zapis | BLOCKED | Etap nanoszenia T1 nie rozpoczął się. Brak wyniku do zapisu. MCU nadal zwraca OEM nr 4 z Y −0,790625 mm. Po przerwaniu moc i cele obu grzałek wynosiły zero. |
+| Dostęp do tacki | PASS | Oddzielne polecenie opuszczenia platformy potwierdziło zjazd o 137,67 mm do fizycznej krańcówki PE12. |
+| Oględziny końcówki T1 i pola kontaktowego | WAITING_FOR_OPERATOR | Potrzebne jest oczyszczenie tacki z grzebieni T0 oraz sprawdzenie obu powierzchni. |
+
+Dodatkowo na Orange Pi zaliczono 11 programowych testów regresji modułu pomiaru Z. [Pomiary i dane o zakończeniu procedury](print-preparation-20261214-pad.json)
