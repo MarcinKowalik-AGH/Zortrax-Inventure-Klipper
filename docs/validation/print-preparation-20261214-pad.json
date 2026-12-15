@@ -1992,5 +1992,42 @@
       "blocked_before_off": "mcu_control_or_held_drives",
       "storage_status": 0
     }
+  },
+  "alignment_tray_return_deployment": {
+    "sha": "98111e3461ee4493d2bd1e8b596989d743b28146",
+    "process": 247552,
+    "runtime": "/home/klipper/inventure-installations/model-20261215T075602857292/model-runtime",
+    "cfg": "/home/klipper/printer_data/config/inventure_model_trial.cfg",
+    "mcu": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c",
+    "state": "ready",
+    "fault": 0,
+    "source": "OEM",
+    "revision": 4,
+    "t1_carriage_mm": [
+      -11.030469,
+      -0.790625,
+      0.476621
+    ],
+    "mesh": "inventure_pads",
+    "partition": "OEM-R0323-KLIPPER-20261211",
+    "includes": 29,
+    "files_compared": 62,
+    "configuration_changes": [],
+    "changed_runtime": [
+      "klippy/extras/inventure_mcu.py",
+      "klippy/extras/inventure_nozzle_xy.py"
+    ],
+    "ci_arch_differences": [
+      "klippy/chelper/c_helper.so"
+    ],
+    "units": {
+      "klipper": "active",
+      "moonraker": "active",
+      "nginx": "active"
+    },
+    "rollback": "/home/klipper/inventure-installations/model-20261215T075602857292/previous-service.conf",
+    "ci": "https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/actions/runs/49490034358",
+    "startup_identify_timeouts": 7,
+    "physical_new_pattern": "WAITING_FOR_OPERATOR"
   }
 }
