@@ -1,0 +1,219 @@
+{
+  "date_utc": "2026-12-15T13:33:24+00:00",
+  "host_commit": "2e0889d837fe5ff1a330bc39432ee74ef85dd18e",
+  "validation": "https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/actions/runs/49544955873",
+  "runtime": "/home/klipper/inventure-installations/model-20261215T131650593265/model-runtime",
+  "config": "/home/klipper/printer_data/config/inventure_model_trial.cfg",
+  "mcu": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c",
+  "saved_offsets": {
+    "revision": 4,
+    "source": "OEM",
+    "pad_xyz_mm": [
+      -11.030469,
+      -0.990625,
+      0.476621
+    ],
+    "t1_carriage_mm": [
+      -11.030469,
+      -0.790625,
+      0.476621
+    ],
+    "oem_xy_residual_mm": [
+      0.230469,
+      0.790625
+    ],
+    "pending": false,
+    "error": null
+  },
+  "includes": 29,
+  "compared_settings": "equal",
+  "mesh": "inventure_pads",
+  "sources": {
+    "T0": "EXTERNAL",
+    "T1": "EXTERNAL"
+  },
+  "partition": "OEM-R0323-KLIPPER-20261211",
+  "firmware": {
+    "sha256": "9b980ba04531fac4425b77a23969076d24d8f25629fc2a501ac05d262c142268",
+    "status": "PASS",
+    "vectors": 2168,
+    "profiles": [
+      {
+        "profile": "standard",
+        "tool": 0,
+        "pass": true,
+        "original": [
+          0,
+          0.30000001192092896,
+          0.800000011920929,
+          1.0,
+          2400,
+          2400,
+          600
+        ]
+      },
+      {
+        "profile": "material14",
+        "tool": 0,
+        "pass": true,
+        "original": [
+          0,
+          0.30000001192092896,
+          0.800000011920929,
+          3.5,
+          1500,
+          1000,
+          500
+        ]
+      },
+      {
+        "profile": "standard",
+        "tool": 1,
+        "pass": true,
+        "original": [
+          1,
+          0.10000000149011612,
+          1.100000023841858,
+          3.0,
+          1500,
+          800,
+          700
+        ]
+      }
+    ]
+  },
+  "previous": {
+    "run_id": "6afa7587f7864f0a9901275cc8c0ccc1",
+    "targets": {
+      "T0": 220.0,
+      "T1": 220.0
+    },
+    "paths": {
+      "T0": 28,
+      "T1": 28
+    },
+    "temperatures": {
+      "PRINT_T0_X": [
+        216.98,
+        219.67,
+        35
+      ],
+      "PRINT_T0_Y": [
+        217.41,
+        219.42,
+        35
+      ],
+      "PRINT_T1_X": [
+        217.48,
+        219.43,
+        34
+      ],
+      "PRINT_T1_Y": [
+        218.21,
+        220.36,
+        33
+      ]
+    },
+    "visible_t1": "Operator reported nearly absent.",
+    "correction_saved": false
+  },
+  "trial": {
+    "request": {
+      "utc": "2026-12-15T13:23:59+00:00",
+      "command": "INVENTURE_NOZZLE_XY ACTION=START X_MODE=OEM_R0323 PRIME_LINES=1 XY_STEP_MM=0.10 T0_TARGET=220 T1_TARGET=220 ACK=XY_PATTERN_SURFACE_READY"
+    },
+    "end_utc": "2026-12-15T13:32:14+00:00",
+    "state": {
+      "candidate": null,
+      "coordinate_saved": false,
+      "error": "z_contact_cycle_limit",
+      "lines": {
+        "X": null,
+        "Y": null
+      },
+      "mcu_save": null,
+      "phase": "failed",
+      "printed_segments": null,
+      "residual_before_mm": {
+        "X": 0.230469,
+        "Y": 0.790625
+      },
+      "run_id": "4b191ac0311c4bb584c21ea4eb4e3d2a",
+      "stored_residual_mm": {
+        "X": 0.230469,
+        "Y": 0.790625
+      },
+      "targets_c": {
+        "T0": 220.0,
+        "T1": 220.0
+      },
+      "x_mode": "OEM_R0323"
+    },
+    "mcu_fault": 0,
+    "temperatures": {
+      "PRINT_T0_X": [
+        217.08,
+        219.71,
+        35
+      ],
+      "PRINT_T0_Y": [
+        217.01,
+        219.24,
+        34
+      ]
+    },
+    "prime_modules": [
+      {
+        "name": "prime_t0",
+        "state": "start",
+        "time_s": 203.821
+      },
+      {
+        "name": "prime_t0",
+        "state": "done",
+        "time_s": 211.838
+      }
+    ],
+    "motor_steps_by_phase": {
+      "NOZZLE_Z_SAMPLE_2": 9120,
+      "PRINT_T0_X": 185760,
+      "PRINT_T0_Y": 185760
+    },
+    "z_bottom": 0,
+    "contact_open": 1,
+    "final_heater_targets": [
+      0.0,
+      0.0
+    ],
+    "z_sample": {
+      "cycles": 512,
+      "non_improvements": 196,
+      "threshold": 201,
+      "best_steps": 531,
+      "net_steps": 532
+    },
+    "access": {
+      "lower": [
+        "// Lowered 137.66 mm to Z max (PE12)",
+        "// action:prompt_text Lowered 137.66 mm to Z m"
+      ],
+      "bottom_PE12": 1,
+      "open_PC14": 1,
+      "heaters": [
+        0.0,
+        0.0
+      ],
+      "active_mcu_fault": 0,
+      "connected": true,
+      "ready": "ready"
+    }
+  },
+  "acceptance": {
+    "software": "PASS",
+    "T0_motion": "PASS",
+    "T0_deposition": "WAITING_FOR_OPERATOR",
+    "T1_probe": "FAIL",
+    "T1_prime_and_comb": "BLOCKED",
+    "calibration_write": false
+  }
+}

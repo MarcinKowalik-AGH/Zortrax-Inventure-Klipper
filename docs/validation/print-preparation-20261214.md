@@ -228,3 +228,26 @@ Dodatkowo na Orange Pi zaliczono 11 programowych testów regresji modułu pomiar
 Każdy z pięciu pomiarów osiągnął wymagane 201 kolejnych rozwarć bez nowego minimum. OLED utrzymał łączność przez cały monitorowany przebieg. Automat zaparkował głowicę i opuścił stół. Odczyt po zakończeniu potwierdził PE12=1, otwarty styk PC14, tryb OFF oraz moc i cele obu grzałek równe zero. Ukończenie tej próby po czyszczeniu nie rozstrzyga przyczyny wcześniejszego przekroczenia limitu T1.
 
 **WAITING_FOR_OPERATOR — odczyt linii Y.** Po wydruku automat wszedł w stan `select`. Z pamięci MCU odczytano nadal rewizję 4. Sumy plików kalibracji PAD i OEM były zgodne z kopiami sprzed tej próby. [Pomiary tej sesji](print-preparation-20261214-pad.json)
+
+## Rozbiegówki T0 i T1, 15 grudnia 2026
+
+W poprzedniej próbie operator zobaczył bardzo mało ścieżek drugiego koloru.
+Sesję wyboru linii zakończono bez zapisu. Na pustą tackę przygotowano wariant
+serwisowy z osobną kreską dla każdej dyszy. Każda kreska ma 35 mm i drukuje
+się przy odstępie pierwszego przejścia, odniesionym do pomiaru danej dyszy.
+T1 następnie przejeżdża nad grzebień z odstępem właściwym dla nadruku.
+Wariant wywołuje parametr `PRIME_LINES=1`. Standardowy start w Maintenance
+drukuje dotychczasowe grzebienie.
+
+| Sprawdzenie | Wynik | Dowód |
+|---|---|---|
+| Oryginalny r0323 | PASS | Test emulowanych instrukcji obrazu o SHA-256 `9b980ba04531fac4425b77a23969076d24d8f25629fc2a501ac05d262c142268` zaliczył 2168 przypadków i trzy rekordy profili. Porównano polecenia E na wszystkich 28 odcinkach każdej dyszy. Suma T0 to 371520 kroków, T1 to 123840 kroków. Zgadza się również z licznikami poprzedniej próby. Prędkości cofania i powrotu filamentu w porcie ogranicza nastawa 10 mm/s. W firmware temperatura drukowania pochodzi z materiału. W próbie podano ręcznie 220°C dla obu narzędzi. |
+| Program i instalacja | PASS | Commit `2e0889d837fe5ff1a330bc39432ee74ef85dd18e`, 1136 testów jednostkowych, kompilacja Fluidd w Chromium, próby MCU, konfiguracja świeża i odtworzona. W symulacji sprawdzono wysokości obu rozbiegówek i wszystkich 56 odcinków, prześwit, budżet ekstrudera, odmowę przy braku materiału oraz powrót stołu. [Walidacja GitHub](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/actions/runs/49544955873) |
+| Wdrożenie | PASS | Instalator uruchomiony jako klipper. Aktywny runtime `model-20261215T131650593265/model-runtime`, konfiguracja `inventure_model_trial.cfg`. Skrót modułu XY zgodny z artefaktem CI. 29 plików w aktywnym drzewie konfiguracji, zgodna treść konfiguracji i ustawień, aktywny mesh `inventure_pads`, oba źródła EXTERNAL. MCU `RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c`. |
+| Wykonanie rozbiegówki T0 i obu grzebieni | PASS dla ruchu i podawania | Próba sprzętowa 13:23:59–13:32:14 UTC, sesja `4b191ac0311c4bb584c21ea4eb4e3d2a`. Kontroler zarejestrował początek i koniec rozbiegówki T0, potem po 185760 kroków podawania na obu grzebieniach T0. Optyczna jakość kreski oczekuje na ocenę operatora. |
+| Pierwszy pomiar wysokości T1 | FAIL | Po przełączeniu T1 i dojeździe nad pole pomiarowe MCU zgłosił `z_contact_cycle_limit`. Na granicy 512 cykli osiągnął 196 kolejnych rozwarć bez nowego minimum, przy wymaganych 201. W starszej nieudanej próbie tego samego pomiaru osiągnął 170. Przyczyna zmienności rzeczywistego kontaktu pozostaje otwarta. |
+| Rozbiegówka T1, nadruk, odczyt linii | BLOCKED | Automat zatrzymał się na pomiarze poprzedzającym podanie T1. W tej próbie jakość rozbiegówki i nadruku T1 nie podlega ocenie. |
+| Dostęp do tacki i odczyt po próbie | PASS | Polecenie opuszczenia platformy zakończyło się po 137,66 mm na PE12. Otwarcie styku PC14, oba cele grzania równe zero, MCU połączony, fault=0, Klipper Ready. Odczyt MCU potwierdził dotychczasowe offsety i rewizję 4. |
+| Oględziny tacki, końcówki T1 i pola kontaktowego | WAITING_FOR_OPERATOR | Potrzebne potwierdzenie ciągłości osobnej kreski T0 oraz oględziny końcówki T1 i pola kontaktowego po ostygnięciu. |
+
+[Odczyty drukarki, temperatur i liczników](xy-prime-lines-20261215.json)
