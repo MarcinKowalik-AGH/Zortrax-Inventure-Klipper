@@ -115,7 +115,12 @@
       ]
     },
     "visible_t1": "Operator reported nearly absent.",
-    "correction_saved": false
+    "correction_saved": false,
+    "completed_T1_probe_cycles": [
+      439,
+      244,
+      241
+    ]
   },
   "trial": {
     "request": {
@@ -206,12 +211,16 @@
       "active_mcu_fault": 0,
       "connected": true,
       "ready": "ready"
+    },
+    "operator_observation": {
+      "T0_prime_visible": true,
+      "T1_prime_visible": false
     }
   },
   "acceptance": {
     "software": "PASS",
     "T0_motion": "PASS",
-    "T0_deposition": "WAITING_FOR_OPERATOR",
+    "T0_deposition": "PASS",
     "T1_probe": "FAIL",
     "T1_prime_and_comb": "BLOCKED",
     "calibration_write": false
