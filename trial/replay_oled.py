@@ -228,6 +228,21 @@ def verify_controls_and_ack_clock():
     native.running = native.sequence_running = False
     assert not oled._home_pixels_paused()
 
+    # Service-mode nozzle reference runs between heating and printing the
+    # comb. Gate the ACK sender even before the MCU assigns the probe token.
+    action = {'kind': 'nozzle_z_refine'}
+    oled.board.load_test_context = {'factory': {'action': action}}
+    for token in (None, 42):
+        if token is not None:
+            action['token'] = token
+        assert oled._home_pixels_paused()
+        assert not oled._send_one(now+.002)
+        assert len(printer.mcu.calls) == traffic
+    action['kind'] = 'move'
+    assert not oled._home_pixels_paused()
+    oled.board.load_test_context = None
+    assert not oled._service_nozzle_z_pixels_paused()
+
 
 def verify_startup_contrast():
     for transport in (OledStream, FastOledStream):

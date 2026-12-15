@@ -1,0 +1,24 @@
+--- a/klippy/extras/inventure_communication_guard.py
++++ b/klippy/extras/inventure_communication_guard.py
+@@ -122,4 +122,11 @@
+
++    def _service_nozzle_z_pixels_paused(self):
++        # The service engine owns the same physical UART during PC14 refinement.
++        context = getattr(self.board, 'load_test_context', None) or {}
++        factory = context.get('factory') or {}
++        action = factory.get('action') or {}
++        return action.get('kind') == 'nozzle_z_refine'
++
+     def _home_pixels_paused(self):
+-        if self._native_z_pixels_paused():
++        if self._native_z_pixels_paused() or self._service_nozzle_z_pixels_paused():
+             return True
+@@ -136,3 +143,3 @@
+     def _tick(self, now):
+-        quiet = self._native_z_pixels_paused()
++        quiet = self._native_z_pixels_paused() or self._service_nozzle_z_pixels_paused()
+         if getattr(self, '_r30_z_quiet', False) and not quiet:
+@@ -174,2 +181,3 @@
+             native_z_pixels_paused=self._native_z_pixels_paused(),
++            service_nozzle_z_pixels_paused=self._service_nozzle_z_pixels_paused(),
+             oled_transport_mode='cooperative_dma' if self._coexistence else 'legacy_quiet',
