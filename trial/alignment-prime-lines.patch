@@ -1,0 +1,66 @@
+--- a/klippy/extras/inventure_nozzle_xy.py
++++ b/klippy/extras/inventure_nozzle_xy.py
+@@ -50,9 +50,12 @@
+     t0_profile = str(gcmd.get('T0_PROFILE', 'STANDARD')).strip().upper()
+     if t0_profile not in ('STANDARD', 'MATERIAL14'):
+         raise FactoryError('T0_PROFILE must be STANDARD or MATERIAL14')
++    prime_lines = str(gcmd.get('PRIME_LINES', 0)).strip()
++    if prime_lines not in ('0', '1'):
++        raise FactoryError('PRIME_LINES must be 0 or 1')
+     baseline = {} if residual is None else residual
+     return dict(
+-        x_mode=x_mode, t0_profile=t0_profile,
++        x_mode=x_mode, t0_profile=t0_profile, prime_lines=prime_lines == '1',
+         residual_mm={axis: _number(baseline.get(axis, 0.), 'XY residual ' + axis, -5., 5.)
+                      for axis in ('X', 'Y')},
+         step_mm=num('XY_STEP_MM', .05, .025, .15),
+@@ -109,12 +112,12 @@
+                     + frame[i] for i, value in enumerate(logical))
+         return raw
+
+-    def segment(axis, start, end, line=None):
++    def segment(axis, start, end, line=None, draw_profile=profile):
+         extension = tuple(b + 2. * ((b > a) - (b < a)) for a, b in zip(start, end))
+-        e_steps = math.trunc(math.dist(start, end) * _f32(profile['e_per_mm'])
++        e_steps = math.trunc(math.dist(start, end) * _f32(draw_profile['e_per_mm'])
+                              * xy['flow'][tool] * E_STEPS_PER_MM)
+         return dict(axis=axis, line=line, start=point(start), end=point(end), exit=point(extension),
+-                    e=e_steps / E_STEPS_PER_MM, speed=profile['draw_speed'])
++                    e=e_steps / E_STEPS_PER_MM, speed=draw_profile['draw_speed'])
+
+     left = [segment('Y', (10., 95.5), (10., 35.5))]
+     right = [segment('X', (132.5, 43.), (72.5, 43.))]
+@@ -124,6 +127,11 @@
+         x = _f32(102.5 + 5. * line + (bias if xy['x_mode'] == 'DIFFERENTIAL_X' else 0.))
+         left.append(segment('Y', (10., y), (55., y), line))
+         right.append(segment('X', (x, 43.), (x, 88.), line))
++    if xy['prime_lines']:
++        # Separate bare-tray lanes ahead of both combs, in the same tool frame.
++        y = 17. if tool == 0 else 26.
++        prime = segment('prime', (15., y), (50., y), draw_profile=_PROFILES[xy['t0_profile']])
++        return [prime] + left + right
+     return left + right
+
+
+@@ -179,6 +187,12 @@
+         yield from self._pattern_height(travel_height, xy['z_speed'])
+         yield from self._move(*self.xy, e=-profile['retract_mm'],
+                               speed=min(xy['e_speed'], profile['retract_speed']))
++        if xy['prime_lines']:
++            # Use this nozzle's own pad release, at the T0 first-pass gap.
++            prime_height = ref - round(xy['gap_mm'][0] * Z_STEPS_PER_MM)
++            prime_travel = min(draw_height, prime_height) - round(xy['lift_mm'] * Z_STEPS_PER_MM)
++            yield from self._module('prime_t%d' % tool, self._print_comb(
++                segments[:1], xy, prime_height, prime_travel, profile))
+         for axis in ('Y', 'X'):
+             name = 'print_t%d_%s' % (tool, axis.lower())
+             yield from self._phase(name.upper())
+@@ -225,7 +239,7 @@
+             name = 'T%d' % tool
+             references[name] = readings
+             yield from self._module('print_' + name.lower(), self._print_pattern(tool, patterns[tool], releases[-1], xy))
+-            printed[name] = len(patterns[tool])
++            printed[name] = sum(line['axis'] in ('X', 'Y') for line in patterns[tool])
+             yield from self._phase('Z_TOOL_CLEARANCE' if tool == 0 else 'Z_PARK_CLEARANCE')
+             yield from self._module('z_nozzle_clearance', self._nozzle_dual_retreat())
+             if tool == 0:

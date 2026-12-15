@@ -292,7 +292,7 @@ def stage_model_runtime(base_host, target):
                   'sd-error-cleanup.patch', 'oem-menu-partition.patch', 'oem-information.patch',
                   'operator-output.patch', 'oem-maintenance.patch', 'leveling-result.patch', 'oem-fan-r30.patch',
                   'oem-heat-screen.patch', 'oem-alignment.patch', 'print-input-freshness.patch',
-                  'nozzle-probe-oled.patch'):
+                  'nozzle-probe-oled.patch', 'alignment-prime-lines.patch'):
         subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                        cwd=target, check=True)
 

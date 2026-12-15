@@ -108,6 +108,34 @@ Przy domyślnych nastawach plan `STANDARD` obejmuje 714 240 kroków,
 a `MATERIAL14` 851 040. Plan przekraczający limit jest odrzucany
 podczas sprawdzania nastaw.
 
+### Próba z rozbiegówką dla każdej dyszy
+
+Do sprawdzenia słabo widocznego nadruku T1 można włączyć dwie dodatkowe linie
+parametrem serwisowym `PRIME_LINES=1`. Zwykły start z Maintenance zachowuje
+fabryczną geometrię. Po pomiarze danej dyszy powstaje osobna linia na pustej
+części tacki, od X=15 do X=50 mm. T0 drukuje przy Y=17 mm, T1 przy Y=26 mm.
+Obie używają odstępu T0 od **własnego** pomiaru styku i profilu drukowania
+pierwszej warstwy T0. Przy domyślnym przepływie każda podaje nominalnie 10,5 mm
+filamentu. Przed przejazdem z rozbiegówki T1 nad grzebień stół zwiększa odstęp.
+Grzebienie zachowują własne profile T0/T1 i dotychczasowe 28 odcinków na dyszę.
+Plan sprawdza dodatkowe ruchy XY i uwzględnia całe podanie oraz retrakcje w limicie MCU.
+
+Przykład powtórzenia próby z 15 grudnia z zachowaniem temperatur i rozstawu tej próbki:
+
+```gcode
+INVENTURE_NOZZLE_XY ACTION=START X_MODE=OEM_R0323 PRIME_LINES=1 XY_STEP_MM=0.10 T0_TARGET=220 T1_TARGET=220 ACK=XY_PATTERN_SURFACE_READY
+```
+
+W próbie bez rozbiegówek z 15 grudnia 2026 r. (12:25–12:38 UTC, host
+`532e5955a8cea31a05f7d8ac878c1c4581ee3385`, sesja `6afa7587f7864f0a9901275cc8c0ccc1`)
+podczas drukowania przez T1 zakres próbek temperatury tej dyszy wynosił
+217,48–220,36°C przy nastawie 220°C. Operator zgłosił, że na tacce widać
+bardzo mało linii T1. Licznik zakończonych ruchów potwierdził 28 odcinków
+każdej dyszy. Odczyt po tej próbie zachował rewizję 4 kalibracji.
+Przy ocenie następnej próbki obejrzyj najpierw obie rozbiegówki.
+Jeżeli linia T1 na pustej tacce jest ciągła, a nadruk na T0 zanika,
+zapisz tę różnicę. Wybór Y wymaga czytelnych linii obu kolorów.
+
 Kalibracja wyznacza poprawki XY położenia T1 względem T0.
 Argument `LINE` podaje pozycję względem środka bezpośrednio, od −6 do +6.
 Korekta jest przyrostowa według wzoru `nowy offset = poprzedni offset − LINE × krok`.

@@ -326,6 +326,8 @@ def exercise(printer, loop, temporary):
             direct = 'INVENTURE_NOZZLE_XY_TEST ACTION=START ACK=XY_PATTERN_SURFACE_READY'
             with patch.dict(raw, t0_a=0, t1_a=0):
                 reject(direct, 'Load filament in T1')
+                reject('INVENTURE_NOZZLE_XY ACTION=START PRIME_LINES=1 ACK=XY_PATTERN_SURFACE_READY',
+                       'Load filament in T1')
             with patch.dict(raw, clear=True):
                 reject(direct, 'Load filament in T0')
             enter_service.assert_not_called()
