@@ -2170,6 +2170,7 @@
       "pending": false,
       "source": "OEM"
     },
+    "operator_confirmed_print_completed": true,
     "visual_inspection": {
       "status": "WAITING_FOR_OPERATOR"
     },

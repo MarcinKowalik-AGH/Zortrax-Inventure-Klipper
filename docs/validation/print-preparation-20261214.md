@@ -173,7 +173,7 @@ W aplikacji r0323 po zakończeniu wzorca T1 pod `0x08018920` wywołanie `0x08018
 
 ## Kostka dwukolorowa po zapisie korekty OEM, 15 grudnia 2026
 
-**PASS — przebieg wydruku na drukarce.** Moonraker ukończył zadanie `00002F` o 10:01:51 UTC. Od polecenia startu o 09:10:12, łącznie z bazowaniem, minęło 51 min 39 s. Historia zadania obejmuje 47 min 30 s. Wykonano jeden wydruk pliku `Inventure_R30_Kostka20_T0_T1_Inventure_1_0p10.gcode`. Host działał z commita `98111e3461ee4493d2bd1e8b596989d743b28146`, MCU z wersji `RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c`. Automat odczytał korektę OEM nr 4 z MCU i wczytał mesh `inventure_pads`.
+**PASS — przebieg wydruku na drukarce.** Moonraker ukończył zadanie `00002F` o 10:01:51 UTC. Od polecenia startu o 09:10:12, łącznie z bazowaniem, minęło 51 min 39 s. Historia zadania obejmuje 47 min 30 s. Operator potwierdził, że kostka się wydrukowała. Wykonano jeden wydruk pliku `Inventure_R30_Kostka20_T0_T1_Inventure_1_0p10.gcode`. Host działał z commita `98111e3461ee4493d2bd1e8b596989d743b28146`, MCU z wersji `RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c`. Automat odczytał korektę OEM nr 4 z MCU i wczytał mesh `inventure_pads`.
 
 | Warstwy | Dysza | Pierwsza próbka druku danej części (UTC) | Aktywna korekta X / Y / Z w mm |
 |---|---|---|---|
