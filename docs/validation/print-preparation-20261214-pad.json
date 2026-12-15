@@ -2171,8 +2171,38 @@
       "source": "OEM"
     },
     "operator_confirmed_print_completed": true,
+    "gcode_perimeter_check": {
+      "checked_layers": [
+        31,
+        32,
+        33,
+        34,
+        71,
+        72,
+        73,
+        74
+      ],
+      "x_extents_mm": [
+        58.72,
+        78.28
+      ],
+      "y_extents_mm": [
+        55.22,
+        74.78
+      ],
+      "feature": "Outer wall",
+      "coordinate_space": "scheduled_gcode"
+    },
     "visual_inspection": {
-      "status": "WAITING_FOR_OPERATOR"
+      "status": "FAIL",
+      "y_registration": {
+        "tool": "T1",
+        "reference_tool": "T0",
+        "observed_by": "operator",
+        "direction": "toward_front",
+        "measured_displacement_mm": null
+      },
+      "upper_interface_adhesion": "WAITING_FOR_OPERATOR"
     },
     "klipper_log": {
       "finished_sd_position": 250829,
