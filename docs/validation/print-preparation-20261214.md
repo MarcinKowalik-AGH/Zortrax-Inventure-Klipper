@@ -150,6 +150,13 @@ Po gorącym przygotowaniu PAD materiał pozostał cofnięty. 14 grudnia, pomięd
 | T0, pomiar i druk obu grzebieni | PASS | Dwa pomiary zwolnienia styku od PE12 wyniosły 138,077307 i 138,083541 mm. Automat wykonał 28 odcinków. Etap Y zarejestrowano o 15:34:16, a X o 15:36:17 UTC. |
 | Odjazd stołu, przełączenie i T1 | PASS | Po etapie `Z_TOOL_CLEARANCE` automat wybrał T1. Trzy pomiary wyniosły 137,625935 / 137,629676 / 137,632170 mm. Wykonano dalsze 28 odcinków, najpierw Y, następnie X. |
 | Zakończenie, grzałki i zachowanie ustawień | PASS | Sterownik zwrócił `done`, `success=true`, po 28 odcinków na dyszę i końcową pozycję nad koszem. W 148 próbkach MCU zgłaszał `fault=0`. Cele obu grzałek wynosiły po zakończeniu 0°C. Odczyt MCU nadal zwracał PAD rewizję 3. Sumy wszystkich plików konfiguracji były zgodne z kopią wykonaną przed wyborem linii. |
-| Odczyt tacki i zapis korekty XY | WAITING_FOR_OPERATOR | Aktywna sesja osiągnęła `select`. Wspólne menu zgłosiło `Choose Left Y` z opcjami od 1 do 13. Operator musi wskazać najlepsze pokrycie kolorów na lewym grzebieniu Y i prawym X. Do tego czasu obowiązuje zmierzona kalibracja PAD. |
+| Odczyt tacki i zapis korekty XY | PASS (15 grudnia) | Operator zatwierdził lewą linię Y11 i prawą X7. Po zakończonym wydruku na hoście `a6e90bb` pozostał tryb SERVICE. Usunięcie tej blokady przez `INVENTURE_CONTROL MODE=OFF` przy bezczynnej, zimnej drukarce pozwoliło dokończyć oczekujący zapis. Sprawdzono numer przebiegu, `verified_on_MCU`, `pending=false`, rewizję 4 oraz źródło OEM. Wektor karetki T1 wynosi X−11,030469 / Y−0,790625 / Z+0,476621 mm. Oryginalny zapis PAD nadal jest dostępny. |
 
 [Pomiary, przebieg temperatur, wynik i odczyt MCU](print-preparation-20261214-pad.json)
+
+
+## Dostęp do tacki po wydruku wzorca
+
+Operator zgłosił, że po wydruku tacka pozostała za wysoko, a po wyborze linii została wyjęta i włożona pusta. W zarejestrowanym przebiegu końcowa wysokość wynosiła 126,5324 mm **nad dolną referencją PE12**. Etap T1 odsunął stół o 10 mm i zakończył ruch nad koszem. To wynik wcześniejszej wersji hosta.
+
+W aplikacji r0323 po zakończeniu wzorca T1 pod `0x08018920` wywołanie `0x080189C6` prowadzi do parkowania XY, a `0x080189D8` do funkcji dolnej pozycji Z `0x0801D6C0`. Ekran wyboru lewej linii pojawia się później (`0x08018A36`). Sprawdzono 164784 bajty początku pliku `RESTORE.BIN` z zestawu fabrycznego V1.7. SHA-256 aplikacji wynosi `9b980ba04531fac4425b77a23969076d24d8f25629fc2a501ac05d262c142268`. [Obraz źródłowy w zestawie serwisowym](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Boot-Loader/tree/main/firmware/v1.7) · [Instrukcja producenta](https://support.zortrax.com/nozzle-alignment-calibration/).

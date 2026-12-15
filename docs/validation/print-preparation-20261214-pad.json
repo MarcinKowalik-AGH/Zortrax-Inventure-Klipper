@@ -1969,6 +1969,28 @@
         "Line 13"
       ]
     },
-    "line_selection": "WAITING_FOR_OPERATOR"
+    "line_selection": "PASS",
+    "selection_20261215": {
+      "oled_line_numbers": {
+        "X": 7,
+        "Y": 11
+      },
+      "source": "OEM",
+      "revision": 4,
+      "t1_carriage_mm": [
+        -11.030469,
+        -0.790625,
+        0.476621
+      ],
+      "pad_xyz_mm": [
+        -11.030469,
+        -0.990625,
+        0.476621
+      ],
+      "pending": false,
+      "mcu_save": "verified_on_MCU",
+      "blocked_before_off": "mcu_control_or_held_drives",
+      "storage_status": 0
+    }
   }
 }
