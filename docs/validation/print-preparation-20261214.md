@@ -170,3 +170,19 @@ W aplikacji r0323 po zakończeniu wzorca T1 pod `0x08018920` wywołanie `0x08018
 | Instalacja i dane operatora | PASS | Instalator uruchomiony jako klipper przy zimnej, bezczynnej drukarce zaliczył 11 grup walidacji. Proces 247552 działa z `/home/klipper/inventure-installations/model-20261215T075602857292/model-runtime`. Względem poprzedniego hosta zmieniły się dwa moduły. Wszystkie 62 pliki i dowiązania konfiguracji zgadzały się z kopią, w tym dane PAD, mesh, zapas i RFID. Sprawdzono także nastawy Fluidd i 29 aktywnych plików konfiguracji. |
 | Usługi i odczyt MCU | PASS | Klipper, Moonraker i nginx aktywne. Przy starcie siedem prób identyfikacji szeregowej dostało timeout. Ten sam proces ponowił połączenie, rozpoznał dotychczasowe MCU R30 DIR i uzyskał Ready o 08:03:34 UTC. MCU zgłaszał `fault=0`. Z pamięci odczytano OEM rewizję 4 oraz X−11,030469 / Y−0,790625 / Z+0,476621 mm. Stary runtime i jego override systemd pozostały dostępne do powrotu. |
 | Fizyczny zjazd po pełnym wzorcu na nowej wersji | WAITING_FOR_OPERATOR | Potwierdzony fizyczny wydruk i odczyt linii dotyczą poprzedniej wersji. Na nowym hoście sprawdzono uruchomienie i trwałość kalibracji. |
+
+## Kostka dwukolorowa po zapisie korekty OEM, 15 grudnia 2026
+
+**PASS — przebieg wydruku na drukarce.** Moonraker ukończył zadanie `00002F` o 10:01:51 UTC. Od polecenia startu o 09:10:12, łącznie z bazowaniem, minęło 51 min 39 s. Historia zadania obejmuje 47 min 30 s. Wykonano jeden wydruk pliku `Inventure_R30_Kostka20_T0_T1_Inventure_1_0p10.gcode`. Host działał z commita `98111e3461ee4493d2bd1e8b596989d743b28146`, MCU z wersji `RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c`. Automat odczytał korektę OEM nr 4 z MCU i wczytał mesh `inventure_pads`.
+
+| Warstwy | Dysza | Pierwsza próbka druku danej części (UTC) | Aktywna korekta X / Y / Z w mm |
+|---|---|---|---|
+| 1–32 | T0 | 09:19:00 | 0 / 0 / 0 |
+| 33–72 | T1 | 09:36:33 | −11,030469 / −0,790625 / +0,476621 |
+| 73–102 | T0 | 09:50:17 | 0 / 0 / 0 |
+
+Numer warstwy pochodzi z pozycji odczytu w kopii G-code przygotowanej przez zainstalowany Klipper. W każdym z trzech odcinków potwierdzono wybór dyszy, korektę, postęp pliku i wzrost licznika podawania filamentu. Próby na sprzęcie i wcześniejsze odtworzenie w symulacji mają osobne zapisy. W 579 próbkach od bazowania do zakończenia MCU utrzymał połączenie z `fault=0`. Monitor filamentu nie wykazał zacięcia, a Klipper nie zarejestrował pauzy. Log potwierdza koniec pliku na bajcie 250829. Po zakończeniu Klipper zgłaszał `ready`, obie dysze miały cel 0°C, a odczyt kalibracji nadal zwracał OEM nr 4, `pending=false`.
+
+Podczas bazowania Klipper raz zgłosił `BlockingIOError: [Errno 11]` przy zapisie odpowiedzi do pseudoterminala G-code. Błąd dotyczył wyjścia tekstowego. Komunikacja Moonrakera i wykonywanie zadania trwały do końca.
+
+**WAITING_FOR_OPERATOR — jakość detalu.** Do wizualnego potwierdzenia pozostają obie granice kolorów, boczny uskok oraz przyczepność pasa T1 po powrocie T0. [Pomiary i identyfikacja pliku dla zadania 00002F](print-preparation-20261214-pad.json)

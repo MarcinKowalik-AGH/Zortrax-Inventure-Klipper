@@ -2029,5 +2029,153 @@
     "ci": "https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/actions/runs/49490034358",
     "startup_identify_timeouts": 7,
     "physical_new_pattern": "WAITING_FOR_OPERATOR"
+  },
+  "cube_field_rev4": {
+    "runtime_sha": "98111e3461ee4493d2bd1e8b596989d743b28146",
+    "runtime": "/home/klipper/inventure-installations/model-20261215T075602857292/model-runtime",
+    "mcu": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c",
+    "job_id": "00002F",
+    "result": "completed",
+    "filename": "Inventure_R30_Kostka20_T0_T1_Inventure_1_0p10.gcode",
+    "gcode_sha256": "4bac5309d407e0e0649b4621086c74dfa74ea3d53021449436546bc15354c670",
+    "scheduled_size": 250829,
+    "scheduled_sha256": "c8cfd6b2de59734d4f4385075e65fe98b6a6621806d99fee44a0348a2e8ad6a7",
+    "start_command_utc": "2026-12-15T09:10:12.071431+00:00",
+    "moonraker_start_utc": "2026-12-15T09:14:21+00:00",
+    "moonraker_end_utc": "2026-12-15T10:01:51+00:00",
+    "history_duration_seconds": 2849.97,
+    "history_print_seconds": 2710.16,
+    "all_samples": 579,
+    "samples_with_fault": 0,
+    "samples_with_jam": 0,
+    "samples_with_pause": 0,
+    "samples_disconnected": 0,
+    "nozzle_offset_revisions": [
+      4
+    ],
+    "mesh_start_message": "// PRINT_START | Ready T0 | Mesh inventure_pads",
+    "tool_segments": [
+      {
+        "tool": 0,
+        "observed_layers": [
+          1,
+          32
+        ],
+        "first_utc": "2026-12-15T09:19:00+00:00",
+        "last_utc": "2026-12-15T09:35:41+00:00",
+        "samples": 192,
+        "offsets_mm": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "file_byte_progress": [
+          7239,
+          94353
+        ],
+        "print_stats_filament_mm": [
+          45.93,
+          577.69
+        ],
+        "measured_nozzle_range_c": [
+          208.84,
+          220.87
+        ]
+      },
+      {
+        "tool": 1,
+        "observed_layers": [
+          33,
+          72
+        ],
+        "first_utc": "2026-12-15T09:36:33+00:00",
+        "last_utc": "2026-12-15T09:49:03+00:00",
+        "samples": 144,
+        "offsets_mm": [
+          [
+            -11.030469,
+            -0.790625,
+            0.476621
+          ]
+        ],
+        "file_byte_progress": [
+          95777,
+          158154
+        ],
+        "print_stats_filament_mm": [
+          560.58,
+          982.33
+        ],
+        "measured_nozzle_range_c": [
+          208.73,
+          211.0
+        ]
+      },
+      {
+        "tool": 0,
+        "observed_layers": [
+          73,
+          102
+        ],
+        "first_utc": "2026-12-15T09:50:17+00:00",
+        "last_utc": "2026-12-15T10:01:31+00:00",
+        "samples": 130,
+        "offsets_mm": [
+          [
+            0.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "file_byte_progress": [
+          159674,
+          222891
+        ],
+        "print_stats_filament_mm": [
+          986.71,
+          1404.37
+        ],
+        "measured_nozzle_range_c": [
+          209.04,
+          212.49
+        ]
+      }
+    ],
+    "terminal": {
+      "utc": "2026-12-15T10:01:52+00:00",
+      "state": "complete",
+      "web": "ready",
+      "temps": [
+        [
+          197.55,
+          0.0
+        ],
+        [
+          176.95,
+          0.0
+        ]
+      ],
+      "phase": "finished",
+      "message": ""
+    },
+    "after_readback": {
+      "revision": 4,
+      "t1_carriage_mm": [
+        -11.030469,
+        -0.790625,
+        0.476621
+      ],
+      "pending": false,
+      "source": "OEM"
+    },
+    "visual_inspection": {
+      "status": "WAITING_FOR_OPERATOR"
+    },
+    "klipper_log": {
+      "finished_sd_position": 250829,
+      "gcode_pty_write_errno_11_during_home": 1
+    }
   }
 }
