@@ -2200,6 +2200,7 @@
         "reference_tool": "T0",
         "observed_by": "operator",
         "direction": "toward_front",
+        "operator_estimate_mm": 0.5,
         "measured_displacement_mm": null
       },
       "upper_interface_adhesion": "WAITING_FOR_OPERATOR"

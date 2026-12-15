@@ -185,6 +185,6 @@ Numer warstwy pochodzi z pozycji odczytu w kopii G-code przygotowanej przez zain
 
 Podczas bazowania Klipper raz zgłosił `BlockingIOError: [Errno 11]` przy zapisie odpowiedzi do pseudoterminala G-code. Błąd dotyczył wyjścia tekstowego. Komunikacja Moonrakera i wykonywanie zadania trwały do końca.
 
-**FAIL — wyrównanie kolorów w osi Y.** Operator potwierdził, że środkowy pas T1 wystaje w stronę przednich drzwi względem T0. Wielkość uskoku i przyczepność na górnej granicy pasa oczekują na ocenę operatora.
+**FAIL — wyrównanie kolorów w osi Y.** Operator potwierdził, że środkowy pas T1 wystaje w stronę przednich drzwi względem T0. Operator oszacował uskok na około 0,5 mm. Przyczepność na górnej granicy pasa pozostaje do oceny.
 
 Sprawdzono linie odkładania zewnętrznego obrysu w kopii G-code przygotowanej do wydruku. Na warstwach 31–34 i 71–74 skrajne współrzędne były jednakowe, X 58,72–78,28 mm i Y 55,22–74,78 mm. Przy zmianach koloru plik prowadził obie dysze po tym samym obrysie. Wybór Y11 podczas poprzedniej kalibracji przesunął karetkę T1 o +0,20 mm w osi Y względem wyniku PAD. Współrzędne punktów poziomowania określają przód jako Y13, a tył jako Y118. Dla potwierdzonego przesunięcia całego pasa ku przodowi kierunkiem korekty karetki T1 jest +Y. [Pomiary i identyfikacja pliku dla zadania 00002F](print-preparation-20261214-pad.json)
