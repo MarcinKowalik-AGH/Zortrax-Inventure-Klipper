@@ -2209,5 +2209,130 @@
       "finished_sd_position": 250829,
       "gcode_pty_write_errno_11_during_home": 1
     }
+  },
+  "wide_xy_field_20261215": {
+    "run": "81eeee89c8544e11ab0f81908a16b31d",
+    "start_utc": "2026-12-15T10:38:58+00:00",
+    "terminal_utc": "2026-12-15T10:41:36+00:00",
+    "host_sha": "98111e3461ee4493d2bd1e8b596989d743b28146",
+    "command": "INVENTURE_NOZZLE_XY ACTION=START X_MODE=OEM_R0323 XY_STEP_MM=0.10 T0_TARGET=220 T1_TARGET=220 ACK=XY_PATTERN_SURFACE_READY",
+    "software": {
+      "status": "PASS",
+      "segments": {
+        "T0": 28,
+        "T1": 28
+      },
+      "final_phases": [
+        "PARK",
+        "Z_RETURN_BOTTOM",
+        "DONE"
+      ]
+    },
+    "field": {
+      "status": "FAIL",
+      "phase": "NOZZLE_Z_SAMPLE_1",
+      "reason": "z_contact_mcu_guard",
+      "mcu_sample": {
+        "cycles": 0,
+        "up_steps": 1625,
+        "down_steps": 0,
+        "net_steps": 1625,
+        "reject": 0,
+        "status": 4
+      },
+      "e_steps": 0,
+      "temperatures_c": {
+        "T0": 218.54945054945057,
+        "T1": 219.19413919413918
+      },
+      "uart_retransmitted_bytes": [
+        {
+          "eventtime": 252450.2,
+          "bytes_retransmit": 687,
+          "bytes_invalid": 15
+        },
+        {
+          "eventtime": 252451.2,
+          "bytes_retransmit": 1824,
+          "bytes_invalid": 15
+        },
+        {
+          "eventtime": 252452.2,
+          "bytes_retransmit": 2923,
+          "bytes_invalid": 15
+        },
+        {
+          "eventtime": 252453.2,
+          "bytes_retransmit": 3328,
+          "bytes_invalid": 15
+        },
+        {
+          "eventtime": 252454.2,
+          "bytes_retransmit": 3913,
+          "bytes_invalid": 15
+        },
+        {
+          "eventtime": 252455.2,
+          "bytes_retransmit": 5278,
+          "bytes_invalid": 15
+        },
+        {
+          "eventtime": 252456.2,
+          "bytes_retransmit": 7109,
+          "bytes_invalid": 15
+        },
+        {
+          "eventtime": 252457.2,
+          "bytes_retransmit": 7675,
+          "bytes_invalid": 15
+        },
+        {
+          "eventtime": 252458.2,
+          "bytes_retransmit": 7833,
+          "bytes_invalid": 15
+        },
+        {
+          "eventtime": 252459.2,
+          "bytes_retransmit": 7833,
+          "bytes_invalid": 15
+        }
+      ],
+      "oled_last_ack_ms": 204.44,
+      "panel_error": "OLED acknowledgement timeout",
+      "operator_observation": "Multi-color flashing",
+      "offset_revision": 4
+    },
+    "source_of_mcu_guard": "Specific subcondition unavailable from the R30 result",
+    "host_deployment": {
+      "sha": "532e5955a8cea31a05f7d8ac878c1c4581ee3385",
+      "runtime": "/home/klipper/inventure-installations/model-20261215T110452630907/model-runtime",
+      "mcu": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c",
+      "units": {
+        "klipper": "active",
+        "moonraker": "active",
+        "nginx": "active"
+      },
+      "fault": 0,
+      "source": "OEM",
+      "revision": 4,
+      "t1_carriage_mm": [
+        -11.030469,
+        -0.790625,
+        0.476621
+      ],
+      "process": 260524,
+      "files_compared": 62,
+      "configuration_changes": [
+        "inventure_information.json.runtime-sync",
+        "inventure_information.json.runtime-sync.checkpoint"
+      ],
+      "changed_runtime": [
+        "klippy/extras/inventure_communication_guard.py"
+      ],
+      "rollback": "/home/klipper/inventure-installations/model-20261215T110452630907/previous-service.conf",
+      "actions": "https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/actions/runs/49522518843",
+      "status": "PASS",
+      "physical_probe_retest": "WAITING_FOR_OPERATOR"
+    }
   }
 }
