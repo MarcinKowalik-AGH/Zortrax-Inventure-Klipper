@@ -2420,5 +2420,91 @@
       "pending": false,
       "source": "OEM"
     }
+  },
+  "wide_xy_post_cleaning_20261215": {
+    "host_sha": "532e5955a8cea31a05f7d8ac878c1c4581ee3385",
+    "mcu": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c",
+    "run_id": "6afa7587f7864f0a9901275cc8c0ccc1",
+    "start_utc": "2026-12-15T12:25:54+00:00",
+    "terminal_utc": "2026-12-15T12:38:15+00:00",
+    "command": "INVENTURE_NOZZLE_XY ACTION=START X_MODE=OEM_R0323 XY_STEP_MM=0.10 T0_TARGET=220 T1_TARGET=220 ACK=XY_PATTERN_SURFACE_READY",
+    "pattern_result": "PASS",
+    "selections": "WAITING_FOR_OPERATOR",
+    "phase": "select",
+    "printed_segments": {
+      "T0": 28,
+      "T1": 28
+    },
+    "reference_samples": {
+      "T0": [
+        {
+          "cycles": 340,
+          "down_steps": 1217,
+          "non_improvements": 201,
+          "release_mm_from_bottom": 138.113466,
+          "release_steps_from_bottom": 110767,
+          "up_steps": 2110
+        },
+        {
+          "cycles": 202,
+          "down_steps": 824,
+          "non_improvements": 201,
+          "release_mm_from_bottom": 138.118454,
+          "release_steps_from_bottom": 110771,
+          "up_steps": 1721
+        }
+      ],
+      "T1": [
+        {
+          "cycles": 439,
+          "down_steps": 1471,
+          "non_improvements": 201,
+          "release_mm_from_bottom": 137.654613,
+          "release_steps_from_bottom": 110399,
+          "up_steps": 1996
+        },
+        {
+          "cycles": 244,
+          "down_steps": 893,
+          "non_improvements": 201,
+          "release_mm_from_bottom": 137.658354,
+          "release_steps_from_bottom": 110402,
+          "up_steps": 1421
+        },
+        {
+          "cycles": 241,
+          "down_steps": 691,
+          "non_improvements": 201,
+          "release_mm_from_bottom": 137.659601,
+          "release_steps_from_bottom": 110403,
+          "up_steps": 1220
+        }
+      ]
+    },
+    "samples": 212,
+    "mcu_fault_samples": 0,
+    "new_oled_errors": 0,
+    "bytes_retransmitted_start_end": [
+      4837,
+      9492
+    ],
+    "at_bottom_pe12": 1,
+    "contact_open_pc14": 1,
+    "control_at_end": {
+      "mode": "OFF",
+      "armed": 0,
+      "active": 0,
+      "fault": 0
+    },
+    "offsets_at_end": {
+      "revision": 4,
+      "t1_carriage_mm": [
+        -11.030469,
+        -0.790625,
+        0.476621
+      ],
+      "pending": false,
+      "source": "OEM"
+    }
   }
 }

@@ -215,3 +215,16 @@ Po potwierdzeniu przez operatora uruchomiono wzorzec z krokiem 0,10 mm i nastawa
 | Oględziny końcówki T1 i pola kontaktowego | WAITING_FOR_OPERATOR | Potrzebne jest oczyszczenie tacki z grzebieni T0 oraz sprawdzenie obu powierzchni. |
 
 Dodatkowo na Orange Pi zaliczono 11 programowych testów regresji modułu pomiaru Z. [Pomiary i dane o zakończeniu procedury](print-preparation-20261214-pad.json)
+
+## Wydruk szerokiego wzorca po oczyszczeniu tacki i głowic
+
+**PASS na drukarce — komplet obu kolorów.** Po potwierdzeniu operatora przebieg `6afa7587f7864f0a9901275cc8c0ccc1` trwał od 12:25:54 do 12:38:15 UTC. Na tym samym hoście `532e5955a8cea31a05f7d8ac878c1c4581ee3385` obie dysze ukończyły po 28 odcinków wzorca przy nastawie 220°C i kroku 0,10 mm.
+
+| Dysza | Liczba cykli pierwszego i kolejnych pomiarów | Wysokości rozwarcia od dolnej krańcówki, mm |
+|---|---|---|
+| T0 | 340, 202 | 138,113466; 138,118454 |
+| T1 | 439, 244, 241 | 137,654613; 137,658354; 137,659601 |
+
+Każdy z pięciu pomiarów osiągnął wymagane 201 kolejnych rozwarć bez nowego minimum. OLED utrzymał łączność przez cały monitorowany przebieg. Automat zaparkował głowicę i opuścił stół. Odczyt po zakończeniu potwierdził PE12=1, otwarty styk PC14, tryb OFF oraz moc i cele obu grzałek równe zero. Ukończenie tej próby po czyszczeniu nie rozstrzyga przyczyny wcześniejszego przekroczenia limitu T1.
+
+**WAITING_FOR_OPERATOR — odczyt linii Y.** Po wydruku automat wszedł w stan `select`. Z pamięci MCU odczytano nadal rewizję 4. Sumy plików kalibracji PAD i OEM były zgodne z kopiami sprzed tej próby. [Pomiary tej sesji](print-preparation-20261214-pad.json)
