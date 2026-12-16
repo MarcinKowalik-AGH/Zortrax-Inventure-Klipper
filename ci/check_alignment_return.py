@@ -21,6 +21,37 @@ def fixture(mode, **options):
 
 
 class TrayReturnTests(unittest.TestCase):
+    def test_field_t1_can_finish_after_cycle_512(self):
+        board = object.__new__(InventureMCU)
+        board.reactor = Mock()
+        board.reactor.monotonic.return_value = 10.
+        factory = dict(token=19, xy_wizard=True, position=[71.77, 67.21, 137.])
+        context = dict(tool=1, factory=factory)
+        board.load_test_context = context
+        board._control_send = Mock()
+        board._z_home_inputs = Mock()
+        action = dict(token=23, span=8020, repeats=201, start_steps=137*802, max_cycles=None)
+        row = dict(owner=19, token=23, tool=1, active=1, status=0, reject=0, net_steps=535,
+                   best_steps=534, cycles=512, non_improvements=68, up_steps=984, down_steps=449)
+        for cycle, misses in ((512, 68), (644, 200)):
+            board._control_send.return_value = dict(row, cycles=cycle, non_improvements=misses)
+            self.assertIsNone(board._factory_nozzle_z_refine(context, action))
+        finished = dict(row, active=0, status=1, net_steps=534, down_steps=450,
+                        cycles=645, non_improvements=201)
+        board._control_send.return_value = finished
+        self.assertEqual(board._factory_nozzle_z_refine(context, action), finished)
+        self.assertAlmostEqual(factory['position'][2], 137+534/802)
+        board._z_home_inputs.assert_called_once_with({'z_bottom': 0, 'nozzle_contact': 1})
+        board._control_send.return_value = dict(finished, non_improvements=200)
+        with self.assertRaisesRegex(FactoryError, 'qualified probe window'):
+            board._factory_nozzle_z_refine(context, action)
+        self.assertNotEqual(board._nozzle_z_error(dict(status=5, cycles=512), True), 'z_contact_cycle_limit')
+        factory['xy_wizard'] = False
+        action['max_cycles'] = 512
+        board._control_send.return_value = row
+        with self.assertRaisesRegex(FactoryError, 'z_contact_cycle_limit'):
+            board._factory_nozzle_z_refine(context, action)
+
     def test_oem_first_probe_waits_for_standby_nozzle(self):
         heaters = [dict(temperature=200., target=200.), dict(temperature=130., target=160.)]
         context = dict(tool=0, ready_since=None, hold_started=None, hold_duration=600.,

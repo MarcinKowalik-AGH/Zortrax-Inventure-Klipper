@@ -25,7 +25,7 @@ def build(kit, destination, *, native_z_uart=False, panel_controls=False, mcu_te
                              oem_alignment=oem_alignment)
     parent.build(kit, destination)
     dictionary = json.loads((destination/'klipper.dict').read_text())
-    if dictionary['config'].get('INVENTURE_ALIGNMENT_STAGES_ABI', 0) != int(oem_alignment):
+    if dictionary['config'].get('INVENTURE_ALIGNMENT_STAGES_ABI', 0) != (2 if oem_alignment else 0):
         raise RuntimeError('Unexpected alignment stage capability')
     for key, expected in STEP_CONSTANTS.items():
         if dictionary['config'].get(key) != expected:

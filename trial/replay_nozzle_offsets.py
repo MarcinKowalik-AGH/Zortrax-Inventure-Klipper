@@ -311,12 +311,13 @@ def exercise(printer, loop, temporary):
             patch.object(board, '_enter_operator_service') as enter_service, \
             patch.object(board, '_factory_start', side_effect=factory_start), \
             patch('extras.inventure_spool_load.main_temperature', side_effect=lambda board, tool: (223., None)[tool]):
-        with patch.object(board, 'alignment_stages_abi', 0, create=True):
-            run('INVENTURE_NOZZLE_ALIGNMENT')
-            menu.view.selected = [text for text, _ in menu.view.options].index('Yes / Start')
-            menu.view.released = True
-            reject(menu.panel_select_command(True), 'requires the R30 OEM alignment MCU')
-        board.alignment_stages_abi = 1
+        for abi in (0, 1):
+            with patch.object(board, 'alignment_stages_abi', abi, create=True):
+                run('INVENTURE_NOZZLE_ALIGNMENT')
+                menu.view.selected = [text for text, _ in menu.view.options].index('Yes / Start')
+                menu.view.released = True
+                reject(menu.panel_select_command(True), 'Update the R30 OEM alignment MCU')
+        board.alignment_stages_abi = 2
         for sensor, message in (('tray', 'Insert the build tray'), ('bin', 'Insert the waste bin')):
             for value in (1, None):
                 with patch.dict(raw, {sensor: value}):
@@ -374,6 +375,8 @@ def exercise(printer, loop, temporary):
     xy_run = board.nozzle_xy_run
     assert xy_run['phase'] == 'printing' and start[-1] == 'NOZZLE_XY_PRINT'
     assert xy_run['targets_c'] == {'T0': 223., 'T1': board.oem_xy_defaults[1] or 230.}
+    for _, settings in board.nozzle_z_context['parameters'].values():
+        assert settings['z_stable_cycles'] == 201 and settings['z_max_cycles'] is None
     params = xy_run['params']
     assert params['x_mode'] == 'OEM_R0323' and params['oem_wizard']
     assert params['step_mm'] == .05 and not params['prime_lines']

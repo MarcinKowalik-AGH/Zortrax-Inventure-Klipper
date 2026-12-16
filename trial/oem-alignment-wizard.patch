@@ -44,12 +44,12 @@
          if run['params'].get('retained_t0_mm') is not None:
              state['retained_t0_reference_mm']=run['params']['retained_t0_mm']
          state['mcu_save'] = run.get('mcu_save')
-@@ -3256,20 +3265,29 @@
+@@ -3256,20 +3265,33 @@
              try:
                  baseline=self._read_nozzle_xy_offsets()
                  params=xy_alignment_parameters(gcmd,baseline)
-+                if params['oem_wizard'] and getattr(self,'alignment_stages_abi',0) != 1:
-+                    raise ValueError('Nozzle alignment requires the R30 OEM alignment MCU')
++                if params['oem_wizard'] and getattr(self,'alignment_stages_abi',0) != 2:
++                    raise ValueError('Update the R30 OEM alignment MCU before starting nozzle alignment')
                  budget=xy_pattern_e_budget(params)
                  raw = self._fresh_inputs()['raw']
 +                if params['oem_wizard']:
@@ -61,6 +61,10 @@
                  plans=self._nozzle_probe_plans(gcmd,(0,1),alignment=True,residual=baseline)
 -                self._enter_operator_service()
 +                if params['oem_wizard']:
++                    for _, settings in plans.values():
++                        # The OEM sample ends after successive releases without
++                        # a new minimum. The MCU enforces travel, time and lease.
++                        settings['z_max_cycles'] = None
 +                    native_targets = self._enter_operator_service(release_heat=True)
 +                else:
 +                    self._enter_operator_service()
@@ -76,7 +80,7 @@
              self.nozzle_xy_run=run
              self.nozzle_z_context=batch
              try:
-@@ -3527,7 +3545,10 @@
+@@ -3527,7 +3549,10 @@
          if batch.get('alignment') is not None:
              run=batch['alignment']
              run.update(phase=phase,error=result.get('reason'))
@@ -88,7 +92,7 @@
              self._nozzle_xy_emit(batch['gcmd'])
              return
          self.nozzle_z_last=dict(phase=phase, action=batch['action'], tools=batch['results'],
-@@ -3984,6 +4005,19 @@
+@@ -3984,6 +4009,19 @@
              context['factory']['xy_temperature_bounds']=(
                  round(max(180.,min(h['target'] for h in heaters)-25.)),
                  round(max(h['target'] for h in heaters)+10.))
@@ -108,7 +112,53 @@
          if pad:
              context['factory']['pad_budget']=self.nozzle_z_context['pad']['budget']
              context['factory']['pad_temperature_bounds']=(0,NOZZLE_PAD_COLD_MAX) if cold_pad else (
-@@ -4178,7 +4212,11 @@
+@@ -4068,9 +4106,10 @@
+               action['interval_us'] if starting else 0,repeats if starting else 0]
+         row=self._control_send('nozzle_z_test',data,mutate=starting,owner=context)
+         if self.load_test_context is not context:raise ValueError('Nozzle Z test was stopped')
++        cycle_max = 0xffffffff if f.get('xy_wizard') else NOZZLE_Z_MCU_MAX_CYCLES
+         self._control_validate(row,{'owner':(0,0xffffffff),'token':(0,0xffffffff),
+             'tool':(0,1),'active':(0,1),'status':(0,6),'reject':(0,4),
+-            'net_steps':(-span,span),'best_steps':(-span,span),'cycles':(0,NOZZLE_Z_MCU_MAX_CYCLES),
++            'net_steps':(-span,span),'best_steps':(-span,span),'cycles':(0,cycle_max),
+             'non_improvements':(0,repeats),'up_steps':(0,0xffffffff),'down_steps':(0,0xffffffff)})
+         if row['reject']:
+             raise ValueError('MCU nozzle Z sample rejected (%d)'%row['reject'])
+@@ -4089,8 +4128,8 @@
+             return action
+
+     @staticmethod
+-    def _nozzle_z_error(row):
+-        if row['status']==5 and row['cycles']==NOZZLE_Z_MCU_MAX_CYCLES:
++    def _nozzle_z_error(row, oem_alignment=False):
++        if not oem_alignment and row['status']==5 and row['cycles']==NOZZLE_Z_MCU_MAX_CYCLES:
+             return 'z_contact_cycle_limit'
+         return NOZZLE_Z_ERRORS.get(row['status'])
+
+@@ -4109,9 +4148,10 @@
+             action['token']=self._control_next_token()
+         row=self._factory_nozzle_z_read(context,action,starting=starting)
+         if row['status'] in NOZZLE_Z_ERRORS:
+-            raise FactoryError(self._nozzle_z_error(row))
+-        if row['cycles']>action['max_cycles'] or (row['active'] and row['cycles']==action['max_cycles']
+-                                                  and row['non_improvements']!=repeats):
++            raise FactoryError(self._nozzle_z_error(row, f.get('xy_wizard')))
++        limit = action['max_cycles']
++        if limit is not None and (row['cycles'] > limit or (
++                row['active'] and row['cycles'] == limit and row['non_improvements'] != repeats)):
+             raise FactoryError('z_contact_cycle_limit',cycles=row['cycles'])
+         if row['active']:
+             action['poll_after']=self.reactor.monotonic()+NOZZLE_Z_POLL_INTERVAL
+@@ -4138,7 +4178,7 @@
+         details['nozzle_z_state']=dict(row)
+         if row['status'] not in (2,3,4,5):
+             return reason
+-        primary=self._nozzle_z_error(row)
++        primary=self._nozzle_z_error(row, f.get('xy_wizard'))
+         if primary!=reason:details['secondary_error']=reason
+         return primary
+
+@@ -4178,7 +4218,11 @@
          tool=context['tool'] if next_tool is None else next_tool
          if ceiling_steps is not None:action=10
          elif next_tool is not None:action=9 if pad else 7 if alignment else 5
@@ -121,7 +171,7 @@
          else:action=2
          row=self._control_send('factory_session',[action,tool,
              f['mode'],f['monitor'],p['feeder_ms'],budget,1500,minimum,maximum,f['token'],seq],
-@@ -4598,15 +4636,45 @@
+@@ -4598,15 +4642,45 @@
          factory['move']=None
          return dict(ok=not unqualified,reason=reason,hit=hit,sent_steps=sent,position=position[:2])
 
@@ -169,7 +219,7 @@
                  pid=dict(time=now,temperature=temperature,derivative=0.,integral=0.))
          context.update(factory_preparing=False,start=now,deadline=min(now+300.,f['total_deadline']))
          f['heat_started']=True
-@@ -4622,6 +4690,10 @@
+@@ -4622,6 +4696,10 @@
              tool=heater['tool'];target=heater['target']
              temperature,state=self.panel_temperature(tool,now)
              upper=f['pad_temperature_bounds'][1] if f.get('pad_cooling') else self._nozzle_heating_upper(heater)
@@ -180,7 +230,7 @@
              if state!='valid':raise ValueError('T%d ADC is %s during dual nozzle heating'%(tool,state))
              if f.get('pad_measurement'):
                  low,high=PAD_MEASUREMENT_BAND_C
-@@ -4630,28 +4702,37 @@
+@@ -4630,28 +4708,37 @@
              elif temperature>=upper:
                  raise ValueError('T%d exceeds the dual nozzle heating window at %.2f C'%(tool,temperature))
              if (context['ready_latched'] and not f.get('pad_measurement')
@@ -222,7 +272,7 @@
              context['ready_since']=None
              return False
          if context['ready_since'] is None:context['ready_since']=now
-@@ -4659,6 +4740,8 @@
+@@ -4659,6 +4746,8 @@
          context.update(ready_latched=True,reached_target=True)
          if context['hold_started'] is None:
              context.update(hold_started=now,deadline=now+context['hold_duration'])
@@ -231,7 +281,7 @@
          return True
 
      def _nozzle_pad_cool_start(self,context):
-@@ -4769,11 +4852,22 @@
+@@ -4769,11 +4858,22 @@
              run['phase']='awaiting_t0_confirmation'
              self._nozzle_pad_emit(batch['gcmd'])
              return None
@@ -255,7 +305,7 @@
          if kind=='xyz_cool_start':
              self._nozzle_pad_cool_start(context)
              return dict(f['snapshot'])
-@@ -4819,6 +4913,9 @@
+@@ -4819,6 +4919,9 @@
              f['selection_commanded']=False
              f['motion_legs'].pop('selector_press',None)
              context['ready_since']=None

@@ -14,7 +14,7 @@ def package(build, verification, destination, commit):
     image = (build/'INVENTUR.IVB').read_bytes()
     report = json.loads(verification.read_text())
     digest = sha256(image).hexdigest()
-    if (board['config'].get('INVENTURE_ALIGNMENT_STAGES_ABI') != 1
+    if (board['config'].get('INVENTURE_ALIGNMENT_STAGES_ABI') != 2
             or report['status'] != 'PASS_R30_LINKED_ARM'
             or report['ivb_sha256'] != digest):
         raise ValueError('Expected the verified alignment image')
@@ -27,12 +27,13 @@ SHA-256 INVENTUR.IVB: {digest}
 2. Rozpakuj ZIP. Sprawdź obraz poleceniem sha256sum -c SHA256SUMS.
 3. Skopiuj INVENTUR.IVB do głównego katalogu karty SD FAT32. Użyj aktualizacji
    aplikacji w istniejącym InventureBoot 1.7. Pozostaw zasilanie do końca zapisu.
-4. Po uruchomieniu sprawdź Ready, INVENTURE_VERSION (alignment_stages_abi=1)
+4. Po uruchomieniu sprawdź Ready, INVENTURE_VERSION (alignment_stages_abi=2)
    i INVENTURE_NOZZLE_OFFSETS. Porównaj rewizję oraz XYZ/PAD z kopią.
 5. Próbę Nozzle alignment zacznij z czystą tacką i dwoma załadowanymi filamentami.
    Wynik wzorca wybiera operator. Potwierdzenie prawej linii zatwierdza parę XY.
-Powrót: poprzedni obraz dla V9 R30 DIR jest w mcu/r30-rgb-scenes/INVENTUR.IVB.
-SHA-256 poprzedniego obrazu: d47b4b5ce5fbb46150d4b4df5c1ca2d41b34d838cea131dd9e10d99b9b6f9c88
+Powrót do poprzedniego obrazu OEM: wydanie inventure-r30-oem-alignment-20261216, ABI 1,
+host c75beb0effa178dae4359543496e78ee5589e2dc. SHA-256 poprzedniego INVENTUR.IVB:
+ba9a3becf74327b1aaff86a9a6409ca27166ba7ee79283eac27da4fb01bfe144
 """
     destination.mkdir(parents=True, exist_ok=True)
     target = destination/'INVENTURE_R30_OEM_ALIGNMENT.zip'

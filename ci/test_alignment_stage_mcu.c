@@ -6,6 +6,45 @@ static void temperatures(unsigned t0_adc, unsigned t1_adc)
     z_home_adc();
 }
 
+// Replay the best-release and miss counters captured at cycles 45, 330 and
+// 512. The individual contacts between reports and the continuation are synthetic.
+static void settling_probe(unsigned tool, unsigned token, unsigned expected_status)
+{
+    static const struct { unsigned first_cycle; int release; } heights[] = {
+        {1, 541}, {40, 540}, {150, 538}, {238, 536}, {390, 535}, {444, 534}
+    };
+    unsigned index = 0;
+    nozzle_test(1, OWNER, token, ZH_MAX_SPAN, 4000, 201);
+    assert(zh.active && !nozzle_z_reply.reject);
+    uint32_t renewed = mock_now;
+    while(zh.active) {
+        unsigned cycle = zh.cycles+1;
+        if(index+1 < ARRAY_SIZE(heights) && cycle == heights[index+1].first_cycle)
+            index++;
+        int release = heights[index].release;
+        switch(zh.phase) {
+        case ZH_START_UP: case ZH_SEEK: contact(zh.net >= release+1); break;
+        case ZH_START_DOWN: case ZH_RELEASE: contact(zh.net > release); break;
+        default: contact(0); break;
+        }
+        step_timer();
+        if(zh.cycles == 45) assert(zh.best == 540 && zh.misses == 5);
+        if(zh.cycles == 330) assert(zh.best == 536 && zh.misses == 92);
+        if(zh.cycles == 512) assert(zh.best == 534 && zh.misses == 68);
+        assert(zh.cycles <= 645);
+        if(zh.active && (uint32_t)(mock_now-renewed) >= MS(200)) {
+            factory_lease(2, tool, IVT_STOP, fs.sequence+1);
+            assert(!factory_reply[3]);
+            renewed = mock_now;
+        }
+    }
+    nozzle_test_terminal(tool, token, expected_status);
+    if(expected_status == ZH_DONE)
+        assert(zh.cycles == 645 && zh.misses == 201 && zh.best == 534 && zh.net == zh.best);
+    else
+        assert(zh.cycles == 512 && zh.misses == 68 && !fs.active);
+}
+
 int main(void)
 {
     assert(original_tests() == 0);
@@ -14,6 +53,9 @@ int main(void)
     assert(!zh_service_guard_ok(mock_now, OWNER, 0));
     factory_lease(11, 0, IVT_STOP, 0);
     assert(factory_reply[3] && !fs.oem_alignment);
+
+    temperatures(1427, 1427);
+    settling_probe(0, TOKEN+8, ZH_TIME);
 
     control_reset(1000);
     memset(&zh, 0, sizeof(zh));
@@ -63,6 +105,15 @@ int main(void)
     assert(!zh_service_guard_ok(mock_now+MS(2000), OWNER, 1));
     temperatures(166, 1100);
     assert(!zh_service_guard_ok(mock_now, OWNER, 1));
+    temperatures(166, 1250);
+    settling_probe(1, TOKEN+8, ZH_DONE);
+    nozzle_test(1, OWNER, TOKEN+9, ZH_MAX_SPAN, 4000, 201);
+    assert(zh.active && !nozzle_z_reply.reject);
+    zh.elapsed_ticks = ZH_MAX_TICKS;
+    step_timer();
+    nozzle_test_terminal(1, TOKEN+9, ZH_TIME);
+    assert(!fs.active);
+    puts("PASS field T1 release counters, OEM finish at 645, legacy stop at 512, independent timeout");
     puts("PASS OEM alignment staged probe, ordinary lease isolation and cold extrusion refusal");
     return 0;
 }

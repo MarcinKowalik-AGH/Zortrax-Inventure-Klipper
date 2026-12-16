@@ -29,7 +29,7 @@ Po potwierdzeniu startu kreator Maintenance odczytuje z MCU stan obu wlotów, za
 
 W zainstalowanej konfiguracji wybierz **INVENTURE_NOZZLE_ALIGNMENT**.
 Kreator używa tych samych opcji startu i wyboru co panel. Na R30 wymaga
-`alignment_stages_abi=1` w odpowiedzi `INVENTURE_VERSION`.
+`alignment_stages_abi=2` w odpowiedzi `INVENTURE_VERSION`.
 
 ### Osobny test diagnostyczny Klippera
 
@@ -232,7 +232,7 @@ Port wykorzystuje zaakceptowane mechaniczne bazowanie, wybór dyszy i nadzorowan
 
 Poprzedni R30 DIR wymaga temperatury roboczej obu dysz podczas pomiaru Z.
 Oryginał r0323 mierzy T0 przy nastawach 200°C i 160°C. Host wymaga do tej
-procedury możliwości `INVENTURE_ALIGNMENT_STAGES_ABI=1` i odmawia startu na
+procedury możliwości `INVENTURE_ALIGNMENT_STAGES_ABI=2` i odmawia startu na
 starszym obrazie jeszcze przed przejęciem grzania lub ruchu. Oddzielny tryb
 MCU zachowuje kontrolę temperatury ekstruzji i mechaniczne blokady R30.
 Przy pomiarze T1 dopuszcza stygnięcie T0 po potwierdzonym przełączeniu.
@@ -241,3 +241,23 @@ Instrukcja, pełne SHA hosta, identyfikator MCU i suma obrazu są w paczce
 starszym MCU nowy wydruk ma stan BLOCKED. Po aktualizacji wymaga obecności
 operatora, czystej tacki i obu filamentów. Ocena wcześniejszych zdjęć nie
 potwierdza nowego wzorca ani korekty X.
+
+### Pomiar T1 po wydruku T0, 16 grudnia 2026
+
+Przy 230/230°C obraz MCU zakończony `1c63bad76aaf` wykonał oba grzebienie T0
+i przełączył głowicę. T1 dotarła na pad. Przy cyklu 512 jej odczyt wciąż się
+stabilizował. T1 nie rozpoczęła ekstruzji. Rewizja offsetów pozostała równa 4.
+[Raport fizycznej próby](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/releases/download/inventure-r30-oem-alignment-20261216/RAPORT_PROBY_OEM_230_T1_20261216.md).
+
+Wersja ABI 2 kończy każdy pomiar wzorca po 201 kolejnych rozwarciach PC14
+bez nowego minimum, tak jak funkcja r0323 pod adresem `0x0801DC70` z argumentem
+200. Dotyczy to obu dysz. Okno ruchu, czas, nadzór MCU i sprawdzenie
+końcowej pozycji rozwarcia pozostają aktywne. Procedura poziomowania, Home,
+PAD i osobny test diagnostyczny mają własne zasady.
+
+Test sprzętowych rejestrów odtwarza trzy zarejestrowane punkty T1. Pomiędzy
+odczytami i po ostatnim odczycie czujnik jest symulowany. Przy stabilnym
+dalszym odczycie zarówno r0323, jak i nowy kod kończą na cyklu 645 przy
+534 krokach. Osobno sprawdzono wyłączenie po przekroczeniu czasu i odmowę
+przy niepełnym pomiarze. Pełny wydruk obiema dyszami wymaga odbioru
+na fizycznej drukarce z nowym MCU.

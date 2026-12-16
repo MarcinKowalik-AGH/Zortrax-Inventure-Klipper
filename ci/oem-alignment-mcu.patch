@@ -4,7 +4,7 @@
  // A hot SERVICE procedure owns the existing DDA and P13 feeder kernel.
  // Host parameters describe geometry and stages; MCU owns the independent
  // lease, sensor checks, actual feeder starts and actual E accounting.
-+DECL_CONSTANT("INVENTURE_ALIGNMENT_STAGES_ABI", 1);
++DECL_CONSTANT("INVENTURE_ALIGNMENT_STAGES_ABI", 2);
  static struct {
      uint32_t token,sequence,deadline,lease_ms,duration_ms,budget_steps;
      uint32_t xy_e_remaining,xy_switch_sequence;
@@ -68,3 +68,15 @@
      return fs_nozzle_temperature_ok(tool,now,1)
          && (!fs.dual_nozzle_z || ((GPIOE->ODR&BIT(10)) && fs_nozzle_temperature_ok(1-tool,now,1)))
          && service_sensors_valid(control_guard_mask|31,now);
+@@ -147,7 +160,10 @@
+     }
+     zh.cycles++;
+     if(zh.misses>=zh.repeats)return zh_settle(t,now);
+-    if(zh.cycles>=ZH_MAX_CYCLES)return zh_fail(ZH_TIME);
++    // r0323 0x0801DCB0 counts releases since the most recent lower minimum.
++    // The full OEM nozzle sample is bounded by the travel window and zh_guard.
++    if(zh.cycles>=ZH_MAX_CYCLES && !(fs.oem_alignment && zh.nozzle_test))
++        return zh_fail(ZH_TIME);
+     zh.phase=ZH_START_UP;
+     return zh_wait(t,now,zh.interval);
+ }
