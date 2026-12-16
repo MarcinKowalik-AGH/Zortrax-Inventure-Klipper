@@ -1,0 +1,186 @@
+{
+  "operator_report": "Main switch remained on from the T0 alignment pattern through the reported shutdown.",
+  "checked_utc": "2026-12-16T07:45:38+00:00",
+  "host_sha": "2e0889d837fe5ff1a330bc39432ee74ef85dd18e",
+  "wire": {
+    "version": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c",
+    "first_trip": {
+      "reason": 4,
+      "mode": 1,
+      "flags": 6,
+      "sensor_seen": 255,
+      "heaters": 0,
+      "guard_input": 0,
+      "clock": 2560741213
+    },
+    "control": {
+      "mode": 0,
+      "armed": 0,
+      "active": 0,
+      "latched": 1,
+      "fault": 4,
+      "guard_mask": 127,
+      "reject": 0
+    },
+    "cooling": {
+      "clock": 1334205552,
+      "mode": 0,
+      "reason": 2,
+      "valid": 0,
+      "mask": 0,
+      "max_temp": 31,
+      "native_owner": 1,
+      "adc_failures": 0,
+      "gpio_updates": 30972
+    },
+    "pin_levels": {
+      "shared_enable_PG4": 0,
+      "cable_PD11": 0,
+      "nozzle_T0_PA0": 1,
+      "nozzle_T1_PE5": 1,
+      "chamber_PC8": 1,
+      "chamber_PC9": 1,
+      "drivers_PE10": 0
+    }
+  },
+  "final_two_reports_each_channel": {
+    "T0": [
+      {
+        "sum_adc": 620,
+        "indicated_c": 33.2,
+        "window_start_before_latch_ms": 132.381
+      },
+      {
+        "sum_adc": 619,
+        "indicated_c": 33.2,
+        "window_start_before_latch_ms": 32.381
+      }
+    ],
+    "T1": [
+      {
+        "sum_adc": 613,
+        "indicated_c": 32.88,
+        "window_start_before_latch_ms": 122.381
+      },
+      {
+        "sum_adc": 614,
+        "indicated_c": 32.88,
+        "window_start_before_latch_ms": 22.381
+      }
+    ],
+    "chamber_left": [
+      {
+        "sum_adc": 10777,
+        "indicated_c": 34,
+        "window_start_before_latch_ms": 112.381
+      },
+      {
+        "sum_adc": 10775,
+        "indicated_c": 34,
+        "window_start_before_latch_ms": 12.381
+      }
+    ],
+    "chamber_right": [
+      {
+        "sum_adc": 10493,
+        "indicated_c": 40,
+        "window_start_before_latch_ms": 102.381
+      },
+      {
+        "sum_adc": 11077,
+        "indicated_c": 26,
+        "window_start_before_latch_ms": 2.381
+      }
+    ],
+    "chamber_center": [
+      {
+        "sum_adc": 10933,
+        "indicated_c": 29,
+        "window_start_before_latch_ms": 192.381
+      },
+      {
+        "sum_adc": 10926,
+        "indicated_c": 29,
+        "window_start_before_latch_ms": 92.381
+      }
+    ],
+    "psu": [
+      {
+        "sum_adc": 11039,
+        "indicated_c": 28,
+        "window_start_before_latch_ms": 182.381
+      },
+      {
+        "sum_adc": 11031,
+        "indicated_c": 28,
+        "window_start_before_latch_ms": 82.381
+      }
+    ],
+    "mainboard": [
+      {
+        "sum_adc": 10768,
+        "indicated_c": 34,
+        "window_start_before_latch_ms": 172.381
+      },
+      {
+        "sum_adc": 10783,
+        "indicated_c": 34,
+        "window_start_before_latch_ms": 72.381
+      }
+    ],
+    "tool_pcb": [
+      {
+        "sum_adc": 10746,
+        "indicated_c": 34,
+        "window_start_before_latch_ms": 162.381
+      },
+      {
+        "sum_adc": 10740,
+        "indicated_c": 35,
+        "window_start_before_latch_ms": 62.381
+      }
+    ]
+  },
+  "readings_now": {
+    "T0": {
+      "n": 101,
+      "min_c": 0.32,
+      "max_c": 0.64
+    },
+    "T1": {
+      "n": 100,
+      "min_c": 0.32,
+      "max_c": 0.64
+    },
+    "chamber_left": {
+      "n": 100,
+      "min_c": 19,
+      "max_c": 29
+    },
+    "chamber_right": {
+      "n": 100,
+      "min_c": 31,
+      "max_c": 32
+    },
+    "chamber_center": {
+      "n": 100,
+      "min_c": 19,
+      "max_c": 21
+    },
+    "psu": {
+      "n": 100,
+      "min_c": 23,
+      "max_c": 25
+    },
+    "mainboard": {
+      "n": 100,
+      "min_c": 28,
+      "max_c": 28
+    },
+    "tool_pcb": {
+      "n": 100,
+      "min_c": 150,
+      "max_c": 151
+    }
+  }
+}

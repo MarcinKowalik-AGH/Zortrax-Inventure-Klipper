@@ -266,6 +266,26 @@ zatrzymanie nastąpiło podczas bezczynności drukarki. Klipper zanotował
 | Odczyt pamięci pierwszego alarmu przed resetem | PASS | STM32 zwrócił przyczynę 4, tryb NATIVE, maskę włączonych grzałek 0, PE12 aktywny i PC14 otwarty. Późniejszy odczyt stanu potwierdził OFF i zatrzaśnięty błąd 4. Rejestr pierwszego alarmu w tej wersji nie podaje indeksu czujnika. |
 | Odczyt ADC po zatrzymaniu | PASS dla transmisji | Zarejestrowano po 100 nowych raportów każdego z ośmiu wejść w ciągu 10 s. Sygnały dysz odpowiadały 0,32–0,64°C dla T0 i 0,32–0,48°C dla T1. Kanał płytki głowicy wskazywał 150–151°C, a środek komory 19°C. Dane po zatrzymaniu nie identyfikują wadliwego elementu ani fizycznej temperatury głowicy. |
 | Normalna praca i próba grzania | BLOCKED | MCU pozostawał rozbrojony, bez zadania druku. Uruchomienie usługi hosta po odczycie UART zachowało blokadę MCU. Kalibracja przed alarmem miała rewizję 4. |
-| Stan zasilania oraz przewodu głowicy na urządzeniu | WAITING_FOR_OPERATOR | Potrzebne potwierdzenie stanu fizycznego do interpretacji odczytów po zatrzymaniu. |
+| Główne zasilanie drukarki | PASS dla ustalenia stanu | Operator potwierdził 16 grudnia, że drukarka była włączona bez przerwy od wydruku T0. |
 
 [Odczyt rejestrów i wszystkie zakresy czujników](thermal-shutdown-20261216.json)
+
+### Porównanie pomiarów sprzed alarmu i po zatrzymaniu
+
+W ostatnich pakietach UART przed alarmem obie dysze wskazywały około 33°C,
+a płytka głowicy 35°C. Dwa końcowe raporty prawej strefy komory (PC2)
+odpowiadały 40°C i 26°C, w odstępie 100 ms. Okno ostatniego raportu
+rozpoczęło się 2,38 ms przed zapisem alarmu w pamięci MCU. Host otrzymuje
+sumę trzech konwersji ADC. Z tej sumy oraz numeru alarmu 4 nie można
+ustalić wartości pojedynczej konwersji, która wyzwoliła zabezpieczenie.
+
+16 grudnia o 07:45 UTC powtórzono odczyt bez kasowania błędu. STM32
+pozostawał rozbrojony, a cyfrowe poziomy na wyjściach obu grzałek dysz,
+obu grzałek komory i napędów odpowiadały wyłączeniu. Na wspólnym wyjściu
+PG4 zmierzono stan niski, zgodny z obsługą zatrzymania w firmware.
+Pomiar dotyczy pinu sterownika. Napięcie na złączu głowicy
+i faktyczna temperatura jej płytki pozostają niezweryfikowane.
+Kolejna seria 10 s ponownie wykazała 0,32–0,64°C na obu dyszach
+i 150–151°C na kanale płytki głowicy. Druk i grzanie pozostają zablokowane.
+
+[Próbki z obu okresów i poziomy sygnałów na MCU](thermal-shutdown-cold-followup-20261216.json)
