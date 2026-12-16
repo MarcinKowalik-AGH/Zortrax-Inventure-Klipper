@@ -1,0 +1,222 @@
+{
+  "host": "2e0889d837fe5ff1a330bc39432ee74ef85dd18e",
+  "mcu": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c",
+  "operator_confirmed_tray_and_T1_clean": true,
+  "start": {
+    "utc": "2026-12-16T10:45:47+00:00",
+    "command": "INVENTURE_NOZZLE_XY ACTION=START X_MODE=OEM_R0323 PRIME_LINES=1 XY_STEP_MM=0.10 T0_TARGET=220 T1_TARGET=220 ACK=XY_PATTERN_SURFACE_READY"
+  },
+  "end_utc": "2026-12-16T10:53:38+00:00",
+  "state": {
+    "candidate": null,
+    "coordinate_saved": false,
+    "error": "z_contact_cycle_limit",
+    "lines": {
+      "X": null,
+      "Y": null
+    },
+    "mcu_save": null,
+    "phase": "failed",
+    "printed_segments": null,
+    "residual_before_mm": {
+      "X": 0.230469,
+      "Y": 0.790625
+    },
+    "run_id": "9f2e688d87664cb1b57ca240ca341bcf",
+    "stored_residual_mm": {
+      "X": 0.230469,
+      "Y": 0.790625
+    },
+    "targets_c": {
+      "T0": 220.0,
+      "T1": 220.0
+    },
+    "x_mode": "OEM_R0323"
+  },
+  "module_events": [
+    {
+      "name": "measure_nozzle",
+      "state": "start",
+      "time_s": 147.393
+    },
+    {
+      "name": "measure_nozzle",
+      "state": "done",
+      "time_s": 184.72
+    },
+    {
+      "name": "print_t0",
+      "state": "start",
+      "time_s": 184.72
+    },
+    {
+      "name": "prime_t0",
+      "state": "start",
+      "time_s": 185.895
+    },
+    {
+      "name": "prime_t0",
+      "state": "done",
+      "time_s": 193.882
+    },
+    {
+      "name": "print_t0",
+      "state": "done",
+      "time_s": 436.395
+    },
+    {
+      "name": "measure_nozzle",
+      "state": "start",
+      "time_s": 447.458
+    }
+  ],
+  "issued_e_steps": {
+    "NOZZLE_Z_SAMPLE_2": 9120,
+    "PRINT_T0_X": 185760,
+    "PRINT_T0_Y": 185760
+  },
+  "terminal_mcu_measurement": {
+    "#name": "inventure_nozzle_z_test_state",
+    "#receive_time": 10583.616523254666,
+    "#sent_time": 10583.616317170668,
+    "active": 0,
+    "best_steps": 508,
+    "cycles": 512,
+    "down_steps": 1616,
+    "net_steps": 510,
+    "non_improvements": 177,
+    "owner": 19691115,
+    "reject": 0,
+    "status": 5,
+    "token": 19693300,
+    "tool": 1,
+    "up_steps": 2126
+  },
+  "references": null,
+  "factory_phase": "NOZZLE_Z_SAMPLE_1",
+  "print_temperatures_c": {
+    "PRINT_T0_Y": {
+      "T0": [
+        215.76,
+        218.73
+      ],
+      "T1": [
+        216.58,
+        219.08
+      ]
+    },
+    "PRINT_T0_X": {
+      "T0": [
+        217.29,
+        219.09
+      ],
+      "T1": [
+        216.36,
+        219.17
+      ]
+    }
+  },
+  "targets_after": [
+    0.0,
+    0.0
+  ],
+  "mechanical_inputs": {
+    "PE12_bottom": 0,
+    "PC14_open": 1
+  },
+  "eight_sensor_monitor": {
+    "samples": 202,
+    "error_count": 0,
+    "fault_values": [
+      0
+    ],
+    "maximum_adc_age_s": 0.1034129590007069,
+    "tool_pcb_range_c": [
+      29,
+      39
+    ]
+  },
+  "persistent_offset_revision": 4,
+  "selector_press_and_return": [
+    "completed",
+    "completed"
+  ],
+  "observed_serial_drop_count": 0,
+  "comparison": {
+    "current_contact_xy": [
+      71.769531,
+      67.209375
+    ],
+    "travel_reported_by_mcu": "completed",
+    "stored_pad_center_xy": [
+      70.8125,
+      68.8828125
+    ],
+    "stored_pad_edges_xy": [
+      [
+        67.0234375,
+        74.6015625
+      ],
+      [
+        65.09375,
+        72.671875
+      ]
+    ],
+    "distance_to_stored_center_mm": 1.928,
+    "earlier_failed_t1_first_measurements": [
+      {
+        "cycles": 512,
+        "non_improvements": 170,
+        "best_steps": 536
+      },
+      {
+        "cycles": 512,
+        "non_improvements": 196,
+        "best_steps": 531
+      }
+    ],
+    "earlier_completed_t1_measurements": [
+      {
+        "cycles": 439,
+        "down_steps": 1471,
+        "non_improvements": 201,
+        "release_mm_from_bottom": 137.654613,
+        "release_steps_from_bottom": 110399,
+        "up_steps": 1996
+      },
+      {
+        "cycles": 244,
+        "down_steps": 893,
+        "non_improvements": 201,
+        "release_mm_from_bottom": 137.658354,
+        "release_steps_from_bottom": 110402,
+        "up_steps": 1421
+      },
+      {
+        "cycles": 241,
+        "down_steps": 691,
+        "non_improvements": 201,
+        "release_mm_from_bottom": 137.659601,
+        "release_steps_from_bottom": 110403,
+        "up_steps": 1220
+      }
+    ]
+  },
+  "recovery": {
+    "PE12_bottom": 1,
+    "PC14_open": 1,
+    "MCU_fault": 0,
+    "Klipper": "ready",
+    "heater_targets_c": [
+      0.0,
+      0.0
+    ],
+    "revision": 4,
+    "pending": false,
+    "protected_settings_unchanged": true
+  },
+  "software_verification": {
+    "test_orange_pi_nozzle_z.py": "11/11 PASS"
+  },
+  "physical_followup": "WAITING_FOR_OPERATOR"
+}
