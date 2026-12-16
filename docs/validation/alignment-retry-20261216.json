@@ -347,5 +347,24 @@
         }
       ]
     }
-  ]
+  ],
+  "operator_followup": {
+    "t0_deposited_on_tray": true,
+    "t1_contact_after_pattern": "WAITING_FOR_OPERATOR"
+  },
+  "host_dispatch_replay": {
+    "installed_runtime_only": true,
+    "factory_start_mocked": true,
+    "wired_to_printer": false,
+    "result": {
+      "resume": "Use ACTION=START, STATUS, LINE, APPLY or STOP",
+      "tool_requested": "T1",
+      "operation_started": "NOZZLE_XY_PRINT",
+      "first_tool": 0,
+      "planned_tools": [
+        0,
+        1
+      ]
+    }
+  }
 }

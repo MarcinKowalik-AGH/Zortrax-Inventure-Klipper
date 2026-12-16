@@ -352,7 +352,7 @@ w zarejestrowanych próbkach.
 
 | Etap | Wynik | Dowód |
 |---|---|---|
-| T0, pomiar i ruchy wzorca | PASS dla wykonania przez sterownik | Dwa pomiary Z, początek i koniec rozbiegówki oraz po 185760 kroków podawania w każdym z grzebieni Y i X. Osadzenie tworzywa w tym przebiegu wymaga oględzin. |
+| T0, pomiar i ruchy wzorca | PASS dla wykonania przez sterownik | Dwa pomiary Z, początek i koniec rozbiegówki oraz po 185760 kroków podawania w każdym z grzebieni Y i X. Operator potwierdził obecność wydruku T0 na tacce. |
 | T1, wybór i dojazd do pola | PASS dla kroków ruchu | MCU ukończył docisk selektora, powrót i dojazd do X71,769531 / Y67,209375. Zapisany środek pola dla T1 to X70,812500 / Y68,882813. Punkt próby leży wewnątrz zakresu zmierzonych krawędzi w obu osiach, w odległości 1,93 mm od zapisanego środka. Fizyczne położenie końcówki w tej próbie pozostaje do sprawdzenia. |
 | T1, pierwsza próbka PC14 | FAIL | `z_contact_cycle_limit` po 512 cyklach. Od ostatniego nowego minimum nastąpiło 177 kolejnych rozwarć przy wymaganych 201. MCU zliczył 2126 kroków w górę i 1616 w dół. Identyczny etap poprzednich nieudanych prób kończył się z licznikami 170 i 196. W ukończonej wcześniej próbie pierwszy pomiar T1 spełnił warunek po 439 cyklach. Fizyczna przyczyna zmienności pozostaje otwarta. |
 | Rozbiegówka T1, nadruk, odczyt linii | BLOCKED | Stan terminalny `failed`. Sterownik zakończył proces przed uruchomieniem `prime_t1`. |
@@ -369,5 +369,7 @@ cykl 335. Sterownik przesyłał wyniki aż do osiągnięcia limitu.
 Z tych danych nie da się ustalić, czy po limicie pojawiłoby się kolejne minimum.
 
 O 11:00:06 UTC T0 miała 39,62°C, T1 38,84°C, cele po 0°C. Sterowanie chłodzeniem wyłączyło wentylator głowicy. Odczyt MCU zwrócił ponownie rewizję 4 oraz przesunięcie T1 [−11,030469, −0,790625, +0,476621] mm.
+
+Po potwierdzeniu wydruku T0 sprawdzono możliwość dokończenia wzorca samą T1. Na drukarce sesja miała stan `failed`, a pole `homed_axes` było puste. Symulacja rzeczywistego makra na zainstalowanym runtime wykazała, że `ACTION=RESUME` jest odrzucane, a `ACTION=START TOOL=T1` wybiera T0 jako pierwszą i planuje obie dysze. W symulacji przechwycono wywołanie startu przed wykonaniem ruchów. Drukarka pozostała bezczynna.
 
 [Odczyty sterownika, porównanie cykli i stan po opuszczeniu stołu](alignment-retry-20261216.json)
