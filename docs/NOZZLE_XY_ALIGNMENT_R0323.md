@@ -104,7 +104,7 @@ sesji uruchamianej z Fluidd. W kreatorze OEM kolejność wyboru celu wydruku dla
 
 Limit 960 000 kroków E obejmuje łączny ruch ekstrudera w sesji.
 Przy domyślnych nastawach plan `STANDARD` obejmuje 714 240 kroków,
-a `MATERIAL14` 851 040. Plan przekraczający limit jest odrzucany
+a `MATERIAL14` 851 040. Wartości te dotyczą samych grzebieni. Pełny kreator z przygotowaniem materiału zużywa 902390 kroków dla STANDARD. MATERIAL14 z pełnym przygotowaniem przekracza budżet R30. Plan przekraczający limit jest odrzucany
 podczas sprawdzania nastaw.
 
 ### Próba z rozbiegówką dla każdej dyszy
@@ -215,6 +215,7 @@ Poprzedni host `c21aecb1c214f0b777f49ef115f0d0dc6da28fdb` wygaszał okno Fluidd 
 | Ilustracje wyboru | PASS, program | Funkcje Thumb `0x0801821C` i `0x080182D8` wygenerowały 26 stanów bufora SSD1322. Reprodukcja poprzez `ci/extract_alignment_selectors.py application_r0323.bin selectors.zlib`. SHA-256 spakowanych ilustracji `995526a8bcebe7e7f577a10dc80d844ee9d8ed7594b80554d69dbd29ba3cc4c8`. |
 | Wybór i zapis | PASS, symulacja | Makro Fluidd, start, klawisze panelu od pozycji 7, lewa linia 9, przycisk Fluidd dla prawej linii 6, kolejka i odczyt nowej rewizji MCU po wznowieniu. |
 | Przygotowanie cieplne | PASS, program | Przebieg generatora na R30, pomiary T0 i T1, 5 mm odstępu po pomiarze przed zmianą temperatury, dogrzewanie T1 podczas drugiego grzebienia T0 i przejęcie regulatora przy zmianie dyszy. |
+| Przygotowanie obu dysz nad koszem | PASS, program | `0x08012318`, `0x0801206C`, `0x08012168`. Punkty 5/10/0 lub 6/9/0, retrakcja 25 mm, wybór dyszy, podanie T0 18 mm lub T1 21 mm. Nad koszem 24 odcinki ruchu X z podaniem materiału. Pierwszy podaje 1036 kroków, kolejne 23 po 2073. Po trzech przejazdach szczotki następuje retrakcja 1,5 mm dla T0 lub 4 mm dla T1. |
 | Nowy wydruk, oględziny OLED i dopasowanie na fizycznej tacce | WAITING_FOR_OPERATOR | Potrzebna jest czysta tacka z odsłoniętym polem i dwa załadowane filamenty. |
 
-Port wykorzystuje zaakceptowane mechaniczne bazowanie, wybór dyszy i nadzorowany ruch R30. Nadal obowiązują odstęp 10 mm przy zmianie narzędzia, serwisowy limit szybkości retrakcji 10 mm/s i dopuszczona temperatura wydruku 200–230°C. Oryginał wywołuje dodatkową sekwencję obsługi materiału `0x08012318`. Nie zaliczono zgodności całego ruchu tej sekwencji ani jej efektu na wypływ materiału. Oryginalny zapis rekordu Z podczas pomiaru i oddzielne zapisy rekordów Y/X różnią się od zasad integracji R30: pomiar służy wyznaczeniu płaszczyzn tego wzorca, a po wyborze X właściciel kalibracji zapisuje atomowo zaakceptowaną parę XY z zachowaniem wcześniej skalibrowanego Z i PAD.
+Port wykorzystuje zaakceptowane mechaniczne bazowanie, wybór dyszy i nadzorowany ruch R30. Nadal obowiązują odstęp 10 mm przy zmianie narzędzia, serwisowy limit szybkości retrakcji 10 mm/s i dopuszczona temperatura wydruku 200–230°C. Port wykonuje przygotowanie materiału z `0x08012318` przed każdym kolorem. Oczekiwanie przy koszu obejmuje pierwszą retrakcję, objętą na R30 kontrolą temperatury E. Weryfikacja rzeczywistego wypływu materiału pozostaje próbą sprzętową. Oryginalny zapis rekordu Z podczas pomiaru i oddzielne zapisy rekordów Y/X różnią się od zasad integracji R30: pomiar służy wyznaczeniu płaszczyzn tego wzorca, a po wyborze X właściciel kalibracji zapisuje atomowo zaakceptowaną parę XY z zachowaniem wcześniej skalibrowanego Z i PAD.

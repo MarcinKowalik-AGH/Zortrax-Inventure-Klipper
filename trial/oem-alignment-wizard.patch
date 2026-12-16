@@ -268,7 +268,7 @@
                      title = ('XY save queued' if detail.get('mcu_save') == 'queued_for_MCU'
                               else 'XY alignment saved')
                      return self._info(title,'X %+.3f / Y %+.3f mm'%(
-@@ -1355,11 +1363,17 @@
+@@ -1355,11 +1363,18 @@
                      return self._info('T1 pattern printed','',result=detail)
                  return self._info('XY alignment ended',detail.get('error') or detail.get('reason') or phase,result=detail)
              if phase=='printing':
@@ -281,6 +281,7 @@
                  candidate=detail.get('candidate')
 -                if candidate is not None and all(lines.get(axis) is not None for axis in ('Y','X')):
 +                if detail.get('oem_wizard'):
++                    self.menu_dialog_requested = True
 +                    alignment_axis = 'Y' if lines.get('Y') is None else 'X'
 +                    phase = 'choose_left_y' if alignment_axis == 'Y' else 'choose_right_x'
 +                    options += self._xy_line_options(alignment_axis, detail)
@@ -288,7 +289,7 @@
                      phase='review_xy'
                      number_offset = 7 if detail.get('x_mode') == 'OEM_R0323' else 0
                      options += [('Review / save XY',('commit_request',{})),
-@@ -1433,8 +1447,10 @@
+@@ -1433,8 +1448,10 @@
              elif backend == 'jam':
                  missing = detail.get('reason') in ('RUNOUT','MATERIAL_MISSING')
                  icon = 'activity:filament_runout' if missing else 'activity:filament_jam'
@@ -300,7 +301,7 @@
              if backend == 'platform_level':
                  # A short press advances the displayed prompt. Stop remains
                  # available by rotation and Back always asks before cancelling.
-@@ -1725,6 +1741,8 @@
+@@ -1725,6 +1742,8 @@
          elif verb=='line' and backend=='nozzle_xy':
              self._call(obj,'cmd_nozzle_xy_test',ACTION='LINE',RUN_ID=active['run_id'],
                  AXIS=args['axis'],LINE=args['line'])
@@ -309,7 +310,7 @@
          elif verb=='commit':
              if backend=='platform_level':
                  self._call(obj, 'cmd_platform_level', ACTION='SAVE', RUN_ID=active['run_id'])
-@@ -1822,6 +1840,13 @@
+@@ -1822,6 +1841,13 @@
              return
          view = self.view
          if view is None:
@@ -323,7 +324,7 @@
              return
          if view.data.get('platform_keys'):
              return self._queue_platform_key(direction)
-@@ -1860,6 +1885,8 @@
+@@ -1860,6 +1886,8 @@
          if self.view is None:
              return None
          rendered = self.view.render()
@@ -332,7 +333,7 @@
          if self.view.data.get('oem_heat_screen'):
              screen = self.board.oem_maintenance.heat_screen()
              if screen is not None:
-@@ -2052,7 +2079,7 @@
+@@ -2052,7 +2080,7 @@
                  if gcmd.get('ACTION') in ('platform_up', 'platform_down'):
                      allowed.update(('DISTANCE', 'SPEED'))
                  if gcmd.get('ACTION') == 'alignment':
@@ -343,7 +344,20 @@
                  if gcmd.get('ACTION') == 'oled_icons':
 --- a/klippy/extras/inventure_nozzle_xy.py
 +++ b/klippy/extras/inventure_nozzle_xy.py
-@@ -67,7 +67,13 @@
+@@ -18,6 +18,12 @@
+ PATTERN_COUNT = 2 * (MAX_LINE - MIN_LINE + 2)
+ PATTERN_E_CAP_STEPS = 960000
+ _BUILD_AREA = 135.
++# 0x08012318 and the per-tool records populated by 0x08011F9C.
++_OEM_REFILL = (18., 21.)
++_OEM_WIPE_RETRACT = (1.5, 4.)
++_OEM_PURGE_MM = 50.
++_OEM_PURGE_E_STEPS = 2073
++
+ _FRAME_ORIGINS = ((15.3, 2.5), (4.5, 2.5))
+ _PROFILES = {
+     'STANDARD': dict(e_per_mm=.3, retract_mm=1., draw_speed=10.,
+@@ -67,7 +73,13 @@
      elif reference is not None:
          raise FactoryError('T0_REFERENCE_MM requires ACTION=OVERLAY_T1')
      baseline = {} if residual is None else residual
@@ -358,7 +372,57 @@
          x_mode=x_mode, t0_profile=t0_profile, prime_lines=prime_lines == '1',
          residual_mm={axis: _number(baseline.get(axis, 0.), 'XY residual ' + axis, -5., 5.)
                       for axis in ('X', 'Y')},
-@@ -209,6 +215,8 @@
+@@ -159,9 +171,15 @@
+         if tool == 0 and xy.get('retained_t0_mm') is not None:
+             continue
+         profile = _PROFILES['T1' if tool else xy['t0_profile']]
+-        # One initial retract, then one unretract and one retract per line.
++        # One extra retract per tool, plus one unretract and one retract per line.
+         retract_steps = round(profile['retract_mm'] * E_STEPS_PER_MM)
+         steps += (1 + 2 * len(lines)) * retract_steps
++        if xy['oem_wizard']:
++            first = _OEM_PURGE_E_STEPS // 2
++            remaining = round(_OEM_PURGE_MM * E_STEPS_PER_MM) - first
++            strokes = (remaining + _OEM_PURGE_E_STEPS - 1) // _OEM_PURGE_E_STEPS
++            steps += first + strokes * _OEM_PURGE_E_STEPS
++            steps += round((25. + _OEM_REFILL[tool] + _OEM_WIPE_RETRACT[tool]) * E_STEPS_PER_MM)
+         steps += sum(round(line['e'] * E_STEPS_PER_MM) for line in lines)
+     if steps > PATTERN_E_CAP_STEPS:
+         raise FactoryError('XY pattern exceeds the MCU extrusion budget', e_steps=steps)
+@@ -195,13 +213,30 @@
+             yield from self._move(*self.xy, e=-retract, speed=retract_speed)
+             yield from self._move(*line['exit'], speed=line['speed'])
+
++    def _prepare_alignment_material(self, tool, xy):
++        # The fixed entry points are 5,10,0 for T0 and 6,9,0 for T1.
++        # All are relative to the same tool's waste-bin center in the raw frame.
++        cx, cy = self.p['center_x'], self.p['center_y']
++        side = 1 if tool == 0 else -1
++        yield from self._move(cx + side * 30., cy - 10., leg='transit')
++        yield from self._move(cx + side * 50., cy, leg='transit')
++        yield from self.position_bin()
++        # The R30 extrusion guard applies to the first retract as well.
++        yield dict(kind='dual_heat_wait')
++        yield from self._move(cx, cy, e=-25., speed=200./60.)
++        yield from self.select_tool()
++        yield from self._move(cx, cy, e=_OEM_REFILL[tool], speed=200./60.)
++        yield from self.purge(_OEM_PURGE_MM, clean=True)
++        yield from self._move(*self.xy, e=-_OEM_WIPE_RETRACT[tool], speed=xy['e_speed'])
++
+     def _print_pattern(self, tool, segments, ref, xy):
+         profile = _PROFILES['T1' if tool else xy['t0_profile']]
+         draw_height = ref - round(xy['gap_mm'][tool] * Z_STEPS_PER_MM)
+         travel_height = draw_height - round(xy['lift_mm'] * Z_STEPS_PER_MM)
+         yield from self._pattern_height(travel_height, xy['z_speed'])
+-        yield from self._move(*self.xy, e=-profile['retract_mm'],
+-                              speed=min(xy['e_speed'], profile['retract_speed']))
++        if not xy['oem_wizard']:
++            yield from self._move(*self.xy, e=-profile['retract_mm'],
++                                  speed=min(xy['e_speed'], profile['retract_speed']))
+         if xy['prime_lines']:
+             # Use this nozzle's own pad release, at the T0 first-pass gap.
+             prime_height = ref - round(xy['gap_mm'][0] * Z_STEPS_PER_MM)
+@@ -209,10 +244,17 @@
              yield from self._module('prime_t%d' % tool, self._print_comb(
                  segments[:1], xy, prime_height, prime_travel, profile))
          for axis in ('Y', 'X'):
@@ -367,7 +431,24 @@
              name = 'print_t%d_%s' % (tool, axis.lower())
              yield from self._phase(name.upper())
              yield from self._module(name, self._print_comb(
-@@ -230,12 +238,15 @@
+                 (line for line in segments if line['axis'] == axis), xy, draw_height, travel_height, profile))
++
++        if xy['oem_wizard']:
++            # 0x08018816 / 0x08018948 retract once more after the last comb.
++            yield from self._move(*self.xy, e=-profile['retract_mm'],
++                                  speed=min(xy['e_speed'], profile['retract_speed']))
+
+     def run_nozzle_xy(self, t1_p, t1_settings, xy):
+         t1 = NozzleXYProgram(t1_p, t1_settings)
+@@ -225,17 +267,23 @@
+         patterns = [xy_pattern_segments(tool, xy) for tool in (0, 1)]
+         _pattern_e_budget(xy, patterns)
+         for plan, segments in zip((self.p, t1.p), patterns):
++            if xy['oem_wizard'] and (plan['purge_e_steps'] != _OEM_PURGE_E_STEPS or plan['purge_span'] != 36.
++                    or not plan['min_y'] <= plan['center_y'] - 10. <= plan['max_y']):
++                raise FactoryError('The r0323 purge requires its 36 mm stroke and bin approach')
+             for line in segments:
+                 for x, y in (line['start'], line['end'], line['exit']):
                      if not (plan['min_x'] <= x <= plan['max_x'] and plan['min_y'] <= y <= plan['max_y']):
                          raise FactoryError('Raw alignment pattern exceeds the XY service envelope')
 
@@ -384,7 +465,7 @@
          yield from self._module('home_z', self._nozzle_dual_bottom())
 
          references = {}
-@@ -258,12 +269,19 @@
+@@ -258,12 +306,20 @@
                  if abs(readings[-1]['release_mm_from_bottom'] - retained_t0) > xy['z_max_spread_mm']:
                      raise FactoryError('Fresh T0 height differs from the retained pattern', readings=readings)
              else:
@@ -392,7 +473,8 @@
 +                    # 0x08018786 and 0x080188C8 move to Z=5 mm after reference.
 +                    yield from self._pattern_height(releases[-1] - 5 * Z_STEPS_PER_MM, xy['z_speed'])
 +                    yield dict(kind='xy_set_temperature', tool=tool, stage='print')
-+                    yield dict(kind='dual_heat_wait')
++                    yield from self._module('prepare_material_t%d' % tool,
++                                            self._prepare_alignment_material(tool, xy))
                  yield from self._module('print_' + name.lower(), self._print_pattern(tool, patterns[tool], releases[-1], xy))
                  printed[name] = sum(line['axis'] in ('X', 'Y') for line in patterns[tool])
              yield from self._phase('Z_TOOL_CLEARANCE' if tool == 0 else 'Z_PARK_CLEARANCE')
@@ -404,6 +486,13 @@
                  self.p, self.settings, self.stock_sequence = t1.p, t1.settings, t1.stock_sequence
                  yield from self.select_tool()
                  yield from self._position_contact_pad()
+@@ -276,5 +332,5 @@
+             # The SERVICE frame already has the measured PE12 reference.
+             yield from self._module('z_return_bottom', self._return_nozzle_bottom())
+         yield from self._phase('DONE')
+-        yield dict(kind='done', success=True, terminal='NOZZLE_XY_PRINT', cleaning_done=False,
++        yield dict(kind='done', success=True, terminal='NOZZLE_XY_PRINT', cleaning_done=xy['oem_wizard'],
+                    table_at_bottom=tray_access, printed_segments=printed, references=references)
 --- a/klippy/extras/inventure_oled_graphics.py
 +++ b/klippy/extras/inventure_oled_graphics.py
 @@ -535,7 +535,28 @@

@@ -53,6 +53,37 @@ class TrayReturnTests(unittest.TestCase):
             with self.assertRaisesRegex(FactoryError, 'original r0323'):
                 fixture('OEM_R0323', OEM_WIZARD=1, **kw)
 
+    def test_r0323_material_preparation_matches_both_oem_profiles(self):
+        model = fixture('OEM_R0323', OEM_WIZARD=1)
+        result = model.run()
+        self.assertTrue(result['cleaning_done'])
+        self.assertEqual(xy_pattern_e_budget(model.xy), sum(round(abs(a.get('e', 0))*E_STEPS_PER_MM)
+                                                            for _, _, _, a in model.timeline))
+        for tool, plan in enumerate((model.p, model.t1_p)):
+            module = 'prepare_material_t%d' % tool
+            markers = [i for i, (kind, _, _, action) in enumerate(model.timeline)
+                       if kind == 'module' and action['name'] == module]
+            self.assertEqual(len(markers), 2)
+            steps = model.timeline[markers[0]+1:markers[1]]
+            moves = [a for kind, _, _, a in steps if kind == 'move']
+            self.assertTrue(all(owner == tool for _, owner, _, _ in steps))
+            pulses = [round(a['e'] * E_STEPS_PER_MM) for a in moves if a['e']]
+            self.assertEqual(pulses, [-24000, (17280, 20160)[tool], 1036] + [2073]*23
+                             + [(-1440, -3840)[tool]])
+            cx, cy = plan['center_x'], plan['center_y']
+            side = (1, -1)[tool]
+            self.assertEqual([(a['x'], a['y']) for a in moves[:3]],
+                             [(cx+side*30, cy-10), (cx+side*50, cy), (cx, cy)])
+            strokes = [a for a in moves if round(a['e'] * E_STEPS_PER_MM) in (1036, 2073)]
+            self.assertEqual([(a['x'], a['y']) for a in strokes],
+                             [(cx-side*18, cy), (cx+side*18, cy)] * 12)
+            self.assertTrue(all(a['speed'] == 50. for a in strokes))
+            self.assertEqual([a['x'] for a in moves[-4:-1]],
+                             [cx-side*50, cx+side*50, cx+side*23])
+            self.assertTrue(all(a['y'] == plan['wipe_y'] for a in moves[-4:]))
+        with self.assertRaisesRegex(FactoryError, 'extrusion budget'):
+            xy_pattern_e_budget(fixture('OEM_R0323', OEM_WIZARD=1, T0_PROFILE='MATERIAL14').xy)
+
     def test_r0323_thermal_handoff_preserves_active_band(self):
         board = object.__new__(InventureMCU)
         board.reactor = Mock()
