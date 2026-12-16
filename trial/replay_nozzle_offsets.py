@@ -304,13 +304,21 @@ def exercise(printer, loop, temporary):
     old_xy = owner.xy_baseline()
     tools.jam = board.filament_jam
     tools.operator_settings = board.operator_settings
-    raw = {'t0_a': 1, 't1_a': 1}
+    raw = {'t0_a': 1, 't1_a': 1, 'tray': 0, 'bin': 0}
     with patch.object(board, 'nozzle_xy_available', return_value=True), \
             patch.object(board, '_factory_motion_available', return_value=True), \
             patch.object(board, '_fresh_inputs', return_value={'raw': raw}), \
             patch.object(board, '_enter_operator_service') as enter_service, \
             patch.object(board, '_factory_start', side_effect=factory_start), \
             patch('extras.inventure_spool_load.main_temperature', side_effect=lambda board, tool: (223., None)[tool]):
+        for sensor, message in (('tray', 'Insert the build tray'), ('bin', 'Insert the waste bin')):
+            for value in (1, None):
+                with patch.dict(raw, {sensor: value}):
+                    run('INVENTURE_NOZZLE_ALIGNMENT')
+                    menu.view.selected = [text for text, _ in menu.view.options].index('Yes / Start')
+                    menu.view.released = True
+                    reject(menu.panel_select_command(True), message)
+        enter_service.assert_not_called()
         for tool in (0, 1):
             with patch.dict(raw, {'t%d_a' % tool: 0}):
                 run('INVENTURE_NOZZLE_ALIGNMENT')

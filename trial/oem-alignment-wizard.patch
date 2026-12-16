@@ -28,7 +28,14 @@
          if run['params'].get('retained_t0_mm') is not None:
              state['retained_t0_reference_mm']=run['params']['retained_t0_mm']
          state['mcu_save'] = run.get('mcu_save')
-@@ -3263,13 +3270,18 @@
+@@ -3258,18 +3265,25 @@
+                 params=xy_alignment_parameters(gcmd,baseline)
+                 budget=xy_pattern_e_budget(params)
+                 raw = self._fresh_inputs()['raw']
++                if params['oem_wizard']:
++                    self._check_alignment_tray(raw)
+                 tools = self.printer.lookup_object('inventure_tools')
+                 for tool in (0, 1):
                      if not tools.print_inlet_allowed(raw, tool, confirm_cassette=True):
                          raise ValueError('Load filament in T%d before printing the XY test pattern' % tool)
                  plans=self._nozzle_probe_plans(gcmd,(0,1),alignment=True,residual=baseline)
@@ -49,7 +56,7 @@
              self.nozzle_xy_run=run
              self.nozzle_z_context=batch
              try:
-@@ -3527,7 +3539,10 @@
+@@ -3527,7 +3541,10 @@
          if batch.get('alignment') is not None:
              run=batch['alignment']
              run.update(phase=phase,error=result.get('reason'))
@@ -61,7 +68,7 @@
              self._nozzle_xy_emit(batch['gcmd'])
              return
          self.nozzle_z_last=dict(phase=phase, action=batch['action'], tools=batch['results'],
-@@ -3984,6 +3999,19 @@
+@@ -3984,6 +4001,19 @@
              context['factory']['xy_temperature_bounds']=(
                  round(max(180.,min(h['target'] for h in heaters)-25.)),
                  round(max(h['target'] for h in heaters)+10.))
@@ -81,10 +88,17 @@
          if pad:
              context['factory']['pad_budget']=self.nozzle_z_context['pad']['budget']
              context['factory']['pad_temperature_bounds']=(0,NOZZLE_PAD_COLD_MAX) if cold_pad else (
-@@ -4598,15 +4626,38 @@
+@@ -4598,15 +4628,45 @@
          factory['move']=None
          return dict(ok=not unqualified,reason=reason,hit=hit,sent_steps=sent,position=position[:2])
 
++    @staticmethod
++    def _check_alignment_tray(raw):
++        if raw.get('tray') != 0:
++            raise ValueError('Insert the build tray before nozzle alignment')
++        if raw.get('bin') != 0:
++            raise ValueError('Insert the waste bin before nozzle alignment')
++
 +    def _xy_set_temperature(self, context, tool, stage):
 +        factory = context['factory']
 +        heater = factory['dual_heaters'][tool]
@@ -122,7 +136,7 @@
                  pid=dict(time=now,temperature=temperature,derivative=0.,integral=0.))
          context.update(factory_preparing=False,start=now,deadline=min(now+300.,f['total_deadline']))
          f['heat_started']=True
-@@ -4622,6 +4673,10 @@
+@@ -4622,6 +4682,10 @@
              tool=heater['tool'];target=heater['target']
              temperature,state=self.panel_temperature(tool,now)
              upper=f['pad_temperature_bounds'][1] if f.get('pad_cooling') else self._nozzle_heating_upper(heater)
@@ -133,7 +147,7 @@
              if state!='valid':raise ValueError('T%d ADC is %s during dual nozzle heating'%(tool,state))
              if f.get('pad_measurement'):
                  low,high=PAD_MEASUREMENT_BAND_C
-@@ -4630,17 +4685,23 @@
+@@ -4630,17 +4694,23 @@
              elif temperature>=upper:
                  raise ValueError('T%d exceeds the dual nozzle heating window at %.2f C'%(tool,temperature))
              if (context['ready_latched'] and not f.get('pad_measurement')
@@ -159,7 +173,7 @@
              if (poll and (duty or heater['duty'])) or (not duty and heater['duty']):
                  self._load_test_output(context,duty,heater)
          if poll:f['next_dual_heater_io']=self.reactor.monotonic()+NOZZLE_Z_POLL_INTERVAL
-@@ -4651,7 +4712,7 @@
+@@ -4651,7 +4721,7 @@
          pad=pad or f.get('pad_cooling') or f.get('pad_measurement')
          if not all(self._pad_temperature_in_band(heater['temperature']) if pad
                     else abs(heater['temperature']-heater['target'])<=2.
@@ -168,7 +182,7 @@
              context['ready_since']=None
              return False
          if context['ready_since'] is None:context['ready_since']=now
-@@ -4659,6 +4720,8 @@
+@@ -4659,6 +4729,8 @@
          context.update(ready_latched=True,reached_target=True)
          if context['hold_started'] is None:
              context.update(hold_started=now,deadline=now+context['hold_duration'])
@@ -177,17 +191,26 @@
          return True
 
      def _nozzle_pad_cool_start(self,context):
-@@ -4769,6 +4832,9 @@
+@@ -4769,7 +4841,18 @@
              run['phase']='awaiting_t0_confirmation'
              self._nozzle_pad_emit(batch['gcmd'])
              return None
 +        if kind == 'xy_set_temperature':
++            if action['stage'] == 'print':
++                self._check_alignment_tray(self._fresh_inputs()['raw'])
++                if self.load_test_context is not context:
++                    return None
 +            self._xy_set_temperature(context, action['tool'], action['stage'])
 +            return dict(f['snapshot'])
          if kind in ('dual_heat_start','xyz_heat_start'):
++            if f.get('xy_wizard'):
++                self._check_alignment_tray(self._fresh_inputs()['raw'])
++                if self.load_test_context is not context:
++                    return None
              self._dual_nozzle_heat_start(context,now)
              return dict(f['snapshot'])
-@@ -4819,6 +4885,9 @@
+         if kind in ('dual_heat_wait','xyz_heat_wait'):
+@@ -4819,6 +4902,9 @@
              f['selection_commanded']=False
              f['motion_legs'].pop('selector_press',None)
              context['ready_since']=None
