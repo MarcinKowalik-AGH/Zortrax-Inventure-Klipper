@@ -1,0 +1,179 @@
+{
+  "date_utc": "2026-12-16",
+  "boot_id": "2fdb9e20-e7a4-4651-aca8-891e85781bd3",
+  "source_and_process": {
+    "host_sha": "2e0889d837fe5ff1a330bc39432ee74ef85dd18e",
+    "pid": 782,
+    "argv": [
+      "/home/klipper/klippy-env/bin/python",
+      "/home/klipper/inventure-installations/model-20261215T131650593265/model-runtime/klippy/klippy.py",
+      "/home/klipper/printer_data/config/inventure_model_trial.cfg",
+      "-I",
+      "/home/klipper/printer_data/comms/klippy.serial",
+      "-l",
+      "/home/klipper/printer_data/logs/klippy.log",
+      "-a",
+      "/home/klipper/printer_data/comms/klippy.sock"
+    ],
+    "runtime": "/home/klipper/inventure-installations/model-20261215T131650593265/model-runtime",
+    "config": "/home/klipper/printer_data/config/inventure_model_trial.cfg",
+    "manifest_files": 928,
+    "missing": [],
+    "extra": [],
+    "differ": [
+      "klippy/chelper/c_helper.so"
+    ],
+    "xy_sha": "3bf3ae0c8302b4002da86a8d4a87a01af6cb9ba50b176e1422b98f6e0388070c",
+    "differences_from_validated_local_stage": []
+  },
+  "native_helper_sha256": "3346c7fa0007c057c4a666128b5be7eefe299fe4d22cb9d56c218ed67470e6c8",
+  "config_file_count": 29,
+  "ci_run_id": 49544955873,
+  "mcu": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c",
+  "oem_menu_partition_release": "OEM-R0323-KLIPPER-20261211",
+  "cold_observation": {
+    "n": 133,
+    "elapsed_s": 99.5,
+    "ranges_c": [
+      [
+        27.560439560439562,
+        27.882783882783883
+      ],
+      [
+        27.399267399267398,
+        27.72161172161172
+      ],
+      [
+        25,
+        32
+      ],
+      [
+        35,
+        36
+      ],
+      [
+        23,
+        25
+      ],
+      [
+        26,
+        28
+      ],
+      [
+        31,
+        32
+      ],
+      [
+        28,
+        29
+      ]
+    ],
+    "max_adc_age_s": 0.10034749999977066,
+    "max_status_age_s": 0.206770208999842
+  },
+  "preceding_moonraker_history": {
+    "extruder": {
+      "samples": 1200,
+      "min_c": 27.3,
+      "max_c": 27.75
+    },
+    "extruder1": {
+      "samples": 1200,
+      "min_c": 27.18,
+      "max_c": 27.63
+    },
+    "heater_generic chamber_r": {
+      "samples": 1200,
+      "min_c": 34.54,
+      "max_c": 35.0
+    }
+  },
+  "fan": {
+    "observation_start_utc": "2026-12-16T09:51:38+00:00",
+    "observation_end_utc": "2026-12-16T09:52:26+00:00",
+    "measurement_unit": "OEM window reading, not RPM",
+    "measurements": [
+      {
+        "channel": 0,
+        "full": 133,
+        "functional": true,
+        "low": 52,
+        "low_active_quarters": 4,
+        "low_raw_edges": 3987
+      },
+      {
+        "channel": 1,
+        "full": 98,
+        "functional": true,
+        "low": 41,
+        "low_active_quarters": 4,
+        "low_raw_edges": 3145
+      },
+      {
+        "channel": 2,
+        "full": 48,
+        "functional": true,
+        "low": 41,
+        "low_active_quarters": 4,
+        "low_raw_edges": 3001
+      },
+      {
+        "channel": 3,
+        "full": 46,
+        "functional": true,
+        "low": 41,
+        "low_active_quarters": 4,
+        "low_raw_edges": 2353
+      }
+    ],
+    "result": "done",
+    "post_test_pwm": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "result_frame_ack": true
+  },
+  "platform_lower_limit": {
+    "z_bottom_before": 1,
+    "z_bottom_after": 1,
+    "toolhead_position_changed": false,
+    "messages": [
+      "// Platform at Z max (PE12)"
+    ],
+    "returned_to_maintenance": true
+  },
+  "protected_settings": {
+    "identical_before_and_after": true,
+    "offsets": {
+      "revision": 4,
+      "source": "OEM",
+      "pad_xyz_mm": [
+        -11.030469,
+        -0.990625,
+        0.476621
+      ],
+      "t1_carriage_mm": [
+        -11.030469,
+        -0.790625,
+        0.476621
+      ],
+      "oem_xy_residual_mm": [
+        0.230469,
+        0.790625
+      ],
+      "pending": false,
+      "error": null
+    },
+    "mesh": "inventure_pads",
+    "filament_sources": {
+      "T0": "EXTERNAL",
+      "T1": "EXTERNAL"
+    },
+    "cartridge_stock_sha256": "60043ff96c724edb1f45fb1fdc0c30628c754825c43965209f2443c7086a7d9e"
+  },
+  "xy_pattern_after_reset": "WAITING_FOR_OPERATOR"
+}

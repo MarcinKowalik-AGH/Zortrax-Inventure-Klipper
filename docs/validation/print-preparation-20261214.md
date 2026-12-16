@@ -289,3 +289,53 @@ Kolejna seria 10 s ponownie wykazała 0,32–0,64°C na obu dyszach
 i 150–151°C na kanale płytki głowicy. Druk i grzanie pozostają zablokowane.
 
 [Próbki z obu okresów i poziomy sygnałów na MCU](thermal-shutdown-cold-followup-20261216.json)
+
+## Maintenance po restarcie drukarki, 16 grudnia 2026
+
+**PASS — aktywna wersja.** O 09:48 UTC Klipper zgłaszał Ready, obie usługi
+działały, a MCU odpowiadał. Proces Klippera (PID 782) uruchomił się z
+`/home/klipper/inventure-installations/model-20261215T131650593265/model-runtime`.
+Główna konfiguracja to `/home/klipper/printer_data/config/inventure_model_trial.cfg`
+z 29 aktywnymi plikami łącznie. Wszystkie 928 plików sprawdzanych w manifeście
+są zgodne z lokalnym runtime przygotowanym z commita
+`2e0889d837fe5ff1a330bc39432ee74ef85dd18e`. Spośród nich 927 ma także
+identyczny skrót w artefakcie GitHub Actions. Jedyna różnica to natywna
+biblioteka `klippy/chelper/c_helper.so`, zgodna z lokalną bazą dla AArch64.
+Ten commit zawiera wskazaną wcześniej poprawkę `5744162a5894d908f9af45ee542892db891f91da`.
+MCU zgłosił `RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c`,
+a OLED `oem_menu.partition_release = OEM-R0323-KLIPPER-20261211`.
+[Walidacja trzech zadań CI dla aktywnego SHA](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/actions/runs/49544955873)
+
+**PASS — kontrola po alarmie termicznym, przy wyłączonych grzałkach.**
+Sterownik zwrócił OFF, `armed=0`, `latched=0` i `fault=0`. W historii
+1200 próbek Moonrakera T0 miała 27,30–27,75°C, T1 27,18–27,63°C, a prawa
+strefa komory 34,54–35,00°C. W kolejnej serii 133 odczytów płytka głowicy
+zgłaszała 28–29°C. Wszystkie osiem kanałów dostarczało świeże pomiary.
+Przyczyna alarmu z 15 grudnia pozostaje otwarta.
+
+| Próba | Program | Polecenia przycisków Fluidd | OLED | Rzeczywista drukarka po resecie |
+|---|---|---|---|---|
+| Platform leveling | PASS w replay menu, pięć punktów i zapis | Poprzedni cykl w raporcie odbioru | PASS model, WAITING_FOR_OPERATOR oględziny | Bez nowego pomiaru i regulacji. Wcześniejszy cykl pięciu punktów opisano w raporcie odbioru |
+| Nozzle alignment | PASS, wysokość i kolejność rozbiegówek, grzebienie, powrót i kontrola zapisu | Odczyt stanu, bez nowego startu | PASS model wyboru wyniku, WAITING_FOR_OPERATOR odczyt fizyczny | WAITING_FOR_OPERATOR czysta tacka, końcówka T1 i pole pomiarowe. Ostatni pomiar T1 zakończył się wynikiem FAIL przy 196 z wymaganych 201 kolejnych rozwarć w limicie 512 cykli |
+| Hotend maintenance T0 | PASS, model sekwencji i blokad | Wcześniejszy przebieg w raporcie odbioru | WAITING_FOR_OPERATOR oględziny | WAITING_FOR_OPERATOR dostęp kluczem, ręczny demontaż i montaż |
+| Hotend maintenance T1 | PASS, model sekwencji i blokad | Wcześniejszy przebieg w raporcie odbioru | WAITING_FOR_OPERATOR oględziny | WAITING_FOR_OPERATOR dostęp kluczem, ręczny demontaż i montaż |
+| Heat the extruder | PASS koniec, anulowanie, odtworzenie i utrata pomiaru | Wcześniejsze próby na obu dyszach w raporcie odbioru | PASS model, WAITING_FOR_OPERATOR oględziny | Po alarmie sprawdzono zimne czujniki. Nowej próby grzania tego dnia nie wykonano |
+| Move the platform | PASS ruch, PE12, przerwanie i odmowy | PASS Down na PE12, OK / Back i powrót do Maintenance | PASS zwolnienie w modelu, WAITING_FOR_OPERATOR fizyczny klawisz | PASS blokada przy aktywnej PE12. Komunikat „Platform at Z max (PE12)”, pozycja bez zmiany |
+| Fan Test | PASS automat, odmowy i anulowanie | PASS Fan test, dwa biegi, cztery wyniki i OK | PASS MCU potwierdził odbiór klatki wyniku, WAITING_FOR_OPERATOR oględziny | PASS cztery kanały Functional. Odczyty pełnego biegu 133/98/48/46, niskiego 52/41/41/41 w jednostkach okna OEM. Każdy kanał dawał impulsy w czterech ćwiartkach niskiego biegu. Po zakończeniu PWM wynosiło zero |
+
+W dodatkowej próbie symulacyjnej z kopią całego katalogu konfiguracji
+`replay_motion.py` zgłosił błąd przywracania blokady drzwi. Model odpowiedzi
+MCU traktuje tę komendę jako odczyt, a ten scenariusz sam zmienia stan
+modelowanej blokady. Po uruchomieniu zgodnie z instalatorem, na izolowanym
+drzewie 29 plików konfiguracji, replay ruchu przeszedł dla obu ustawień.
+Osobny replay panelu sprawdził zapis, potwierdzenie i odtworzenie ustawienia
+po restarcie. Rzeczywisty MCU przyjął testy wentylatorów i krańcówki.
+
+Kopia lokalna obejmuje konfigurację sprzed prób i stan usług. Po próbach
+porównano pliki oraz konfigurację efektywną, w tym PID, SAVE_CONFIG, PAD,
+mesh, obie składowe kalibracji XY/Z, źródła filamentu, zapis zapasu i
+ustawienia Fluidd. Wszystkie były zgodne. Odczyt MCU zwrócił rewizję 4,
+bez oczekującej korekty. Po resecie nie wdrażano ponownie hosta ani MCU.
+
+[Odczyty po restarcie](maintenance-postreset-20261216.json) ·
+[Wcześniejsza matryca i obserwacje sprzętowe](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/blob/b7045174fdc748f665fd712b24f6ee4a99b2edad/docs/validation/maintenance-field-20261212/README.md)
