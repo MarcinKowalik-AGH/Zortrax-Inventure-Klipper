@@ -21,6 +21,21 @@ def fixture(mode, **options):
 
 
 class TrayReturnTests(unittest.TestCase):
+    def test_oem_first_probe_waits_for_standby_nozzle(self):
+        heaters = [dict(temperature=200., target=200.), dict(temperature=130., target=160.)]
+        context = dict(tool=0, ready_since=None, hold_started=None, hold_duration=600.,
+                       factory=dict(xy_wizard=True, dual_heaters=heaters, total_deadline=800.))
+        ready = InventureMCU._dual_nozzle_heat_ready
+        self.assertFalse(ready(None, context, 10., probe=True))
+        self.assertIsNone(context['ready_since'])
+        heaters[1]['temperature'] = 160.
+        self.assertFalse(ready(None, context, 12., probe=True))
+        self.assertTrue(ready(None, context, 14., probe=True))
+        context['tool'] = 1
+        heaters[1].update(target=200., temperature=200.)
+        heaters[0]['temperature'] = 130.
+        self.assertTrue(ready(None, context, 18., probe=True))
+
     def test_r0323_menu_temperature_order_and_fixed_geometry(self):
         model = fixture('OEM_R0323', OEM_WIZARD=1)
         result = model.run()

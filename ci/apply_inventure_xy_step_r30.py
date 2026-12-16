@@ -1,5 +1,6 @@
 """Build the R29 STEP paths with the 224-tick pulse period and ARM hot path."""
 import shutil
+import subprocess
 
 from apply_inventure_home_r24 import ROOT, replace
 from apply_inventure_xy_step_r29 import RELEASE as PREVIOUS, overlay as parent_overlay
@@ -8,7 +9,7 @@ RELEASE = 'RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR'
 
 
 def overlay(destination, *, native_z_uart=False, panel_controls=False, mcu_temperature=False,
-            nozzle_offsets=False, power_led=False):
+            nozzle_offsets=False, power_led=False, oem_alignment=False):
     if power_led and not panel_controls:
         raise ValueError('The Power LED extension requires the R30 panel controls')
     source = parent_overlay(destination)
@@ -153,7 +154,14 @@ _Static_assert(INVENTURE_XY_SETUP <= INVENTURE_XY_MIN_PERIOD - INVENTURE_XY_FAST
             + '    patch_flash_resume(root)\n'
             + "    provenance['patched_sha256']['src/adccmds.c'] = "
               "base.sha((root/'src/adccmds.c').read_bytes())\n"))
+    if oem_alignment:
+        install_oem_alignment(source)
     return source
+
+
+def install_oem_alignment(source):
+    subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all',
+                    str(ROOT/'ci/oem-alignment-mcu.patch')], cwd=source, check=True)
 
 
 def patch_flash_resume(root):

@@ -18,12 +18,15 @@ STEP_CONSTANTS = {
 
 
 def build(kit, destination, *, native_z_uart=False, panel_controls=False, mcu_temperature=False,
-          nozzle_offsets=False, power_led=False):
+          nozzle_offsets=False, power_led=False, oem_alignment=False):
     parent.RELEASE = RELEASE
     parent.overlay = partial(overlay, native_z_uart=native_z_uart, panel_controls=panel_controls,
-                             mcu_temperature=mcu_temperature, nozzle_offsets=nozzle_offsets, power_led=power_led)
+                             mcu_temperature=mcu_temperature, nozzle_offsets=nozzle_offsets, power_led=power_led,
+                             oem_alignment=oem_alignment)
     parent.build(kit, destination)
     dictionary = json.loads((destination/'klipper.dict').read_text())
+    if dictionary['config'].get('INVENTURE_ALIGNMENT_STAGES_ABI', 0) != int(oem_alignment):
+        raise RuntimeError('Unexpected alignment stage capability')
     for key, expected in STEP_CONSTANTS.items():
         if dictionary['config'].get(key) != expected:
             raise RuntimeError('Unexpected R30 firmware constant ' + key)
@@ -91,7 +94,8 @@ if __name__ == '__main__':
     parser.add_argument('--mcu-temperature', action='store_true')
     parser.add_argument('--nozzle-offsets', action='store_true')
     parser.add_argument('--power-led', action='store_true')
+    parser.add_argument('--oem-alignment', action='store_true')
     args = parser.parse_args()
     build(args.kit.resolve(), args.destination.resolve(), native_z_uart=args.native_z_uart,
           panel_controls=args.panel_controls, mcu_temperature=args.mcu_temperature,
-          nozzle_offsets=args.nozzle_offsets, power_led=args.power_led)
+          nozzle_offsets=args.nozzle_offsets, power_led=args.power_led, oem_alignment=args.oem_alignment)

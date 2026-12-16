@@ -1,0 +1,70 @@
+--- a/inventure_control.inc
++++ b/inventure_control.inc
+@@ -104,13 +104,14 @@
+ // A hot SERVICE procedure owns the existing DDA and P13 feeder kernel.
+ // Host parameters describe geometry and stages; MCU owns the independent
+ // lease, sensor checks, actual feeder starts and actual E accounting.
++DECL_CONSTANT("INVENTURE_ALIGNMENT_STAGES_ABI", 1);
+ static struct {
+     uint32_t token,sequence,deadline,lease_ms,duration_ms,budget_steps;
+     uint32_t xy_e_remaining,xy_switch_sequence;
+     uint32_t pad_ceiling,pad_xy_ceiling,pad_tool_e[2],pad_command_seq,pad_sweep_z;
+     int32_t pad_z;
+     int16_t min_c,max_c;
+-    uint8_t active,reason,tool,mode,monitor,start_mode,start_monitor,dual_nozzle_z,nozzle_xy;
++    uint8_t active,reason,tool,mode,monitor,start_mode,start_monitor,dual_nozzle_z,nozzle_xy,oem_alignment;
+     uint8_t nozzle_pad,pad_cold,pad_homed,pad_sealed,pad_command,pad_preclear,pad_contact_ready;
+ } fs;
+ // Preserve the first failing sample before STOP or later ADC conversions can
+@@ -1366,17 +1367,17 @@
+     int16_t minimum=args[7],maximum=args[8];
+     irqstatus_t irq=irq_save();uint32_t now=timer_read_time();uint8_t reject=0;
+     fs_age_update(now);zh_guard(now);fs_guard(now);
+-    uint8_t xy=action==6,pad=action==8;
++    uint8_t oem=action==11,xy=action==6 || oem,pad=action==8;
+     uint8_t cold=pad && minimum==0 && maximum==PAD_COLD_MAX_C;
+     uint8_t start=action==1 || action==4 || xy || pad;
+     uint8_t dual=action==4 || xy || pad;
+-    if(action>10)reject=1;
++    if(action>11)reject=1;
+     else if(action==3) {
+         if(!token || token!=fs.token)reject=4;
+         else if(fs.active)fs_normal_stop();
+     } else if(start && token && token==fs.token) {
+         // An old START never renews or revives the previous session.
+-        if(dual!=fs.dual_nozzle_z || xy!=fs.nozzle_xy || pad!=fs.nozzle_pad || tool!=fs.tool
++        if(oem!=fs.oem_alignment || dual!=fs.dual_nozzle_z || xy!=fs.nozzle_xy || pad!=fs.nozzle_pad || tool!=fs.tool
+                 || mode!=fs.start_mode || monitor!=fs.start_monitor
+                 || duration!=fs.duration_ms || budget!=fs.budget_steps || lease!=fs.lease_ms
+                 || minimum!=fs.min_c || maximum!=fs.max_c || sequence)reject=1;
+@@ -1412,7 +1413,7 @@
+             fs.duration_ms=duration;fs.budget_steps=budget;fs.min_c=minimum;fs.max_c=maximum;
+             fs.mode=IVT_STOP;fs.monitor=monitor;fs.reason=0;fs.active=1;
+             fs.start_mode=mode;fs.start_monitor=monitor;fs.dual_nozzle_z=dual;
+-            fs.nozzle_xy=xy;fs.xy_e_remaining=budget;fs.xy_switch_sequence=0;
++            fs.nozzle_xy=xy;fs.oem_alignment=oem;fs.xy_e_remaining=budget;fs.xy_switch_sequence=0;
+             fs.nozzle_pad=pad;fs.pad_cold=cold;fs.pad_z=0;fs.pad_homed=0;fs.pad_preclear=0;fs.pad_sealed=0;
+             fs.pad_ceiling=fs.pad_xy_ceiling=0;fs.pad_command=0;fs.pad_command_seq=0;
+             fs.pad_sweep_z=0;fs.pad_contact_ready=0;
+--- a/inventure_z_home.inc
++++ b/inventure_z_home.inc
+@@ -83,6 +83,19 @@
+             || transport[tool].fault || (door_policy_enabled() && door_closed_mask()!=3)
+             || cm_input_hit(BIT(2)|BIT(4),BIT(2)|BIT(4)))
+         return 0;
++    if(fs.oem_alignment) {
++        // r0323 probes T0 at 200 C with T1 at 160 C. T0 can cool once the
++        // normal, clearance-verified switch to T1 has completed. This gate
++        // applies only to PC14 sampling; the XY extrusion gate is independent.
++        uint8_t active_valid, other_valid;
++        int16_t active=control_temp(tool,now,&active_valid);
++        int16_t other=control_temp(1-tool,now,&other_valid);
++        return fs.dual_nozzle_z && fs.nozzle_xy && (GPIOE->ODR&BIT(10))
++            && active_valid && other_valid && active>=195
++            && (tool ? fs.xy_switch_sequence!=0 : other>=150)
++            && fs_nozzle_temperature_ok(tool,now,0) && fs_nozzle_temperature_ok(1-tool,now,0)
++            && service_sensors_valid(control_guard_mask|31,now);
++    }
+     return fs_nozzle_temperature_ok(tool,now,1)
+         && (!fs.dual_nozzle_z || ((GPIOE->ODR&BIT(10)) && fs_nozzle_temperature_ok(1-tool,now,1)))
+         && service_sensors_valid(control_guard_mask|31,now);

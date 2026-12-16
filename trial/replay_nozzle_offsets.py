@@ -311,6 +311,12 @@ def exercise(printer, loop, temporary):
             patch.object(board, '_enter_operator_service') as enter_service, \
             patch.object(board, '_factory_start', side_effect=factory_start), \
             patch('extras.inventure_spool_load.main_temperature', side_effect=lambda board, tool: (223., None)[tool]):
+        with patch.object(board, 'alignment_stages_abi', 0, create=True):
+            run('INVENTURE_NOZZLE_ALIGNMENT')
+            menu.view.selected = [text for text, _ in menu.view.options].index('Yes / Start')
+            menu.view.released = True
+            reject(menu.panel_select_command(True), 'requires the R30 OEM alignment MCU')
+        board.alignment_stages_abi = 1
         for sensor, message in (('tray', 'Insert the build tray'), ('bin', 'Insert the waste bin')):
             for value in (1, None):
                 with patch.dict(raw, {sensor: value}):

@@ -212,6 +212,23 @@ jobs:
           python ci/check_inventure_r30_arm.py "$RUNNER_TEMP/r30-arm" "$RUNNER_TEMP/gcc-arm/bin" \
             --expected-ivb mcu/r30-rgb-scenes/INVENTUR.IVB \
             --output "$RUNNER_TEMP/R30_ARM_VALIDATION.json"
+      - name: Verify the optional OEM alignment stage MCU and assemble the SD update
+        shell: bash
+        run: |
+          set -euo pipefail
+          python ci/check_alignment_mcu.py
+          python ci/build_inventure_xy_step_r30.py "$RUNNER_TEMP/r30-kit" "$RUNNER_TEMP/r30-oem" \
+            --native-z-uart --panel-controls --mcu-temperature --nozzle-offsets --power-led --oem-alignment
+          python ci/check_inventure_r30_arm.py "$RUNNER_TEMP/r30-oem" "$RUNNER_TEMP/gcc-arm/bin" \
+            --output "$RUNNER_TEMP/R30_OEM_ARM_VALIDATION.json"
+          python ci/package_alignment_mcu.py "$RUNNER_TEMP/r30-oem" "$RUNNER_TEMP/R30_OEM_ARM_VALIDATION.json" \
+            "$RUNNER_TEMP/oem-mcu-package" "$GITHUB_SHA"
+      - name: Publish the verified alignment MCU
+        uses: actions/upload-artifact@v4
+        with:
+          name: inventure-oem-alignment-mcu-${{ github.sha }}
+          path: ${{ runner.temp }}/oem-mcu-package/
+          retention-days: 90
       - name: Run the retained public regression and acceptance suites
         shell: bash
         run: |

@@ -8,7 +8,7 @@ Opis polecenia serwisowego poniżej używa podpisanych indeksów linii od −6 d
 Kreator drukuje dwa grzebienie na tacce. T0 drukuje linie bazowe,
 a T1 nakłada na nie linie w drugim kolorze lub z materiału podporowego.
 Po lewej stronie wybiera się parę dla Y, a po prawej parę dla X.
-Kryterium to najlepsze pokrycie obu linii na ich długości.
+Na lewym grzebieniu porównaj pokrycie kolorów. Na prawym grzebieniu w r0323 wszystkie pary mają tę samą nominalną odległość w X. Sam numer najlepiej wyglądającej pary na zdjęciu nie pozwala obliczyć rzeczywistego błędu X.
 Przed kalibracją wypoziomuj stół i załóż czystą, prawidłowo osadzoną
 tackę. Załaduj oba materiały i dobierz do nich temperatury.
 [Instrukcja Zortraxa, strony 33–36](https://support.zortrax.com/wp-content/uploads/2022/01/user_guide_zortrax_inventure_2021.03.12.pdf#page=33).
@@ -26,6 +26,14 @@ Kreator OLED pokazuje także sesję uruchomioną z Fluidd.
 Po potwierdzeniu startu kreator Maintenance odczytuje z MCU stan obu wlotów, zanim rozpocznie ruch lub grzanie. Dla źródła EXTERNAL obowiązuje zapisana opcja ignorowania czujników druku. Przy źródle CASSETTE wymagany jest sygnał obecności materiału. Brak odczytu wlotu zatrzymuje start. Czystość tacki i wysokości dysz sprawdza operator.
 
 ## Fluidd
+
+W zainstalowanej konfiguracji wybierz **INVENTURE_NOZZLE_ALIGNMENT**.
+Kreator używa tych samych opcji startu i wyboru co panel. Na R30 wymaga
+`alignment_stages_abi=1` w odpowiedzi `INVENTURE_VERSION`.
+
+### Osobny test diagnostyczny Klippera
+
+Poniższe polecenia dotyczą wcześniejszego interfejsu serwisowego.
 
 Skopiuj `config/INVENTURE_NOZZLE_XY.cfg` do katalogu konfiguracji drukarki
 i dodaj `[include INVENTURE_NOZZLE_XY.cfg]` w `printer.cfg`. Możesz też
@@ -219,3 +227,17 @@ Poprzedni host `c21aecb1c214f0b777f49ef115f0d0dc6da28fdb` wygaszał okno Fluidd 
 | Nowy wydruk, oględziny OLED i dopasowanie na fizycznej tacce | WAITING_FOR_OPERATOR | Potrzebna jest czysta tacka z odsłoniętym polem i dwa załadowane filamenty. |
 
 Port wykorzystuje zaakceptowane mechaniczne bazowanie, wybór dyszy i nadzorowany ruch R30. Nadal obowiązują odstęp 10 mm przy zmianie narzędzia, serwisowy limit szybkości retrakcji 10 mm/s i dopuszczona temperatura wydruku 200–230°C. Port wykonuje przygotowanie materiału z `0x08012318` przed każdym kolorem. Oczekiwanie przy koszu obejmuje pierwszą retrakcję, objętą na R30 kontrolą temperatury E. Weryfikacja rzeczywistego wypływu materiału pozostaje próbą sprzętową. Oryginalny zapis rekordu Z podczas pomiaru i oddzielne zapisy rekordów Y/X różnią się od zasad integracji R30: pomiar służy wyznaczeniu płaszczyzn tego wzorca, a po wyborze X właściciel kalibracji zapisuje atomowo zaakceptowaną parę XY z zachowaniem wcześniej skalibrowanego Z i PAD.
+
+### MCU i próba na drukarce
+
+Poprzedni R30 DIR wymaga temperatury roboczej obu dysz podczas pomiaru Z.
+Oryginał r0323 mierzy T0 przy nastawach 200°C i 160°C. Host wymaga do tej
+procedury możliwości `INVENTURE_ALIGNMENT_STAGES_ABI=1` i odmawia startu na
+starszym obrazie jeszcze przed przejęciem grzania lub ruchu. Oddzielny tryb
+MCU zachowuje kontrolę temperatury ekstruzji i mechaniczne blokady R30.
+Przy pomiarze T1 dopuszcza stygnięcie T0 po potwierdzonym przełączeniu.
+Instrukcja, pełne SHA hosta, identyfikator MCU i suma obrazu są w paczce
+`INVENTURE_R30_OEM_ALIGNMENT.zip` z walidacji tego commitu. Na drukarce ze
+starszym MCU nowy wydruk ma stan BLOCKED. Po aktualizacji wymaga obecności
+operatora, czystej tacki i obu filamentów. Ocena wcześniejszych zdjęć nie
+potwierdza nowego wzorca ani korekty X.
