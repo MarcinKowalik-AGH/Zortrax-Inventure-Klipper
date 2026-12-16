@@ -1,0 +1,307 @@
+{
+  "commit": "c21aecb1c214f0b777f49ef115f0d0dc6da28fdb",
+  "ci_url": "https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/actions/runs/49784711058",
+  "runtime": "/home/klipper/inventure-installations/model-20261216T114231123799/model-runtime",
+  "config": "/home/klipper/printer_data/config/inventure_model_trial.cfg",
+  "manifest_files": 928,
+  "mcu": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c",
+  "oem_menu": "OEM-R0323-KLIPPER-20261211",
+  "source_run": "9f2e688d87664cb1b57ca240ca341bcf",
+  "retained_t0_reference_mm": 138.09601,
+  "source_and_overlay_segment_hashes_match": true,
+  "simulation": [
+    {
+      "outcome": "z_contact_cycle_limit",
+      "absolute_e_steps": {
+        "0": 0,
+        "1": 0
+      },
+      "probe_tools": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "outcome": {
+        "T1": 28
+      },
+      "absolute_e_steps": {
+        "0": 0,
+        "1": 303840
+      },
+      "probe_tools": [
+        0,
+        0,
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "operator_confirmed_tray_and_clean_pad": true,
+  "start": {
+    "command": "INVENTURE_NOZZLE_XY ACTION=OVERLAY_T1 X_MODE=OEM_R0323 PRIME_LINES=1 XY_STEP_MM=0.10 T0_TARGET=220 T1_TARGET=220 T0_REFERENCE_MM=138.09601 ACK=T0_PATTERN_FIXED",
+    "utc": "2026-12-16T11:51:46+00:00",
+    "source_run": "9f2e688d87664cb1b57ca240ca341bcf"
+  },
+  "end_utc": "2026-12-16T12:00:12+00:00",
+  "state": {
+    "candidate": null,
+    "coordinate_saved": false,
+    "error": null,
+    "lines": {
+      "X": null,
+      "Y": null
+    },
+    "mcu_save": null,
+    "phase": "overlay_done",
+    "printed_segments": {
+      "T1": 28
+    },
+    "residual_before_mm": {
+      "X": 0.230469,
+      "Y": 0.790625
+    },
+    "retained_t0_reference_mm": 138.09601,
+    "run_id": "3e3a4747993449e88577251256713d73",
+    "stored_residual_mm": {
+      "X": 0.230469,
+      "Y": 0.790625
+    },
+    "targets_c": {
+      "T0": 220.0,
+      "T1": 220.0
+    },
+    "x_mode": "OEM_R0323"
+  },
+  "factory_result": {
+    "cleaning_done": false,
+    "kind": "done",
+    "printed_segments": {
+      "T1": 28
+    },
+    "references": {
+      "T0": [
+        {
+          "cycles": 402,
+          "down_steps": 1410,
+          "non_improvements": 201,
+          "release_mm_from_bottom": 138.112219,
+          "release_steps_from_bottom": 110766,
+          "up_steps": 2302
+        },
+        {
+          "cycles": 213,
+          "down_steps": 695,
+          "non_improvements": 201,
+          "release_mm_from_bottom": 138.109726,
+          "release_steps_from_bottom": 110764,
+          "up_steps": 1585
+        }
+      ],
+      "T1": [
+        {
+          "cycles": 487,
+          "down_steps": 1510,
+          "non_improvements": 201,
+          "release_mm_from_bottom": 137.649626,
+          "release_steps_from_bottom": 110395,
+          "up_steps": 2031
+        },
+        {
+          "cycles": 243,
+          "down_steps": 857,
+          "non_improvements": 201,
+          "release_mm_from_bottom": 137.650873,
+          "release_steps_from_bottom": 110396,
+          "up_steps": 1379
+        },
+        {
+          "cycles": 229,
+          "down_steps": 621,
+          "non_improvements": 201,
+          "release_mm_from_bottom": 137.654613,
+          "release_steps_from_bottom": 110399,
+          "up_steps": 1146
+        }
+      ]
+    },
+    "success": true,
+    "table_at_bottom": true,
+    "terminal": "NOZZLE_XY_PRINT"
+  },
+  "terminal_measurement": {
+    "#name": "inventure_nozzle_z_test_state",
+    "#receive_time": 14312.201111907,
+    "#sent_time": 14312.200905740334,
+    "active": 0,
+    "best_steps": 525,
+    "cycles": 229,
+    "down_steps": 621,
+    "net_steps": 525,
+    "non_improvements": 201,
+    "owner": 1172342528,
+    "reject": 0,
+    "status": 1,
+    "token": 1172343559,
+    "tool": 1,
+    "up_steps": 1146
+  },
+  "e_steps_by_phase": {
+    "NOZZLE_Z_SAMPLE_3": 7200,
+    "PRINT_T1_X": 61920,
+    "PRINT_T1_Y": 61920
+  },
+  "module_history": [
+    {
+      "name": "measure_nozzle",
+      "state": "start",
+      "time_s": 147.287
+    },
+    {
+      "name": "measure_nozzle",
+      "state": "done",
+      "time_s": 179.148
+    },
+    {
+      "name": "measure_nozzle",
+      "state": "start",
+      "time_s": 194.971
+    },
+    {
+      "name": "measure_nozzle",
+      "state": "done",
+      "time_s": 237.919
+    },
+    {
+      "name": "print_t1",
+      "state": "start",
+      "time_s": 237.919
+    },
+    {
+      "name": "prime_t1",
+      "state": "start",
+      "time_s": 239.425
+    },
+    {
+      "name": "prime_t1",
+      "state": "done",
+      "time_s": 248.008
+    },
+    {
+      "name": "print_t1_y",
+      "state": "start",
+      "time_s": 248.011
+    },
+    {
+      "name": "print_t1_y",
+      "state": "done",
+      "time_s": 366.252
+    },
+    {
+      "name": "print_t1_x",
+      "state": "start",
+      "time_s": 366.255
+    },
+    {
+      "name": "print_t1_x",
+      "state": "done",
+      "time_s": 484.571
+    },
+    {
+      "name": "print_t1",
+      "state": "done",
+      "time_s": 484.571
+    },
+    {
+      "name": "z_return_bottom",
+      "state": "start",
+      "time_s": 486.735
+    },
+    {
+      "name": "z_return_bottom",
+      "state": "done",
+      "time_s": 502.46
+    }
+  ],
+  "terminal_inputs": {
+    "z_bottom": 1,
+    "nozzle_contact": 1
+  },
+  "terminal_heater_targets_c": [
+    0.0,
+    0.0
+  ],
+  "temperature_during_drawing": {
+    "PRINT_T1_X": [
+      217.02,
+      219.63
+    ],
+    "PRINT_T1_Y": [
+      218.02,
+      219.5
+    ]
+  },
+  "protected_settings_equal": true,
+  "offset_readback": {
+    "revision": 4,
+    "source": "OEM",
+    "pad_xyz_mm": [
+      -11.030469,
+      -0.990625,
+      0.476621
+    ],
+    "t1_carriage_mm": [
+      -11.030469,
+      -0.790625,
+      0.476621
+    ],
+    "oem_xy_residual_mm": [
+      0.230469,
+      0.790625
+    ],
+    "pending": false,
+    "error": null
+  },
+  "stock_snapshot_sha256": "60043ff96c724edb1f45fb1fdc0c30628c754825c43965209f2443c7086a7d9e",
+  "mcu_connected": true,
+  "mcu_fault": 0,
+  "telemetry": {
+    "samples": 223,
+    "states": [
+      "ready"
+    ],
+    "faults": [
+      0
+    ],
+    "max_adc_age_s": 0.10291541699916706
+  },
+  "physical_appearance": "WAITING_FOR_OPERATOR",
+  "pad_clearance_in_t0_pattern": {
+    "t0_pad_carriage_xy": [
+      82.8,
+      68.0
+    ],
+    "nearest_t0_deposit_axis": "X",
+    "signed_line": -6,
+    "nearest_xy": [
+      87.8,
+      68.0
+    ],
+    "distance_mm": 5.0
+  },
+  "ci_package_sha256": "a1e9b810d83eaa6767104bfada11b26ed6b0d4c40ecce9fca49c00152b70917c",
+  "control_recovery": {
+    "reason": "FIRMWARE_RESTART_required_after_native_stop",
+    "native_stop_initial_fault": 0,
+    "native_stop_latched": 1,
+    "first_request_motion_started": false,
+    "restored_control": {
+      "mode": "OFF",
+      "armed": 0,
+      "latched": 0,
+      "fault": 0
+    }
+  }
+}

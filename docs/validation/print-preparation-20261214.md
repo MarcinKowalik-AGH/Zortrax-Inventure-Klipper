@@ -373,3 +373,24 @@ O 11:00:06 UTC T0 miała 39,62°C, T1 38,84°C, cele po 0°C. Sterowanie chłodz
 Po potwierdzeniu wydruku T0 sprawdzono możliwość dokończenia wzorca samą T1. Na drukarce sesja miała stan `failed`, a pole `homed_axes` było puste. Symulacja rzeczywistego makra na zainstalowanym runtime wykazała, że `ACTION=RESUME` jest odrzucane, a `ACTION=START TOOL=T1` wybiera T0 jako pierwszą i planuje obie dysze. W symulacji przechwycono wywołanie startu przed wykonaniem ruchów. Drukarka pozostała bezczynna.
 
 [Odczyty sterownika, porównanie cykli i stan po opuszczeniu stołu](alignment-retry-20261216.json)
+
+## Nadruk samej T1 na zachowanym wzorze T0, 16 grudnia 2026
+
+**PASS dla przebiegu na drukarce.** Operator potwierdził obecność wzoru T0,
+osadzenie tacki i stan metalowego pola przed próbą. Sesja
+`3e3a4747993449e88577251256713d73` trwała od 11:51:47 do 12:00:12 UTC.
+Sterownik zakończył rozbiegówkę T1 i 28 odcinków na dwóch grzebieniach.
+Po ostygnięciu tacki do oceny operatora pozostają widoczność drugiego koloru,
+ciągłość kresek i pokrycie z pierwszym kolorem.
+
+| Etap | Wynik | Dowód |
+|---|---|---|
+| Program i instalacja | PASS | Host `c21aecb1c214f0b777f49ef115f0d0dc6da28fdb`. Trzy zadania CI, 1136 testów jednostkowych, siedem testów planu ruchu i test zainstalowanego makra. Instalator przeszedł próbę lokalną i wdrożenie. 928 plików zgodnych z lokalnie zwalidowanym runtime; 927 zgodnych bezpośrednio z artefaktem CI, lokalny `c_helper.so` dla AArch64. Aktywny proces używa `model-20261216T114231123799/model-runtime` i 29 plików konfiguracji. MCU `RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c`. |
+| Pierwsze zgłoszenie startu po instalacji | BLOCKED, usunięto przyczynę | Przed instalacją jawne OFF z NATIVE zatrzymało napędy i ustawiło w MCU `latched=1, fault=0`. Zmiana hosta zachowała to zabezpieczenie. Próba wejścia do SERVICE zwróciła `FIRMWARE_RESTART_required_after_native_stop`. Wykonano jeden FIRMWARE_RESTART na zimnej, bezczynnej drukarce. Kontrola wykazała OFF, brak zatrzasku i błędu, tę samą wersję MCU i kalibrację. Dopiero kolejny start został przyjęty. |
+| Bazowanie i odniesienie do istniejącego wzoru | PASS | XY bazowało przy stole na dole. Wysokość mierzono na metalowym polu PC14 między grzebieniami. Nominalny punkt T0 (X82,8 / Y68,0) jest oddalony od osi najbliższej drukowanej linii o 5,0 mm. Ostatnie rozwarcie T0 z wydruku źródłowego wynosiło 138,096010 mm od PE12; przed nadrukiem zmierzono 138,109726 mm, różnica +0,013716 mm. Brak podania T0 w nowej próbie. |
+| Pomiar T1 | PASS | Trzy pomiary osiągnęły po 201 rozwarć bez nowego minimum po 487, 243 i 229 cyklach. Wysokości rozwarcia od PE12 wyniosły 137,649626, 137,650873 i 137,654613 mm. |
+| Rozbiegówka i grzebienie T1 | PASS dla ruchu i poleceń ekstruzji | Początek i koniec modułu `prime_t1`, następnie po 61920 kroków podawania w każdym z grzebieni. W próbkach z obu grzebieni T1 osiągała 217,02–219,63°C przy celu serwisowym 220°C. |
+| Powrót i ustawienia | PASS | Stan `overlay_done`, PE12 aktywny, PC14 otwarty, cele obu grzałek 0°C, MCU fault=0, Klipper Ready. Odczyt offsetów OEM wykazał rewizję 4, bez oczekującej korekty. PID, SAVE_CONFIG, PAD, mesh, źródła i zapas filamentu oraz ustawienia Fluidd zgodne z kopią. |
+| Oględziny tacki | WAITING_FOR_OPERATOR | Potrzebne jest potwierdzenie rozbiegówki T1 i widocznych linii drugiego koloru na obu grzebieniach. |
+
+[Walidacja GitHub dla dokładnego SHA](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/actions/runs/49784711058) · [Dane próby sprzętowej](alignment-t1-overlay-20261216.json)
