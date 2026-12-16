@@ -1,0 +1,91 @@
+{
+  "detected_utc": "2026-12-16",
+  "moonraker_event_utc": "2026-12-15 14:39:27,693",
+  "host_sha": "2e0889d837fe5ff1a330bc39432ee74ef85dd18e",
+  "mcu": "RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c",
+  "trip": {
+    "reason": 4,
+    "mode": 1,
+    "flags": 6,
+    "sensor_seen": 255,
+    "heaters": 0,
+    "guard_input": 0,
+    "clock": 2560741213
+  },
+  "retained_control": {
+    "mode": 0,
+    "armed": 0,
+    "active": 0,
+    "latched": 1,
+    "fault": 4,
+    "guard_mask": 127,
+    "reject": 0
+  },
+  "virtual_sd_print": "standby",
+  "previous_xy": {
+    "phase": "failed",
+    "error": "z_contact_cycle_limit"
+  },
+  "stored_revision": 4,
+  "passive_read_utc": "2026-12-16T07:13:04+00:00",
+  "post_shutdown_readings": {
+    "T0": {
+      "samples": 100,
+      "min_adc": 2,
+      "max_adc": 4,
+      "min_indicated_c": 0.32,
+      "max_indicated_c": 0.64
+    },
+    "T1": {
+      "samples": 100,
+      "min_adc": 2,
+      "max_adc": 3,
+      "min_indicated_c": 0.32,
+      "max_indicated_c": 0.48
+    },
+    "chamber_left": {
+      "samples": 100,
+      "min_adc": 3687,
+      "max_adc": 3763,
+      "min_indicated_c": 19,
+      "max_indicated_c": 26
+    },
+    "chamber_right": {
+      "samples": 100,
+      "min_adc": 3615,
+      "max_adc": 3629,
+      "min_indicated_c": 31,
+      "max_indicated_c": 32
+    },
+    "chamber_center": {
+      "samples": 100,
+      "min_adc": 3762,
+      "max_adc": 3777,
+      "min_indicated_c": 19,
+      "max_indicated_c": 19
+    },
+    "psu": {
+      "samples": 100,
+      "min_adc": 3725,
+      "max_adc": 3739,
+      "min_indicated_c": 23,
+      "max_indicated_c": 23
+    },
+    "mainboard": {
+      "samples": 100,
+      "min_adc": 3681,
+      "max_adc": 3695,
+      "min_indicated_c": 26,
+      "max_indicated_c": 28
+    },
+    "tool_pcb": {
+      "samples": 100,
+      "min_adc": 1171,
+      "max_adc": 1184,
+      "min_indicated_c": 150,
+      "max_indicated_c": 151
+    }
+  },
+  "source_commands": "get_config, inventure_fault_detail_query, inventure_query, inventure_control action=0 mode=0, inventure_cooling_query; passive analog_in_state",
+  "physical_cause": "unconfirmed"
+}

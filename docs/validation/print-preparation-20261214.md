@@ -251,3 +251,21 @@ drukuje dotychczasowe grzebienie.
 | Oględziny tacki, końcówki T1 i pola kontaktowego | WAITING_FOR_OPERATOR | Do ustalenia pozostaje stan końcówki T1 oraz metalowego pola kontaktowego po ostygnięciu. |
 
 [Odczyty drukarki, temperatur i liczników](xy-prime-lines-20261215.json)
+
+## Zatrzymanie przez zabezpieczenie temperatury, odczyt 16 grudnia 2026
+
+15 grudnia o 14:39:27 UTC Moonraker zarejestrował zatrzymanie Klippera.
+Próba XY zakończyła się błędem pomiaru T1 o 13:32:14 UTC. Późniejsze
+zatrzymanie nastąpiło podczas bezczynności drukarki. Klipper zanotował
+`Inventure V9 thermal sensor guard`. Uruchomiony host pochodził z commita
+`2e0889d837fe5ff1a330bc39432ee74ef85dd18e`, MCU z kompilacji
+`RC8-CONTROL-R7-HOME-R30-XY-STEP-224-DIR-bea330f4a73c`.
+
+| Etap | Wynik | Odczyt |
+|---|---|---|
+| Odczyt pamięci pierwszego alarmu przed resetem | PASS | STM32 zwrócił przyczynę 4, tryb NATIVE, maskę włączonych grzałek 0, PE12 aktywny i PC14 otwarty. Późniejszy odczyt stanu potwierdził OFF i zatrzaśnięty błąd 4. Rejestr pierwszego alarmu w tej wersji nie podaje indeksu czujnika. |
+| Odczyt ADC po zatrzymaniu | PASS dla transmisji | Zarejestrowano po 100 nowych raportów każdego z ośmiu wejść w ciągu 10 s. Sygnały dysz odpowiadały 0,32–0,64°C dla T0 i 0,32–0,48°C dla T1. Kanał płytki głowicy wskazywał 150–151°C, a środek komory 19°C. Dane po zatrzymaniu nie identyfikują wadliwego elementu ani fizycznej temperatury głowicy. |
+| Normalna praca i próba grzania | BLOCKED | MCU pozostawał rozbrojony, bez zadania druku. Uruchomienie usługi hosta po odczycie UART zachowało blokadę MCU. Kalibracja przed alarmem miała rewizję 4. |
+| Stan zasilania oraz przewodu głowicy na urządzeniu | WAITING_FOR_OPERATOR | Potrzebne potwierdzenie stanu fizycznego do interpretacji odczytów po zatrzymaniu. |
+
+[Odczyt rejestrów i wszystkie zakresy czujników](thermal-shutdown-20261216.json)
