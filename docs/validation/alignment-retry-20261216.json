@@ -213,10 +213,139 @@
     ],
     "revision": 4,
     "pending": false,
-    "protected_settings_unchanged": true
+    "protected_settings_unchanged": true,
+    "cooled": {
+      "utc": "2026-12-16T11:00:06+00:00",
+      "T0": {
+        "temperature": 39.62,
+        "target": 0.0
+      },
+      "T1": {
+        "temperature": 38.84,
+        "target": 0.0
+      },
+      "head_fan": 0.0,
+      "side_fans": [
+        1.0,
+        1.0
+      ],
+      "mcu": {
+        "fault": 0,
+        "connected": true
+      },
+      "state": "ready"
+    },
+    "offset_readback": {
+      "revision": 4,
+      "source": "OEM",
+      "pending": false,
+      "error": null,
+      "t1_carriage_mm": [
+        -11.030469,
+        -0.790625,
+        0.476621
+      ],
+      "pad_xyz_mm": [
+        -11.030469,
+        -0.990625,
+        0.476621
+      ]
+    }
   },
   "software_verification": {
     "test_orange_pi_nozzle_z.py": "11/11 PASS"
   },
-  "physical_followup": "WAITING_FOR_OPERATOR"
+  "physical_followup": "WAITING_FOR_OPERATOR",
+  "probe_progress_from_klipper_log": [
+    {
+      "tool": "T0",
+      "token": 19691811,
+      "samples": [
+        {
+          "cycles": 93,
+          "best_steps": 874,
+          "non_improvements": 6,
+          "status": 0
+        },
+        {
+          "cycles": 245,
+          "best_steps": 873,
+          "non_improvements": 116,
+          "status": 0
+        },
+        {
+          "cycles": 384,
+          "best_steps": 872,
+          "non_improvements": 133,
+          "status": 0
+        },
+        {
+          "cycles": 452,
+          "best_steps": 872,
+          "non_improvements": 201,
+          "status": 1
+        }
+      ]
+    },
+    {
+      "tool": "T0",
+      "token": 19691922,
+      "samples": [
+        {
+          "cycles": 59,
+          "best_steps": 880,
+          "non_improvements": 35,
+          "status": 0
+        },
+        {
+          "cycles": 238,
+          "best_steps": 879,
+          "non_improvements": 116,
+          "status": 0
+        },
+        {
+          "cycles": 323,
+          "best_steps": 879,
+          "non_improvements": 201,
+          "status": 1
+        }
+      ]
+    },
+    {
+      "tool": "T1",
+      "token": 19693300,
+      "samples": [
+        {
+          "cycles": 1,
+          "best_steps": 615,
+          "non_improvements": 0,
+          "status": 0
+        },
+        {
+          "cycles": 146,
+          "best_steps": 513,
+          "non_improvements": 46,
+          "status": 0
+        },
+        {
+          "cycles": 290,
+          "best_steps": 509,
+          "non_improvements": 8,
+          "status": 0
+        },
+        {
+          "cycles": 446,
+          "best_steps": 508,
+          "non_improvements": 111,
+          "status": 0
+        },
+        {
+          "cycles": 512,
+          "best_steps": 508,
+          "non_improvements": 177,
+          "status": 5
+        }
+      ]
+    }
+  ]
 }

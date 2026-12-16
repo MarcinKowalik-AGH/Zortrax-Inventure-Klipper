@@ -360,4 +360,14 @@ w zarejestrowanych próbkach.
 | Regresja programu | PASS | Ponownie uruchomiono 11 testów modułu Z. Obejmują m.in. porażkę pierwszego pomiaru T1 na limicie 512, wyłączenie grzałek i zachowanie rzeczywistej przyczyny po zwolnieniu sesji ruchu. |
 | Oględziny po pomiarze | WAITING_FOR_OPERATOR | Potrzebny jest stan T1 i metalowego pola po ostygnięciu, przed kolejnym czyszczeniem. |
 
+W dwóch zakończonych próbkach T0 licznik osiągnął 201 po 452 i 323 cyklach.
+Dla T1 log zawiera pięć meldunków z jednej próbki. Najniższe dotąd
+rozwarcie wypadało na krokach 615, 513, 509, 508 i 508 względem pozycji
+startowej pomiaru. W cyklu 446 licznik stabilności miał wartość 111,
+a w cyklu 512 wartość 177. Ostatnie nowe minimum przypadło zatem na
+cykl 335. Sterownik przesyłał wyniki aż do osiągnięcia limitu.
+Z tych danych nie da się ustalić, czy po limicie pojawiłoby się kolejne minimum.
+
+O 11:00:06 UTC T0 miała 39,62°C, T1 38,84°C, cele po 0°C. Sterowanie chłodzeniem wyłączyło wentylator głowicy. Odczyt MCU zwrócił ponownie rewizję 4 oraz przesunięcie T1 [−11,030469, −0,790625, +0,476621] mm.
+
 [Odczyty sterownika, porównanie cykli i stan po opuszczeniu stołu](alignment-retry-20261216.json)
