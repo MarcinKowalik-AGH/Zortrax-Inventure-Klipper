@@ -352,14 +352,17 @@ def exercise(printer, loop, temporary):
         assert owner.xy_baseline() == old_xy
         print('PASS diagnostic T1 overlay handles probe failure and segment counts and preserves offsets')
         enter_service.reset_mock()
+        reject('INVENTURE_NOZZLE_ALIGNMENT X_MODE=DIFFERENTIAL_X', 'Unknown procedure parameter')
+        reject('INVENTURE_NOZZLE_ALIGNMENT XY_STEP_MM=0.10', 'Unknown procedure parameter')
         run('INVENTURE_NOZZLE_ALIGNMENT')
         select('Yes / Start')
     enter_service.assert_called_once()
     xy_run = board.nozzle_xy_run
     assert xy_run['phase'] == 'printing' and start[-1] == 'NOZZLE_XY_PRINT'
-    assert xy_run['targets_c'] == {'T0': 223., 'T1': board.nozzle_xy_targets[1]}
+    assert xy_run['targets_c'] == {'T0': 223., 'T1': board.oem_xy_defaults[1] or 230.}
     params = xy_run['params']
-    assert params['x_mode'] == 'OEM_R0323'
+    assert params['x_mode'] == 'OEM_R0323' and params['oem_wizard']
+    assert params['step_mm'] == .05 and not params['prime_lines']
     stock = dict(params, x_mode='STOCK_REFERENCE')
     for tool in (0, 1):
         printed = xy_pattern_segments(tool, params)
@@ -370,13 +373,22 @@ def exercise(printer, loop, temporary):
     board.nozzle_z_context = None
     xy_run['phase'] = 'select'
     menu._running_view()
-    select('Line 9')
-    select('Line 6')
+    from extras.inventure_oled_graphics import menu_wire
+    assert menu.menu_dialog_requested and menu.view.selected == 7
+    menu._sync_menu_dialog()
+    assert any('most collinear lines printed on the left side' in line for line in reports)
+    first = menu_wire(menu.view_status())
+    for direction in [-1, -1]:
+        menu.panel_move(direction)
+    assert menu.view.selected == 9 and first != menu_wire(menu.view_status())
+    menu.view.released = True
+    run(menu.panel_select_command(True))
+    assert xy_run['lines'] == {'Y': 2, 'X': None} and not owner.path.exists()
+    assert menu.view.selected == 7 and menu.view_status()['alignment_axis'] == 'X'
+    assert any('Selecting the right line saves' in line for line in reports)
+    button = next(line for line in reversed(reports) if line.startswith('// action:prompt_button Line 6|'))
+    run(button.split('|')[1])
     assert xy_run['lines'] == {'Y': 2, 'X': -1}
-    assert ('Left Y9 / Right X6', None) in menu.view.options
-    for label in ('Review / save XY', 'Yes / Save'):
-        menu.view.selected = [text for text, _ in menu.view.options].index(label)
-        run(menu.panel_select_command(True))
     assert owner.path.is_file() and menu.view.title == 'XY save queued'
     assert not board.nozzle_xy_status()['coordinate_saved']
     memo['queue_next'] = True
@@ -388,7 +400,7 @@ def exercise(printer, loop, temporary):
     owner.pending = None
     owner.ready()
     commit_tick()
-    assert board.nozzle_xy_status()['coordinate_saved'] and menu.view.title == 'XY alignment saved'
+    assert board.nozzle_xy_status()['coordinate_saved'] and menu.view.title == 'Nozzle alignment'
     assert memo['writes'] == 2 and memo['status'] == 0
     assert owner.for_print((0, 1)) == ((-11.06, .60, original_values[2]/NM), 'OEM', 2)
     print('PASS OLED OEM XY, 256 KiB storage selection, restart between activation and erase, retained PAD XYZ')

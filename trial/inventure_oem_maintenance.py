@@ -409,3 +409,31 @@ class OemMaintenance:
     def interrupt(self, *args):
         if self.run is not None:
             self.finish('failed', 'Printer connection or control was interrupted')
+
+
+def alignment_settings(board, requested):
+    from .inventure_cartridge_rfid import cassette_reader
+    from .inventure_materials_core import lookup
+    from .inventure_spool_load import main_temperature
+
+    result = dict(requested, X_MODE='OEM_R0323', OEM_WIZARD=1)
+    reader = cassette_reader(board.printer)
+    monitor = board.filament_jam.monitor
+    materials = board.printer.lookup_object('inventure_materials', None)
+    for tool in (0, 1):
+        material = None
+        name = 'T%d' % tool
+        source = monitor.source(name)
+        if source == 'CASSETTE' and reader is not None:
+            material = lookup(reader.read_current(tool).material_id)
+        elif source == 'EXTERNAL' and getattr(materials, 'enabled', False) and materials.pair:
+            selection = materials.pair[tool]
+            if selection.source == 'spool':
+                material = lookup(selection.material_id)
+        if tool == 0 and material is not None and material.id == 14:
+            result['T0_PROFILE'] = 'MATERIAL14'
+        target = main_temperature(board, tool) or board.oem_xy_defaults[tool]
+        if target is None:
+            target = material.catalog_temperature_c if material is not None and material.id >= 0 else 230.
+        result.setdefault(name + '_TARGET', target)
+    return result

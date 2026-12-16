@@ -20,8 +20,7 @@ sprawdzoną wysokość obu dysz. W pozycji OEM obie dysze drukują prawy grzebie
 pomiaru i wydruku. Po ostygnięciu platformy i tacki obejrzyj wzorzec.
 Wybierz linię w **Choose Left Y**, potem w **Choose Right X**, w zakresie
 od 1 do 13. Środkowa linia na obu grzebieniach ma numer 7. API zapisuje tę samą linię jako 0.
-**Review / save XY** wyświetla kandydata przed osobnym
-potwierdzeniem zapisu. Do obu wyborów można wrócić z ekranu przeglądu.
+Oba wybory zaczynają się od linii 7. Na ilustracji Y linia 1 jest na dole, a na ilustracji X po lewej. Panel podświetla wybraną linię. Zatwierdzenie prawej linii kończy wybór i przekazuje parę XY do zapisu. Komunikat o zapisaniu wyniku pojawia się po odczycie kontrolnym MCU. Fluidd udostępnia te same liczby i informuje o zapisie przed wyborem X.
 Kreator OLED pokazuje także sesję uruchomioną z Fluidd.
 
 Po potwierdzeniu startu kreator Maintenance odczytuje z MCU stan obu wlotów, zanim rozpocznie ruch lub grzanie. Dla źródła EXTERNAL obowiązuje zapisana opcja ignorowania czujników druku. Przy źródle CASSETTE wymagany jest sygnał obecności materiału. Brak odczytu wlotu zatrzymuje start. Czystość tacki i wysokości dysz sprawdza operator.
@@ -87,7 +86,7 @@ wyłącznie poprawki XY.
 Domyślne temperatury OLED i Fluidd można zmienić opcjami
 `nozzle_xy_t0_target` i `nozzle_xy_t1_target` w `[inventure_mcu]`.
 Parametry `T0_TARGET` i `T1_TARGET` ustawiają temperaturę pojedynczej
-sesji uruchamianej z Fluidd. W kreatorze OEM jawna nastawa sesji ma pierwszeństwo, następnie bieżąca dodatnia nastawa operatora z Fluidd dla danej dyszy, a potem skonfigurowana temperatura wzorca. Obowiązuje zakres kalibracji 200–230°C.
+sesji uruchamianej z Fluidd. W kreatorze OEM kolejność wyboru celu wydruku dla każdej dyszy to jawna nastawa sesji, bieżąca nastawa operatora z Fluidd, jawna wartość konfiguracji i temperatura z katalogu rozpoznanego materiału. Przy braku danych firmware używa 230°C. Nastawy przygotowania to 200°C dla T0 i 160°C dla T1. T1 przechodzi na 200°C między lewym i prawym grzebieniem T0. Dodatnia nastawa głównego regulatora ma pierwszeństwo również w przygotowaniu. Po pomiarze danej dyszy następuje oczekiwanie na jej temperaturę wydruku. Obowiązuje zakres kalibracji 200–230°C.
 
 | Parametr | Domyślnie | Znaczenie |
 |---|---:|---|
@@ -160,7 +159,7 @@ z natywną zmianą narzędzia. Osobna próba
 | Temperatura przy przygotowaniu | T0 200°C i T1 160°C. T1 zaczyna dogrzewanie do 200°C jeszcze podczas drukowania T0 | `0x08018654–0x08018660`, `0x080187D8–0x080187DC` |
 | Temperatura wzorca | Faktyczne nastawy zależą od katalogu materiałów. Brak rozpoznanej pozycji zwraca 230°C. Przykłady z katalogu to Z-PLA 210°C, Z-PLA Pro 200°C, Z-SUPPORT 215°C i Z-SUPPORT Premium 220°C | `0x08014B18`, `0x08014B50`, `0x08018796`, `0x080188DE`, `0x08029DB8` |
 | Lewy wzorzec Y | Poprzeczka od (10; 95,5) do (10; 35,5). Linie X od 10 do 55 mm dla Y równych 65,5 + 5 × indeks. W T1 firmware dodaje do Y także 0,05 × indeks | `0x08018390–0x0801841F` |
-| Prawy wzorzec X | Poprzeczka od (132,5; 43) do (72,5; 43). Linie Y od 43 do 88 mm dla X równych 102,5 + 5 × indeks. Oba narzędzia wywołują ten sam generator z tą samą siatką XY | `0x08018420–0x0801848B`, wywołania `0x080187E6` i `0x08018920` |
+| Prawy wzorzec X | Poprzeczka od (132,5; 43) do (72,5; 43). Linie Y od 43 do 88 mm dla X równych 102,5 + 5 × indeks. Oba narzędzia wywołują ten sam generator z tą samą siatką XY. Na oryginalnym ekranie linie X liczy się od lewej. Sam numer pionowej pary o najlepszym pokryciu nie potwierdza wielkości przesunięcia X, ponieważ w tym grzebieniu brak stopniowanego przesunięcia | `0x08018420–0x0801848B`, wywołania `0x080187E6` i `0x08018920` |
 | Ruch jednej linii | Uniesienie o 0,2 mm, przejazd, opuszczenie, podanie E, druk, retrakcja i 2 mm wyjazdu w kierunku linii. Rekordy profili dotyczą kolejno T0 standard, T0 materiał 14 i T1 | `0x08017F40`, `0x08036BA8`, `0x08036BC4`, `0x08036BE0` |
 | Po wydruku T1 | Po ostatnim grzebieniu X firmware wywołuje parkowanie XY, a następnie dolną pozycję Z przed pokazaniem lewych linii Y. Po wyborze prawej linii X zapisuje wynik i pokazuje zakończenie. | wywołania `0x08018920`, `0x080189C6`, `0x080189D8`, `0x08018A36`, `0x08018ABE` |
 | Ocena | Wewnętrzny wybór od −6 do +6, na fabrycznym ekranie 1–13 ze środkiem 7. Najpierw Y i rekord 8, następnie X i rekord 7. Nowa poprawka to stara minus wybór × 0,05 mm | `0x0801821C`, `0x080182D8`, `0x08018A4E–0x08018A6E`, `0x08018AA0–0x08018ABE` |
@@ -205,3 +204,17 @@ obu pomiarów program drukuje rozbiegówkę T1 (jeżeli włączona) i oba
 grzebienie, parkuje i opuszcza stół. Wynik `overlay_done` raportuje
 28 odcinków T1. Ta próba diagnostyczna zachowuje dotychczasowe offsety.
 Wybór linii i zapis kalibracji należą do ukończonej procedury dwukolorowej.
+
+## Odbiór kreatora na R30, 16 grudnia 2026
+
+Poprzedni host `c21aecb1c214f0b777f49ef115f0d0dc6da28fdb` wygaszał okno Fluidd po rozpoczęciu pomiaru, pokazywał na panelu listę zamiast fabrycznego rysunku i prowadził oba regulatory do temperatury druku już od początku. W próbie z tego dnia użyto dodatkowo serwisowego kroku 0,10 mm i rozbiegówek. Wartości z tej próbki nie zostały zapisane w trakcie tej naprawy.
+
+| Sprawdzenie | Wynik | Dowód |
+|---|---|---|
+| Geometria i podanie na grzebieniach | PASS, program | Porównanie trajektorii przygotowanego runtime z wykonaniem ARM. 84 odcinki dla T0 standard, T0 materiał 14 i T1. Początek, koniec, wyjazd i kroki E dla każdego odcinka. |
+| Ilustracje wyboru | PASS, program | Funkcje Thumb `0x0801821C` i `0x080182D8` wygenerowały 26 stanów bufora SSD1322. Reprodukcja poprzez `ci/extract_alignment_selectors.py application_r0323.bin selectors.zlib`. SHA-256 spakowanych ilustracji `995526a8bcebe7e7f577a10dc80d844ee9d8ed7594b80554d69dbd29ba3cc4c8`. |
+| Wybór i zapis | PASS, symulacja | Makro Fluidd, start, klawisze panelu od pozycji 7, lewa linia 9, przycisk Fluidd dla prawej linii 6, kolejka i odczyt nowej rewizji MCU po wznowieniu. |
+| Przygotowanie cieplne | PASS, program | Przebieg generatora na R30, pomiary T0 i T1, 5 mm odstępu po pomiarze przed zmianą temperatury, dogrzewanie T1 podczas drugiego grzebienia T0 i przejęcie regulatora przy zmianie dyszy. |
+| Nowy wydruk, oględziny OLED i dopasowanie na fizycznej tacce | WAITING_FOR_OPERATOR | Potrzebna jest czysta tacka z odsłoniętym polem i dwa załadowane filamenty. |
+
+Port wykorzystuje zaakceptowane mechaniczne bazowanie, wybór dyszy i nadzorowany ruch R30. Nadal obowiązują odstęp 10 mm przy zmianie narzędzia, serwisowy limit szybkości retrakcji 10 mm/s i dopuszczona temperatura wydruku 200–230°C. Oryginał wywołuje dodatkową sekwencję obsługi materiału `0x08012318`. Nie zaliczono zgodności całego ruchu tej sekwencji ani jej efektu na wypływ materiału. Oryginalny zapis rekordu Z podczas pomiaru i oddzielne zapisy rekordów Y/X różnią się od zasad integracji R30: pomiar służy wyznaczeniu płaszczyzn tego wzorca, a po wyborze X właściciel kalibracji zapisuje atomowo zaakceptowaną parę XY z zachowaniem wcześniej skalibrowanego Z i PAD.

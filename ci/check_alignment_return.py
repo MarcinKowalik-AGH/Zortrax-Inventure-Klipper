@@ -21,6 +21,68 @@ def fixture(mode, **options):
 
 
 class TrayReturnTests(unittest.TestCase):
+    def test_r0323_menu_temperature_order_and_fixed_geometry(self):
+        model = fixture('OEM_R0323', OEM_WIZARD=1)
+        result = model.run()
+        observed = []
+        for kind, tool, _, action in model.timeline:
+            if kind == 'xy_set_temperature':
+                observed.append((action['stage'], action['tool']))
+            elif kind == 'dual_switch_tool':
+                observed.append(('switch', 1))
+            elif kind == 'nozzle_z_refine':
+                observed.append(('probe', tool))
+            elif kind == 'phase' and action['name'].startswith('PRINT_T'):
+                observed.append(action['name'])
+        self.assertEqual(observed, [
+            ('probe', 0), ('probe', 0), ('print', 0), 'PRINT_T0_Y', ('approach', 1), 'PRINT_T0_X',
+            ('switch', 1), ('restore', 0), ('probe', 1), ('probe', 1), ('probe', 1),
+            ('print', 1), 'PRINT_T1_Y', 'PRINT_T1_X'])
+        self.assertEqual(result['printed_segments'], {'T0': 28, 'T1': 28})
+        for kind, tool, z, action in model.timeline:
+            if kind == 'xy_set_temperature' and action['stage'] == 'print':
+                ref = result['references']['T%d' % tool][-1]['release_steps_from_bottom']
+                self.assertEqual(z, ref - 5 * Z_STEPS_PER_MM)
+        for tool in (0, 1):
+            lines = xy_pattern_segments(tool, model.xy)
+            xs = [line['start'][0] for line in lines if line['axis']=='X' and line['line'] is not None]
+            self.assertEqual(len(xs), 13)
+            for i, x in enumerate(xs):
+                self.assertAlmostEqual(x-xs[0], 5*i)
+        for kw in ({'PRIME_LINES':1}, {'XY_STEP_MM':.10}, {'T0_FLOW':110}):
+            with self.assertRaisesRegex(FactoryError, 'original r0323'):
+                fixture('OEM_R0323', OEM_WIZARD=1, **kw)
+
+    def test_r0323_thermal_handoff_preserves_active_band(self):
+        board = object.__new__(InventureMCU)
+        board.reactor = Mock()
+        board.reactor.monotonic.return_value = 10.
+        temps = [219., 160.]
+        board.panel_temperature = lambda tool, now: (temps[tool], 'valid')
+        board._load_test_output = Mock()
+        heaters = [dict(tool=tool, target=target, restore_target=0., print_target=220.,
+                        limit=240., xy_ceiling=230., duty=0, temperature=temperature,
+                        start_temperature=temperature, stage_start=0., xy_cooling=False)
+                   for tool, target, temperature in zip((0,1), (220.,160.), temps)]
+        factory = dict(xy_wizard=True, dual_heaters=heaters, total_deadline=600.)
+        c = dict(factory=factory, tool=0, ready_latched=True, reached_target=True, start=0.,
+                 ready_since=5., hold_started=5., hold_duration=500.)
+        board._xy_set_temperature(c, 1, 'approach')
+        self.assertEqual(heaters[1]['target'], 200.)
+        self.assertTrue(c['ready_latched'])
+        self.assertTrue(board._dual_nozzle_heat_ready(c, 10.))
+        c['tool'] = 1
+        board._xy_set_temperature(c, 0, 'restore')
+        self.assertEqual(heaters[0]['target'], 0.)
+        board._xy_set_temperature(c, 1, 'print')
+        self.assertFalse(board._dual_nozzle_heat_ready(c, 10.))
+        heaters[1]['temperature'] = 220.
+        self.assertFalse(board._dual_nozzle_heat_ready(c, 11.))
+        self.assertTrue(board._dual_nozzle_heat_ready(c, 13.))
+        temps[1] = 231.
+        with self.assertRaisesRegex(ValueError, 'Invalid T1 temperature'):
+            board._xy_set_temperature(c, 1, 'print')
+
     def test_oem_and_klipper_end_positions(self):
         for mode, bottom in [('OEM_R0323', True), ('DIFFERENTIAL_X', False), ('STOCK_REFERENCE', False)]:
             with self.subTest(mode=mode):

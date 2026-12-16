@@ -330,7 +330,11 @@ class NozzleOffsets:
                 view = menu.view
                 if (source == OEM and view is not None
                         and (view.data.get('result') or {}).get('run_id') == run['run_id']):
-                    menu._info('XY alignment saved', 'Verified on MCU', result=self.board.nozzle_xy_status())
+                    status = self.board.nozzle_xy_status()
+                    if status.get('oem_wizard'):
+                        menu._info('Nozzle alignment', 'Calibration finished. Results have been saved.', result=status)
+                    else:
+                        menu._info('XY alignment saved', 'Verified on MCU', result=status)
         self.gcode.respond_info('Inventure nozzle offsets | Saved and verified on MCU')
 
     def _tick(self, now):

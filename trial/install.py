@@ -277,6 +277,8 @@ def stage_model_runtime(base_host, target):
         shutil.copyfile(HERE/module, target/'klippy/extras'/module)
     shutil.copyfile(HERE/'inventure_r30_menu_sprites.json',
                     target/'klippy/extras/inventure_r30_menu_sprites.json')
+    shutil.copyfile(HERE/'inventure_r0323_xy_selectors.zlib',
+                    target/'klippy/extras/inventure_r0323_xy_selectors.zlib')
     for patch in ('transport.patch', 'spool-load.patch', 'oled-menu.patch', 'oled-sleep.patch',
                   'panel-controls.patch', 'print-pause.patch', 'runout-sd.patch',
                   'platform-down.patch', 'platform-keys.patch', 'platform-continuous.patch',
@@ -292,7 +294,8 @@ def stage_model_runtime(base_host, target):
                   'sd-error-cleanup.patch', 'oem-menu-partition.patch', 'oem-information.patch',
                   'operator-output.patch', 'oem-maintenance.patch', 'leveling-result.patch', 'oem-fan-r30.patch',
                   'oem-heat-screen.patch', 'oem-alignment.patch', 'print-input-freshness.patch',
-                  'nozzle-probe-oled.patch', 'alignment-prime-lines.patch', 'alignment-t1-overlay.patch'):
+                  'nozzle-probe-oled.patch', 'alignment-prime-lines.patch', 'alignment-t1-overlay.patch',
+                  'oem-alignment-wizard.patch'):
         subprocess.run(['git', 'apply', '--no-index', '--whitespace=error-all', str(HERE/patch)],
                        cwd=target, check=True)
 

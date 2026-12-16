@@ -1,0 +1,437 @@
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -292,6 +292,8 @@
+             raise config.error('Inventure filament settings: ' + str(exc)) from exc
+         self.nozzle_xy_targets=tuple(config.getfloat('nozzle_xy_t%d_target'%tool, target,
+             minval=200.,maxval=230.) for tool,target in enumerate(NOZZLE_XY_TARGETS))
++        self.oem_xy_defaults = tuple(config.getfloat('nozzle_xy_t%d_target' % tool, None)
++                                     for tool in (0, 1))
+         self.status = {}
+         self.status_received = None
+         self.inputs_received = None
+@@ -2912,6 +2914,8 @@
+             raise ValueError('Both nozzles must stay below 50 C during cold pad measurement')
+         selected_max=(factory['pad_temperature_bounds'][1] if factory.get('pad_cooling')
+                       else self._nozzle_heating_upper(context))
++        if factory.get('xy_wizard'):
++            selected_max = factory['dual_heaters'][context['tool']]['xy_ceiling']
+         if factory.get('pad_measurement') and not context.get('cold_pad'):
+             self._pad_temperatures(context)
+         elif temperature>=selected_max and not (factory.get('cooldown_until') is not None
+@@ -3219,6 +3223,9 @@
+         state['residual_before_mm']=dict(run['baseline'])
+         state['lines']=dict(run['lines'])
+         state['x_mode']=run['params']['x_mode']
++        state['oem_wizard']=run['params'].get('oem_wizard', False)
++        state['step_mm']=run['params']['step_mm']
++        state['prime_lines']=run['params']['prime_lines']
+         if run['params'].get('retained_t0_mm') is not None:
+             state['retained_t0_reference_mm']=run['params']['retained_t0_mm']
+         state['mcu_save'] = run.get('mcu_save')
+@@ -3263,13 +3270,18 @@
+                     if not tools.print_inlet_allowed(raw, tool, confirm_cassette=True):
+                         raise ValueError('Load filament in T%d before printing the XY test pattern' % tool)
+                 plans=self._nozzle_probe_plans(gcmd,(0,1),alignment=True,residual=baseline)
+-                self._enter_operator_service()
++                if params['oem_wizard']:
++                    native_targets = self._enter_operator_service(release_heat=True)
++                else:
++                    self._enter_operator_service()
++                    native_targets = {}
+             except (KeyError,OSError,ValueError,TypeError) as exc:
+                 raise gcmd.error(str(exc))
+             run=dict(phase='printing',run_id=uuid.uuid4().hex,lines=dict(X=None,Y=None),
+                      baseline=baseline,params=params,budget=budget,candidate=None,
+                      targets_c={'T%d'%tool:plan['target'] for tool,(plan,_) in plans.items()})
+-            batch=dict(action='START',alignment=run,tool=0,parameters=plans,gcmd=gcmd,results={})
++            batch=dict(action='START',alignment=run,tool=0,parameters=plans,gcmd=gcmd,results={},
++                       native_targets=native_targets or {})
+             self.nozzle_xy_run=run
+             self.nozzle_z_context=batch
+             try:
+@@ -3527,7 +3539,10 @@
+         if batch.get('alignment') is not None:
+             run=batch['alignment']
+             run.update(phase=phase,error=result.get('reason'))
+-            if phase in ('select','overlay_done'):run['printed_segments']=result['printed_segments']
++            if phase in ('select','overlay_done'):
++                run['printed_segments']=result['printed_segments']
++            if phase == 'select' and batch.get('native_targets'):
++                self._restore_selection_heat(batch['native_targets'], self._control_query(2))
+             self._nozzle_xy_emit(batch['gcmd'])
+             return
+         self.nozzle_z_last=dict(phase=phase, action=batch['action'], tools=batch['results'],
+@@ -3984,6 +3999,19 @@
+             context['factory']['xy_temperature_bounds']=(
+                 round(max(180.,min(h['target'] for h in heaters)-25.)),
+                 round(max(h['target'] for h in heaters)+10.))
++            if self.nozzle_z_context['alignment']['params'].get('oem_wizard'):
++                from .inventure_tools_core import LOGICAL_EXTRUDERS
++                native = self.nozzle_z_context['native_targets']
++                for h, prepare in zip(heaters, (200., 160.)):
++                    owner = self.printer.lookup_object(LOGICAL_EXTRUDERS[h['tool']]).get_heater()
++                    h['print_target'] = h['target']
++                    h['restore_target'] = native.get(owner, 0.)
++                    h['target'] = h['restore_target'] or prepare
++                    # Keep the transition from a previously warm nozzle inside
++                    # the admitted print envelope. Never energize it above target.
++                    h['xy_ceiling'] = self._nozzle_heating_upper(dict(h, target=h['print_target']))
++                context['target'] = heaters[0]['target']
++                context['factory']['xy_wizard'] = True
+         if pad:
+             context['factory']['pad_budget']=self.nozzle_z_context['pad']['budget']
+             context['factory']['pad_temperature_bounds']=(0,NOZZLE_PAD_COLD_MAX) if cold_pad else (
+@@ -4598,15 +4626,38 @@
+         factory['move']=None
+         return dict(ok=not unqualified,reason=reason,hit=hit,sent_steps=sent,position=position[:2])
+
++    def _xy_set_temperature(self, context, tool, stage):
++        factory = context['factory']
++        heater = factory['dual_heaters'][tool]
++        if not factory.get('xy_wizard'):
++            raise ValueError('Staged nozzle temperatures require the r0323 wizard')
++        target = {'approach': heater['restore_target'] or 200., 'print': heater['print_target'],
++                  'restore': heater['restore_target']}[stage]
++        now = self.reactor.monotonic()
++        temperature, state = self.panel_temperature(tool, now)
++        if state != 'valid' or temperature >= heater['xy_ceiling']:
++            raise ValueError('Invalid T%d temperature at alignment stage change' % tool)
++        if target != heater['target']:
++            self._load_test_output(context, 0, heater)
++            heater['xy_cooling'] = target == 0. or temperature >= target + NOZZLE_HEAT_WINDOW_C
++            heater.update(target=target, start_temperature=temperature, stage_start=now,
++                          pid=dict(time=now, temperature=temperature, derivative=0., integral=0.))
++        if tool == context['tool']:
++            context.update(target=target, duty=heater['duty'], ready_latched=False,
++                           reached_target=False, ready_since=None, start=now,
++                           deadline=min(now+300., factory['total_deadline']))
++
+     def _dual_nozzle_heat_start(self,context,now):
+         f=context['factory']
+         for heater in f['dual_heaters']:
+             tool=heater['tool']
+             temperature,state=self.panel_temperature(tool,now)
+             if state!='valid':raise ValueError('T%d ADC is %s at dual nozzle heat start'%(tool,state))
+-            if temperature>=self._nozzle_heating_upper(heater):
++            if temperature>=heater.get('xy_ceiling', self._nozzle_heating_upper(heater)):
+                 raise ValueError('T%d exceeds the dual nozzle heating window at %.2f C'%(tool,temperature))
+-            heater.update(start_temperature=temperature,
++            if f.get('xy_wizard'):
++                heater['xy_cooling'] = temperature >= heater['target'] + NOZZLE_HEAT_WINDOW_C
++            heater.update(start_temperature=temperature,stage_start=now,
+                 pid=dict(time=now,temperature=temperature,derivative=0.,integral=0.))
+         context.update(factory_preparing=False,start=now,deadline=min(now+300.,f['total_deadline']))
+         f['heat_started']=True
+@@ -4622,6 +4673,10 @@
+             tool=heater['tool'];target=heater['target']
+             temperature,state=self.panel_temperature(tool,now)
+             upper=f['pad_temperature_bounds'][1] if f.get('pad_cooling') else self._nozzle_heating_upper(heater)
++            if f.get('xy_wizard'):
++                if target and temperature <= target:
++                    heater['xy_cooling'] = False
++                upper = heater['xy_ceiling'] if heater['xy_cooling'] else min(upper, heater['xy_ceiling'])
+             if state!='valid':raise ValueError('T%d ADC is %s during dual nozzle heating'%(tool,state))
+             if f.get('pad_measurement'):
+                 low,high=PAD_MEASUREMENT_BAND_C
+@@ -4630,17 +4685,23 @@
+             elif temperature>=upper:
+                 raise ValueError('T%d exceeds the dual nozzle heating window at %.2f C'%(tool,temperature))
+             if (context['ready_latched'] and not f.get('pad_measurement')
++                    and (not f.get('xy_wizard') or tool == context['tool'])
+                     and not target-10.<=temperature<=target+8.):
+                 raise ValueError('T%d left the Z reference temperature band'%tool)
+             start_temperature=heater['start_temperature']
+-            if (not context['reached_target'] and now-context['start']>=60.
++            check_rise = not context['reached_target']
++            rise_start = context['start']
++            if f.get('xy_wizard'):
++                check_rise = True
++                rise_start = heater['stage_start']
++            if (check_rise and now-rise_start>=60.
+                     and start_temperature<target-5. and temperature<start_temperature+5.):
+                 raise ValueError('T%d did not heat by 5 C in 60 seconds'%tool)
+             heater['temperature']=temperature
+         if poll:
+             for heater in heaters:self._load_test_check_output(context,heater)
+         for heater in heaters:
+-            duty=self._load_test_pid(heater,heater['temperature'],now)
++            duty=self._load_test_pid(heater,heater['temperature'],now) if heater['target'] and not heater.get('xy_cooling') else 0
+             if (poll and (duty or heater['duty'])) or (not duty and heater['duty']):
+                 self._load_test_output(context,duty,heater)
+         if poll:f['next_dual_heater_io']=self.reactor.monotonic()+NOZZLE_Z_POLL_INTERVAL
+@@ -4651,7 +4712,7 @@
+         pad=pad or f.get('pad_cooling') or f.get('pad_measurement')
+         if not all(self._pad_temperature_in_band(heater['temperature']) if pad
+                    else abs(heater['temperature']-heater['target'])<=2.
+-                   for heater in f['dual_heaters']):
++                   for heater in f['dual_heaters'] if not f.get('xy_wizard') or heater['tool']==context['tool']):
+             context['ready_since']=None
+             return False
+         if context['ready_since'] is None:context['ready_since']=now
+@@ -4659,6 +4720,8 @@
+         context.update(ready_latched=True,reached_target=True)
+         if context['hold_started'] is None:
+             context.update(hold_started=now,deadline=now+context['hold_duration'])
++        if f.get('xy_wizard'):
++            context['deadline'] = min(context['hold_started'] + context['hold_duration'], f['total_deadline'])
+         return True
+
+     def _nozzle_pad_cool_start(self,context):
+@@ -4769,6 +4832,9 @@
+             run['phase']='awaiting_t0_confirmation'
+             self._nozzle_pad_emit(batch['gcmd'])
+             return None
++        if kind == 'xy_set_temperature':
++            self._xy_set_temperature(context, action['tool'], action['stage'])
++            return dict(f['snapshot'])
+         if kind in ('dual_heat_start','xyz_heat_start'):
+             self._dual_nozzle_heat_start(context,now)
+             return dict(f['snapshot'])
+@@ -4819,6 +4885,9 @@
+             f['selection_commanded']=False
+             f['motion_legs'].pop('selector_press',None)
+             context['ready_since']=None
++            if f.get('xy_wizard'):
++                context.update(ready_latched=False, reached_target=False, start=now,
++                               deadline=min(now + 300., f['total_deadline']))
+             return row
+         if kind=='nozzle_z_record':
+             self._nozzle_z_record(f,action['tool'],action['readings'],action['pad_raw_xy'])
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -249,11 +249,12 @@
+         # button. The replacement view is published when choose() returns.
+         if self.executing and view is not None and view.used:
+             return
+-        if ((self.active is not None and self.active['backend'] != 'oem_maintenance')
++        alignment = self.active is not None and self.active['backend'] == 'nozzle_xy' and self._xy_status().get('oem_wizard')
++        if ((self.active is not None and self.active['backend'] != 'oem_maintenance' and not alignment)
+                 or view is None or view.used or
+                 self.reactor.monotonic() >= view.deadline or
+                 (view.kind not in ('confirm', 'choice', 'fan', 'info', 'files', 'preview')
+-                 and not view.data.get('pcb_cooling'))):
++                 and not view.data.get('pcb_cooling') and not (alignment and view.kind == 'running'))):
+             self._close_menu_dialog()
+             self.menu_dialog_requested = False
+             self.operator_page_open = False
+@@ -267,6 +268,12 @@
+         def prompt_label(value):
+             return ' '.join(value.splitlines()).replace('|', '¦')
+         emit('// action:prompt_begin '+prompt_label(view.title))
++        axis = view.data.get('alignment_axis')
++        if axis:
++            side = 'left' if axis == 'Y' else 'right'
++            emit('// action:prompt_text Select the most collinear lines printed on the ' + side + ' side of the build tray.')
++            if axis == 'X':
++                emit('// action:prompt_text Selecting the right line saves the calibration.')
+         if 'oled_setting' in view.data:
+             # Fluidd already has a 1..16 slider. The token binds the actual
+             # setting, including an LED level, on the host.
+@@ -404,6 +411,8 @@
+         failed = isinstance(result, dict) and (result.get('error') or result.get('phase') == 'failed')
+         icon = 'activity:error' if failed or title == 'Operation unavailable' else None
+         lines=[str(reason)[i:i+24] for i in range(0,len(str(reason)),24)] or ['']
++        if title == 'Nozzle alignment' and result and result.get('coordinate_saved'):
++            lines = ['Calibration finished.', 'Results have been saved.']
+         if title == 'Platform leveling' and isinstance(result, dict):
+             data['leveling'] = leveling_screen(result)
+         return self._set_view('info',title,[('Back',('close',{}))]+[(x,None) for x in lines],data=dict(data,reason=str(reason)),icon=icon)
+@@ -1126,12 +1135,8 @@
+                 self.active=dict(backend='level',object=obj,session=obj.session,action=action)
+         elif action=='alignment':
+             if self._xy_available():
+-                from .inventure_spool_load import main_temperature
+-                params.setdefault('X_MODE', 'OEM_R0323')
+-                for tool in (0, 1):
+-                    target = main_temperature(self.board, tool)
+-                    if target is not None:
+-                        params.setdefault('T%d_TARGET' % tool, target)
++                from .inventure_oem_maintenance import alignment_settings
++                params = alignment_settings(self.board, params)
+                 self._call(self.board,'cmd_nozzle_xy_test',
+                     **dict(params,ACTION='START',ACK='XY_PATTERN_SURFACE_READY'))
+                 xy=self._xy_status()
+@@ -1248,6 +1253,7 @@
+             self.active=None;return self._info('Owner changed','The previous procedure ended; no command was sent to its replacement')
+         if backend == 'oem_maintenance':
+             return obj.view()
++        alignment_axis = None
+         options=[('Stop / cancel',('cancel_request',{}))];phase='running';detail={}
+         if backend=='service':
+             ctx=getattr(self.board,'load_test_context',None)
+@@ -1347,6 +1353,8 @@
+                 self.active=None;self.last=detail
+                 candidate=detail.get('candidate')
+                 if phase=='applied' and candidate is not None:
++                    if detail.get('oem_wizard') and detail.get('coordinate_saved'):
++                        return self._info('Nozzle alignment', 'Calibration finished. Results have been saved.', result=detail)
+                     title = ('XY save queued' if detail.get('mcu_save') == 'queued_for_MCU'
+                              else 'XY alignment saved')
+                     return self._info(title,'X %+.3f / Y %+.3f mm'%(
+@@ -1355,11 +1363,17 @@
+                     return self._info('T1 pattern printed','',result=detail)
+                 return self._info('XY alignment ended',detail.get('error') or detail.get('reason') or phase,result=detail)
+             if phase=='printing':
+-                if detail.get('stage'):options.append((str(detail['stage']).replace('_',' ').title(),None))
++                if detail.get('oem_wizard'):
++                    options.append(('Please wait',None))
++                elif detail.get('stage'):options.append((str(detail['stage']).replace('_',' ').title(),None))
+             else:
+                 lines=detail.get('lines') or {}
+                 candidate=detail.get('candidate')
+-                if candidate is not None and all(lines.get(axis) is not None for axis in ('Y','X')):
++                if detail.get('oem_wizard'):
++                    alignment_axis = 'Y' if lines.get('Y') is None else 'X'
++                    phase = 'choose_left_y' if alignment_axis == 'Y' else 'choose_right_x'
++                    options += self._xy_line_options(alignment_axis, detail)
++                elif candidate is not None and all(lines.get(axis) is not None for axis in ('Y','X')):
+                     phase='review_xy'
+                     number_offset = 7 if detail.get('x_mode') == 'OEM_R0323' else 0
+                     options += [('Review / save XY',('commit_request',{})),
+@@ -1433,8 +1447,10 @@
+             elif backend == 'jam':
+                 missing = detail.get('reason') in ('RUNOUT','MATERIAL_MISSING')
+                 icon = 'activity:filament_runout' if missing else 'activity:filament_jam'
+-            self._set_view('running',title,options,data=dict(backend=backend,phase=phase,leveling=screen),
++            self._set_view('running',title,options,data=dict(backend=backend,phase=phase,leveling=screen,alignment_axis=alignment_axis),
+                            icon=icon or action_icon(active.get('action')),animated=animated)
++            if alignment_axis:
++                self.view.selected = 7  # Cancel, then lines 1..13; start at neutral.
+             if backend == 'platform_level':
+                 # A short press advances the displayed prompt. Stop remains
+                 # available by rotation and Back always asks before cancelling.
+@@ -1725,6 +1741,8 @@
+         elif verb=='line' and backend=='nozzle_xy':
+             self._call(obj,'cmd_nozzle_xy_test',ACTION='LINE',RUN_ID=active['run_id'],
+                 AXIS=args['axis'],LINE=args['line'])
++            if self.view.data.get('alignment_axis') == 'X':
++                self._call(obj,'cmd_nozzle_xy_test',ACTION='APPLY',RUN_ID=active['run_id'],ACK='XY_PATTERN_READ')
+         elif verb=='commit':
+             if backend=='platform_level':
+                 self._call(obj, 'cmd_platform_level', ACTION='SAVE', RUN_ID=active['run_id'])
+@@ -1822,6 +1840,13 @@
+             return
+         view = self.view
+         if view is None:
++            return
++        if view.data.get('alignment_axis'):
++            # Both stock selectors increment on Up and clamp at the ends.
++            if 1 <= view.selected - direction <= 13:
++                view.move(-direction)
++            view.released = not bool(self.last_buttons & 4)
++            self._wake()
+             return
+         if view.data.get('platform_keys'):
+             return self._queue_platform_key(direction)
+@@ -1860,6 +1885,8 @@
+         if self.view is None:
+             return None
+         rendered = self.view.render()
++        if self.view.data.get('alignment_axis'):
++            rendered['alignment_axis'] = self.view.data['alignment_axis']
+         if self.view.data.get('oem_heat_screen'):
+             screen = self.board.oem_maintenance.heat_screen()
+             if screen is not None:
+@@ -2052,7 +2079,7 @@
+                 if gcmd.get('ACTION') in ('platform_up', 'platform_down'):
+                     allowed.update(('DISTANCE', 'SPEED'))
+                 if gcmd.get('ACTION') == 'alignment':
+-                    allowed.update(('T0_TARGET','T1_TARGET'))
++                    allowed = {'T0_TARGET','T1_TARGET'}
+                 if gcmd.get('ACTION') == 'leveling':
+                     allowed.add('ACTIVE_TOOL')
+                 if gcmd.get('ACTION') == 'oled_icons':
+--- a/klippy/extras/inventure_nozzle_xy.py
++++ b/klippy/extras/inventure_nozzle_xy.py
+@@ -67,7 +67,13 @@
+     elif reference is not None:
+         raise FactoryError('T0_REFERENCE_MM requires ACTION=OVERLAY_T1')
+     baseline = {} if residual is None else residual
+-    return dict(retained_t0_mm=reference,
++    wizard = str(gcmd.get('OEM_WIZARD', 0)) == '1'
++    if wizard and (x_mode != 'OEM_R0323' or overlay or prime_lines != '0' or
++                   any(gcmd.get(k, None) is not None for k in (
++                       'XY_STEP_MM', 'PATTERN_SHIFT_X', 'PATTERN_SHIFT_Y', 'T0_GAP_MM',
++                       'T1_GAP_MM', 'PATTERN_LIFT_MM', 'T0_FLOW', 'T1_FLOW'))):
++        raise FactoryError('Maintenance requires the original r0323 pattern')
++    return dict(retained_t0_mm=reference, oem_wizard=wizard,
+         x_mode=x_mode, t0_profile=t0_profile, prime_lines=prime_lines == '1',
+         residual_mm={axis: _number(baseline.get(axis, 0.), 'XY residual ' + axis, -5., 5.)
+                      for axis in ('X', 'Y')},
+@@ -209,6 +215,8 @@
+             yield from self._module('prime_t%d' % tool, self._print_comb(
+                 segments[:1], xy, prime_height, prime_travel, profile))
+         for axis in ('Y', 'X'):
++            if xy['oem_wizard'] and tool == 0 and axis == 'X':
++                yield dict(kind='xy_set_temperature', tool=1, stage='approach')
+             name = 'print_t%d_%s' % (tool, axis.lower())
+             yield from self._phase(name.upper())
+             yield from self._module(name, self._print_comb(
+@@ -230,12 +238,15 @@
+                     if not (plan['min_x'] <= x <= plan['max_x'] and plan['min_y'] <= y <= plan['max_y']):
+                         raise FactoryError('Raw alignment pattern exceeds the XY service envelope')
+
++        if xy['oem_wizard']:
++            yield dict(kind='dual_heat_start')
+         yield from self._phase('Z_INITIAL_CLEARANCE')
+         yield from self._module('z_initial_clearance', self._nozzle_pre_xy_clearance())
+         yield from self._module('home_xy', self._home_steps(y_first=True, include_z=False))
+         yield from self.select_tool()
+         yield from self._position_contact_pad()
+-        yield dict(kind='dual_heat_start')
++        if not xy['oem_wizard']:
++            yield dict(kind='dual_heat_start')
+         yield from self._module('home_z', self._nozzle_dual_bottom())
+
+         references = {}
+@@ -258,12 +269,19 @@
+                 if abs(readings[-1]['release_mm_from_bottom'] - retained_t0) > xy['z_max_spread_mm']:
+                     raise FactoryError('Fresh T0 height differs from the retained pattern', readings=readings)
+             else:
++                if xy['oem_wizard']:
++                    # 0x08018786 and 0x080188C8 move to Z=5 mm after reference.
++                    yield from self._pattern_height(releases[-1] - 5 * Z_STEPS_PER_MM, xy['z_speed'])
++                    yield dict(kind='xy_set_temperature', tool=tool, stage='print')
++                    yield dict(kind='dual_heat_wait')
+                 yield from self._module('print_' + name.lower(), self._print_pattern(tool, patterns[tool], releases[-1], xy))
+                 printed[name] = sum(line['axis'] in ('X', 'Y') for line in patterns[tool])
+             yield from self._phase('Z_TOOL_CLEARANCE' if tool == 0 else 'Z_PARK_CLEARANCE')
+             yield from self._module('z_nozzle_clearance', self._nozzle_dual_retreat())
+             if tool == 0:
+                 yield dict(kind='dual_switch_tool')
++                if xy['oem_wizard']:
++                    yield dict(kind='xy_set_temperature', tool=0, stage='restore')
+                 self.p, self.settings, self.stock_sequence = t1.p, t1.settings, t1.stock_sequence
+                 yield from self.select_tool()
+                 yield from self._position_contact_pad()
+--- a/klippy/extras/inventure_oled_graphics.py
++++ b/klippy/extras/inventure_oled_graphics.py
+@@ -535,7 +535,28 @@
+     return bytes(wire)
+
+
++@lru_cache(maxsize=1)
++def _alignment_selectors():
++    path = Path(__file__).with_name('inventure_r0323_xy_selectors.zlib')
++    sprites = zlib.decompress(path.read_bytes())
++    if len(sprites) != 26 * 2048:
++        raise ValueError('Incomplete r0323 alignment selectors')
++    return sprites
++
++
+ def menu_wire(view, atlas=None, index=0, language='en'):
++    axis = view.get('alignment_axis')
++    if axis:
++        frame = native.Frame()
++        left = axis == 'Y'
++        side = 'left' if left else 'right'
++        for i, line in enumerate(('Select the most collinear', 'lines printed on the ' + side + ' side',
++                                  'of the build tray')):
++            frame.oem_text(0, i * 14, line, atlas, right=191)
++        number = view['selected']
++        slot = (0 if left else 13) + number - 1
++        frame.raw[6144:] = _alignment_selectors()[slot*2048:(slot+1)*2048]
++        return frame.wire_bytes()
+     heat = view.get('oem_heat_screen')
+     if heat is not None:
+         frame = native.Frame()
