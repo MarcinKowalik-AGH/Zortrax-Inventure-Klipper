@@ -65,6 +65,38 @@ class TrayReturnTests(unittest.TestCase):
                 self.assertEqual(approach_z, release - round(model.xy['gap_mm'][tool] * Z_STEPS_PER_MM)
                                  - round(model.xy['lift_mm'] * Z_STEPS_PER_MM))
 
+    def test_retained_t0_overlay_rehomes_and_measures_before_any_extrusion(self):
+        opts = dict(PRIME_LINES=1, XY_STEP_MM=.10)
+        full = fixture('OEM_R0323', **opts)
+        previous = full.run()['references']['T0'][-1]['release_mm_from_bottom']
+        model = fixture('OEM_R0323', ACTION='OVERLAY_T1', T0_REFERENCE_MM=previous, **opts)
+        result = model.run()
+        self.assertEqual(result['printed_segments'], {'T1': 28})
+        self.assertTrue(result['table_at_bottom'])
+        self.assertEqual(model.position, 0)
+        probes = [tool for kind, tool, _, _ in model.timeline if kind == 'nozzle_z_refine']
+        self.assertEqual(probes, [0, 0, 1, 1, 1])
+        first_e = next(i for i, (_, _, _, a) in enumerate(model.timeline) if a.get('e'))
+        self.assertEqual(sum(kind == 'nozzle_z_refine' for kind, *_ in model.timeline[:first_e]), 5)
+        self.assertFalse(any(a.get('e') for _, tool, _, a in model.timeline if tool == 0))
+        def t1_extrusions(run):
+            return [(height, a) for _, tool, height, a in run.timeline if tool == 1 and a.get('e')]
+        self.assertEqual(t1_extrusions(model), t1_extrusions(full))
+        self.assertEqual(xy_pattern_e_budget(model.xy), sum(round(abs(a['e']) * E_STEPS_PER_MM)
+                         for _, a in t1_extrusions(full)))
+
+    def test_overlay_refuses_missing_reference_and_changed_height(self):
+        for options in ({'ACTION': 'OVERLAY_T1'}, {'ACTION': 'OVERLAY_T1', 'T0_REFERENCE_MM': 'nan'},
+                        {'T0_REFERENCE_MM': 138.}, {'TOOL': 'T1'}):
+            with self.subTest(options=options), self.assertRaises(FactoryError):
+                xy_alignment_parameters(dict(options, X_MODE='OEM_R0323'))
+        model = fixture('OEM_R0323', ACTION='OVERLAY_T1', T0_REFERENCE_MM=137.)
+        with self.assertRaisesRegex(FactoryError, 'Fresh T0 height'):
+            model.run()
+        self.assertFalse(any(a.get('e') for *_, a in model.timeline))
+        with self.assertRaisesRegex(FactoryError, 'larger gap'):
+            fixture('OEM_R0323', ACTION='OVERLAY_T1', T0_REFERENCE_MM=138., T1_GAP_MM=.7)
+
     def test_prime_validation_and_budget_are_checked_before_motion(self):
         for value in ('yes', -1, 2):
             with self.assertRaisesRegex(FactoryError, 'PRIME_LINES'):

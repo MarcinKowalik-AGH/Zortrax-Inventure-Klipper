@@ -186,3 +186,22 @@ i listing Thumb z archiwum projektu
 `ZORTRAX_INVENTURE_KOMPLET_2026-10-02_CZESC_1_z_2.zip`. Archiwum źródeł
 RC7.2 zawiera test `test_alignment_binary_oracle.py`, który porównuje
 oba oryginalne generatory, ruch E i końce odcinków z odtworzoną geometrią.
+
+## Próba serwisowa nadruku T1 na zachowanym wzorze
+
+`INVENTURE_NOZZLE_XY ACTION=OVERLAY_T1` służy do sprawdzenia drugiego
+koloru, gdy oba grzebienie T0 ukończyły się przed błędem pomiaru T1.
+Operator potwierdza przez `ACK=T0_PATTERN_FIXED` tę samą, nieporuszoną
+tackę, przyleganie wzorca T0, czystą dyszę i odsłonięte pole. Odtwórz
+parametry poprzedniego wzorca, w tym `X_MODE=OEM_R0323`, nastawy
+temperatury, przesunięcie, szczeliny, rozstaw i opcję rozbiegówek.
+`T0_REFERENCE_MM` oznacza zmierzoną od PE12 wysokość ostatniego
+ukończonego rozwarcia T0 z tego wydruku.
+
+Program ponownie bazuje osie i mierzy dwa rozwarcia referencyjne T0 oraz
+trzy T1. Porównuje ostatnią wysokość T0 z zachowaną, z tolerancją
+`Z_MAX_SPREAD_MM`. T0 pozostaje bez podawania filamentu. Po zaliczeniu
+obu pomiarów program drukuje rozbiegówkę T1 (jeżeli włączona) i oba
+grzebienie, parkuje i opuszcza stół. Wynik `overlay_done` raportuje
+28 odcinków T1. Ta próba diagnostyczna zachowuje dotychczasowe offsety.
+Wybór linii i zapis kalibracji należą do ukończonej procedury dwukolorowej.

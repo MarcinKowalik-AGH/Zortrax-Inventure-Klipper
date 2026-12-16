@@ -331,6 +331,27 @@ def exercise(printer, loop, temporary):
             with patch.dict(raw, clear=True):
                 reject(direct, 'Load filament in T0')
             enter_service.assert_not_called()
+        overlay = ('INVENTURE_NOZZLE_XY ACTION=OVERLAY_T1 X_MODE=OEM_R0323 '
+                   'T0_REFERENCE_MM=138.1 PRIME_LINES=1')
+        reject(overlay, 'ACK=T0_PATTERN_FIXED')
+        reject('INVENTURE_NOZZLE_XY ACTION=START TOOL=T1 ACK=XY_PATTERN_SURFACE_READY',
+               'Use ACTION=OVERLAY_T1')
+        enter_service.assert_not_called()
+        for result, phase in ((dict(success=False, reason='z_contact_cycle_limit'), 'failed'),
+                              (dict(success=True, printed_segments={'T0': 28, 'T1': 28}), 'failed'),
+                              (dict(success=True, printed_segments={'T1': 28}), 'overlay_done')):
+            run(overlay+' ACK=T0_PATTERN_FIXED')
+            batch = board.nozzle_z_context
+            batch['child']['factory']['result'] = result
+            board._nozzle_z_tick(batch, loop.monotonic())
+            status = board.nozzle_xy_status()
+            assert status['phase'] == phase and not status['coordinate_saved']
+            assert status['printed_segments'] == ({'T1': 28} if phase == 'overlay_done' else None)
+            reject('INVENTURE_NOZZLE_XY ACTION=APPLY ACK=XY_PATTERN_READ RUN_ID='+status['run_id'],
+                   'after the pattern has printed')
+        assert owner.xy_baseline() == old_xy
+        print('PASS diagnostic T1 overlay handles probe failure and segment counts and preserves offsets')
+        enter_service.reset_mock()
         run('INVENTURE_NOZZLE_ALIGNMENT')
         select('Yes / Start')
     enter_service.assert_called_once()

@@ -1,0 +1,136 @@
+--- a/klippy/extras/inventure_nozzle_xy.py
++++ b/klippy/extras/inventure_nozzle_xy.py
+@@ -53,14 +53,27 @@
+     prime_lines = str(gcmd.get('PRIME_LINES', 0)).strip()
+     if prime_lines not in ('0', '1'):
+         raise FactoryError('PRIME_LINES must be 0 or 1')
++    if gcmd.get('TOOL', None) is not None:
++        raise FactoryError('Use ACTION=OVERLAY_T1 for a retained T0 pattern')
++    overlay = str(gcmd.get('ACTION', 'START')).upper() == 'OVERLAY_T1'
++    reference = gcmd.get('T0_REFERENCE_MM', None)
++    gaps = (num('T0_GAP_MM', .8, .4, 2.), num('T1_GAP_MM', 1.1, .4, 2.))
++    if overlay:
++        if gaps[1] <= gaps[0]:
++            raise FactoryError('T1 overlay requires a larger gap than the retained T0 first pass')
++        if x_mode != 'OEM_R0323':
++            raise FactoryError('T1 overlay requires the OEM_R0323 pattern')
++        reference = _number(reference, 'T0_REFERENCE_MM', 1., 150.)
++    elif reference is not None:
++        raise FactoryError('T0_REFERENCE_MM requires ACTION=OVERLAY_T1')
+     baseline = {} if residual is None else residual
+-    return dict(
++    return dict(retained_t0_mm=reference,
+         x_mode=x_mode, t0_profile=t0_profile, prime_lines=prime_lines == '1',
+         residual_mm={axis: _number(baseline.get(axis, 0.), 'XY residual ' + axis, -5., 5.)
+                      for axis in ('X', 'Y')},
+         step_mm=num('XY_STEP_MM', .05, .025, .15),
+         shift_mm=(num('PATTERN_SHIFT_X', 0., -10., 10.), num('PATTERN_SHIFT_Y', 0., -10., 10.)),
+-        gap_mm=(num('T0_GAP_MM', .8, .4, 2.), num('T1_GAP_MM', 1.1, .4, 2.)),
++        gap_mm=gaps,
+         lift_mm=num('PATTERN_LIFT_MM', .2, .1, 2.),
+         travel_speed=num('PATTERN_TRAVEL_SPEED', 30., 1., 30.),
+         z_speed=num('PATTERN_Z_SPEED', 2., .2, 4.),
+@@ -143,6 +156,8 @@
+ def _pattern_e_budget(xy, patterns):
+     steps = 0
+     for tool, lines in enumerate(patterns):
++        if tool == 0 and xy.get('retained_t0_mm') is not None:
++            continue
+         profile = _PROFILES['T1' if tool else xy['t0_profile']]
+         # One initial retract, then one unretract and one retract per line.
+         retract_steps = round(profile['retract_mm'] * E_STEPS_PER_MM)
+@@ -206,6 +221,7 @@
+         start = round(self.settings['z_approach_mm'] * Z_STEPS_PER_MM)
+         if round(t1_settings['z_approach_mm'] * Z_STEPS_PER_MM) != start:
+             raise FactoryError('XY alignment needs a shared probe approach position')
++        retained_t0 = xy.get('retained_t0_mm')
+         patterns = [xy_pattern_segments(tool, xy) for tool in (0, 1)]
+         _pattern_e_budget(xy, patterns)
+         for plan, segments in zip((self.p, t1.p), patterns):
+@@ -238,8 +254,12 @@
+                 raise FactoryError('XY alignment Z reference is not repeatable', tool=tool, spread_mm=spread)
+             name = 'T%d' % tool
+             references[name] = readings
+-            yield from self._module('print_' + name.lower(), self._print_pattern(tool, patterns[tool], releases[-1], xy))
+-            printed[name] = sum(line['axis'] in ('X', 'Y') for line in patterns[tool])
++            if tool == 0 and retained_t0 is not None:
++                if abs(readings[-1]['release_mm_from_bottom'] - retained_t0) > xy['z_max_spread_mm']:
++                    raise FactoryError('Fresh T0 height differs from the retained pattern', readings=readings)
++            else:
++                yield from self._module('print_' + name.lower(), self._print_pattern(tool, patterns[tool], releases[-1], xy))
++                printed[name] = sum(line['axis'] in ('X', 'Y') for line in patterns[tool])
+             yield from self._phase('Z_TOOL_CLEARANCE' if tool == 0 else 'Z_PARK_CLEARANCE')
+             yield from self._module('z_nozzle_clearance', self._nozzle_dual_retreat())
+             if tool == 0:
+--- a/klippy/extras/inventure_mcu.py
++++ b/klippy/extras/inventure_mcu.py
+@@ -3219,6 +3219,8 @@
+         state['residual_before_mm']=dict(run['baseline'])
+         state['lines']=dict(run['lines'])
+         state['x_mode']=run['params']['x_mode']
++        if run['params'].get('retained_t0_mm') is not None:
++            state['retained_t0_reference_mm']=run['params']['retained_t0_mm']
+         state['mcu_save'] = run.get('mcu_save')
+         state['coordinate_saved'] = run['phase'] == 'applied' and state['mcu_save'] != 'queued_for_MCU'
+         batch=getattr(self,'nozzle_z_context',None)
+@@ -3242,9 +3244,10 @@
+         if action=='STATUS':
+             self._nozzle_xy_emit(gcmd,stored=True)
+             return
+-        if action=='START':
+-            if gcmd.get('ACK','')!='XY_PATTERN_SURFACE_READY':
+-                raise gcmd.error('START requires ACK=XY_PATTERN_SURFACE_READY')
++        if action in ('START','OVERLAY_T1'):
++            ack='T0_PATTERN_FIXED' if action=='OVERLAY_T1' else 'XY_PATTERN_SURFACE_READY'
++            if gcmd.get('ACK','')!=ack:
++                raise gcmd.error(action+' requires ACK='+ack)
+             if not self.nozzle_xy_available():
+                 raise gcmd.error('XY calibration requires SERVICE actuators and the '+NOZZLE_XY_RELEASE+' MCU')
+             if getattr(self,'nozzle_z_context',None) is not None or (
+@@ -3308,7 +3311,7 @@
+                 except (OSError,ValueError,TypeError) as exc:
+                     raise gcmd.error(str(exc))
+         else:
+-            raise gcmd.error('Use ACTION=START, STATUS, LINE, APPLY or STOP')
++            raise gcmd.error('Use ACTION=START, OVERLAY_T1, STATUS, LINE, APPLY or STOP')
+         self._nozzle_xy_emit(gcmd)
+
+     def _nozzle_pad_emit(self,gcmd):
+@@ -3524,7 +3527,7 @@
+         if batch.get('alignment') is not None:
+             run=batch['alignment']
+             run.update(phase=phase,error=result.get('reason'))
+-            if phase=='select':run['printed_segments']=result['printed_segments']
++            if phase in ('select','overlay_done'):run['printed_segments']=result['printed_segments']
+             self._nozzle_xy_emit(batch['gcmd'])
+             return
+         self.nozzle_z_last=dict(phase=phase, action=batch['action'], tools=batch['results'],
+@@ -3588,9 +3591,14 @@
+                                       measurements=readings,candidate=candidate,
+                                       sample_temperatures_c=samples,retract_e_steps=result['retract_e_steps'])
+             elif batch.get('alignment') is not None:
+-                if result.get('printed_segments')!={'T0':28,'T1':28}:
+-                    raise ValueError('Both XY patterns must be printed before selecting lines')
+-                self._nozzle_z_finish('select',printed_segments=result['printed_segments'])
++                segments=result.get('printed_segments')
++                overlay=batch['alignment']['params'].get('retained_t0_mm') is not None
++                if overlay and segments=={'T1':28}:
++                    self._nozzle_z_finish('overlay_done',printed_segments=segments)
++                elif not overlay and segments=={'T0':28,'T1':28}:
++                    self._nozzle_z_finish('select',printed_segments=segments)
++                else:
++                    raise ValueError('Incomplete XY pattern')
+             elif batch['action']=='PREPARE':
+                 self._nozzle_z_record(factory,batch['tool'],result['readings'],result['pad_raw_xy'])
+                 self._nozzle_z_finish('prepared',tool='T%d'%batch['tool'],table_at_bottom=True)
+--- a/klippy/extras/inventure_menu_service.py
++++ b/klippy/extras/inventure_menu_service.py
+@@ -1351,6 +1351,8 @@
+                              else 'XY alignment saved')
+                     return self._info(title,'X %+.3f / Y %+.3f mm'%(
+                         candidate['x_mm'],candidate['y_mm']),result=detail)
++                if phase=='overlay_done':
++                    return self._info('T1 pattern printed','',result=detail)
+                 return self._info('XY alignment ended',detail.get('error') or detail.get('reason') or phase,result=detail)
+             if phase=='printing':
+                 if detail.get('stage'):options.append((str(detail['stage']).replace('_',' ').title(),None))
