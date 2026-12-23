@@ -22,7 +22,9 @@ MCU_RELEASE = base.MCU_XY_STEP_R30_DIR_RELEASE
 MCU_VERSION = MCU_RELEASE + '-710d47cd5819'
 MCU_POWER_LED_VERSION = MCU_RELEASE + '-bd8f7a7b09fd'
 MCU_RGB_SCENE_VERSION = MCU_RELEASE + '-bea330f4a73c'
-MCU_VERSIONS = (MCU_VERSION, MCU_POWER_LED_VERSION, MCU_RGB_SCENE_VERSION)
+MCU_OEM_PROBE_VERSION = MCU_RELEASE + '-261eadb32c53'
+MCU_VERSIONS = (MCU_VERSION, MCU_POWER_LED_VERSION, MCU_RGB_SCENE_VERSION,
+                MCU_OEM_PROBE_VERSION)
 PAD = 'inventure_nozzle_pad.json'
 LEVEL = 'inventure_platform_level.json'
 MESH = 'inventure_pad_mesh.json'
@@ -173,8 +175,11 @@ def matched_mcu(status):
         raise ValueError('Expected a published R30 MCU ('+', '.join(MCU_VERSIONS)+'). Observed: '+str(version))
     if version != MCU_VERSION and not r30.mcu_owns_power_led(status):
         raise ValueError('The matched R30 firmware must expose the MCU Power LED owner')
-    if version == MCU_RGB_SCENE_VERSION and not r30.mcu_rgb_scenes(status):
+    if version in (MCU_RGB_SCENE_VERSION, MCU_OEM_PROBE_VERSION) and not r30.mcu_rgb_scenes(status):
         raise ValueError('The matched R30 firmware must expose the MCU RGB scenes')
+    if (version == MCU_OEM_PROBE_VERSION
+            and str(constants.get('INVENTURE_ALIGNMENT_STAGES_ABI')) != '2'):
+        raise ValueError('The published OEM probe firmware requires alignment stages ABI 2')
     if str(constants.get('INVENTURE_NATIVE_Z_UART_WINDOW_ABI')) != '1':
         raise ValueError('The matched R30 firmware must expose the native Z UART window')
     r30.require_temperature_mcu(status)

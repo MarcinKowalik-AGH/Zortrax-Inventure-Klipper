@@ -74,6 +74,61 @@ max_accel: 1000
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'active MCU PAD'):
                 installer.require_field_pad(dict(pad, **change), record)
 
+    def published_oem_probe(self):
+        fixture = json.loads((ROOT/'tests/fixtures/r30_oem_probe_20261217.json').read_text())
+        return {key: fixture[key] for key in ('mcu_version', 'mcu_constants')}
+
+    def test_fresh_install_accepts_the_actual_published_oem_probe_dictionary(self):
+        status = self.published_oem_probe()
+        self.assertEqual(status['mcu_version'], installer.MCU_OEM_PROBE_VERSION)
+        installer.matched_mcu(status)
+
+    def test_oem_probe_still_requires_published_capabilities(self):
+        for key, value in (
+                ('INVENTURE_ALIGNMENT_STAGES_ABI', 1),
+                ('INVENTURE_RGB_SCENE_ABI', 0),
+                ('INVENTURE_POWER_LED_ABI', 0),
+                ('INVENTURE_NATIVE_Z_UART_WINDOW_ABI', 0),
+                ('INVENTURE_NOZZLE_OFFSETS_BANKS_ABI', 0),
+                ('INVENTURE_NVM_TIMER_RESUME_ABI', 0),
+                ('CLOCK_FREQ', 24000000)):
+            status = self.published_oem_probe()
+            status['mcu_constants'][key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                installer.matched_mcu(status)
+
+    def test_unknown_mcu_version_is_rejected_with_matching_capabilities(self):
+        status = self.published_oem_probe()
+        status['mcu_version'] = installer.MCU_RELEASE + '-not-a-published-image'
+        with self.assertRaisesRegex(ValueError, 'Expected a published R30 MCU'):
+            installer.matched_mcu(status)
+
+    def test_previous_published_versions_keep_their_capability_requirements(self):
+        for version in (installer.MCU_VERSION, installer.MCU_POWER_LED_VERSION,
+                        installer.MCU_RGB_SCENE_VERSION):
+            status = self.published_oem_probe()
+            status['mcu_version'] = version
+            status['mcu_constants'].pop('INVENTURE_ALIGNMENT_STAGES_ABI')
+            if version != installer.MCU_RGB_SCENE_VERSION:
+                status['mcu_constants'].pop('INVENTURE_RGB_SCENE_ABI')
+            if version == installer.MCU_VERSION:
+                status['mcu_constants'].pop('INVENTURE_POWER_LED_ABI')
+                status['mcu_constants'].pop('RESERVE_PINS_inventure_power_led')
+            with self.subTest(version=version):
+                installer.matched_mcu(status)
+
+    def test_published_oem_probe_uart_preflight_only_reads_board_status(self):
+        status = self.published_oem_probe()
+        reader = Mock()
+        parser = reader.get_msgparser.return_value
+        parser.get_version_info.return_value = (status['mcu_version'], '')
+        parser.get_constants.return_value = status['mcu_constants']
+        reader.send_with_response.side_effect = [{'is_shutdown': 0}, {'armed': 0}, {'armed': 0}]
+        observed = r30_mcu_probe.read_board(reader, installer.MCU_VERSIONS, False)
+        installer.matched_mcu(observed)
+        self.assertEqual([call.args[0] for call in reader.send_with_response.call_args_list],
+                         ['get_config', 'inventure_query', 'inventure_control action=0 mode=0'])
+
     def test_uart_probe_only_reads_and_checks_the_token(self):
         reader = Mock()
         parser = reader.get_msgparser.return_value
