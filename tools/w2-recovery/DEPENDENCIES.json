@@ -1,0 +1,14 @@
+[
+  {
+    "wheel": "dissect_extfs-3.14-py3-none-any.whl",
+    "sha256": "5c768ee6976a8f574bbe90d70271e7115aa2539ca8fb58a3661cd9ccc3d67cfb"
+  },
+  {
+    "wheel": "dissect_cstruct-4.6-py3-none-any.whl",
+    "sha256": "3efab69278b7f01070b07d415d2b37d2d66f317f97df93c774c53370232761e5"
+  },
+  {
+    "wheel": "dissect_util-3.22-py3-none-any.whl",
+    "sha256": "85dcd4fa2f5c39dbacf46fa63120b00f1c8ff904f98629385d1dc374b79cee31"
+  }
+]
