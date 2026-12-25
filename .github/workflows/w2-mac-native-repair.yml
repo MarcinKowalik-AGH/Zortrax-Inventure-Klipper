@@ -1,0 +1,20 @@
+name: Inventure W2 Mac repair native test
+on:
+  push:
+    branches:
+      - tools/w2-mac-repair-20261225
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac-intel:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/w2-mac-repair/START_MAC.command --self-test
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-native-build-logs
+          path: ~/Downloads/INVENTURE_W2_NAPRAWA_MAC/naprawa.*/*.log
