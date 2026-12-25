@@ -1,0 +1,25 @@
+{
+  "active_configs": 29,
+  "date": "2026-12-25",
+  "device_startup_verified": false,
+  "fluidd_build_files": 635,
+  "fluidd_namespace_keys": 7,
+  "generated_helper_rebuilt": true,
+  "historical_replay_groups_passed": 11,
+  "limitations": [
+    "No direct SSH or UART access to the printer from this execution environment",
+    "Deployment must independently reach Ready and compare MCU calibration before and after",
+    "Replays use an isolated operator door policy fixture; recovered deployed preference stays unchanged",
+    "Snapshot restores the printer application, not an entire Armbian disk image"
+  ],
+  "physical_print_validation": false,
+  "python": "3.13.5",
+  "restore_tests_passed": 8,
+  "runtime_files": 929,
+  "runtime_source_files_unchanged": 928,
+  "snapshot_sha256": "18347655e51ca639d123eefd5596ed9ebb799ba751d223e8d49ee29a0052a5b0",
+  "source_zip_sha256": "8c8659517c846942f26d52de32ba1a178ad93f6e7756b1b69ed205d6e691da2e",
+  "state_files": 12,
+  "status": "SOFTWARE_PASS",
+  "timezone": "Europe/Warsaw"
+}
