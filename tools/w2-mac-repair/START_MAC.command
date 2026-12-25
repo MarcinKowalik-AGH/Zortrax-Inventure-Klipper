@@ -11,10 +11,16 @@ if [[ $(uname -s) == Darwin ]]; then
     export PATH="/usr/bin:/bin:/usr/sbin:/sbin"
     /usr/bin/xcrun --find clang >/dev/null || { echo "Brak Xcode Command Line Tools."; exit 1; }
     PYTHON=/usr/bin/python3
-    CC=$(/usr/bin/xcrun --find clang)
+    # /usr/bin/clang is the SDK-aware driver; do not invoke the bare toolchain binary.
+    CC=/usr/bin/clang
+    export SDKROOT=$(/usr/bin/xcrun --sdk macosx --show-sdk-path)
+    EXTRA_CFLAGS="-isysroot $SDKROOT"
+    EXTRA_LDFLAGS="-isysroot $SDKROOT"
 else
     PYTHON=$(command -v python3)
     CC=$(command -v gcc)
+    EXTRA_CFLAGS=""
+    EXTRA_LDFLAGS=""
 fi
 "$PYTHON" --version
 ROOT="$HOME/Downloads/INVENTURE_W2_NAPRAWA_MAC"
@@ -33,8 +39,8 @@ SRC="$RUN/e2fsprogs-$REV"
 echo "Kompilacja narzędzi ext4 — log: $RUN/build.log"
 (
   cd "$SRC"
-  ./configure CC="$CC" CFLAGS="-O2" --disable-nls --enable-libuuid --enable-libblkid \
-     --disable-fuse2fs --without-libarchive --disable-uuidd --disable-defrag --disable-backtrace
+  ./configure CC="$CC" CFLAGS="-O2 $EXTRA_CFLAGS" LDFLAGS="$EXTRA_LDFLAGS" --disable-nls --enable-libuuid --enable-libblkid \
+     --disable-fuse2fs --without-libarchive --disable-uuidd --disable-defrag --disable-backtrace || { tail -n 160 config.log; exit 1; }
   make -j4
 ) > "$RUN/build.log" 2>&1 || { tail -n 100 "$RUN/build.log"; exit 1; }
 "$SRC/e2fsck/e2fsck" -V
@@ -255,6 +261,8 @@ img=run/"fixture.img"
 with img.open("wb") as fd: fd.truncate(64*1024*1024)
 subprocess.run([str(tools/"misc/mke2fs"),"-q","-F","-t","ext4","-U",m.EXPECTED,"-d",str(fixture),str(img)],check=True)
 subprocess.run([str(tools/"debugfs/debugfs"),"-w","-R","set_super_value lastcheck 100",str(img)],check=True)
+subprocess.run([str(tools/"debugfs/debugfs"),"-w","-R","set_super_value state 2",str(img)],check=True)
+assert m.superblock(img)["state"] == 2
 m.repair_filesystem(tools,str(img),run,lambda: m.superblock(img))
 assert m.superblock(img)["lastcheck"] > 100
 print("PASS NATIVE_FIXTURE")
