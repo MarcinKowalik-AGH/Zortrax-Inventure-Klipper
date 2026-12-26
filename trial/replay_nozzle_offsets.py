@@ -191,6 +191,9 @@ def exercise(printer, loop, temporary):
         menu.view.released = True
         return menu.panel_select_command(True)
 
+    host_source = (runtime/'klippy/extras/inventure_mcu.py').read_text()
+    abi2 = "getattr(self,'alignment_stages_abi',0) != 2" in host_source
+    independent = 'NOMINAL_10_8' in host_source
     start_full = ('INVENTURE_PAD_CALIBRATE ACTION=START MODE=FULL SCAN=SWEEP PREP=EMPTY '
                   'ACK=PAD_GEOMETRY_MEASURED T0_PAD_X=81.70 T0_PAD_Y=68.20 T1_PAD_X=70.80 T1_PAD_Y=68.70 '
                   'T0_Z_MAX=139.50 T1_Z_MAX=137.95 Z_CLEARANCE_MM=1 EDGE_TOLERANCE_MM=0.1 PROCEDURE_TIMEOUT=3600')
@@ -224,6 +227,17 @@ def exercise(printer, loop, temporary):
         reject(start_choice(), 'both doors closed')
         assert not start
         door.return_value['front_door_closed'] = True
+        if independent:
+            with patch.object(owner, 'xy_baseline', side_effect=AssertionError('OEM used for FULL')):
+                for command, t1 in ((start_hot, (70.8, 68.7)),
+                                    (start_hot.replace(' T1_PAD_X=70.80 T1_PAD_Y=68.70', ''),
+                                     (70.9, 68.2))):
+                    run(command)
+                    plan = board.nozzle_pad_run['measurement_settings']['pad_xy_mm']
+                    assert plan['T0'] == [81.7, 68.2]
+                    assert tuple(round(val, 6) for val in plan['T1']) == t1
+                    run('INVENTURE_PAD_CALIBRATE ACTION=STOP')
+            print('PASS independent FULL, explicit tray centres and nominal fallback')
         for command, prep, targets, retract in (
                 (start_full, 'EMPTY', {'T0': 100., 'T1': 100.}, (0., 0.)),
                 (start_hot, 'RETRACT', {'T0': 230., 'T1': 235.}, (25.5, 35.))):
@@ -311,8 +325,6 @@ def exercise(printer, loop, temporary):
             patch.object(board, '_enter_operator_service') as enter_service, \
             patch.object(board, '_factory_start', side_effect=factory_start), \
             patch('extras.inventure_spool_load.main_temperature', side_effect=lambda board, tool: (223., None)[tool]):
-        abi2 = "getattr(self,'alignment_stages_abi',0) != 2" in (
-            runtime/'klippy/extras/inventure_mcu.py').read_text()
         for abi in ((0, 1) if abi2 else (0,)):
             with patch.object(board, 'alignment_stages_abi', abi, create=True):
                 run('INVENTURE_NOZZLE_ALIGNMENT')
@@ -426,6 +438,13 @@ def exercise(printer, loop, temporary):
     params = xy_run['params']
     assert params['x_mode'] == 'OEM_R0323' and params['oem_wizard']
     assert params['step_mm'] == .05 and not params['prime_lines']
+    if independent:
+        assert old_xy == {'X':.21, 'Y':-.50}
+        assert params['residual_mm'] == {'X':0.,'Y':0.}
+        assert board.nozzle_xy_status()['pattern_residual_mm'] == params['residual_mm']
+        assert board.nozzle_xy_status()['xy_origin'] == 'NOMINAL_10_8'
+        assert [(p['z_probe_x'],p['z_probe_y']) for _,p in
+                board.nozzle_z_context['parameters'].values()] == [(82.8,68.),(72.,68.)]
     stock = dict(params, x_mode='STOCK_REFERENCE')
     for tool in (0, 1):
         printed = xy_pattern_segments(tool, params)
@@ -465,7 +484,15 @@ def exercise(printer, loop, temporary):
     commit_tick()
     assert board.nozzle_xy_status()['coordinate_saved'] and menu.view.title == 'Nozzle alignment'
     assert memo['writes'] == 2 and memo['status'] == 0
-    assert owner.for_print((0, 1)) == ((-11.06, .60, original_values[2]/NM), 'OEM', 2)
+    # Line Y9 / X6 gives -0.10 / +0.05 from zero, including after a
+    # restart between journal activation and erasure of the older bank.
+    expected_xy = (-10.85, .10) if independent else (-11.06, .60)
+    expected_oem = (.05, -.10) if independent else (.26, -.60)
+    assert owner.for_print((0, 1)) == ((*expected_xy,original_values[2]/NM), 'OEM', 2)
+    if independent:
+        assert owner.get_status(0)['oem_xy_residual_mm'] == expected_oem
+        assert tuple(memo['values'][1:4])==original_values
+        print('PASS absolute XY from zero and unchanged PAD on real MCU journal model')
     print('PASS OLED OEM XY, 256 KiB storage selection, restart between activation and erase, retained PAD XYZ')
 
     # Save a different repeatable FULL result via the installed Fluidd macro.
@@ -526,7 +553,7 @@ def exercise(printer, loop, temporary):
     shift = tuple(v/NM for v in pad_values(result))
     assert json.loads(pad.read_text())['run_id'] == recovered_id
     assert owner.for_print((1,)) == (shift, 'PAD', 3)
-    assert owner.get_status(0)['oem_xy_residual_mm'] == (.26, -.60)
+    assert owner.get_status(0)['oem_xy_residual_mm'] == expected_oem
     pad.unlink()
     xy.unlink()
     owner.last = None
@@ -551,8 +578,71 @@ def exercise(printer, loop, temporary):
     assert 'different MCU' in owner.error and memo['attempts'] == attempts
     memo['board_id'] -= 1
     commit_tick()
-    assert owner.for_print((1,)) == ((-11.06, .60, shift[2]), 'OEM', 4)
+    assert owner.for_print((1,)) == ((*expected_xy, shift[2]), 'OEM', 4)
     print('PASS logged FULL candidate/reseat review, cancelled/stale saves, explicit OLED save and PAD/OEM selection, MCU restart/readback')
+
+    if independent:
+        # Repeat from actual menu entry points with OEM, PAD-only and
+        # empty records. These are isolated wire-model fixtures.
+        reference = [xy_pattern_segments(t, params) for t in (0,1)]
+        saved_values = memo['values']
+        old_pad = tuple(saved_values[1:4])
+        prior = (11, -11030469, -990625, 476621, 230469, 790625)
+        for previous in (saved_values, prior, (5,*old_pad,0,0), (0,0,0,0,0,0)):
+            memo['values'] = previous
+            if previous[0] == 0:
+                memo['revision'] = 0
+            before_writes = memo['writes']
+            with patch.object(board, 'nozzle_xy_available', return_value=True), \
+                    patch.object(board, '_factory_motion_available', return_value=True), \
+                    patch.object(board, '_fresh_inputs', return_value={'raw':raw}), \
+                    patch.object(board, '_enter_operator_service'), \
+                    patch.object(board, '_factory_start', side_effect=factory_start), \
+                    patch.object(owner, 'xy_baseline', side_effect=AssertionError('old XY used')), \
+                    patch('extras.inventure_spool_load.main_temperature', return_value=None):
+                run('INVENTURE_NOZZLE_ALIGNMENT T0_TARGET=230 T1_TARGET=230')
+                select('Yes / Start')
+                batch = board.nozzle_z_context
+                fresh = board.nozzle_xy_run
+                assert fresh['baseline'] == {'X':0.,'Y':0.}
+                assert [xy_pattern_segments(t,fresh['params']) for t in (0,1)] == reference
+                assert [(p['z_probe_x'],p['z_probe_y']) for _,p in
+                        batch['parameters'].values()] == [(82.8,68.),(72.,68.)]
+                assert start[-1] == 'NOZZLE_XY_PREPARE'
+                assert memo['writes'] == before_writes and not owner.path.exists()
+                # Model successful printing for the menu test. test_hot_transport
+                # independently executes all 56 drawing segments.
+                loop.unregister_timer(batch['timer'])
+                board.nozzle_z_context = None
+                fresh['phase'] = 'select'
+                menu._running_view()
+                if previous[0] in (5,0):
+                    select('Line 7')
+                    assert fresh['candidate']['residual_mm'] == {'X':0.,'Y':0.}
+                    if previous[0] == 5:
+                        rid = ' RUN_ID=' + fresh['run_id']
+                        run('INVENTURE_NOZZLE_XY ACTION=LINE AXIS=X LINE=0' + rid)
+                        assert fresh['candidate']['residual_mm'] == {'X':0.,'Y':0.}
+                        with patch.dict(memo, revision=memo['revision'] + 1):
+                            reject('INVENTURE_NOZZLE_XY ACTION=APPLY ACK=XY_PATTERN_READ' + rid,
+                                   'revision changed')
+                        assert not owner.path.exists() and memo['writes'] == before_writes
+                        menu._running_view()  # Refresh after the direct diagnostic command.
+                    select('Stop / cancel')
+                    select('Yes / stop')
+                    assert fresh['phase'] == 'stopped' and memo['values'] == previous
+                    assert not owner.path.exists()
+                    continue
+                select('Line 9')
+                assert not owner.path.exists()
+                select('Line 6')
+                assert fresh['candidate']['residual_mm'] == {'X':.05,'Y':-.10}
+                commit_tick()
+                assert tuple(memo['values'][-2:]) == (50000,-100000)
+                assert tuple(memo['values'][1:4]) == tuple(previous[1:4])
+                if previous == saved_values:
+                    assert memo['writes'] == before_writes
+        print('PASS identical T0/T1 paths with 4 histories, repeated XY unchanged, no write on cancel')
 
 
 if __name__ == '__main__':

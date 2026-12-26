@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
-from pair import AFTER, HOST, XY, VERSION, prep, update
+from pair import ABI2_ORIGINAL, AFTER, HOST, XY, VERSION, prep, update
 
 r, base = prep.recovery, prep.base
 PORT = '/dev/ttyS2'
@@ -46,6 +46,25 @@ def recorded(root, manifest):
     return old
 
 
+def live_reference(old, offsets, manifest):
+    # A user may already have confirmed another line pair since the move
+    # to W3. Keep the current calibration, not the initial recovery values.
+    if offsets['revision'] < old['revision']:
+        raise ValueError('Rewizja w MCU jest starsza od odczytu W2')
+    if offsets['revision'] == old['revision']:
+        r.check_calibration_status(old, offsets)
+        return old, manifest
+    px, py, pz = [round(x*1e6) for x in offsets['pad_xyz_mm']]
+    ox, oy = [round(x*1e6) for x in offsets['oem_xy_residual_mm']]
+    current = dict(manifest, expected_mcu_pad_nm=[px,py,pz], expected_mcu_oem_nm=[ox,oy])
+    raw = dict(board_id=old['raw']['board_id'], revision=offsets['revision'],
+               status=0, flags={'PAD':7,'OEM':11}[offsets['source']],
+               px=px, py=py, pz=pz, ox=ox, oy=oy)
+    expected = r.checked_calibration(raw, current)
+    r.check_calibration_status(expected, offsets)
+    return expected, current
+
+
 def paths(live):
     return {name: live['host']/'klippy/extras'/name for name in (HOST, XY)}
 
@@ -77,7 +96,9 @@ def status(live, expected):
         if values[tool]['target'] or not math.isfinite(temp) or temp >= 50:
             raise ValueError('Wyłącz grzanie i poczekaj na temperaturę obu dysz poniżej 50 C')
     offsets = values['inventure_nozzle_offsets']
-    r.check_calibration_status(expected, offsets)
+    r.check_calibration_status(expected or offsets, offsets)
+    if offsets['calibration']['xy']['phase'] == 'select':
+        raise ValueError('Zakończ poprzedni wybór linii. Stop / cancel → Yes / stop.')
     if (offsets.get('storage') != STORE or offsets.get('waiting') is not None
             or offsets['calibration']['busy'] or offsets['calibration']['pad']['phase']
             in ('candidate', 'awaiting_t0_confirmation')):
@@ -109,8 +130,8 @@ def check_serial(live, expected, manifest, directory):
 def prepared_source(active):
     if prep.digest(active[XY]) != prep.NEW[XY]:
         raise ValueError('Brak aktywnego modułu W3 z przygotowaniem obu głowic')
-    if prep.digest(active[HOST]) == AFTER:
-        return active[HOST]
+    if prep.digest(active[HOST]) in (ABI2_ORIGINAL, AFTER):
+        return update(active[HOST])
     # The earlier SERVICE/ADC revisions share the identical XY generator.
     corrected = prep.candidates(active) or active
     return update(corrected[HOST])
@@ -135,8 +156,9 @@ def ready(live, expected):
 def install(apply):
     manifest, _, _ = r.capsule()
     live = base.discover()
-    expected = recorded(live['host'], manifest)
-    before = status(live, expected)
+    original_w2 = recorded(live['host'], manifest)
+    before = status(live, None)
+    expected, manifest = live_reference(original_w2, before, manifest)
     files = paths(live)
     def read():
         return {key: base.regular_bytes(path) for key, path in files.items()}
@@ -146,19 +168,19 @@ def install(apply):
     print('PASS STM32 261eadb32c53 · ABI 2 · ttyS2 750000 · %s rev. %d' %
           (expected['source'], expected['revision']), flush=True)
     if active[HOST] == new:
-        print('PASS W3_ABI2_READY — moduł jest już zainstalowany, kalibracja zgodna.')
+        print('PASS W3_XY_ZERO_READY — moduł jest już zainstalowany, kalibracja zgodna.')
         return
     if not apply:
         print('Kontrola bez zmian. Użyj --apply, aby przełączyć moduł W3.')
         return
 
     subprocess.run(['sudo', '-v'], check=True)
-    directory = Path.home()/'inventure-installations'/('w3-abi2-'+str(time.time_ns()))
+    directory = Path.home()/'inventure-installations'/('w3-xy-zero-'+str(time.time_ns()))
     directory.mkdir(mode=0o700, parents=True)
     print('Kopia lokalna '+str(directory), flush=True)
     (directory/HOST).write_bytes(active[HOST])
     (directory/XY).write_bytes(active[XY])
-    base.json_write(directory/'from-w2.json', expected)
+    base.json_write(directory/'from-w2.json', original_w2)
     base.json_write(directory/'before.json', before)
     (directory/'config').mkdir()
     for name, data in originals.items():
@@ -195,7 +217,7 @@ def install(apply):
             prep.service('start')
             print('Ponownie uruchomiono usługę z wcześniejszym modułem. Sprawdź Ready.', file=sys.stderr)
         raise
-    print('PASS W3_ABI2_READY — Klipper Ready, P4 i kalibracja zgodne, konfiguracja bez zmian.')
+    print('PASS W3_XY_ZERO_READY — Klipper Ready, P4 i kalibracja zgodne, konfiguracja bez zmian.')
 
 
 if __name__ == '__main__':

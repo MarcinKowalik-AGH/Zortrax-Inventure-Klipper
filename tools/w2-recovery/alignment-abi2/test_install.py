@@ -34,7 +34,7 @@ class InstallTest(unittest.TestCase):
         old = w.r.checked_calibration(row, self.manifest)
         w.base.json_write(home/'mcu-calibration-before.json',old)
         self.pad = dict(old, pending=False, storage_status=0, error=None, storage=w.STORE,
-                        calibration=dict(busy=False, pad=dict(phase='idle')))
+                        calibration=dict(busy=False, pad=dict(phase='idle'),xy=dict(phase='idle')))
         self.mcu = dict(mcu_version=w.VERSION[2],mcu_constants=dict(
             INVENTURE_ALIGNMENT_STAGES_ABI=2, INVENTURE_MCU_RELEASE=w.base.MCU_XY_STEP_R30_DIR_RELEASE))
         self.raw = dict(self.mcu, pad=row, config=dict(is_shutdown=0), board=dict(armed=0,fault=0),
@@ -81,6 +81,28 @@ class InstallTest(unittest.TestCase):
         w.install(True)
         self.assertEqual(self.actions,['stop','start'])
 
+    def test_active_abi2_and_newer_user_calibration(self):
+        path = self.paths[w.HOST]
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)/w.HOST
+            src.write_bytes(path.read_bytes())
+            subprocess.run(['git','apply','--no-index',str(Path(__file__).parent.resolve()/'host.patch')],
+                           cwd=tmp,check=True)
+            path.write_bytes(src.read_bytes())
+        self.assertEqual(w.prep.digest(path.read_bytes()),w.ABI2_ORIGINAL)
+        self.pad.update(revision=5, oem_xy_residual_mm=[.15,-.2],t1_carriage_mm=[-10.95,.2,.476621])
+        self.raw['pad'].update(revision=5,ox=150000,oy=-200000)
+        w.install(True)
+        self.assertEqual(self.actions,['stop','start'])
+        self.assertEqual(w.prep.digest(path.read_bytes()),w.AFTER)
+        self.assertEqual(self.pad['revision'],5)
+
+    def test_unfinished_wizard_not_interrupted(self):
+        self.pad['calibration']['xy']['phase']='select'
+        with self.assertRaisesRegex(ValueError,'Stop / cancel'):
+            w.install(True)
+        self.assertEqual(self.actions,[])
+
     def test_wrong_board_or_raw_revision(self):
         for field in ('board_id','revision','pz','oy','flags'):
             with self.subTest(field=field):
@@ -100,7 +122,7 @@ class InstallTest(unittest.TestCase):
     def test_wrong_version_pending_or_changed(self):
         for target,key,value in ((self.mcu,'mcu_version',w.VERSION[1]),
                 (self.mcu['mcu_constants'],'INVENTURE_ALIGNMENT_STAGES_ABI',1),
-                (self.pad,'revision',5),(self.pad,'pending',True),(self.pad,'storage_status',4)):
+                (self.pad,'revision',3),(self.pad,'pending',True),(self.pad,'storage_status',4)):
             with patch.dict(target,{key:value}),self.assertRaises(ValueError):
                 w.install(True)
         self.paths[w.HOST].write_bytes(b'modified by operator')

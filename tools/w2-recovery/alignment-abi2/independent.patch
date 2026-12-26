@@ -1,0 +1,67 @@
+--- a/inventure_mcu.py
++++ b/inventure_mcu.py
+@@ -3214,7 +3214,15 @@
+         if store is not None:
+             from .inventure_nozzle_offsets import OEM
+-            run['mcu_save'] = store.save(OEM, record, baseline=run['baseline'])
++            expected=run['baseline']
++            if run.get('storage_key') is not None:
++                # The existing journal compares the old record before writing.
++                # It is never the origin of this pattern or this candidate.
++                current=store.read()
++                if current[:2]!=run['storage_key']:
++                    raise ValueError('Stored nozzle revision changed during calibration')
++                expected=store._residual(current[2])
++            run['mcu_save'] = store.save(OEM, record, baseline=expected)
+             return
+-        if self._read_nozzle_xy_offsets()!=run['baseline']:
++        if self._read_nozzle_xy_offsets()!=run.get('file_guard',run['baseline']):
+             raise ValueError('Stored XY offsets changed during calibration; print the pattern again')
+         self._write_calibration_file(self._nozzle_xy_path(),record)
+@@ -3241,4 +3249,7 @@
+                ('phase','run_id','lines','candidate','error','targets_c','printed_segments')}
+         state['residual_before_mm']=dict(run['baseline'])
++        if run['params'].get('oem_wizard'):
++            state['xy_origin']='NOMINAL_10_8'
++            state['pattern_residual_mm']=dict(run['params']['residual_mm'])
+         state['lines']=dict(run['lines'])
+         state['x_mode']=run['params']['x_mode']
+@@ -3283,5 +3294,20 @@
+                 raise gcmd.error('Complete or stop the active nozzle calibration first')
+             try:
+-                baseline=self._read_nozzle_xy_offsets()
++                storage_key=None
++                file_guard=None
++                if str(gcmd.get('OEM_WIZARD',0))=='1':
++                    # Absolute calibration on every wizard run. Geometry and
++                    # line selection share one neutral origin, independent of
++                    # the active print profile and all previous measurements.
++                    baseline={'X':0.,'Y':0.}
++                    store=getattr(self,'nozzle_offsets',None)
++                    if store is not None:
++                        if store.pending is not None or store.load_error:
++                            raise ValueError('Finish the pending MCU nozzle calibration first')
++                        storage_key=store.read()[:2]
++                    else:
++                        file_guard=self._read_nozzle_xy_offsets()
++                else:
++                    baseline=self._read_nozzle_xy_offsets()
+                 params=xy_alignment_parameters(gcmd,baseline)
+                 if params['oem_wizard'] and getattr(self,'alignment_stages_abi',0) != 2:
+@@ -3314,4 +3340,6 @@
+                      baseline=baseline,params=params,budget=budget,candidate=None,
+                      targets_c={'T%d'%tool:plan['target'] for tool,(plan,_) in plans.items()})
++            if storage_key is not None:run['storage_key']=storage_key
++            if file_guard is not None:run['file_guard']=file_guard
+             batch=dict(action='START',alignment=run,tool=0,parameters=plans,gcmd=gcmd,results={},
+                        native_targets=native_targets or {})
+@@ -3518,6 +3546,8 @@
+                     raise ValueError('ACTION=CENTER requires MCU firmware '+NOZZLE_PAD_COLD_RELEASE)
+             budget=pad_xyz_e_budget(params)
++            # FULL uses its own specified tray centres. If T1 is omitted,
++            # use nominal spacing, never the printed calibration.
+             plans=self._nozzle_probe_plans(gcmd,(tool,) if center else (0,1),pad=params,
+-                                         residual=None if center else self._read_nozzle_xy_offsets())
++                residual=None if center or params['mode']=='FULL' else self._read_nozzle_xy_offsets())
+             door_policy=self._check_pad_door_policy()
+             if center:

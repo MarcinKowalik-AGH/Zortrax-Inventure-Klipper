@@ -1,5 +1,7 @@
 # Zortrax Inventure — kalibracja położenia dysz w XY
 
+**W3 z [aktualizacją dla ABI 2](../tools/w2-recovery/alignment-abi2/README.md)** uruchamia każdy kreator OEM z poprawkami X = 0 i Y = 0 przy stałym rozstawie 10,8 mm. Wynik zastępuje poprzednią parę XY dopiero po zatwierdzeniu obu linii. Pomiar FULL na padzie uruchamia się osobno. Poniższe przykłady serwisowe i historyczne odczyty dotyczą innych trybów lub wcześniejszych wersji.
+
 W menu OLED wybierz **Zortrax Inventure → Maintenance → Nozzle alignment calibration**.
 W Fluidd tę samą procedurę otwiera przycisk **INVENTURE_NOZZLE_ALIGNMENT** lub
 pozycja **Nozzle alignment calibration** w **INVENTURE_MAINTENANCE**.
@@ -28,8 +30,8 @@ Po potwierdzeniu startu kreator Maintenance odczytuje z MCU stan obu wlotów, za
 ## Fluidd
 
 W zainstalowanej konfiguracji wybierz **INVENTURE_NOZZLE_ALIGNMENT**.
-Kreator używa tych samych opcji startu i wyboru co panel. Na R30 wymaga
-`alignment_stages_abi=1` w odpowiedzi `INVENTURE_VERSION`.
+Kreator używa tych samych opcji startu i wyboru co panel. Na W3 z powyższą aktualizacją wymaga
+`alignment_stages_abi=2` w odpowiedzi `INVENTURE_VERSION`. Wcześniejszy host R30 używał ABI 1.
 
 ### Osobny test diagnostyczny Klippera
 

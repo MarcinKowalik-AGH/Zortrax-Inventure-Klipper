@@ -1,24 +1,52 @@
-# Inventure R30, Zero 3W, wyrównanie dysz OEM
+# Inventure R30, Zero 3W, wyrównanie dysz OEM od zera
 
-Ten instalator jest przeznaczony dla hosta odtworzonego przez `tools/w2-recovery/restore_w2.py`, z poprawką gorącego przygotowania obu dysz. Wymaga działającego MCU `261eadb32c53` (alignment ABI 2, interfejs kalibracji ABI 1), InventureBoot 1.7 i portu `/dev/ttyS2` przy 750000. Odczytuje istniejącą kopię P4 z katalogu aktywnej instalacji. Nie programuje STM32. Nie uruchamia grzania, ruchu ani zapisu offsetów.
+Kreator **Nozzle alignment calibration** w OLED i `INVENTURE_NOZZLE_ALIGNMENT` we Fluidd zawsze zaczynają z nominalnym rozstawem dysz 10,8 mm i zerowymi korektami X i Y. Poprzednie wyniki OEM i PAD nie wpływają na pozycje pomiarów Z, linie wzoru ani obliczenie nowych korekt XY. Przed zapisem host sprawdza tożsamość płyty i rewizję danych. Uruchomienie, wydruk i anulowanie nie kasują zapisanej kalibracji.
 
-## Po wgraniu ABI 2
+To zmiana sposobu obliczania wyniku na W3. Zachowano wzór r0323, przygotowanie obu dysz, retrakcje i przetarcia, pomiary Z, menu i makra. Wybór 7 na obu osiach daje korekty 0 i 0. Dla każdej osi wynik w mm wynosi `(7 − numer linii) × 0,05`. Wybór Y9 i X6 daje X = +0,05 i Y = −0,10 mm, także przy powtórzeniu. Zapis XY zachowuje XYZ z pada. Pomiar FULL wymaga osobnego uruchomienia.
 
-Przy stanie Ready, zatrzymanym druku, wyłączonym grzaniu i obu dyszach poniżej 50°C wykonaj w katalogu repozytorium na W3 jako użytkownik klipper.
+## Instalacja na W3 z aktywnym ABI 2
+
+Wymagany jest host odzyskany przez `tools/w2-recovery/restore_w2.py` z poprawką gorącego przygotowania obu dysz, działający STM32 `261eadb32c53` (alignment ABI 2, interfejs kalibracji ABI 1), InventureBoot 1.7 i port `/dev/ttyS2` przy 750000. Jeżeli trwa wybór linii ze starego wydruku, wybierz **Stop / cancel → Yes / stop**. Poczekaj na Ready, wyłącz grzanie i poczekaj, aż obie dysze ostygną poniżej 50°C. Jako użytkownik klipper wykonaj na W3
 
 ```bash
+cd ~/inventure-w2-recovery &&
+git fetch origin refs/heads/fix/w3-oem-xy-zero &&
+git switch --detach FETCH_HEAD &&
+sudo -v &&
 python3 tools/w2-recovery/alignment-abi2/install.py --apply
 ```
 
-Bez `--apply` wykonywane są kontrole online bez zatrzymywania usługi. Przy zastosowaniu aktualizacji skrypt tworzy prywatną kopię w `~/inventure-installations/w3-abi2-*`, zatrzymuje usługę Klipper, odczytuje identyfikator płyty i rekord P4, porównuje pola z kopią odzyskiwania W2 i podmienia wyłącznie `klippy/extras/inventure_mcu.py`. Po uruchomieniu sprawdza nowy proces, port, wersję, zapisane przesunięcia, pliki konfiguracyjne, siatkę i poziomowanie. Przy błędzie startu próbuje przywrócić poprzedni moduł. Starszy host nie uruchomi kreatora z ABI 2. Kontrola odczytu nie jest kopią całej pamięci flash.
+Bez `--apply` skrypt wykonuje kontrolę online bez zatrzymywania usługi. Przy aktualizacji tworzy kopię w `~/inventure-installations/w3-xy-zero-*`, zatrzymuje Klippera i porównuje odczyt P4 z tożsamością płyty z kopii W2 oraz bieżącą kalibracją. Zachowuje także późniejsze zatwierdzone pomiary. Podmienia wyłącznie `klippy/extras/inventure_mcu.py`. Po uruchomieniu sprawdza nowy proces, port, wersję, zapisane przesunięcia, pliki konfiguracyjne, siatkę i poziomowanie. W razie błędu startu próbuje przywrócić poprzedni moduł. Instalator nie programuje STM32, nie zapisuje offsetów, nie uruchamia grzania ani ruchu.
 
-Po `PASS W3_ABI2_READY` przygotuj czystą tackę i kosz. Sprawdź podawanie PLA z obu dysz po wcześniejszych przerwanych retrakcjach. W konsoli Fluidd uruchom jeden raz
+## 1. Nowy wydruk OEM
+
+Po `PASS W3_XY_ZERO_READY` przygotuj czystą tackę i kosz. Sprawdź podawanie PLA z obu dysz. W konsoli Fluidd uruchom
 
 ```gcode
 INVENTURE_NOZZLE_ALIGNMENT T0_TARGET=230 T1_TARGET=230
 ```
 
-Wybierz **Yes / Start**. To temperatura druku wzoru. Kreator steruje temperaturą pomiarową. Pozostaw go pod nadzorem. Gdy nie ma prawidłowego kontaktu, dochodzi do kolizji lub nie ma wypływu materiału, przerwij próbę. Nie zatwierdzaj niepełnego wzoru. Najpierw wybierz lewą linię Y, potem prawą X. Potwierdzenie prawej linii uruchamia zapis nowej pary XY. Samo wdrożenie i wydruk bez wyboru linii nie zapisują wyniku.
+Wybierz **Yes / Start**. Po starcie można sprawdzić w konsoli
+
+```gcode
+INVENTURE_NOZZLE_XY ACTION=STATUS
+```
+
+Nowa sesja ma `xy_origin=NOMINAL_10_8` i oba pola `pattern_residual_mm` równe zero. Pole `stored_residual_mm` pokazuje osobno zapisane korekty. Kreator steruje temperaturą pomiarową. Nadzoruj druk. Jeśli kontakt jest nieprawidłowy, dochodzi do kolizji lub nie ma wypływu materiału, przerwij próbę.
+
+Oceń wyłącznie nowy wydruk. Najpierw wybierz lewą linię Y, potem prawą X. Potwierdzenie X uruchamia zapis pary XY. Poczekaj na **Saved and verified on MCU**. Wzór r0323 ma stopniowanie Y w zakresie ±0,30 mm, a na prawym grzebieniu wszystkie pary mają takie samo nominalne przesunięcie w X. Jeżeli nie da się wiarygodnie wybrać linii, użyj **Stop / cancel → Yes / stop**. Nie zatwierdzaj przypadkowej pary.
+
+## 2. Osobny pomiar PAD
+
+Zakończ kreator OEM. Usuń wzór z ostudzonej tacki. Po ponownym osadzeniu czystej tacki w konsoli Fluidd uruchom
+
+```gcode
+INVENTURE_KLIPPER_CALIBRATION
+```
+
+Przy załadowanym materiale wybierz **FULL / hot retract**. Ustaw temperatury i długości retrakcji obu dysz. Wybierz **Review FULL calibration** i sprawdź geometrię tacki oraz limity Z przed **Checked / Start FULL**. FULL używa własnych współrzędnych tacki. W bezpośrednim poleceniu FULL bez podanych współrzędnych T1 przyjmuje rozstaw nominalny. Przebieg pomiaru pozostaje taki sam.
+
+Do zatwierdzenia po ocenie wyniku służy **Review / save PAD → Reviewed / Save PAD**. Zapis aktywuje PAD i zachowuje osobny wynik XY OEM. Stan odczytasz przez `INVENTURE_NOZZLE_OFFSET_CONTROL ACTION=STATUS`. Przy aktywnym OEM normalny druk nadal używa wysokości Z z PAD.
 
 ## Źródła i testy
 
@@ -35,4 +63,6 @@ python3 tools/w2-recovery/alignment-preparation/test_hot_transport.py --abi2
 python3 tools/w2-recovery/alignment-preparation/check_offline.py --abi2 --destination "$(mktemp -d)/abi2"
 ```
 
-Przy odtworzeniu liczników z trzech prób T0 stary MCU zgłaszał status 5 w cyklu 512. W symulacji stabilnej kontynuacji nowy kończył w 619, 551 i 677, a odrębny przypadek T1 w 645. Zdarzenia między odczytami i dalsze rozwarcia są modelowane. Test transportu przechodzi przez dwie retrakcje po 4800 kroków, przetarcia, oba narzędzia, 28+28 odcinków i powrót do PE12. Na urządzeniu potwierdzono identyfikację ABI 2 i zgodny odczyt kalibracji po zmianie aplikacji. Fizyczny wydruk wzoru z tą parą hosta i MCU wymaga potwierdzenia.
+Przy odtworzeniu liczników z trzech prób T0 stary MCU zgłaszał status 5 w cyklu 512. W symulacji stabilnej kontynuacji nowy kończył w 619, 551 i 677, a odrębny przypadek T1 w 645. Zdarzenia między odczytami i dalsze rozwarcia są modelowane. Test transportu przechodzi przez dwie retrakcje po 4800 kroków, przetarcia, oba narzędzia, 28+28 odcinków i powrót do PE12. Na urządzeniu potwierdzono identyfikację ABI 2 i zgodny odczyt kalibracji po zmianie aplikacji. Operator potwierdził fizyczny wydruk wzoru z wcześniejszym hostem `ad0e471d` i tym MCU. Wersja z `independent.patch` przeszła testy programowe i wymaga sprawdzenia na drukarce.
+
+Testy wykorzystują zainstalowane makra i obsługę OLED na odtworzonej kopii. Porównują ruchy obu dysz z czterema historiami, w tym z odczytem W2, samym PAD i pustym rekordem. Sprawdzają powtórzenie tej samej pary linii, anulowanie, zmianę rewizji w trakcie sesji, niezależne pozycje FULL i zachowanie danych drugiej procedury. Test instalatora obejmuje aktualizację działającego ABI 2 i przywrócenie poprzedniego pliku przy błędzie.
