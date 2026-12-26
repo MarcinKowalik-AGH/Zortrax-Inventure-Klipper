@@ -1,0 +1,46 @@
+--- a/inventure_mcu.py
++++ b/inventure_mcu.py
+@@ -3286,4 +3286,4 @@
+                 params=xy_alignment_parameters(gcmd,baseline)
+-                if params['oem_wizard'] and getattr(self,'alignment_stages_abi',0) != 1:
+-                    raise ValueError('Nozzle alignment requires the R30 OEM alignment MCU')
++                if params['oem_wizard'] and getattr(self,'alignment_stages_abi',0) != 2:
++                    raise ValueError('Update the R30 OEM alignment MCU before starting nozzle alignment')
+                 budget=xy_pattern_e_budget(params)
+@@ -3302,2 +3302,6 @@
+                 if params['oem_wizard']:
++                    for _, settings in plans.values():
++                        # The OEM sample ends after successive releases without
++                        # a new minimum. The MCU enforces travel, time and lease.
++                        settings['z_max_cycles'] = None
+                     native_targets = self._enter_operator_service(release_heat=True)
+@@ -4203,5 +4207,6 @@
+         if self.load_test_context is not context:raise ValueError('Nozzle Z test was stopped')
++        cycle_max = 0xffffffff if f.get('xy_wizard') else NOZZLE_Z_MCU_MAX_CYCLES
+         self._control_validate(row,{'owner':(0,0xffffffff),'token':(0,0xffffffff),
+             'tool':(0,1),'active':(0,1),'status':(0,6),'reject':(0,4),
+-            'net_steps':(-span,span),'best_steps':(-span,span),'cycles':(0,NOZZLE_Z_MCU_MAX_CYCLES),
++            'net_steps':(-span,span),'best_steps':(-span,span),'cycles':(0,cycle_max),
+             'non_improvements':(0,repeats),'up_steps':(0,0xffffffff),'down_steps':(0,0xffffffff)})
+@@ -4224,4 +4229,4 @@
+     @staticmethod
+-    def _nozzle_z_error(row):
+-        if row['status']==5 and row['cycles']==NOZZLE_Z_MCU_MAX_CYCLES:
++    def _nozzle_z_error(row, oem_alignment=False):
++        if not oem_alignment and row['status']==5 and row['cycles']==NOZZLE_Z_MCU_MAX_CYCLES:
+             return 'z_contact_cycle_limit'
+@@ -4244,5 +4249,6 @@
+         if row['status'] in NOZZLE_Z_ERRORS:
+-            raise FactoryError(self._nozzle_z_error(row))
+-        if row['cycles']>action['max_cycles'] or (row['active'] and row['cycles']==action['max_cycles']
+-                                                  and row['non_improvements']!=repeats):
++            raise FactoryError(self._nozzle_z_error(row, f.get('xy_wizard')))
++        limit = action['max_cycles']
++        if limit is not None and (row['cycles'] > limit or (
++                row['active'] and row['cycles'] == limit and row['non_improvements'] != repeats)):
+             raise FactoryError('z_contact_cycle_limit',cycles=row['cycles'])
+@@ -4273,3 +4279,3 @@
+             return reason
+-        primary=self._nozzle_z_error(row)
++        primary=self._nozzle_z_error(row, f.get('xy_wizard'))
+         if primary!=reason:details['secondary_error']=reason

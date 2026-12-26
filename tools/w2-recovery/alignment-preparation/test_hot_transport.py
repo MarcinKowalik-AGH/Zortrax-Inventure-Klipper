@@ -11,8 +11,14 @@ import test_preparation as support
 import test_orange_pi_door_policy as door
 import test_orange_pi_nozzle_pad_host as pad
 import apply as installer
-(support.path/installer.HOST).write_bytes(installer.candidates({
-    name:(support.path/name).read_bytes() for name in installer.NEW})[installer.HOST])
+image=installer.candidates({name:(support.path/name).read_bytes() for name in installer.NEW})[installer.HOST]
+abi2 = '--abi2' in sys.argv
+if abi2:
+    sys.argv.remove('--abi2')
+    sys.path.insert(0,str(installer.HERE.parent/'alignment-abi2'))
+    import pair
+    image=pair.update(image)
+(support.path/installer.HOST).write_bytes(image)
 (support.path/installer.XY).write_bytes((installer.HERE/installer.XY).read_bytes())
 sys.modules['orange_pi.inventure_nozzle_xy']=support.new
 from orange_pi.inventure_mcu import InventureMCU
@@ -62,11 +68,13 @@ class TransportTest(unittest.TestCase):
             return original_factory(args)
         host.commands['factory_session']=pad.Wire(factory)
 
-        host.nozzle_xy_abi=host.alignment_stages_abi=1
+        host.nozzle_xy_abi=1
+        host.alignment_stages_abi=2 if abi2 else 1
         host.operator_settings=types.SimpleNamespace(require_door_restored=lambda:None)
         probes=[]
         xy_extrusion=[]
         probe_state={}
+        seen_512=[]
         def local_probe(args):
             action,owner,token,span,interval,repeats=args
             tool=device.session['tool']
@@ -84,12 +92,30 @@ class TransportTest(unittest.TestCase):
                     net_steps=0,best_steps=0,cycles=0,non_improvements=0,up_steps=0,down_steps=0)
             elif full and probe_state['active']:
                 self.assertEqual((owner,token),(probe_state['owner'],probe_state['token']))
-                rise=(955,745)[tool]
+                rise=(1476,534)[tool] if abi2 else (955,745)[tool]
+                cycles,down=202,202
+                if abi2:
+                    # Exercise real host validation at, above, and just before
+                    # the qualifying release count for each nozzle.
+                    terminal=(677,645)[tool]
+                    if probe_state['cycles']==0:
+                        seen_512.append(tool)
+                        net,down,stable=((1478,711,36),(535,512,68))[tool]
+                        probe_state.update(cycles=512,net_steps=net,best_steps=rise,
+                            up_steps=down+net,down_steps=down,non_improvements=stable)
+                        return dict(probe_state)
+                    if probe_state['cycles']==512:
+                        down=probe_state['down_steps']+terminal-513
+                        probe_state.update(cycles=terminal-1,non_improvements=200,
+                            up_steps=down+probe_state['net_steps'],down_steps=down)
+                        return dict(probe_state)
+                    cycles=terminal
+                    down=probe_state['down_steps']+1+probe_state['net_steps']-rise
                 device.z+=rise
                 device.motion=None
                 device.contact=False
                 probe_state.update(active=0,status=1,net_steps=rise,best_steps=rise,
-                    cycles=202,non_improvements=201,up_steps=rise+202,down_steps=202)
+                    cycles=cycles,non_improvements=201,up_steps=rise+down,down_steps=down)
             return dict(probe_state)
         original_move=device.move
         def move(args):
@@ -162,6 +188,10 @@ class TransportTest(unittest.TestCase):
         cmd=door.Command(ACTION='START',ACK='XY_PATTERN_SURFACE_READY',OEM_WIZARD=1,
                          X_MODE='OEM_R0323',T0_TARGET=230,T1_TARGET=230)
         host.cmd_nozzle_xy_test(cmd)
+        if abi2:
+            for _, settings in host.nozzle_z_context['parameters'].values():
+                self.assertEqual(settings['z_stable_cycles'],201)
+                self.assertIsNone(settings['z_max_cycles'])
         first=host.load_test_context
         fixture.advance(host,lambda:host.nozzle_z_context is None or
                         host.load_test_context is not first)
@@ -215,6 +245,7 @@ class TransportTest(unittest.TestCase):
             self.assertEqual(host.nozzle_xy_run['phase'],'select',host.nozzle_xy_run)
             self.assertEqual(host.nozzle_xy_run['printed_segments'],{'T0':28,'T1':28})
             self.assertEqual([t for t,_ in probes],[0,0,1,1,1])
+            if abi2:self.assertEqual(seen_512,[0,0,1,1,1])
             self.assertEqual([r[0] for r in device.calls if r[0]!=2],[8,9,11,7])
             self.assertEqual(sum(args[5] for _,args in xy_extrusion),
                              host.nozzle_xy_run['budget'])

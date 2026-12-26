@@ -311,12 +311,16 @@ def exercise(printer, loop, temporary):
             patch.object(board, '_enter_operator_service') as enter_service, \
             patch.object(board, '_factory_start', side_effect=factory_start), \
             patch('extras.inventure_spool_load.main_temperature', side_effect=lambda board, tool: (223., None)[tool]):
-        with patch.object(board, 'alignment_stages_abi', 0, create=True):
-            run('INVENTURE_NOZZLE_ALIGNMENT')
-            menu.view.selected = [text for text, _ in menu.view.options].index('Yes / Start')
-            menu.view.released = True
-            reject(menu.panel_select_command(True), 'requires the R30 OEM alignment MCU')
-        board.alignment_stages_abi = 1
+        abi2 = "getattr(self,'alignment_stages_abi',0) != 2" in (
+            runtime/'klippy/extras/inventure_mcu.py').read_text()
+        for abi in ((0, 1) if abi2 else (0,)):
+            with patch.object(board, 'alignment_stages_abi', abi, create=True):
+                run('INVENTURE_NOZZLE_ALIGNMENT')
+                menu.view.selected = [text for text, _ in menu.view.options].index('Yes / Start')
+                menu.view.released = True
+                reject(menu.panel_select_command(True), 'Update the R30 OEM alignment MCU'
+                       if abi2 else 'requires the R30 OEM alignment MCU')
+        board.alignment_stages_abi = 2 if abi2 else 1
         for sensor, message in (('tray', 'Insert the build tray'), ('bin', 'Insert the waste bin')):
             for value in (1, None):
                 with patch.dict(raw, {sensor: value}):
@@ -368,7 +372,7 @@ def exercise(printer, loop, temporary):
         enter_service.reset_mock()
         reject('INVENTURE_NOZZLE_ALIGNMENT X_MODE=DIFFERENTIAL_X', 'Unknown procedure parameter')
         reject('INVENTURE_NOZZLE_ALIGNMENT XY_STEP_MM=0.10', 'Unknown procedure parameter')
-        run('INVENTURE_NOZZLE_ALIGNMENT')
+        run('INVENTURE_NOZZLE_ALIGNMENT'+(' T0_TARGET=230 T1_TARGET=230' if abi2 else ''))
         select('Yes / Start')
     enter_service.assert_called_once()
     xy_run = board.nozzle_xy_run
@@ -396,7 +400,7 @@ def exercise(printer, loop, temporary):
                 patch.object(board,'_resume_alignment_service',create=True) as resume_alignment, \
                 patch.object(board,'_factory_start',side_effect=factory_start), \
                 patch('extras.inventure_spool_load.main_temperature',side_effect=lambda board,tool:(223.,None)[tool]):
-            run('INVENTURE_NOZZLE_ALIGNMENT')
+            run('INVENTURE_NOZZLE_ALIGNMENT'+(' T0_TARGET=230 T1_TARGET=230' if abi2 else ''))
             select('Yes / Start')
             batch=board.nozzle_z_context
             assert start[-1]=='NOZZLE_XY_PREPARE'
@@ -409,8 +413,16 @@ def exercise(printer, loop, temporary):
         assert len(xy_run['preparation']['completed_wipes'])==6
         assert xy_run['phase']=='printing'
         print('PASS OEM alignment hot preparation receipts and guarded handoff; incomplete retract refused')
-    assert start[-1] == 'NOZZLE_XY_PRINT' 
-    assert xy_run['targets_c'] == {'T0': 223., 'T1': board.oem_xy_defaults[1] or 230.}
+    assert start[-1] == 'NOZZLE_XY_PRINT'
+    if abi2:
+        for _, settings in board.nozzle_z_context['parameters'].values():
+            assert settings['z_stable_cycles'] == 201 and settings['z_max_cycles'] is None
+        print('PASS ABI 2 OEM wizard, T0 and T1 use 201 consecutive releases')
+    if abi2:
+        assert xy_run['targets_c'] == {'T0':230.,'T1':230.}
+        print('PASS explicit T0_TARGET=230 T1_TARGET=230 on the actual alignment macro')
+    else:
+        assert xy_run['targets_c'] == {'T0': 223., 'T1': board.oem_xy_defaults[1] or 230.}
     params = xy_run['params']
     assert params['x_mode'] == 'OEM_R0323' and params['oem_wizard']
     assert params['step_mm'] == .05 and not params['prime_lines']

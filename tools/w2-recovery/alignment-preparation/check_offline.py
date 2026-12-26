@@ -10,12 +10,18 @@ r=patch.recovery
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--destination',required=True,type=Path)
-    d=parser.parse_args().destination.absolute()
+    parser.add_argument('--abi2', action='store_true', help='Test the W3 ABI 2 host on top of the hot preparation')
+    args=parser.parse_args()
+    d=args.destination.absolute()
     d.mkdir(parents=True,exist_ok=False)
     manifest,files,_=r.capsule()
     target,main=r.stage_snapshot(d,'/dev/ttyS2',manifest,files)
     paths={name:target/'klippy/extras'/name for name in patch.NEW}
     new=patch.candidates({name:path.read_bytes() for name,path in paths.items()})
+    if args.abi2:
+        sys.path.insert(0,str(patch.HERE.parent/'alignment-abi2'))
+        import pair
+        new[patch.HOST]=pair.update(new[patch.HOST])
     for name,path in paths.items():path.write_bytes(new[name])
     # Isolated fixtures only.
     gcodes=d/'gcodes';gcodes.mkdir()
