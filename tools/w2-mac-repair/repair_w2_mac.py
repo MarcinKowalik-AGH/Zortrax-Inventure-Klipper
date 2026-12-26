@@ -81,8 +81,22 @@ def verify_unmounted(disk, dev):
         if (info.get("ReadOnlyMedia") is True or info.get("MediaReadOnly") is True
                 or info.get("Writable") is False):
             raise RuntimeError("Nośnik zgłasza blokadę zapisu (LOCK/nośnik uszkodzony).")
-    if pi.get("Mounted") is not False:
-        raise RuntimeError("Partycja W2 nie jest potwierdzona jako odmontowana.")
+    # diskutil omits Mounted for filesystems macOS does not recognize (ext4).
+    # A missing property is not evidence of a mount. Check the kernel's
+    # actual list of mounted filesystems independently, and refuse on any
+    # positive mount evidence or failed mount-table query.
+    mount_point = pi.get("MountPoint")
+    if pi.get("Mounted") not in (None, False) or (
+            isinstance(mount_point, str) and mount_point.startswith("/")):
+        raise RuntimeError("diskutil zgłasza zamontowaną partycję W2.")
+    mounts = subprocess.check_output(["/sbin/mount"], text=True,
+                                    env=dict(os.environ, LC_ALL="C", LANG="C"))
+    if not mounts.strip():
+        raise RuntimeError("Nie można potwierdzić systemowej listy montowań.")
+    for line in mounts.splitlines():
+        source = line.split(" on ", 1)[0].strip()
+        if re.fullmatch(r"(?:/dev/)?r?" + re.escape(disk) + r"(?:s[0-9]+)*", source):
+            raise RuntimeError("System nadal zgłasza zamontowany wolumin karty: " + line)
     if not stat.S_ISBLK(os.stat(dev).st_mode):
         raise RuntimeError("Nie jest urządzeniem blokowym.")
     sb = superblock(dev)
@@ -185,6 +199,7 @@ def main():
     # informative error; fail closed if the target partition is still mounted.
     subprocess.run(["/usr/sbin/diskutil", "unmountDisk", "/dev/" + disk], check=True)
     verify_unmounted(disk, dev)
+    print("PASS UNMOUNTED: diskutil i systemowa lista montowań potwierdzają bezpieczny dostęp.", flush=True)
     fd = os.open(dev, os.O_RDWR | getattr(os, "O_EXCL", 0))
     os.close(fd)
     repair_filesystem(tools, dev, run_dir, lambda: verify_unmounted(disk, dev))
