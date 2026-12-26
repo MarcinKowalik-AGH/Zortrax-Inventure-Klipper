@@ -372,7 +372,42 @@ def exercise(printer, loop, temporary):
         select('Yes / Start')
     enter_service.assert_called_once()
     xy_run = board.nozzle_xy_run
-    assert xy_run['phase'] == 'printing' and start[-1] == 'NOZZLE_XY_PRINT'
+    assert xy_run['phase'] == 'printing'
+    if start[-1] == 'NOZZLE_XY_PREPARE':
+        batch = board.nozzle_z_context
+        expected = {'XYZ_T0_RETRACT': -4800, 'XYZ_T1_RETRACT': -4800}
+        legs = {'alignment_wipe_t%d_%d_%d' % (t,t+1,i): {'reason':'completed'}
+                for t in (0,1) for i in (1,2,3)}
+        # A guard stop or incomplete E receipt must never start the XY session.
+        def prep_result(bad=False):
+            return dict(result=dict(success=True, terminal='NOZZLE_XY_PREPARE',
+                table_at_bottom=True, cleaning_done=True), phase='DONE',
+                e_steps_by_phase=expected, e_sent_steps=-9599 if bad else -9600,
+                motion_legs=legs)
+        batch['child']['factory'] = prep_result(True)
+        with patch.object(board,'_control_abort') as stop_prep:
+            board._nozzle_z_tick(batch,loop.monotonic())
+            stop_prep.assert_called_once()
+        assert board.nozzle_xy_run['phase']=='failed' and start[-1]=='NOZZLE_XY_PREPARE'
+        with patch.object(board,'_factory_motion_available',return_value=True), \
+                patch.object(board,'nozzle_xy_available',return_value=True), \
+                patch.object(board,'_fresh_inputs',return_value={'raw':raw}), \
+                patch.object(board,'_enter_operator_service') as enter_again, \
+                patch.object(board,'_factory_start',side_effect=factory_start), \
+                patch('extras.inventure_spool_load.main_temperature',side_effect=lambda board,tool:(223.,None)[tool]):
+            run('INVENTURE_NOZZLE_ALIGNMENT')
+            select('Yes / Start')
+            batch=board.nozzle_z_context
+            assert start[-1]=='NOZZLE_XY_PREPARE'
+            batch['child']['factory']=prep_result()
+            board._nozzle_z_tick(batch,loop.monotonic())
+            assert enter_again.call_count==2
+        xy_run=board.nozzle_xy_run
+        assert xy_run['preparation']['retract_e_steps']==expected
+        assert len(xy_run['preparation']['completed_wipes'])==6
+        assert xy_run['phase']=='printing'
+        print('PASS OEM alignment hot preparation receipts and guarded handoff; incomplete retract refused')
+    assert start[-1] == 'NOZZLE_XY_PRINT' 
     assert xy_run['targets_c'] == {'T0': 223., 'T1': board.oem_xy_defaults[1] or 230.}
     params = xy_run['params']
     assert params['x_mode'] == 'OEM_R0323' and params['oem_wizard']

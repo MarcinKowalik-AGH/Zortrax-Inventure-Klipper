@@ -1,0 +1,186 @@
+--- a/inventure_mcu.py
++++ b/inventure_mcu.py
+@@ -3093,7 +3093,7 @@
+             if self.load_test_context is context:
+                 factory=context.get('factory')
+                 operation=(factory or {}).get('operation')
+-                pad=operation=='NOZZLE_PAD_CALIBRATION'
++                pad=operation in ('NOZZLE_PAD_CALIBRATION','NOZZLE_XY_PREPARE')
+                 edge=factory is not None and factory.get('z_edge_run') is not None
+                 action=(factory.get('action') or {}) if factory is not None else {}
+                 nozzle=action.get('kind')=='nozzle_z_refine' and 'token' in action
+@@ -3101,7 +3101,7 @@
+                 reason=str(exc);details=dict(getattr(exc,'details',{}))
+                 if pad and 'board_status_check' in context:
+                     details['board_status']=dict(context['board_status_check'])
+-                if operation in ('NOZZLE_Z_MEASURE','NOZZLE_XY_PRINT','NOZZLE_PAD_CALIBRATION'):
++                if operation in ('NOZZLE_Z_MEASURE','NOZZLE_XY_PRINT','NOZZLE_PAD_CALIBRATION','NOZZLE_XY_PREPARE'):
+                     details['control_before_stop']=dict(getattr(self,'control_last',{}))
+                     details['uart']=dict(getattr(self,'uart_buffer_stats',{}))
+                     details['last_cable_pd11_raw']=getattr(self,'status',{}).get('cable')
+@@ -3231,6 +3231,7 @@
+         if run['params'].get('retained_t0_mm') is not None:
+             state['retained_t0_reference_mm']=run['params']['retained_t0_mm']
+         state['mcu_save'] = run.get('mcu_save')
++        if 'preparation' in run:state['preparation']=run['preparation']
+         state['coordinate_saved'] = run['phase'] == 'applied' and state['mcu_save'] != 'queued_for_MCU'
+         batch=getattr(self,'nozzle_z_context',None)
+         if run['phase']=='printing' and batch is not None and batch.get('alignment') is run:
+@@ -3247,7 +3248,8 @@
+ 
+     def cmd_nozzle_xy_test(self,gcmd):
+         from .inventure_nozzle_xy import (xy_alignment_parameters, xy_alignment_candidate,
+-                                          xy_pattern_e_budget)
++                                          xy_pattern_e_budget, alignment_hot_preparation,
++                                          alignment_hot_budget)
+         action=str(gcmd.get('ACTION','STATUS')).upper()
+         run=getattr(self,'nozzle_xy_run',None)
+         if action=='STATUS':
+@@ -3268,6 +3270,10 @@
+                 if params['oem_wizard'] and getattr(self,'alignment_stages_abi',0) != 1:
+                     raise ValueError('Nozzle alignment requires the R30 OEM alignment MCU')
+                 budget=xy_pattern_e_budget(params)
++                if params['oem_wizard'] and (
++                        getattr(self,'nozzle_pad_abi',0)!=1
++                        or getattr(self,'nozzle_pad_measurement_band_c',None)!=PAD_MEASUREMENT_BAND_C):
++                    raise ValueError('OEM alignment requires the existing guarded PAD preparation ABI')
+                 raw = self._fresh_inputs()['raw']
+                 if params['oem_wizard']:
+                     self._check_alignment_tray(raw)
+@@ -3291,8 +3297,14 @@
+             self.nozzle_xy_run=run
+             self.nozzle_z_context=batch
+             try:
+-                batch['child']=self._factory_start(gcmd,operation='NOZZLE_XY_PRINT',
+-                                                   nozzle_parameters=plans[0])
++                if params['oem_wizard']:
++                    batch['alignment_preparation'] = dict(params=alignment_hot_preparation(),
++                        budget=alignment_hot_budget(), hot_targets_c=run['targets_c'])
++                    batch['child']=self._factory_start(gcmd,operation='NOZZLE_XY_PREPARE',
++                                                       nozzle_parameters=plans[0])
++                else:
++                    batch['child']=self._factory_start(gcmd,operation='NOZZLE_XY_PRINT',
++                                                       nozzle_parameters=plans[0])
+                 batch['timer']=self.reactor.register_timer(lambda t:self._nozzle_z_tick(batch,t),
+                                                            self.reactor.monotonic()+.2)
+             except Exception as exc:
+@@ -3600,7 +3612,49 @@
+                 self._nozzle_z_finish('failed',tool=batch['tool'],reason=reason,
+                                       details=result.get('details',{}))
+                 return self.reactor.NEVER
+-            if batch.get('pad') is not None:
++            if batch.get('alignment_preparation') is not None:
++                # The MCU forbids E before Z measurement in XY mode. Complete
++                # the original hot PAD prefix under its own guarded session;
++                # no PAD measurement or storage owner is ever opened.
++                from .inventure_nozzle_xy import PREP_RETRACT_MM, E_STEPS_PER_MM
++                expected = {'XYZ_T%d_RETRACT' % tool: -round(length * E_STEPS_PER_MM)
++                            for tool, length in enumerate(PREP_RETRACT_MM)}
++                legs = factory['motion_legs']
++                wipes = {tool: [row for name,row in legs.items()
++                           if name.startswith('alignment_wipe_t%d_' % tool)] for tool in (0,1)}
++                if (result.get('terminal') != 'NOZZLE_XY_PREPARE'
++                        or result.get('table_at_bottom') is not True
++                        or result.get('cleaning_done') is not True
++                        or factory['e_steps_by_phase'] != expected
++                        or factory['e_sent_steps'] != sum(expected.values())
++                        or any(len(rows)!=3 or any(row['reason']!='completed'
++                               for row in rows) for rows in wipes.values())):
++                    raise ValueError('Both hot retracts and brush passes must complete before XY measurement')
++                raw = self._fresh_inputs()['raw']
++                if self.nozzle_z_context is not batch:return self.reactor.NEVER
++                self._check_alignment_tray(raw)
++                tools = self.printer.lookup_object('inventure_tools')
++                for tool in (0,1):
++                    if not tools.print_inlet_allowed(raw,tool,confirm_cassette=True):
++                        raise ValueError('Load filament in T%d before printing the XY test pattern' % tool)
++                if self.nozzle_z_context is not batch:return self.reactor.NEVER
++                self._enter_operator_service()
++                if self.nozzle_z_context is not batch:return self.reactor.NEVER
++                batch['alignment']['preparation'] = dict(retract_e_steps=expected,
++                    completed_wipes={name: row for name,row in legs.items()
++                                     if name.startswith('alignment_wipe_')})
++                batch.pop('alignment_preparation')
++                batch['tool']=0
++                try:
++                    batch['child']=self._factory_start(batch['gcmd'],operation='NOZZLE_XY_PRINT',
++                                                        nozzle_parameters=batch['parameters'][0])
++                except Exception:
++                    if self.nozzle_z_context is batch:self._control_abort()
++                    raise
++                if self.nozzle_z_context is not batch:return self.reactor.NEVER
++                self._nozzle_xy_emit(batch['gcmd'])
++                return self.reactor.monotonic()+.2
++            elif batch.get('pad') is not None:
+                 readings=result['measurements']
+                 candidate=result.get('candidate')
+                 full=batch['pad']['mode']=='FULL'
+@@ -3628,6 +3682,8 @@
+                 self._nozzle_z_finish('done',table_at_bottom=False,measurement=comparison,
+                                       reference='single_xy_home_and_pe12',clearance_mm=10.)
+         except Exception as exc:
++            if self.nozzle_z_context is not batch:return self.reactor.NEVER
++            if 'alignment_preparation' in batch:self._control_abort()
+             self._nozzle_z_finish('failed',tool=batch['tool'],reason=str(exc),
+                                   details=dict(getattr(exc,'details',{})))
+         return self.reactor.NEVER
+@@ -3804,8 +3860,10 @@
+         from .inventure_z_home import Z_HOME_PROCEDURES, ZHomeProgram, z_home_parameters
+         nozzle_test=nozzle_parameters is not None
+         alignment=operation=='NOZZLE_XY_PRINT'
+-        pad=operation=='NOZZLE_PAD_CALIBRATION'
+-        pad_run=self.nozzle_z_context['pad'] if pad else None
++        alignment_prep=operation=='NOZZLE_XY_PREPARE'
++        pad=operation=='NOZZLE_PAD_CALIBRATION' or alignment_prep
++        pad_run=(self.nozzle_z_context['alignment_preparation' if alignment_prep else 'pad']
++                 if pad else None)
+         cold_pad=pad and pad_run['params']['prep']=='COLD'
+         dual=alignment or pad or operation=='NOZZLE_Z_MEASURE'
+         z_home=operation in Z_HOME_PROCEDURES or nozzle_test
+@@ -3891,6 +3949,10 @@
+                     batch=self.nozzle_z_context
+                     program=NozzleXYProgram(p,z_settings).run_nozzle_xy(
+                         *batch['parameters'][1],batch['alignment']['params'])
++                elif alignment_prep:
++                    from .inventure_nozzle_xy import NozzleXYPreparation
++                    program=NozzleXYPreparation(p,z_settings).run_alignment_hot_preparation(
++                        *self.nozzle_z_context['parameters'][1])
+                 elif pad:
+                     from .inventure_nozzle_xyz import NozzleXYZProgram
+                     pad_program=NozzleXYZProgram(p,z_settings)
+@@ -4019,7 +4081,7 @@
+                 context['target'] = heaters[0]['target']
+                 context['factory']['xy_wizard'] = True
+         if pad:
+-            context['factory']['pad_budget']=self.nozzle_z_context['pad']['budget']
++            context['factory']['pad_budget']=pad_run['budget']
+             context['factory']['pad_temperature_bounds']=(0,NOZZLE_PAD_COLD_MAX) if cold_pad else (
+                 round(PAD_MEASUREMENT_BAND_C[0]),max(
+                     round(max(self._nozzle_heating_upper(h) for h in heaters)),
+@@ -4800,7 +4862,7 @@
+                 f['module_stack'].pop()
+                 if name=='select_tool':
+                     if 'native_homing' in f or f['operation'] in ('NOZZLE_Z_PREPARE','NOZZLE_Z_MEASURE','NOZZLE_XY_PRINT',
+-                                          'NOZZLE_PAD_CALIBRATION','PLATFORM_LEVEL'):
++                                          'NOZZLE_PAD_CALIBRATION','NOZZLE_XY_PREPARE','PLATFORM_LEVEL'):
+                         stroke=f['motion_legs'].get('selector_press')
+                         if stroke is None or stroke['reason']!='completed':
+                             raise ValueError('Nozzle calibration requires a completed mechanical selector press')
+@@ -4860,7 +4922,7 @@
+             self._xy_set_temperature(context, action['tool'], action['stage'])
+             return dict(f['snapshot'])
+         if kind in ('dual_heat_start','xyz_heat_start'):
+-            if f.get('xy_wizard'):
++            if f.get('xy_wizard') or f['operation']=='NOZZLE_XY_PREPARE':
+                 self._check_alignment_tray(self._fresh_inputs()['raw'])
+                 if self.load_test_context is not context:
+                     return None
+@@ -4951,7 +5013,7 @@
+             if f['module_stack']:raise ValueError('Factory procedure left a module unfinished')
+             if 'z_home_settings' in f:
+                 at_bottom = (action['table_at_bottom'] if 'xy_budget' in f else
+-                             f['operation'] in ('Z_PREPARE','NOZZLE_Z_PREPARE','PLATFORM_LEVEL'))
++                             f['operation'] in ('Z_PREPARE','NOZZLE_Z_PREPARE','PLATFORM_LEVEL','NOZZLE_XY_PREPARE'))
+                 self._z_home_inputs({'nozzle_contact':1, 'z_bottom':int(at_bottom)})
+                 if self.load_test_context is not context:return None
+             if 'xy_budget' in f or 'pad_budget' in f or 'platform_level_run' in f:
