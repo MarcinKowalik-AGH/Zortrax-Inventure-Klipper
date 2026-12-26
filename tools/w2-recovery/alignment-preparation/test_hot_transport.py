@@ -19,13 +19,22 @@ from orange_pi.inventure_mcu import InventureMCU
 door.adapter.InventureMCU=InventureMCU
 
 class TransportTest(unittest.TestCase):
-    def prepare(self, cancel=False, fault=False):
+    def prepare(self, cancel=False, fault=False, adc_race=False, truly_stale=False, full=False):
         fixture=pad.NozzlePadHostTests()
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
         host=fixture.host()
         device=host.device
         device.hot=(230.,230.)
+        original_refresh=device.refresh_heaters
+        def refresh_heaters(context):
+            original_refresh(context)
+            for i in (0,1):
+                if host.temperatures[i]<25.:
+                    host.temperatures[i]=25.
+                    host.raw_adc[i]=round(25.*4095./660.)
+        device.refresh_heaters=refresh_heaters
+        device.touch_heights=(round(138.5*pad.Z_STEPS_PER_MM),round(137.95*pad.Z_STEPS_PER_MM))
         # Match control_stop_all(): STOP while a PAD session is active
         # must switch the real MCU to OFF, not leave it in SERVICE.
         original_control=device.control
@@ -47,34 +56,83 @@ class TransportTest(unittest.TestCase):
                 self.assertFalse(device.session['active'])
                 device.calls.append(tuple(args))
                 return pad.DualNozzleDevice.query_factory(device,[4,*args[1:]])
+            if args[0]==7:
+                device.calls.append(tuple(args))
+                return pad.DualNozzleDevice.query_factory(device,[5,*args[1:]])
             return original_factory(args)
         host.commands['factory_session']=pad.Wire(factory)
 
         host.nozzle_xy_abi=host.alignment_stages_abi=1
         host.operator_settings=types.SimpleNamespace(require_door_restored=lambda:None)
         probes=[]
+        xy_extrusion=[]
+        probe_state={}
         def local_probe(args):
             action,owner,token,span,interval,repeats=args
-            self.assertEqual(action,1)
+            tool=device.session['tool']
+            if action:
+                device._settle()
+                self.assertEqual(device.session['token'],owner)
+                self.assertEqual(device.z,137*pad.Z_STEPS_PER_MM)
+                self.assertLessEqual(abs(host.temperatures[tool]-200.),5.)
+                self.assertEqual(device.e_moves,[(0,4800),(1,4800)])
+                if not probes:
+                    self.assertEqual([x[0] for x in device.wipe_moves],[0,0,0,1,1,1,0,0,0])
+                probes.append((tool,tuple(args)))
+                probe_state.clear()
+                probe_state.update(owner=owner,token=token,tool=tool,active=1,status=0,reject=0,
+                    net_steps=0,best_steps=0,cycles=0,non_improvements=0,up_steps=0,down_steps=0)
+            elif full and probe_state['active']:
+                self.assertEqual((owner,token),(probe_state['owner'],probe_state['token']))
+                rise=(955,745)[tool]
+                device.z+=rise
+                device.motion=None
+                device.contact=False
+                probe_state.update(active=0,status=1,net_steps=rise,best_steps=rise,
+                    cycles=202,non_improvements=201,up_steps=rise+202,down_steps=202)
+            return dict(probe_state)
+        original_move=device.move
+        def move(args):
+            if args[0]!=1 or not args[5] or host.load_test_context['factory']['operation']!='NOZZLE_XY_PRINT':
+                return original_move(args)
+            # Model the existing XY owner guard separately from the PAD
+            # retract-only model. E requires the selected tool's Z samples.
             device._settle()
-            self.assertEqual(device.session['token'],owner)
-            self.assertEqual(device.session['tool'],0)
-            self.assertEqual(device.z,137*pad.Z_STEPS_PER_MM)
-            self.assertLessEqual(abs(host.temperatures[0]-200.),5.)
-            self.assertEqual(device.e_moves,[(0,4800),(1,4800)])
-            self.assertEqual([x[0] for x in device.wipe_moves],[0,0,0,1,1,1,0,0,0])
-            probes.append(tuple(args))
-            return dict(owner=owner,token=token,tool=0,active=1,status=0,reject=0,
-                        net_steps=0,best_steps=0,cycles=0,non_improvements=0,
-                        up_steps=0,down_steps=0)
+            _,directions,a,b,z,e,rate,_,_,mask,value,_,_=args
+            tool=device.session['tool']
+            self.assertEqual(sum(t==tool for t,_ in probes),(2,3)[tool])
+            self.assertFalse(probe_state['active'] or device.contact or z)
+            self.assertGreaterEqual(host.temperatures[tool],205.)
+            self.assertLess(host.temperatures[tool],240.)
+            self.assertTrue(device.tray)
+            origin=device.xy
+            xy_extrusion.append((tool,tuple(args)))
+            if (a or b) and mask & (device.CONTACT | device.TRAY):
+                args=[*args[:9],mask&3,value&3,*args[11:]]
+            reply=pad.DualNozzleDevice.move(device,args)
+            if a or b:
+                ma=a if directions&1 else -a;mb=b if directions&2 else -b
+                device.motion.update(xy_start=origin,xy_delta=((ma+mb)/1280.,(ma-mb)/1280.))
+            return reply
+        host.commands['motion']=pad.Wire(move)
         host.commands['nozzle_z_test']=pad.Wire(local_probe)
         host.printer.objects['inventure_tools']=types.SimpleNamespace(print_inlet_allowed=lambda *a,**kw:True)
         for name in ('extruder','extruder1'):
             heater=object()
             host.printer.objects[name]=types.SimpleNamespace(get_heater=lambda h=heater:h)
+        adc_injections=[]
         def inputs():
             sample=device.inputs()
             sample['raw'].update(tray=0,bin=0)
+            ctx=host.load_test_context
+            action=((ctx or {}).get('factory',{}).get('action') or {})
+            if action.get('kind') in ('xyz_heat_start','dual_heat_start') and (adc_race or truly_stale):
+                # Serial query yields to an ADC callback whose receive clock
+                # is newer than the _factory_action entry clock.
+                host.reactor.now += .010
+                host.adc_received[0]=host.reactor.monotonic() if not truly_stale else host.reactor.monotonic()-1.05
+                host.adc_received[1]=host.reactor.monotonic()
+                adc_injections.append(action['kind'])
             return sample
         host._fresh_inputs=inputs
         # Verify the only exemption is a single, owned SERVICE request.
@@ -110,6 +168,15 @@ class TransportTest(unittest.TestCase):
         # Ensure the timer completes the actual child before the handoff.
         fixture.advance(host,lambda:host.nozzle_z_context is None or
                         host.load_test_context is not None and host.load_test_context is not first)
+        if truly_stale:
+            self.assertEqual(adc_injections,['xyz_heat_start'])
+            self.assertEqual(host.nozzle_xy_run['phase'],'failed')
+            self.assertEqual(host.nozzle_xy_run['error'],'T0 ADC is stale at dual nozzle heat start')
+            self.assertFalse(any(row[:2]==('output',1) for row in device.packets))
+            self.assertEqual(device.e_moves,[])
+            self.assertEqual(device.wipe_moves,[])
+            self.assertEqual(checked,[])
+            return
         self.assertEqual(checked,[True])
         self.assertEqual(device.e_moves,[(0,4800),(1,4800)])
         self.assertEqual([x[0] for x in device.wipe_moves],[0,0,0,1,1,1])
@@ -142,9 +209,27 @@ class TransportTest(unittest.TestCase):
         fixture.advance(host,lambda:host.nozzle_z_context is None or probes)
         self.assertIsNotNone(host.nozzle_z_context,host.nozzle_xy_run)
         self.assertEqual(len(probes),1)
+        if adc_race:self.assertEqual(adc_injections,['xyz_heat_start','dual_heat_start'])
+        if full:
+            fixture.advance(host,lambda:host.nozzle_z_context is None,timeout=1800.)
+            self.assertEqual(host.nozzle_xy_run['phase'],'select',host.nozzle_xy_run)
+            self.assertEqual(host.nozzle_xy_run['printed_segments'],{'T0':28,'T1':28})
+            self.assertEqual([t for t,_ in probes],[0,0,1,1,1])
+            self.assertEqual([r[0] for r in device.calls if r[0]!=2],[8,9,11,7])
+            self.assertEqual(sum(args[5] for _,args in xy_extrusion),
+                             host.nozzle_xy_run['budget'])
+            self.assertEqual(device.z,0)
+            self.assertFalse(fixture.saved.exists())
+            return
         host.cmd_nozzle_xy_test(door.Command(ACTION='STOP',RUN_ID=host.nozzle_xy_run['run_id']))
         self.assertIsNone(host.nozzle_z_context)
 
+    def test_adc_arrives_during_both_heat_start_queries(self):
+        self.prepare(adc_race=True)
+    def test_truly_stale_adc_still_stops_without_heating(self):
+        self.prepare(truly_stale=True)
+    def test_full_alignment_with_adc_arrival_race(self):
+        self.prepare(adc_race=True,full=True)
     def test_hot_preparation_real_executor(self):
         self.prepare()
     def test_stop_invalidates_queued_service_reacquisition(self):

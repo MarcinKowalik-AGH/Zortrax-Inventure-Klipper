@@ -237,7 +237,7 @@
                          stroke=f['motion_legs'].get('selector_press')
                          if stroke is None or stroke['reason']!='completed':
                              raise ValueError('Nozzle calibration requires a completed mechanical selector press')
-@@ -4860,7 +4959,7 @@
+@@ -4860,10 +4959,13 @@
              self._xy_set_temperature(context, action['tool'], action['stage'])
              return dict(f['snapshot'])
          if kind in ('dual_heat_start','xyz_heat_start'):
@@ -246,7 +246,13 @@
                  self._check_alignment_tray(self._fresh_inputs()['raw'])
                  if self.load_test_context is not context:
                      return None
-@@ -4951,7 +5050,7 @@
++                # A yielding tray/bin UART query can dispatch a newer ADC
++                # sample. Check its age against the post-query reactor clock.
++                now=self.reactor.monotonic()
+             self._dual_nozzle_heat_start(context,now)
+             return dict(f['snapshot'])
+         if kind in ('dual_heat_wait','xyz_heat_wait'):
+@@ -4951,7 +5053,7 @@
              if f['module_stack']:raise ValueError('Factory procedure left a module unfinished')
              if 'z_home_settings' in f:
                  at_bottom = (action['table_at_bottom'] if 'xy_budget' in f else

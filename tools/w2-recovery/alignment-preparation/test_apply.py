@@ -48,21 +48,26 @@ class ApplyTest(unittest.TestCase):
         self.paths[mod.XY].write_bytes((mod.HERE.parent/'alignment-prewipe'/mod.XY).read_bytes())
         mod.apply(True)
         self.assertEqual({name:mod.digest(data) for name,data in self.contents().items()},mod.NEW)
-    def test_update_previous_hot_preparation_only_one_file(self):
+    def check_previous_update(self, expected, reverse_patches):
         new=mod.candidates(self.original)
         with tempfile.TemporaryDirectory() as work:
             path=Path(work)/mod.HOST
             path.write_bytes(new[mod.HOST])
-            subprocess.run(['git','apply','--no-index','-R',
-                str(mod.HERE/'alignment_service_resume.patch')],cwd=work,check=True)
+            for filename in reverse_patches:
+                subprocess.run(['git','apply','--no-index','-R',
+                    str(mod.HERE/filename)],cwd=work,check=True)
             previous={mod.HOST:path.read_bytes(),mod.XY:new[mod.XY]}
-        self.assertEqual({name:mod.digest(data) for name,data in previous.items()},mod.PREVIOUS)
+        self.assertEqual({name:mod.digest(data) for name,data in previous.items()},expected)
         for name,path in self.paths.items():path.write_bytes(previous[name])
         xy_stat=self.paths[mod.XY].stat()
         mod.apply(True)
         self.assertEqual({name:mod.digest(data) for name,data in self.contents().items()},mod.NEW)
         self.assertEqual(self.paths[mod.XY].stat().st_ino,xy_stat.st_ino)
         self.assertEqual(self.paths[mod.XY].stat().st_mtime_ns,xy_stat.st_mtime_ns)
+    def test_update_previous_hot_preparation_only_one_file(self):
+        self.check_previous_update(mod.PREVIOUS,('alignment_adc_clock.patch','alignment_service_resume.patch'))
+    def test_update_previous_service_resume_only_one_file(self):
+        self.check_previous_update(mod.PREVIOUS_RESUME,('alignment_adc_clock.patch',))
     def test_rollback(self):
         self.ready.side_effect=RuntimeError('test startup failure')
         with self.assertRaisesRegex(RuntimeError,'test startup failure'):

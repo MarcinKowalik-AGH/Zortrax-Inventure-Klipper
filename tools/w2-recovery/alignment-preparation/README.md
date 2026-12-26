@@ -71,3 +71,26 @@ the XY procedure file, its motion, temperatures and extrusion budget are
 byte-identical. Six installer tests, six generator tests, three corrected
 wire-executor tests, and all 11 isolated runtime replay groups pass. These
 are software/model results, not a physical W3 calibration acceptance.
+
+## 2026-12-26 field follow-up: fresh ADC timestamp
+
+Physical W3 stopped at XYZ_HEAT with "T0 ADC is stale at dual nozzle heat
+start", 35.8/34.8 C, no E sent, no cleaning, and valid temperature in the
+terminal report. The tray/bin serial read can dispatch fresh ADC samples
+whose receive time is newer than the _factory_action entry clock. The old
+clock falsely classifies those samples as stale. Injected the race during
+both OEM heat starts in the actual recovered host executor to reproduce
+the abort. The only runtime change from 39a29bebf9445eef244e8751e7b8c27f5e929365
+is reading the reactor clock after the tray/bin UART query. The 1-second
+freshness rule and all temperature/door/tray/fault checks remain unchanged.
+
+Six wire-model tests pass, including truly stale ADC stopping before heater
+power or extrusion, and the complete two-tool sequence with concurrent ADC
+arrival at both heat starts: both hot retracts, wipes, the OFF/SERVICE
+handoff, T0/T1 Z samples (2/3), all 56 printed segments, e-step budget,
+PE12 bottom return and line-selection state. The contact results and
+thermal response are simulated, not evidence of physical contact or a
+successful physical print. Seven installer tests, six generator tests and
+all 11 full recovered-runtime replay groups pass. Upgrading from either
+preceding hot-preparation correction changes only the host module
+inventure_mcu.py. No changed printer parameters or stored calibration.

@@ -1,0 +1,12 @@
+--- a/inventure_mcu.py
++++ b/inventure_mcu.py
+@@ -4963,6 +4963,9 @@
+                 self._check_alignment_tray(self._fresh_inputs()['raw'])
+                 if self.load_test_context is not context:
+                     return None
++                # A yielding tray/bin UART query can dispatch a newer ADC
++                # sample. Check its age against the post-query reactor clock.
++                now=self.reactor.monotonic()
+             self._dual_nozzle_heat_start(context,now)
+             return dict(f['snapshot'])
+         if kind in ('dual_heat_wait','xyz_heat_wait'):
