@@ -1,0 +1,87 @@
+--- a/inventure_mcu.py
++++ b/inventure_mcu.py
+@@ -941,7 +941,20 @@
+                 raise ValueError('Load test owns the actuators; use INVENTURE_LOAD_TEST or INVENTURE_STOP')
+             if start and owner is None and getattr(self,'nozzle_z_context',None) is not None:
+                 raise ValueError('Nozzle Z test owns the actuators; use INVENTURE_STOP')
+-            if owner is not None and owner is not fan:
++            # Only the already verified OEM alignment batch may reacquire
++            # SERVICE after the guarded PAD session stops in OFF. Validate
++            # behind the query mutex, so STOP invalidates queued requests.
++            alignment_resume = (start and context is None and owner is not None
++                and self.connected and owner is getattr(self,'nozzle_z_context',None)
++                and owner.get('alignment_service_resume') is True
++                and owner.get('alignment_preparation') is not None
++                and owner.get('alignment',{}).get('phase') == 'printing'
++                and owner['alignment'].get('preparation') is not None
++                and command is self.commands.get('control')
++                and data == [1, CONTROL_MODES.index('SERVICE')])
++            if alignment_resume:
++                owner.pop('alignment_service_resume')  # one request, never retry
++            if owner is not None and owner is not fan and not alignment_resume:
+                 if context is not owner or not self.connected:
+                     raise ValueError('Load test was stopped before the actuator request')
+                 if start and self.reactor.monotonic()>=owner['deadline']:
+@@ -2008,7 +2021,7 @@
+         self.control_token=(getattr(self,'control_token',0)+1)&0xffffffff or 1
+         return self.control_token
+ 
+-    def _control_query(self, action=0, mode=0):
++    def _control_query(self, action=0, mode=0, *, alignment_owner=None):
+         if action == 2:
+             self.manual_fan_starting = False
+         elif action == 1 and mode == CONTROL_MODES.index('NATIVE') and getattr(self, 'manual_fan_starting', False):
+@@ -2021,7 +2034,11 @@
+             self.zortrax.cancel_motion_review()
+         stopping=was_armed and stop_requested
+         if stopping:self.printer.send_event('inventure:native_motion_lost')
+-        p=self._control_send('control',[action,mode],mutate=action==1 and mode!=0)
++        if alignment_owner is None:
++            p=self._control_send('control',[action,mode],mutate=action==1 and mode!=0)
++        else:
++            p=self._control_send('control',[action,mode],mutate=action==1 and mode!=0,
++                                 owner=alignment_owner)
+         self._control_validate(p,{'mode':(0,2),'armed':(0,1),'active':(0,1),
+             'latched':(0,1),'fault':(0,255),'guard_mask':(0,255),'reject':(0,5)})
+         if bool(p['armed']) != (p['mode']==1 and not p['latched'] and not p['fault']):
+@@ -3592,6 +3609,26 @@
+             selector_press=dict(start_raw_xy=stroke['start'],target_raw_xy=stroke['target'],
+                                 reason=stroke['reason']))
+ 
++    def _resume_alignment_service(self,batch):
++        # The PAD STOP acknowledgement is OFF on the real MCU. The parent
++        # nozzle calibration still owns actuators; never drop that ownership
++        # just to pass the normal SERVICE-entry guard.
++        state=self._operator_service_preflight()
++        if self.nozzle_z_context is not batch:return
++        if state['mode'] not in ('OFF','SERVICE') or state['active'] or state['armed']:
++            raise ValueError('Alignment preparation did not stop in idle OFF/SERVICE')
++        if state['mode']=='SERVICE':return
++        batch['alignment_service_resume']=True
++        try:
++            state=self._control_query(1,CONTROL_MODES.index('SERVICE'),alignment_owner=batch)
++        finally:
++            batch.pop('alignment_service_resume',None)
++        if self.nozzle_z_context is not batch:return
++        if (state['mode']!='SERVICE' or state['armed'] or state['active']
++                or state['reject'] or state['fault'] or state['latched']):
++            raise ValueError('MCU did not acknowledge idle SERVICE after alignment preparation')
++        self._control_schedule()
++
+     def _nozzle_z_tick(self,batch,eventtime):
+         from .inventure_z_home import nozzle_z_comparison
+         if getattr(self,'nozzle_z_context',None) is not batch:return self.reactor.NEVER
+@@ -3638,11 +3675,11 @@
+                     if not tools.print_inlet_allowed(raw,tool,confirm_cassette=True):
+                         raise ValueError('Load filament in T%d before printing the XY test pattern' % tool)
+                 if self.nozzle_z_context is not batch:return self.reactor.NEVER
+-                self._enter_operator_service()
+-                if self.nozzle_z_context is not batch:return self.reactor.NEVER
+                 batch['alignment']['preparation'] = dict(retract_e_steps=expected,
+                     completed_wipes={name: row for name,row in legs.items()
+                                      if name.startswith('alignment_wipe_')})
++                self._resume_alignment_service(batch)
++                if self.nozzle_z_context is not batch:return self.reactor.NEVER
+                 batch.pop('alignment_preparation')
+                 batch['tool']=0
+                 try:

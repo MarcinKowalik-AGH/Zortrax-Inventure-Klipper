@@ -393,6 +393,7 @@ def exercise(printer, loop, temporary):
                 patch.object(board,'nozzle_xy_available',return_value=True), \
                 patch.object(board,'_fresh_inputs',return_value={'raw':raw}), \
                 patch.object(board,'_enter_operator_service') as enter_again, \
+                patch.object(board,'_resume_alignment_service',create=True) as resume_alignment, \
                 patch.object(board,'_factory_start',side_effect=factory_start), \
                 patch('extras.inventure_spool_load.main_temperature',side_effect=lambda board,tool:(223.,None)[tool]):
             run('INVENTURE_NOZZLE_ALIGNMENT')
@@ -401,7 +402,8 @@ def exercise(printer, loop, temporary):
             assert start[-1]=='NOZZLE_XY_PREPARE'
             batch['child']['factory']=prep_result()
             board._nozzle_z_tick(batch,loop.monotonic())
-            assert enter_again.call_count==2
+            assert enter_again.call_count==1
+            resume_alignment.assert_called_once_with(batch)
         xy_run=board.nozzle_xy_run
         assert xy_run['preparation']['retract_e_steps']==expected
         assert len(xy_run['preparation']['completed_wipes'])==6

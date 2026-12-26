@@ -51,3 +51,23 @@ A normal operator-confirmed future calibration SAVE is unchanged.
 * Physical brush contact, Z contact and alignment print have not yet been
   verified on the user's actual W3. Do not equate modeled motor receipts with
   physical brush contact.
+
+## 2026-12-26 field follow-up: OFF to SERVICE handoff
+
+The physical W3 reported "Nozzle Z test owns the actuators; use INVENTURE STOP".
+The old wire fixture incorrectly left the MCU in SERVICE after PAD STOP.
+The matching MCU's control_stop_all explicitly sets OFF when a PAD session
+was active. Reproduced the exact field error by restoring that behavior in
+the wire model. The correction retains the parent nozzle-Z owner, allows
+exactly one verified, owned SERVICE request under the serial query mutex,
+and never permits native mode or arbitrary actuator requests through that
+exception. Operator STOP invalidates the queued request; MCU refusal leaves
+the procedure stopped. The new XY owner starts with action 11 and reaches
+its first Z measurement request after the original wipe and heat wait.
+
+The installer also accepts the exact previously installed b9816bb218f434b24a9b38daa9b9a1185cee6bcb
+correction. For that upgrade it changes only the host-side inventure_mcu.py;
+the XY procedure file, its motion, temperatures and extrusion budget are
+byte-identical. Six installer tests, six generator tests, three corrected
+wire-executor tests, and all 11 isolated runtime replay groups pass. These
+are software/model results, not a physical W3 calibration acceptance.

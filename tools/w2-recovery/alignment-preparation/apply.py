@@ -23,9 +23,11 @@ OLD = {
          'cba89a7da325b1fce55ee441df63dd33885dfb9ae5ec2024dbc40f83da222ec1'),
     HOST: ('5dcffc5f7c9d66b078a7525ad7a22de6eacc68a8203609f2867a4eda9e9fb96a',),
 }
+PREVIOUS = {XY:'fde89dbcb15f25f517bbac5122670098f7fedd1b933369f6288418e838a84ef2',
+            HOST:'721153b5e28248fd130e1bf6eb9a16c5a0f96580ec5ad2dd106f0aba2a00479d'}
 NEW = {
     XY: 'fde89dbcb15f25f517bbac5122670098f7fedd1b933369f6288418e838a84ef2',
-    HOST: '721153b5e28248fd130e1bf6eb9a16c5a0f96580ec5ad2dd106f0aba2a00479d',
+    HOST: '4b6968fc16297ce71f8c19293178739c8a57c6e184761e4bb842e13a6b7994d4',
 }
 KEYS = ('revision','source','pad_xyz_mm','oem_xy_residual_mm','t1_carriage_mm')
 
@@ -94,12 +96,12 @@ def ready(live, previous_pid, expected_calibration):
 def candidates(original):
     hashes={name:digest(data) for name,data in original.items()}
     if hashes==NEW:return None
-    if any(hashes[name] not in OLD[name] for name in OLD):
+    if hashes!=PREVIOUS and any(hashes[name] not in OLD[name] for name in OLD):
         raise ValueError('Runtime differs from recovered W2 or its prewipe correction; no file changed.')
     with tempfile.TemporaryDirectory() as work:
         path=Path(work)/HOST
         path.write_bytes(original[HOST])
-        subprocess.run(['git','apply','--no-index',str(HERE/'inventure_mcu.patch')],
+        subprocess.run(['git','apply','--no-index',str(HERE/('alignment_service_resume.patch' if hashes==PREVIOUS else 'inventure_mcu.patch'))],
                        cwd=work,check=True,timeout=30)
         new={HOST:path.read_bytes(),XY:(HERE/XY).read_bytes()}
     if {name:digest(data) for name,data in new.items()}!=NEW:
@@ -136,6 +138,7 @@ def apply(do_apply):
         if any(base.regular_bytes(path)!=original[name] for name,path in paths.items()):
             raise ValueError('Active module changed just before installation.')
         for name,path in paths.items():
+            if original[name]==new[name]:continue
             changed.append(name)
             replace(path,new[name],modes[name]);clear_bytecode(path)
         service('start');stopped=False
@@ -152,8 +155,8 @@ def apply(do_apply):
             print('Original runtime source restored; inspect Klipper Ready and logs before use.',file=sys.stderr)
         elif stopped:service('start')
         raise
-    print('PASS OEM_ALIGNMENT_HOT_PREPARATION: Klipper Ready, MCU calibration unchanged.')
-    print('Only modified files: '+', '.join(map(str,paths.values())))
+    print('PASS OEM_ALIGNMENT_SERVICE_RESUME: Klipper Ready, MCU calibration unchanged.')
+    print('Only modified files: '+', '.join(str(paths[name]) for name in changed))
     print('Original source and calibration audit: '+str(directory))
 
 if __name__=='__main__':
